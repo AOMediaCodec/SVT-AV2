@@ -143,8 +143,57 @@ void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *con
             src_stride);
         return;
     }
+    if (!xd) {
+        // As the 16-bit version without xd (av2_enc_build_one_inter_predictor_lbd()), unscaled here
+        const struct scale_factors *sf         = inter_pred_params->scale_factors;
+        const struct buf_2d        *pre_buf    = &inter_pred_params->ref_frame_buf;
+        int                         ssx        = inter_pred_params->subsampling_x;
+        int                         ssy        = inter_pred_params->subsampling_y;
+        int                         orig_pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
+        int                         orig_pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
+        if (use_optflow_refinement) {
+            orig_pos_y += ROUND_POWER_OF_TWO_SIGNED(src_mv->row * (1 << SUBPEL_BITS), MV_REFINE_PREC_BITS + ssy);
+            orig_pos_x += ROUND_POWER_OF_TWO_SIGNED(src_mv->col * (1 << SUBPEL_BITS), MV_REFINE_PREC_BITS + ssx);
+        } else {
+            orig_pos_y += src_mv->row * (1 << (1 - ssy));
+            orig_pos_x += src_mv->col * (1 << (1 - ssx));
+        }
+        int pos_y = sf->scale_value_y(orig_pos_y, sf);
+        int pos_x = sf->scale_value_x(orig_pos_x, sf);
+        pos_x += SCALE_EXTRA_OFF;
+        pos_y += SCALE_EXTRA_OFF;
+
+        const int top    = -AVM_LEFT_TOP_MARGIN_SCALED(ssy);
+        const int left   = -AVM_LEFT_TOP_MARGIN_SCALED(ssx);
+        const int bottom = (pre_buf->height + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
+        const int right  = (pre_buf->width + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
+        pos_y            = clamp(pos_y, top, bottom);
+        pos_x            = clamp(pos_x, left, right);
+
+        subpel_params->subpel_x = pos_x & SCALE_SUBPEL_MASK;
+        subpel_params->subpel_y = pos_y & SCALE_SUBPEL_MASK;
+        subpel_params->xs       = sf->x_step_q4;
+        subpel_params->ys       = sf->y_step_q4;
+
+        if (inter_pred_params->border_data.enable_bacp) {
+            // Get reference block top left coordinate.
+            subpel_params->x0 = pos_x >> SCALE_SUBPEL_BITS;
+            subpel_params->y0 = pos_y >> SCALE_SUBPEL_BITS;
+            // Get reference block bottom right coordinate.
+            subpel_params->x1 = ((pos_x + (inter_pred_params->block_width - 1) * subpel_params->xs) >>
+                                 SCALE_SUBPEL_BITS) +
+                1;
+            subpel_params->y1 = ((pos_y + (inter_pred_params->block_height - 1) * subpel_params->ys) >>
+                                 SCALE_SUBPEL_BITS) +
+                1;
+        }
+
+        *pre        = pre_lbd->buf0 + (pos_y >> SCALE_SUBPEL_BITS) * pre_lbd->stride + (pos_x >> SCALE_SUBPEL_BITS);
+        *src_stride = pre_lbd->stride;
+        return;
+    }
     // No scaled reference on the 8-bit path (av2_inter_lbd_supported())
-    assert(xd && !av2_is_scaled(inter_pred_params->scale_factors));
+    assert(!av2_is_scaled(inter_pred_params->scale_factors));
 
     // These are part of the function signature to use this function through a
     // function pointer. See typedef of 'CalcSubpelParamsLbdFunc'.
@@ -190,6 +239,22 @@ void av2_enc_build_one_inter_predictor(uint16_t *dst, int dst_stride,
                                 inter_pred_params, NULL /* xd */, 0 /* mi_x */,
                                 0 /* mi_y */, 0 /* ref */, NULL /* mc_buf */,
                                 av2_enc_calc_subpel_params);
+}
+
+// 8-bit version of av2_enc_build_one_inter_predictor(): pre_lbd is the 8-bit view of inter_pred_params->ref_frame_buf
+void av2_enc_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *src_mv,
+                                           InterPredParams *inter_pred_params, const struct buf_2d_lbd *pre_lbd) {
+    const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(src_mv);
+    av2_build_one_inter_predictor_lbd(dst,
+                                      dst_stride,
+                                      &mv_1_16th_pel,
+                                      inter_pred_params,
+                                      NULL /* xd */,
+                                      0 /* mi_x */,
+                                      0 /* mi_y */,
+                                      0 /* ref */,
+                                      pre_lbd,
+                                      av2_enc_calc_subpel_params_lbd);
 }
 
 void enc_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
@@ -508,6 +573,50 @@ void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 
   av2_enc_build_one_inter_predictor(dst, ext_dst_stride, &mv,
                                     &inter_pred_params);
+}
+
+// 8-bit version of av2_build_inter_predictor_single_buf_y(): pre_lbd is the 8-bit view of xd->plane[0].pre[ref]
+void av2_build_inter_predictor_single_buf_y_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int ref, uint8_t *dst,
+                                                int ext_dst_stride, const struct buf_2d_lbd *pre_lbd) {
+    assert(bsize < BLOCK_SIZES_ALL);
+    const MB_MODE_INFO             *mi     = xd->mi[0];
+    const int                       mi_row = xd->mi_row;
+    const int                       mi_col = xd->mi_col;
+    const int                       mi_x   = mi_col * MI_SIZE;
+    const int                       mi_y   = mi_row * MI_SIZE;
+    WarpTypesAllowed                warp_types;
+    const WarpedMotionParams *const wm = &xd->global_motion[mi->ref_frame[ref]];
+    warp_types.global_warp_allowed     = is_global_mv_block(mi, wm->wmtype);
+    warp_types.local_warp_allowed      = is_warp_mode(mi->motion_mode);
+
+    const int                       plane = AVM_PLANE_Y;
+    const struct macroblockd_plane *pd    = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mi, plane, pd->subsampling_x, pd->subsampling_y);
+    assert(plane_bsize == get_plane_block_size(bsize, pd->subsampling_x, pd->subsampling_y));
+    (void)bsize;
+    const int bw = block_size_wide[plane_bsize];
+    const int bh = block_size_high[plane_bsize];
+
+    InterPredParams inter_pred_params;
+
+    av2_init_inter_params(&inter_pred_params,
+                          bw,
+                          bh,
+                          mi_y >> pd->subsampling_y,
+                          mi_x >> pd->subsampling_x,
+                          pd->subsampling_x,
+                          pd->subsampling_y,
+                          xd->bd,
+                          0,
+                          xd->block_ref_scale_factors[ref],
+                          &pd->pre[ref],
+                          mi->interp_fltr);
+    inter_pred_params.conv_params = get_conv_params(0, plane, xd->bd);
+    av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
+
+    const MV mv = mi->mv[ref].as_mv;
+
+    av2_enc_build_one_inter_predictor_lbd(dst, ext_dst_stride, &mv, &inter_pred_params, pre_lbd);
 }
 //
 // static void build_masked_compound_highbd(

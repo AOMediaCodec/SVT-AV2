@@ -1213,6 +1213,46 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     }
 }
 
+// The CWP weight search (set_cwp_search_mask()) of xd->mi[0], with pd->pre aimed at the 16-bit references: at 8 bits
+// for 8-bit encodes, from the 8-bit source and references (the blocks av2_inter_lbd_supported() accepts)
+static void cwp_search_mask_px(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockModeInfo* block_mi,
+                               BLOCK_SIZE bsize, int* mask) {
+    AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x  = ctx->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    if (ctx->cwp_pred8[0] && !ctx->hbd_md && av2_inter_lbd_supported(cm, xd)) {
+        struct buf_2d_lbd pre_lbd[2];
+        for (int ref = 0; ref < 2; ++ref) {
+            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, block_mi->ref_frame[ref]);
+            pre_lbd[ref].buf0                       = ref_pic8->y_buffer;
+            pre_lbd[ref].stride                     = ref_pic8->y_stride;
+        }
+        const PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
+        set_cwp_search_mask_lbd(cm,
+                                x,
+                                bsize,
+                                ctx->cwp_pred8[0],
+                                ctx->cwp_pred8[1],
+                                x->comp_rd_buffer.residual1,
+                                x->comp_rd_buffer.diff10,
+                                block_size_wide[bsize],
+                                mask,
+                                src_pic->y_buffer + (size_t)ctx->blk_org_y * src_pic->y_stride + ctx->blk_org_x,
+                                src_pic->y_stride,
+                                pre_lbd);
+        return;
+    }
+    set_cwp_search_mask(cm,
+                        x,
+                        bsize,
+                        x->comp_rd_buffer.pred0,
+                        x->comp_rd_buffer.pred1,
+                        x->comp_rd_buffer.residual1,
+                        x->comp_rd_buffer.diff10,
+                        block_size_wide[bsize],
+                        mask);
+}
+
 static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                       const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
     AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
@@ -1259,15 +1299,7 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
 
     const BLOCK_SIZE bsize                        = ctx->blk_geom->bsize;
     int              cwp_search_mask[MAX_CWP_NUM] = {0};
-    set_cwp_search_mask(cm,
-                        x,
-                        bsize,
-                        x->comp_rd_buffer.pred0,
-                        x->comp_rd_buffer.pred1,
-                        x->comp_rd_buffer.residual1,
-                        x->comp_rd_buffer.diff10,
-                        block_size_wide[bsize],
-                        cwp_search_mask);
+    cwp_search_mask_px(pcs, ctx, &base_cand->block_mi, bsize, cwp_search_mask);
 
     *xd->mi[0] = saved_mi;
     pd->pre[0] = saved_pre0;
@@ -3653,15 +3685,7 @@ uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, ModeDecisionContext* ctx, c
 
     const BLOCK_SIZE bsize                        = ctx->blk_geom->bsize;
     int              cwp_search_mask[MAX_CWP_NUM] = {0};
-    set_cwp_search_mask(cm,
-                        x,
-                        bsize,
-                        x->comp_rd_buffer.pred0,
-                        x->comp_rd_buffer.pred1,
-                        x->comp_rd_buffer.residual1,
-                        x->comp_rd_buffer.diff10,
-                        block_size_wide[bsize],
-                        cwp_search_mask);
+    cwp_search_mask_px(pcs, ctx, &equal_arm->block_mi, bsize, cwp_search_mask);
 
     *xd->mi[0] = saved_mi;
     pd->pre[0] = saved_pre0;

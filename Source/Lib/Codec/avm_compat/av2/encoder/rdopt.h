@@ -39,6 +39,11 @@ void set_cwp_search_mask(const AV2_COMMON *const cm, MACROBLOCK *const x,
                          const BLOCK_SIZE bsize, uint16_t *const p0,
                          uint16_t *const p1, int16_t *residual1,
                          int16_t *diff10, int stride, int *mask);
+struct buf_2d_lbd;
+// 8-bit version of set_cwp_search_mask(): src8 is the 8-bit source block, pre_lbd the 8-bit views of the references
+void set_cwp_search_mask_lbd(const AV2_COMMON *const cm, MACROBLOCK *const x, const BLOCK_SIZE bsize,
+                             uint8_t *const p0, uint8_t *const p1, int16_t *residual1, int16_t *diff10, int stride,
+                             int *mask, const uint8_t *src8, int src8_stride, const struct buf_2d_lbd pre_lbd[2]);
 
 // Get the other non-signaled MVD for joint MVD mode
 int get_othermv_for_jointmv_mode(/*const AV2_COMP *const cpi,*/
