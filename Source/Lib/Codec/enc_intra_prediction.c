@@ -589,6 +589,26 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     }
 }
 
+// 8-bit version of build_luma_pred_above_64(): in the 8-bit window, copied to cand_bf->pred
+static void build_luma_pred_above_64_lbd(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
+                                         ModeDecisionCandidateBuffer* cand_bf) {
+    const BLOCK_SIZE bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
+    const int        bwidth     = block_size_wide[bsize];
+    const int        bheight    = block_size_high[bsize];
+    const int        win_stride = (int)ctx->intra_win_stride;
+    uint8_t* const   win_org    = ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
+    intra_model_yrd_lbd(cm, ctx->av2x, bsize, win_org, win_stride);
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
+    cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+    for (int r = 0; r < bheight; ++r) {
+        svt_memcpy(cand_bf->pred->buffer[AVM_PLANE_Y] + r * cand_bf->pred->stride[AVM_PLANE_Y],
+                   win_org + (size_t)r * win_stride,
+                   (size_t)bwidth);
+    }
+    ctx->luma_lbd_used = true;
+}
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -602,16 +622,21 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     const int                 is_16bit    = !!ctx->hbd_md;
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
-    // MDS0 builds the supported luma modes at 8 bits, straight into cand_bf->pred.
-    const bool luma_lbd = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
-        !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize) &&
+    // MDS0 builds the supported luma modes at 8 bits, straight into cand_bf->pred (in the 8-bit window for the
+    // blocks larger than 64).
+    const bool luma_lbd_any = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
         !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
+    const bool luma_lbd = luma_lbd_any && !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize);
     // The 8-bit MD builds the chroma modes but CfL at 8 bits, into cand_bf->pred.
     const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
-            build_luma_pred_above_64(ctx, cm, xd, cand_bf);
+            if (luma_lbd_any && ctx->intra_win_luma8) {
+                build_luma_pred_above_64_lbd(ctx, cm, xd, cand_bf);
+            } else {
+                build_luma_pred_above_64(ctx, cm, xd, cand_bf);
+            }
             continue;
         }
         // The CfL search at 8 bits: the prediction in the staged 8-bit window, copied to cand_bf->pred
