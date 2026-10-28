@@ -322,7 +322,7 @@ static intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 
 static intra_high_pred_fn ibp_dc_pred_high[2][2][TX_SIZES_ALL];
 
-// 8-bit twins of the tables above, for the modes av2_intra_lbd_supported() accepts
+// 8-bit twins of the tables above
 typedef void (*intra_pred_fn)(uint8_t *dst, ptrdiff_t stride,
                               const uint8_t *above, const uint8_t *left);
 
@@ -2853,17 +2853,6 @@ static void get_intra_edge_info(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   ei->px_bottom_left = px_bottom_left;
 }
 
-int av2_intra_lbd_supported(const MACROBLOCKD *xd) {
-  const MB_MODE_INFO *const mbmi = xd->mi[0];
-  if (is_inter_block(mbmi, xd->tree_type) ||
-      (mbmi->use_intra_dip && mbmi->mrl_index)) {
-    return 0;
-  }
-  // All the other luma modes: the non-directional ones, the directional ones
-  // (with IBP, with MRL), DIP and the palettes
-  return 1;
-}
-
 void av2_predict_intra_block_lbd(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                                  int wpx, int hpx, TX_SIZE tx_size,
                                  PREDICTION_MODE mode, int angle_delta,
@@ -2873,9 +2862,9 @@ void av2_predict_intra_block_lbd(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                                  uint8_t *top_neigh_array,
                                  uint8_t *left_neigh_array) {
   const MB_MODE_INFO *const mbmi = xd->mi[0];
-  // Luma: the modes av2_intra_lbd_supported() accepts, or the intra part of an inter-intra block
+  // Luma: an intra block, or the intra part of an inter-intra block
   // (av2_build_intra_predictors_for_interintra_lbd())
-  assert(plane != AVM_PLANE_Y || use_palette || av2_intra_lbd_supported(xd) ||
+  assert(plane != AVM_PLANE_Y || !is_inter_block(mbmi, xd->tree_type) ||
          is_interintra_pred(mbmi));
   const int txwpx = tx_size_wide[tx_size];
   const int txhpx = tx_size_high[tx_size];
