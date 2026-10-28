@@ -3721,7 +3721,7 @@ void svt_aom_set_fsc_controls(ModeDecisionContext* ctx, uint8_t fsc_level) {
 
 uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
     uint8_t flex_mv_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M1) {
         flex_mv_level = 2;
     } else {
         flex_mv_level = 0;
@@ -3775,7 +3775,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
 
     if (enc_mode <= ENC_MR) {
         jmvd_level = 1;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M1) {
         jmvd_level = 2;
     } else {
         jmvd_level = 0;
@@ -6302,7 +6302,7 @@ uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
 
 uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
     uint8_t refmvbank_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M1) {
         refmvbank_level = 1;
     } else {
         refmvbank_level = 0;
