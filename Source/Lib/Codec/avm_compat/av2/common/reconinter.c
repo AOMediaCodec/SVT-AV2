@@ -913,7 +913,7 @@ void av2_opfl_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, i
                                         const struct buf_2d_lbd *pre_lbd) {
     const int is_intrabc = is_intrabc_block(mi, xd->tree_type);
     const int is_tip     = mi->ref_frame[0] == TIP_FRAME;
-    // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
+    // No optical flow refinement for IntraBC
     assert(!is_intrabc);
     (void)is_intrabc;
 
@@ -3491,7 +3491,7 @@ static void dec_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *
                                        int *subpel_y_mv) {
     (void)mi_x;
     (void)mi_y;
-    // No scaled reference on the 8-bit path (av2_inter_lbd_supported())
+    // No scaled reference in SVT (cm->sf_identity)
     assert(!av2_is_scaled(inter_pred_params->scale_factors));
 
     const int bw = inter_pred_params->original_pu_width;
@@ -5457,40 +5457,6 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
   }
 }
 
-int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
-    const MB_MODE_INFO *mi            = xd->mi[0];
-    const int           tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
-    const int           is_compound   = has_second_ref(mi);
-    // IntraBC, but not the sub-8x8 chroma of inter frames (build_inter_predictors_sub8x8() has no IntraBC reference)
-    if (is_intrabc_block(mi, xd->tree_type) && is_sub8x8_inter(cm, xd, mi, AVM_PLANE_U, 1)) {
-        return 0;
-    }
-    // Filters with taps > 8 are only for encoder side use
-    if (mi->interp_fltr > BILINEAR) {
-        return 0;
-    }
-    if (is_compound && mi->interinter_comp.type != COMPOUND_AVERAGE &&
-        !is_masked_compound_type(mi->interinter_comp.type)) {
-        return 0;
-    }
-    if (tip_ref_frame) {
-        for (int ref = 0; ref < 2; ++ref) {
-            const struct scale_factors *sf = cm->tip_ref.ref_scale_factor[ref];
-            if (sf == NULL || av2_is_scaled(sf)) {
-                return 0;
-            }
-        }
-        return 1;
-    }
-    for (int ref = 0; ref < 1 + is_compound; ++ref) {
-        const struct scale_factors *sf = xd->block_ref_scale_factors[ref];
-        if (sf && av2_is_scaled(sf)) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 // 8-bit version of build_inter_predictors_sub8x8(): the prediction goes to dst_orig, from the 8-bit views of the
 // references of the covered blocks (RefCntBuffer::lbd_buf)
 static void build_inter_predictors_sub8x8_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
@@ -5638,8 +5604,7 @@ static void build_inter_predictors_sub8x8_lbd(const AV2_COMMON *cm, MACROBLOCKD 
   xd->mb_to_right_edge = mb_to_right_edge_start;
 }
 
-// 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts, with the
-// same samples at bd = 8
+// 8-bit version of build_inter_predictors_8x8_and_bigger(), with the same samples at bd = 8
 static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                                                       MB_MODE_INFO *mi, const BufferSetLbd *dst_orig,
                                                       int build_for_decode, int bw, int bh,
@@ -6245,7 +6210,10 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                     int mi_x, int mi_y, uint8_t *dst, int dst_stride,
                                     const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func) {
-    assert(av2_inter_lbd_supported(cm, xd));
+    // Filters with taps > 8 are only for encoder-side use, and SVT has no scaled reference (cm->sf_identity)
+    assert(mi->interp_fltr <= BILINEAR);
+    assert(!xd->block_ref_scale_factors[0] || !av2_is_scaled(xd->block_ref_scale_factors[0]));
+    assert(!has_second_ref(mi) || !xd->block_ref_scale_factors[1] || !av2_is_scaled(xd->block_ref_scale_factors[1]));
     // xd->mv_refined is 2 * N_OF_OFFSETS int_mv = 8192 bytes, sized for a whole
     // 256x256 superblock's optical-flow subblock grid. It is a large memset
     // in the encoder. Only memeset it when necessary.

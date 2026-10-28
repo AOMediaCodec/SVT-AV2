@@ -1953,8 +1953,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3 &&
         (!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y)) &&
-        !(ibc_pred && (!ibc_mirror_y || (xd->mi[0]->morph_pred && plane_from != AVM_PLANE_Y))) &&
-        av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd);
+        !(ibc_pred && (!ibc_mirror_y || (xd->mi[0]->morph_pred && plane_from != AVM_PLANE_Y)));
 
     const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
     BUFFER_SET bawp_dst   = dst;

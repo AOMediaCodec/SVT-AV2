@@ -1214,13 +1214,12 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
 }
 
 // The CWP weight search (set_cwp_search_mask()) of xd->mi[0], with pd->pre aimed at the 16-bit references: at 8 bits
-// for 8-bit encodes, from the 8-bit source and references (the blocks av2_inter_lbd_supported() accepts)
+// for 8-bit encodes, from the 8-bit source and references
 static void cwp_search_mask_px(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockModeInfo* block_mi,
                                BLOCK_SIZE bsize, int* mask) {
-    AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
-    MACROBLOCK* const  x  = ctx->av2x;
-    MACROBLOCKD* const xd = &x->e_mbd;
-    if (ctx->cwp_pred8[0] && !ctx->hbd_md && av2_inter_lbd_supported(cm, xd)) {
+    AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    MACROBLOCK* const x  = ctx->av2x;
+    if (ctx->cwp_pred8[0] && !ctx->hbd_md) {
         struct buf_2d_lbd pre_lbd[2];
         for (int ref = 0; ref < 2; ++ref) {
             const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, block_mi->ref_frame[ref]);
@@ -1627,9 +1626,8 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
                      &mbmi->chroma_ref_info);
     pd->dst.buf    = ctx->ii_inter_pred;
     pd->dst.stride = bw;
-    // 8-bit encodes search at 8 bits, from the 8-bit source and reference. The blocks the 8-bit inter path doesn't
-    // build (and BAWP, whose 16-bit build reads ii_dst as its recon neighbours) are predicted at 16 bits and narrowed,
-    // which is exact at bd = 8
+    // 8-bit encodes search at 8 bits, from the 8-bit source and reference (BAWP is never inter-intra:
+    // is_interintra_allowed())
     const bool     lbd         = !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
     const uint8_t* src8        = NULL;
     int            src8_stride = 0;
@@ -1638,19 +1636,15 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
         const PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
         src8        = input_pic->y_buffer + (size_t)ctx->blk_org_y * input_pic->y_stride + ctx->blk_org_x;
         src8_stride = input_pic->y_stride;
-        if (!base_mbmi->bawp_flag[0] && av2_inter_lbd_supported(cm, xd)) {
-            const PictureBufferDesc* ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, base_cand->block_mi.ref_frame[0]);
-            struct buf_2d_lbd        pre_lbd[MAX_MB_PLANE][2];
-            memset(pre_lbd, 0, sizeof(pre_lbd));
-            pre_lbd[AVM_PLANE_Y][0].buf0   = ref_pic8->y_buffer;
-            pre_lbd[AVM_PLANE_Y][0].stride = ref_pic8->y_stride;
-            const BufferSetLbd ii_dst8     = {{ctx->ii_inter_pred8, NULL, NULL}, {bw, 0, 0}};
-            av2_enc_build_inter_predictor_lbd(
-                cm, xd, xd->mi_row, xd->mi_col, &ii_dst8, &ii_dst8, bsize, AVM_PLANE_Y, AVM_PLANE_Y, pre_lbd);
-        } else {
-            av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &ii_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
-            svt_convert_16bit_to_8bit(ctx->ii_inter_pred, bw, ctx->ii_inter_pred8, bw, bw, bh);
-        }
+        assert(!base_mbmi->bawp_flag[0]);
+        const PictureBufferDesc* ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, base_cand->block_mi.ref_frame[0]);
+        struct buf_2d_lbd        pre_lbd[MAX_MB_PLANE][2];
+        memset(pre_lbd, 0, sizeof(pre_lbd));
+        pre_lbd[AVM_PLANE_Y][0].buf0   = ref_pic8->y_buffer;
+        pre_lbd[AVM_PLANE_Y][0].stride = ref_pic8->y_stride;
+        const BufferSetLbd ii_dst8     = {{ctx->ii_inter_pred8, NULL, NULL}, {bw, 0, 0}};
+        av2_enc_build_inter_predictor_lbd(
+            cm, xd, xd->mi_row, xd->mi_col, &ii_dst8, &ii_dst8, bsize, AVM_PLANE_Y, AVM_PLANE_Y, pre_lbd);
         sse = svt_aom_sse(src8, src8_stride, ctx->ii_inter_pred8, bw, bw, bh);
     } else {
         av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &ii_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
