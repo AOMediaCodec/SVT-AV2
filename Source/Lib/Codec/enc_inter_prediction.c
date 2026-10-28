@@ -1951,9 +1951,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
     const int ifs_runs = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3;
-    // MDS0 (luma_lbd_allowed) does no chroma; the only chroma-only inter prediction (uv_inter_comp_only) is the BAWP
-    // chroma search, never an IntraBC block
-    assert(!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y));
+    // The only chroma-only inter prediction (uv_inter_comp_only) is the BAWP chroma search, never an IntraBC block
     assert(!ibc_pred || plane_from == AVM_PLANE_Y);
 
     const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
@@ -2108,9 +2106,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
             }
         }
         // The TX path of the 8-bit predictions is 8-bit too (av2_full_loop_core()): nothing to copy to pred_buf16
-        if (ctx->luma_lbd_allowed) {
-            ctx->luma_lbd_used = true;
-        }
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
         return SVT_ErrorNone;
