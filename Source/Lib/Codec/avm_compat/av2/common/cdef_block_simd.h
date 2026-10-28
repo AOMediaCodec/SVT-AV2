@@ -549,6 +549,7 @@ SIMD_INLINE void copy_block_8xh(uint16_t* const dest, int dstride, const uint16_
     }
 }
 
+#ifndef ARCH_AARCH64
 /* Wrapper function which invokes block width specific CDEF SIMD functions when
  * primary and secondary strengths are non-zero. */
 void SIMD_FUNC(av2_cdef_filter_16_0)(uint16_t* const dest, int dstride, const uint16_t* in, int pri_strength,
@@ -669,6 +670,7 @@ void SIMD_FUNC(av2_cdef_filter_16_3)(uint16_t* const dest, int dstride, const ui
         copy_block_4xh(dest, dstride, in, block_height);
     }
 }
+#endif // ARCH_AARCH64
 
 void SIMD_FUNC(av2_cdef_copy_rect8_16bit_to_16bit)(uint16_t* const dst, int dstride, const uint16_t* src, int sstride,
                                                    int v, int h) {
