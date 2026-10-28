@@ -3388,8 +3388,10 @@ void set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_leve
 // SDP level per preset.
 uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         sdp_level = SDP_TEST_LEVEL;
+    } else if (enc_mode <= ENC_M3) {
+        sdp_level = 1;
     } else {
         sdp_level = 0;
     }
