@@ -622,15 +622,13 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
     // The 8-bit MD builds the luma at 8 bits, straight into cand_bf->pred (in the 8-bit window for the blocks larger
-    // than 64).
-    const bool luma_lbd_any = !is_16bit && start_plane == AVM_PLANE_Y;
-    const bool luma_lbd     = luma_lbd_any && !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize);
-    // The 8-bit MD builds the chroma modes but CfL at 8 bits, into cand_bf->pred.
+    // than 64), and the chroma modes but CfL at 8 bits, into cand_bf->pred.
     const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
-            if (luma_lbd_any && ctx->intra_win_luma8) {
+            if (!is_16bit) {
+                assert(ctx->intra_win_luma8);
                 build_luma_pred_above_64_lbd(ctx, cm, xd, cand_bf);
             } else {
                 build_luma_pred_above_64(ctx, cm, xd, cand_bf);
@@ -694,7 +692,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
 
         // MRLS neighbor staging: luma only, and only when a non-default reference line is
         // actually in use. The 8-bit luma prediction stages its own 8-bit copy.
-        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0) && !luma_lbd;
+        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0) && is_16bit;
         if (ctx->mrl_recon_staged) {
             if (ctx->mrl_nbr_staged_hbd != (int8_t)ctx->hbd_md) {
                 av2_mrl_stage_neighbor_luma(ctx);
@@ -732,7 +730,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
         const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
 
-        if (plane == AVM_PLANE_Y && luma_lbd) {
+        if (plane == AVM_PLANE_Y && !is_16bit) {
             uint8_t top_neigh_lbd[64 * 2 + 1];
             uint8_t left_neigh_lbd[64 * 2 + 1];
             // MRL reads the staged MRL window, the other modes the neighbour arrays (ref == NULL)
