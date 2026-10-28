@@ -1946,14 +1946,15 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
         pd->dst.stride = (int)cand_bf->pred_stride16;
     }
 
-    // The 8-bit path for the supported predictions. MDS0 builds the luma ones straight into cand_bf->pred; the other
-    // stages build them into cand_bf->pred and copy them to pred_buf16, the reverse of the conversion that ends the
-    // 16-bit path. The interpolation filter search runs at 8 bits too.
+    // 8-bit encodes predict at 8 bits, straight into cand_bf->pred (their TX path is 8-bit too), IntraBC from the 8-bit
+    // recon. The interpolation filter search runs at 8 bits too.
     const int ifs_runs = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
-    const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3 &&
-        (!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y)) &&
-        !(ibc_pred && (!ibc_mirror_y || (xd->mi[0]->morph_pred && plane_from != AVM_PLANE_Y)));
+    const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3;
+    // MDS0 (luma_lbd_allowed) does no chroma; the only chroma-only inter prediction (uv_inter_comp_only) is the BAWP
+    // chroma search, never an IntraBC block
+    assert(!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y));
+    assert(!ibc_pred || plane_from == AVM_PLANE_Y);
 
     const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
     BUFFER_SET bawp_dst   = dst;
