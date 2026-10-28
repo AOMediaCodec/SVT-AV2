@@ -162,8 +162,7 @@ typedef struct InterpSearchLbd {
   const struct buf_2d_lbd (*pre_lbd)[2];
 } InterpSearchLbd;
 
-// 8-bit version of av2_interpolation_filter_search() for the blocks av2_inter_lbd_supported() accepts, with the same
-// filter choice at bd = 8
+// 8-bit version of av2_interpolation_filter_search(), with the same filter choice at bd = 8
 int64_t av2_interpolation_filter_search_lbd(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,

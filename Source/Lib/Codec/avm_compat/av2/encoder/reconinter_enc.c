@@ -192,7 +192,7 @@ void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *con
         *src_stride = pre_lbd->stride;
         return;
     }
-    // No scaled reference on the 8-bit path (av2_inter_lbd_supported())
+    // No scaled reference in SVT (cm->sf_identity)
     assert(!av2_is_scaled(inter_pred_params->scale_factors));
 
     // These are part of the function signature to use this function through a

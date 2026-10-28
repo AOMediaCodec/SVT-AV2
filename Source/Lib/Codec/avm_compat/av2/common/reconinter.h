@@ -561,14 +561,8 @@ typedef struct BufferSetLbd {
   int stride[MAX_MB_PLANE];
 } BufferSetLbd;
 
-// Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational,
-// warped (local or global motion) or TIP single-reference (with or without inter-intra) or average / CWP / wedge /
-// difference-weighted compound luma block (with or without refinemv and optical flow) with a switchable filter of up
-// to 8 taps and unscaled references, no IntraBC or BAWP
-int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
-// 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
-// the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of
-// xd->plane[plane].pre[ref].
+// 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors(), with
+// the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of xd->plane[plane].pre[ref].
 void av2_make_inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
                                   InterPredParams *inter_pred_params, const SubpelParams *subpel_params);
 void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *const src_mv,
