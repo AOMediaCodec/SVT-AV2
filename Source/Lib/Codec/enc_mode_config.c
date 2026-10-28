@@ -3190,8 +3190,8 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     uint8_t cwp_level;
 
-    if (enc_mode <= ENC_MR) {
-        cwp_level = 2;
+    if (enc_mode <= ENC_M3) {
+        cwp_level = 1;
     } else {
         cwp_level = 0;
     }
@@ -3779,10 +3779,8 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     uint8_t jmvd_level;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M3) {
         jmvd_level = 1;
-    } else if (enc_mode <= ENC_M1) {
-        jmvd_level = 2;
     } else {
         jmvd_level = 0;
     }
@@ -3897,7 +3895,7 @@ uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M3) {
         amvd_level = 1;
     } else {
         amvd_level = 0;
