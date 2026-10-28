@@ -152,6 +152,10 @@ void test_cdef(BLOCK_SIZE bsize, int iterations, CdefFilterBlockFunctions cdef,
                                         (secstrength == 0) |
                                         ((pristrength == 0) << 1);
 
+                                    if (cdef[strength_index] == nullptr) {
+                                        continue;
+                                    }
+
                                     ref_cdef[strength_index](
                                         ref_d,
                                         size,
@@ -305,6 +309,22 @@ static const CdefFilterBlockFunctions kCdefFilterHighbdFuncNeon[] = {
 INSTANTIATE_TEST_SUITE_P(
     NEON, CDEFBlockTest,
     ::testing::Combine(::testing::ValuesIn(kCdefFilterHighbdFuncNeon),
+                       ::testing::ValuesIn(kCdefFilterHighbdFuncC),
+                       ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
+                                         BLOCK_8X8),
+                       ::testing::Range(0, 16), ::testing::Range(8, 13, 2)));
+#endif
+
+#if HAVE_SVE
+static const CdefFilterBlockFunctions kCdefFilterHighbdFuncSve[] = {
+    {av2_cdef_filter_16_0_sve,
+     av2_cdef_filter_16_1_sve,
+     av2_cdef_filter_16_2_sve,
+     nullptr}};
+
+INSTANTIATE_TEST_SUITE_P(
+    SVE, CDEFBlockTest,
+    ::testing::Combine(::testing::ValuesIn(kCdefFilterHighbdFuncSve),
                        ::testing::ValuesIn(kCdefFilterHighbdFuncC),
                        ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
                                          BLOCK_8X8),
