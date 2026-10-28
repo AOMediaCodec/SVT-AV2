@@ -122,6 +122,7 @@ set(multi_arch_files
     WedgeUtilTest.cc
     av1_convolve_scale_test.cc
     av2_highbd_convolve_test.cc
+    cdef_test.cc
     compute_mean_test.cc
     convolve_test.cc
     corner_match_test.cc
