@@ -43,7 +43,7 @@ bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct Mo
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                   MD_COMP_TYPE tot_comp_types, INTERINTER_COMPOUND_DATA* best_comp);
 
-SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
+SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
 
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b,

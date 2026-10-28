@@ -866,7 +866,7 @@ static bool svt2_mvd_sign_derive_adjust(PictureControlSet* pcs, ModeDecisionCont
     for (int ref = 0; ref < num_refs && have_pred; ref++) {
         have_pred = svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mvs[ref], bsize, &ms[ref], &src_struct);
     }
-    // Luma prediction setup, as svt_aom_inter_pu_prediction_av1(): references at the frame origin
+    // Luma prediction setup, as svt_aom_inter_pu_prediction_av2(): references at the frame origin
     if (have_pred) {
         AV2_COMMON* const         cm_rw = pcs->ppcs->av2_cm;
         struct macroblockd_plane* pd    = &xd->plane[0];
@@ -4800,7 +4800,7 @@ void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionConte
     const bool saved_do_ifs    = ctx->mds_do_ifs;
     ctx->mds_do_chroma         = 0;
     ctx->mds_do_ifs            = 0;
-    svt_aom_inter_pu_prediction_av1(ctx->hbd_md, ctx, pcs, cand_bf);
+    svt_aom_inter_pu_prediction_av2(ctx->hbd_md, ctx, pcs, cand_bf);
     ctx->mds_do_chroma = saved_do_chroma;
     ctx->mds_do_ifs    = saved_do_ifs;
     cand_bf->cand      = saved_cand;
