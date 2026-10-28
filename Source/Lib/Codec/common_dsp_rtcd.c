@@ -2293,9 +2293,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     // CDEF direction search / filtering -- ported from AVM.
     SET_NEON(av2_cdef_find_dir, av2_cdef_find_dir_c, av2_cdef_find_dir_neon);
     SET_NEON(av2_cdef_find_dir_dual, av2_cdef_find_dir_dual_c, av2_cdef_find_dir_dual_neon);
-    SET_NEON(av2_cdef_filter_16_0, av2_cdef_filter_16_0_c, av2_cdef_filter_16_0_neon);
-    SET_NEON(av2_cdef_filter_16_1, av2_cdef_filter_16_1_c, av2_cdef_filter_16_1_neon);
-    SET_NEON(av2_cdef_filter_16_2, av2_cdef_filter_16_2_c, av2_cdef_filter_16_2_neon);
+    SET_NEON_SVE(av2_cdef_filter_16_0, av2_cdef_filter_16_0_c, av2_cdef_filter_16_0_neon, av2_cdef_filter_16_0_sve);
+    SET_NEON_SVE(av2_cdef_filter_16_1, av2_cdef_filter_16_1_c, av2_cdef_filter_16_1_neon, av2_cdef_filter_16_1_sve);
+    SET_NEON_SVE(av2_cdef_filter_16_2, av2_cdef_filter_16_2_c, av2_cdef_filter_16_2_neon, av2_cdef_filter_16_2_sve);
     SET_NEON(av2_cdef_filter_16_3, av2_cdef_filter_16_3_c, av2_cdef_filter_16_3_neon);
     SET_NEON(av2_cdef_copy_rect8_16bit_to_16bit, av2_cdef_copy_rect8_16bit_to_16bit_c, av2_cdef_copy_rect8_16bit_to_16bit_neon);
 

@@ -22,6 +22,7 @@ target_sources(
   PUBLIC av2_highbd_cwp_convolve_sve.c
   PUBLIC av1_quantize_sve.c
   PUBLIC block_error_sve.c
+  PUBLIC cdef_block_sve.c
   PUBLIC compute_sad_sve.c
   PUBLIC compute_sad_neoverse_v2.c
   PUBLIC corner_match_sve.c
