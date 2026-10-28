@@ -69,7 +69,7 @@ uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_
 void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
-                                                               svt_aom_inter_pu_prediction_av1};
+                                                               svt_aom_inter_pu_prediction_av2};
 
 // AV2 CfL/MHCCP/MRLS: commit this block's final recon (luma + chroma) from blk_ptr->recon_tmp into the
 // REAL recon picture as we go, in decode order. CfL and MRLS both read their neighbor samples directly
@@ -1393,7 +1393,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // Point the search's reference plane at the 16-bit reference, offset to this block: the AVM
     // sub-pel kernels read uint16_t samples only.  The source side is already wired to
     // pcs->input_frame16bit by svt_aom_init_xd() -> setup_src_planes().
-    // Reference scaling is not handled here, matching svt_aom_inter_pu_prediction_av1(): the AV2
+    // Reference scaling is not handled here, matching svt_aom_inter_pu_prediction_av2(): the AV2
     // prediction path does not support scaled references yet either.
     PictureBufferDesc* const        ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, av2_ref_to_av1_ref(ref));
     struct macroblockd_plane* const pd        = &xd->plane[0];

@@ -1819,7 +1819,7 @@ static void stage_bawp_window_lbd(ModeDecisionContext* ctx, MACROBLOCKD* xd, int
     }
 }
 
-SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
+SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
     MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;

@@ -33,8 +33,7 @@
 #include "avm_compat/av2/encoder/encodemb.h"
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
-                                                               svt_aom_inter_pu_prediction_av1};
-
+                                                               svt_aom_inter_pu_prediction_av2};
 
 static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                       ModeDecisionCandidateBuffer* cand_bf, MACROBLOCK* x) {
