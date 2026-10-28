@@ -15,6 +15,7 @@
 #include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
 #include "aom_dsp_rtcd.h" // sad_16b_kernel
+#include "avm_dsp/variance.h" // the comp-avg and cwp blends
 
 #include "avm/avm_integer.h"
 #include "avm_ports/mem.h"
@@ -91,6 +92,29 @@ unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, 
         return sad_16b_kernel((uint16_t*)src, (uint32_t)src_stride, (uint16_t*)ref, (uint32_t)ref_stride, n, m); \
     }
 
+/* AVM's highbd_avg_skip_sadMxN (avm_dsp/sad4d.c). Three changes: the skip arm is parked, as with
+ * highbd_sadMxNx4D, since SVT's variance vtable has no sdsx4df; the SAD leaf calls the dispatched
+ * avm_highbd_sad<W>x<H> rather than AVM's scalar highbd_sadb, for the same reason
+ * highbd_sadMxN_svt_kernel does; and the blend helpers are the _c ones, SVT having no rtcd entry
+ * for avm_highbd_comp_avg_pred or avm_highbd_cwp. The generated names drop AVM's _c suffix,
+ * there being no dispatched alias to stand in front of them. */
+#define highbd_avg_sadMxN(m, n)                                                                   \
+    unsigned int avm_highbd_sad##m##x##n##_avg(const uint16_t* src, int src_stride,               \
+                                               const uint16_t* ref, int ref_stride,               \
+                                               const uint16_t* second_pred) {                     \
+        uint16_t comp_pred[m * n];                                                                \
+        avm_highbd_comp_avg_pred_c(comp_pred, second_pred, m, n, ref, ref_stride);                \
+        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                            \
+    }                                                                                             \
+    unsigned int avm_highbd_cwp_sad##m##x##n##_avg(const uint16_t* src, int src_stride,           \
+                                                   const uint16_t* ref, int ref_stride,           \
+                                                   const uint16_t* second_pred,                   \
+                                                   const struct cwp_params* cwp_param) {          \
+        uint16_t comp_pred[m * n];                                                                \
+        avm_highbd_cwp_c(comp_pred, second_pred, m, n, ref, ref_stride, cwp_param);               \
+        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                            \
+    }
+
 /* AVM's highbd_sadMxNx4D (avm_dsp/sad4d.c), verbatim apart from the parked skip arm: SVT's variance
  * vtable has no sdsx4df (avm_dsp/variance.h), so avm_highbd_sad_skip_<W>x<H>x4d has no consumer.
  * One further change: the body calls the dispatched avm_highbd_sad<W>x<H> rather than AVM's _c, so
@@ -114,6 +138,36 @@ unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, 
     }                                                                         \
   }
 #endif
+
+highbd_avg_sadMxN(64, 16);
+highbd_avg_sadMxN(16, 64);
+highbd_avg_sadMxN(32, 8);
+highbd_avg_sadMxN(8, 32);
+highbd_avg_sadMxN(16, 4);
+highbd_avg_sadMxN(4, 16);
+highbd_avg_sadMxN(32, 16);
+highbd_avg_sadMxN(16, 32);
+highbd_avg_sadMxN(64, 32);
+highbd_avg_sadMxN(32, 64);
+highbd_avg_sadMxN(32, 32);
+highbd_avg_sadMxN(64, 64);
+highbd_avg_sadMxN(16, 16);
+highbd_avg_sadMxN(16, 8);
+highbd_avg_sadMxN(8, 16);
+highbd_avg_sadMxN(8, 8);
+highbd_avg_sadMxN(8, 4);
+highbd_avg_sadMxN(4, 8);
+highbd_avg_sadMxN(4, 4);
+highbd_avg_sadMxN(128, 128);
+highbd_avg_sadMxN(128, 64);
+highbd_avg_sadMxN(64, 128);
+highbd_avg_sadMxN(64, 8);
+highbd_avg_sadMxN(8, 64);
+highbd_avg_sadMxN(32, 4);
+highbd_avg_sadMxN(4, 32);
+highbd_avg_sadMxN(128, 256);
+highbd_avg_sadMxN(256, 128);
+highbd_avg_sadMxN(256, 256);
 
 #define highbd_sadMxN_ds(m, n)                                                      \
     unsigned int avm_highbd_sad##m##x##n##_ds_c(                                    \
