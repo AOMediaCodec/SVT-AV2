@@ -1759,9 +1759,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     // and the chroma of intra blocks
     const bool lbd_intra_chroma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
         !ctx->need_hbd_comp_mds3 && ctx->mds_do_chroma && xd->is_chroma_ref;
-    // and the luma of intra blocks in the modes of the 8-bit intra prediction (av2_encode_intra_planes())
+    // and the luma of intra blocks (av2_encode_intra_planes())
     const bool lbd_intra_luma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
-        !ctx->need_hbd_comp_mds3 && av2_intra_lbd_supported(xd);
+        !ctx->need_hbd_comp_mds3;
     cand_bf->full_dist                            = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (is_inter_mode(cand->mbmi.mode)) {

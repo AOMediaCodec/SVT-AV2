@@ -66,10 +66,8 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
                              PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
                              int ref_stride, uint16_t* dst, int dst_stride, int col_off, int row_off, int plane,
                              uint16_t* top_neigh_array, uint16_t* left_neigh_array);
-// Whether the luma intra mode of xd->mi[0] has an 8-bit predictor (av2_predict_intra_block_lbd())
-int av2_intra_lbd_supported(const MACROBLOCKD* xd);
-// 8-bit version of av2_predict_intra_block(), with the same samples at bd = 8: the luma modes
-// av2_intra_lbd_supported() accepts, the chroma modes and the palettes. ref == NULL (ref_stride == 1): the neighbours
+// 8-bit version of av2_predict_intra_block(), with the same samples at bd = 8, for every luma and chroma mode and the
+// palettes. ref == NULL (ref_stride == 1): the neighbours
 // come from the SVT 8-bit neighbour arrays ([0] = top-left, [1..] = samples). ref != NULL: ref is the top-left sample
 // of the transform block in an 8-bit window (the staged MRL window when mrl_index > 0), with the neighbours around it.
 void av2_predict_intra_block_lbd(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
