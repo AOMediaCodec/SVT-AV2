@@ -36,6 +36,9 @@
 #ifndef HAVE_SSE4_1
 #define HAVE_SSE4_1 0
 #endif
+#ifndef HAVE_SSSE3
+#define HAVE_SSSE3 0
+#endif
 #ifndef HAVE_SSE2
 #define HAVE_SSE2 0
 #endif
@@ -45,6 +48,9 @@
 #endif
 #ifndef HAVE_SSE4_1
 #define HAVE_SSE4_1 1
+#endif
+#ifndef HAVE_SSSE3
+#define HAVE_SSSE3 1
 #endif
 #ifndef HAVE_SSE2
 #define HAVE_SSE2 1
