@@ -1075,10 +1075,8 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
 
     if (enc_mode <= ENC_MR) {
         wn_filter_lvl = 1;
-    } else if (enc_mode <= ENC_M0) {
-        wn_filter_lvl = 4;
     } else if (enc_mode <= ENC_M1) {
-        wn_filter_lvl = 5;
+        wn_filter_lvl = 4;
     } else if (enc_mode <= ENC_M3) {
         wn_filter_lvl = is_not_last_layer ? 5 : 0;
     } else {
@@ -1541,7 +1539,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_M1) {
         cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else {
         cdef_search_level = 3;
@@ -3834,7 +3832,7 @@ uint8_t svt_aom_get_comp_mv_search_level_default(EncMode enc_mode) {
 
     if (enc_mode <= ENC_MR) {
         comp_mv_search_level = 1;
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_M1) {
         comp_mv_search_level = 2;
     } else {
         comp_mv_search_level = 0;
