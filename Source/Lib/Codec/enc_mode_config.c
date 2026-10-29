@@ -1544,6 +1544,10 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     } else {
         cdef_search_level = 3;
     }
+    // TUNE_VMAF: CDEF is off on the highest temporal layer
+    if (scs->static_config.tune == TUNE_VMAF && scs->static_config.cdef_level == DEFAULT && !is_not_last_layer) {
+        cdef_search_level = 0;
+    }
     set_cdef_search_controls(pcs, cdef_search_level);
     pcs->cdef_level = cdef_search_level;
 
@@ -1574,10 +1578,14 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     svt_aom_set_wn_filter_ctrls(pcs, wn);
 
     uint8_t ccso_lvl = svt_aom_get_ccso_level_default(enc_mode);
-    svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
-
-    const uint8_t gdf_level = svt_aom_get_gdf_level_default(
+    uint8_t gdf_level = svt_aom_get_gdf_level_default(
         enc_mode, (int8_t)scs->static_config.enable_gdf, scs->static_config.fast_decode, scs->input_resolution);
+    // TUNE_VMAF: CCSO and GDF are off on the highest temporal layer
+    if (scs->static_config.tune == TUNE_VMAF && !is_not_last_layer) {
+        ccso_lvl  = 0;
+        gdf_level = 0;
+    }
+    svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
