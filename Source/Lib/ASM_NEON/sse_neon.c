@@ -46,6 +46,15 @@ static inline void sse_4x2_neon(const uint8_t* src, int src_stride, const uint8_
     *sse = vpadalq_u16(*sse, vmull_u8(abs_diff, abs_diff));
 }
 
+static inline void sse_4x1_neon(const uint8_t* src, const uint8_t* ref, uint32x4_t* sse) {
+    uint8x8_t s = load_u8_4x1(src);
+    uint8x8_t r = load_u8_4x1(ref);
+
+    uint8x8_t abs_diff = vabd_u8(s, r);
+
+    *sse = vpadalq_u16(*sse, vmull_u8(abs_diff, abs_diff));
+}
+
 static inline uint32_t sse_8xh_neon(const uint8_t* src, int src_stride, const uint8_t* ref, int ref_stride,
                                     int height) {
     uint32x4_t sse = vdupq_n_u32(0);
@@ -65,51 +74,45 @@ static inline uint32_t sse_4xh_neon(const uint8_t* src, int src_stride, const ui
                                     int height) {
     uint32x4_t sse = vdupq_n_u32(0);
 
-    int i = height;
-    do {
+    for (int i = 0; i + 2 <= height; i += 2) {
         sse_4x2_neon(src, src_stride, ref, ref_stride, &sse);
 
         src += 2 * src_stride;
         ref += 2 * ref_stride;
-        i -= 2;
-    } while (i != 0);
+    }
+    if (height & 1) {
+        sse_4x1_neon(src, ref, &sse);
+    }
 
     return vaddvq_u32(sse);
 }
 
 static inline uint32_t sse_wxh_neon(const uint8_t* src, int src_stride, const uint8_t* ref, int ref_stride, int width,
                                     int height) {
-    uint32x4_t sse = vdupq_n_u32(0);
-    int        i, j;
-    if ((width & 0x07) && ((width & 0x07) < 5)) {
-        i = height;
-        do {
-            j = 0;
-            do {
-                sse_8x1_neon(src + j, ref + j, &sse);
-                sse_8x1_neon(src + j + src_stride, ref + j + ref_stride, &sse);
-                j += 8;
-            } while (j + 4 < width);
+    uint32x4_t sse_u32x4 = vdupq_n_u32(0);
+    uint32_t   sse_u32   = 0;
 
-            sse_4x2_neon(src + j, src_stride, ref + j, ref_stride, &sse);
-            src += 2 * src_stride;
-            ref += 2 * ref_stride;
-            i -= 2;
-        } while (i != 0);
-    } else {
-        i = height;
-        do {
-            j = 0;
-            do {
-                sse_8x1_neon(src + j, ref + j, &sse);
-                j += 8;
-            } while (j < width);
-
-            src += src_stride;
-            ref += ref_stride;
-        } while (--i != 0);
+    for (int i = 0; i < height; ++i) {
+        int j = 0;
+        for (; j + 16 <= width; j += 16) {
+            sse_16x1_neon(src + j, ref + j, &sse_u32x4);
+        }
+        for (; j + 8 <= width; j += 8) {
+            sse_8x1_neon(src + j, ref + j, &sse_u32x4);
+        }
+        if (j + 4 <= width) {
+            sse_4x1_neon(src + j, ref + j, &sse_u32x4);
+            j += 4;
+        }
+        for (; j < width; ++j) {
+            const int diff = src[j] - ref[j];
+            sse_u32 += diff * diff;
+        }
+        src += src_stride;
+        ref += ref_stride;
     }
-    return vaddvq_u32(sse);
+
+    return vaddvq_u32(sse_u32x4) + sse_u32;
 }
 
 static inline uint32_t sse_128xh_neon(const uint8_t* src, int src_stride, const uint8_t* ref, int ref_stride,
@@ -172,16 +175,17 @@ static inline uint32_t sse_16xh_neon(const uint8_t* src, int src_stride, const u
                                      int height) {
     uint32x4_t sse[2] = {vdupq_n_u32(0), vdupq_n_u32(0)};
 
-    int i = height;
-    do {
+    for (int i = 0; i + 2 <= height; i += 2) {
         sse_16x1_neon(src, ref, &sse[0]);
         src += src_stride;
         ref += ref_stride;
         sse_16x1_neon(src, ref, &sse[1]);
         src += src_stride;
         ref += ref_stride;
-        i -= 2;
-    } while (i != 0);
+    }
+    if (height & 1) {
+        sse_16x1_neon(src, ref, &sse[0]);
+    }
 
     return vaddvq_u32(vaddq_u32(sse[0], sse[1]));
 }
