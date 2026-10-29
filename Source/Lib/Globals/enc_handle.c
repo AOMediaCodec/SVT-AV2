@@ -3857,6 +3857,9 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     //we actually need to change the horizontal dimension only, but for simplicity/uniformity we do all directions
     // if (scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT)
     { scs->border += 4; }
+    // The MDS0 distortion reads the 256x256 / 128x256 blocks crossing the bottom / right edge in full (as SVT-AV1's
+    // superblock-sized bottom padding)
+    scs->border = AOMMAX(scs->border, scs->super_block_size + 8);
 
     scs->static_config.enable_overlays = !scs->static_config.enable_tf ||
             (scs->static_config.rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF)
