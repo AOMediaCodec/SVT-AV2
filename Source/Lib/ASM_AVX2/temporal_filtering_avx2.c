@@ -973,34 +973,42 @@ void svt_vmaf_apply_unsharp_row_avx2(const uint8_t* src, const uint8_t* blur, ui
     }
 }
 
-void svt_vmaf_vpass_row_avx2(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3,
-                             const int16_t* r4, uint8_t* blur_row, int width, int steps_x) {
-    const int     blur_start = 2 * steps_x;
-    const __m256i w4         = _mm256_set1_epi16(4);
-    const __m256i w6         = _mm256_set1_epi16(6);
-    const __m256i round      = _mm256_set1_epi16(128);
-    int           x          = 0;
+static INLINE __m256i vmaf_vpass_pair(uint32_t* const* rows, int a, int b, int x, int w) {
+    const __m256i ra = _mm256_loadu_si256((const __m256i*)(rows[a] + x));
+    const __m256i rb = _mm256_loadu_si256((const __m256i*)(rows[b] + x));
+    return _mm256_mullo_epi32(_mm256_add_epi32(ra, rb), _mm256_set1_epi32(w));
+}
+
+// The weighted sum is bounded by 255 * 4096 * 4096 < 2^32 but may exceed INT32_MAX; a logical shift is required.
+static INLINE __m256i vmaf_vpass_out8(uint32_t* const* rows, int x) {
+    __m256i sum = _mm256_add_epi32(_mm256_loadu_si256((const __m256i*)(rows[0] + x)),
+                                   _mm256_loadu_si256((const __m256i*)(rows[12] + x)));
+    sum         = _mm256_add_epi32(sum, vmaf_vpass_pair(rows, 1, 11, x, 12));
+    sum         = _mm256_add_epi32(sum, vmaf_vpass_pair(rows, 2, 10, x, 66));
+    sum         = _mm256_add_epi32(sum, vmaf_vpass_pair(rows, 3, 9, x, 220));
+    sum         = _mm256_add_epi32(sum, vmaf_vpass_pair(rows, 4, 8, x, 495));
+    sum         = _mm256_add_epi32(sum, vmaf_vpass_pair(rows, 5, 7, x, 792));
+    sum         = _mm256_add_epi32(
+        sum, _mm256_mullo_epi32(_mm256_loadu_si256((const __m256i*)(rows[6] + x)), _mm256_set1_epi32(924)));
+    return _mm256_srli_epi32(_mm256_add_epi32(sum, _mm256_set1_epi32(1 << 23)), 24);
+}
+
+void svt_vmaf_vpass_row_avx2(uint32_t* const* rows, int width, uint8_t* blur_row) {
+    int x = 0;
 
     for (; x + 16 <= width; x += 16) {
-        const int j    = x + blur_start;
-        __m256i   a0   = _mm256_loadu_si256((const __m256i*)(r0 + j));
-        __m256i   a1   = _mm256_loadu_si256((const __m256i*)(r1 + j));
-        __m256i   a2   = _mm256_loadu_si256((const __m256i*)(r2 + j));
-        __m256i   a3   = _mm256_loadu_si256((const __m256i*)(r3 + j));
-        __m256i   a4   = _mm256_loadu_si256((const __m256i*)(r4 + j));
-        __m256i   v    = _mm256_add_epi16(a0, a4);
-        v              = _mm256_add_epi16(v, _mm256_mullo_epi16(_mm256_add_epi16(a1, a3), w4));
-        v              = _mm256_add_epi16(v, _mm256_mullo_epi16(a2, w6));
-        v              = _mm256_srli_epi16(_mm256_add_epi16(v, round), 8);
-        __m256i packed = _mm256_permute4x64_epi64(_mm256_packus_epi16(v, v), 0xD8);
-        _mm_storeu_si128((__m128i*)(blur_row + x), _mm256_castsi256_si128(packed));
+        const __m256i lo = vmaf_vpass_out8(rows, x);
+        const __m256i hi = vmaf_vpass_out8(rows, x + 8);
+        __m256i       v  = _mm256_permute4x64_epi64(_mm256_packus_epi32(lo, hi), 0xD8);
+        v                = _mm256_permute4x64_epi64(_mm256_packus_epi16(v, v), 0xD8);
+        _mm_storeu_si128((__m128i*)(blur_row + x), _mm256_castsi256_si128(v));
     }
 
     for (; x < width; x++) {
-        const int j = x + blur_start;
-        uint32_t  v = (uint32_t)r0[j] + (uint32_t)r4[j] + 4u * ((uint32_t)r1[j] + (uint32_t)r3[j]) +
-            6u * (uint32_t)r2[j];
-        blur_row[x] = (uint8_t)((v + 128u) >> 8);
+        const uint32_t sum = rows[0][x] + rows[12][x] + 12u * (rows[1][x] + rows[11][x]) +
+            66u * (rows[2][x] + rows[10][x]) + 220u * (rows[3][x] + rows[9][x]) + 495u * (rows[4][x] + rows[8][x]) +
+            792u * (rows[5][x] + rows[7][x]) + 924u * rows[6][x];
+        blur_row[x] = (uint8_t)((sum + (1u << 23)) >> 24);
     }
 }
 
@@ -1089,50 +1097,49 @@ uint32_t svt_vmaf_count_detail_le_avx2(const uint8_t* src, const uint8_t* blur, 
     return (uint32_t)(-neg_matches) + tail_count;
 }
 
-static INLINE uint32_t vmaf_hpass_in(const uint8_t* src_row, int width, int i) {
-    if (i < -2) {
-        return 0;
-    }
-    if (i < 0) {
-        i = 0;
-    }
-    if (i >= width) {
-        i = width - 1;
-    }
-    return src_row[i];
+static INLINE __m256i vmaf_hpass_load_u16(const uint8_t* src) {
+    return _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)src));
 }
 
-static INLINE uint32_t vmaf_hpass_out_scalar(const uint8_t* src_row, int width, int j) {
-    const int c = j - 4;
-    return 1u * vmaf_hpass_in(src_row, width, c - 2) + 4u * vmaf_hpass_in(src_row, width, c - 1) +
-        6u * vmaf_hpass_in(src_row, width, c) + 4u * vmaf_hpass_in(src_row, width, c + 1) +
-        1u * vmaf_hpass_in(src_row, width, c + 2);
+// Each symmetric tap pair is bounded by 2 * 255, which fits the signed 16-bit inputs of _mm256_madd_epi16.
+static INLINE __m256i vmaf_hpass_pair(const uint8_t* s, int t) {
+    return _mm256_add_epi16(vmaf_hpass_load_u16(s + t), vmaf_hpass_load_u16(s + 12 - t));
 }
 
-void svt_vmaf_hpass_row_avx2(const uint8_t* src_row, int width, int16_t* h_row) {
-    const int     out_count = width + 4;
-    const __m256i weight_4  = _mm256_set1_epi32(4);
-    const __m256i weight_6  = _mm256_set1_epi32(6);
+void svt_vmaf_hpass_row_avx2(const uint8_t* src, int count, uint32_t* h_row) {
+    const __m256i w01  = _mm256_set1_epi32((12 << 16) | 1);
+    const __m256i w23  = _mm256_set1_epi32((220 << 16) | 66);
+    const __m256i w45  = _mm256_set1_epi32((792 << 16) | 495);
+    const __m256i w6   = _mm256_set1_epi32(924);
+    const __m256i zero = _mm256_setzero_si256();
 
-    int j = 0;
-    for (; j < 6 && j < out_count; j++) {
-        h_row[j] = (int16_t)vmaf_hpass_out_scalar(src_row, width, j);
+    int x = 0;
+    for (; x + 16 <= count; x += 16) {
+        const uint8_t* s  = src + x;
+        const __m256i  p0 = vmaf_hpass_pair(s, 0);
+        const __m256i  p1 = vmaf_hpass_pair(s, 1);
+        const __m256i  p2 = vmaf_hpass_pair(s, 2);
+        const __m256i  p3 = vmaf_hpass_pair(s, 3);
+        const __m256i  p4 = vmaf_hpass_pair(s, 4);
+        const __m256i  p5 = vmaf_hpass_pair(s, 5);
+        const __m256i  c  = vmaf_hpass_load_u16(s + 6);
+
+        __m256i lo = _mm256_madd_epi16(_mm256_unpacklo_epi16(p0, p1), w01);
+        __m256i hi = _mm256_madd_epi16(_mm256_unpackhi_epi16(p0, p1), w01);
+        lo         = _mm256_add_epi32(lo, _mm256_madd_epi16(_mm256_unpacklo_epi16(p2, p3), w23));
+        hi         = _mm256_add_epi32(hi, _mm256_madd_epi16(_mm256_unpackhi_epi16(p2, p3), w23));
+        lo         = _mm256_add_epi32(lo, _mm256_madd_epi16(_mm256_unpacklo_epi16(p4, p5), w45));
+        hi         = _mm256_add_epi32(hi, _mm256_madd_epi16(_mm256_unpackhi_epi16(p4, p5), w45));
+        lo         = _mm256_add_epi32(lo, _mm256_madd_epi16(_mm256_unpacklo_epi16(c, zero), w6));
+        hi         = _mm256_add_epi32(hi, _mm256_madd_epi16(_mm256_unpackhi_epi16(c, zero), w6));
+
+        _mm256_storeu_si256((__m256i*)(h_row + x), _mm256_permute2x128_si256(lo, hi, 0x20));
+        _mm256_storeu_si256((__m256i*)(h_row + x + 8), _mm256_permute2x128_si256(lo, hi, 0x31));
     }
-    for (; j + 7 <= width + 1; j += 8) {
-        const uint8_t* base = src_row + (j - 6);
-        __m256i        tap0 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i const*)(base + 0)));
-        __m256i        tap1 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i const*)(base + 1)));
-        __m256i        tap2 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i const*)(base + 2)));
-        __m256i        tap3 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i const*)(base + 3)));
-        __m256i        tap4 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i const*)(base + 4)));
-        __m256i        acc  = _mm256_add_epi32(tap0, tap4);
-        acc                 = _mm256_add_epi32(acc, _mm256_mullo_epi32(_mm256_add_epi32(tap1, tap3), weight_4));
-        acc                 = _mm256_add_epi32(acc, _mm256_mullo_epi32(tap2, weight_6));
-        __m256i packed      = _mm256_permute4x64_epi64(_mm256_packus_epi32(acc, acc), 0xD8);
-        _mm_storeu_si128((__m128i*)(h_row + j), _mm256_castsi256_si128(packed));
-    }
-    for (; j < out_count; j++) {
-        h_row[j] = (int16_t)vmaf_hpass_out_scalar(src_row, width, j);
+    for (; x < count; x++) {
+        const uint8_t* s = src + x;
+        h_row[x]         = (uint32_t)(s[0] + s[12] + 12 * (s[1] + s[11]) + 66 * (s[2] + s[10]) + 220 * (s[3] + s[9]) +
+                                      495 * (s[4] + s[8]) + 792 * (s[5] + s[7]) + 924 * s[6]);
     }
 }
 

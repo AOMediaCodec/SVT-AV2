@@ -1499,25 +1499,36 @@ void svt_vmaf_apply_unsharp_row_neon(const uint8_t* src, const uint8_t* blur, ui
     }
 }
 
-void svt_vmaf_vpass_row_neon(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3,
-                             const int16_t* r4, uint8_t* blur_row, int width, int steps_x) {
-    assert(width % 8 == 0 && "width must be multiple of 8");
-    assert(steps_x == 2 && "steps_x must be 2");
+static inline uint32x4_t vmaf_vpass_4_neon(uint32_t* const* rows, int x) {
+    uint32x4_t sum = vaddq_u32(vld1q_u32(rows[0] + x), vld1q_u32(rows[12] + x));
+    sum            = vmlaq_n_u32(sum, vaddq_u32(vld1q_u32(rows[1] + x), vld1q_u32(rows[11] + x)), 12);
+    sum            = vmlaq_n_u32(sum, vaddq_u32(vld1q_u32(rows[2] + x), vld1q_u32(rows[10] + x)), 66);
+    sum            = vmlaq_n_u32(sum, vaddq_u32(vld1q_u32(rows[3] + x), vld1q_u32(rows[9] + x)), 220);
+    sum            = vmlaq_n_u32(sum, vaddq_u32(vld1q_u32(rows[4] + x), vld1q_u32(rows[8] + x)), 495);
+    sum            = vmlaq_n_u32(sum, vaddq_u32(vld1q_u32(rows[5] + x), vld1q_u32(rows[7] + x)), 792);
+    sum            = vmlaq_n_u32(sum, vld1q_u32(rows[6] + x), 924);
+    return vrshrq_n_u32(sum, 24);
+}
 
-    const int blur_start = 2 * steps_x;
+static inline uint8x8_t vmaf_vpass_8_neon(uint32_t* const* rows, int x) {
+    const uint16x8_t v = vcombine_u16(vmovn_u32(vmaf_vpass_4_neon(rows, x)), vmovn_u32(vmaf_vpass_4_neon(rows, x + 4)));
+    return vmovn_u16(v);
+}
 
-    for (int x = 0; x < width; x += 8) {
-        const int  j  = x + blur_start;
-        uint16x8_t a0 = vreinterpretq_u16_s16(vld1q_s16(r0 + j));
-        uint16x8_t a1 = vreinterpretq_u16_s16(vld1q_s16(r1 + j));
-        uint16x8_t a2 = vreinterpretq_u16_s16(vld1q_s16(r2 + j));
-        uint16x8_t a3 = vreinterpretq_u16_s16(vld1q_s16(r3 + j));
-        uint16x8_t a4 = vreinterpretq_u16_s16(vld1q_s16(r4 + j));
-
-        uint16x8_t v = vaddq_u16(a0, a4);
-        v            = vmlaq_n_u16(v, vaddq_u16(a1, a3), 4);
-        v            = vmlaq_n_u16(v, a2, 6);
-        vst1_u8(blur_row + x, vqrshrn_n_u16(v, 8));
+void svt_vmaf_vpass_row_neon(uint32_t* const* rows, int width, uint8_t* blur_row) {
+    int x = 0;
+    for (; x + 16 <= width; x += 16) {
+        vst1q_u8(blur_row + x, vcombine_u8(vmaf_vpass_8_neon(rows, x), vmaf_vpass_8_neon(rows, x + 8)));
+    }
+    if (x + 8 <= width) {
+        vst1_u8(blur_row + x, vmaf_vpass_8_neon(rows, x));
+        x += 8;
+    }
+    for (; x < width; x++) {
+        const uint32_t sum = rows[0][x] + rows[12][x] + 12u * (rows[1][x] + rows[11][x]) +
+            66u * (rows[2][x] + rows[10][x]) + 220u * (rows[3][x] + rows[9][x]) + 495u * (rows[4][x] + rows[8][x]) +
+            792u * (rows[5][x] + rows[7][x]) + 924u * rows[6][x];
+        blur_row[x] = (uint8_t)((sum + (1u << 23)) >> 24);
     }
 }
 
@@ -1588,83 +1599,47 @@ uint32_t svt_vmaf_count_detail_le_neon(const uint8_t* src, const uint8_t* blur, 
     return count - vaddvq_s32(vaddq_s32(count_vec0, count_vec1));
 }
 
-DECLARE_ALIGNED(16, static const uint8_t, vmaf_hpass_first8_tbl[5 * 8]) = {
-    // clang-format off
-    8, 8, 8, 8, 0, 0, 0, 1,
-    8, 8, 8, 0, 0, 0, 1, 2,
-    8, 8, 0, 0, 0, 1, 2, 3,
-    8, 0, 0, 0, 1, 2, 3, 4,
-    0, 0, 0, 1, 2, 3, 4, 5,
-    // clang-format on
-};
+// Each symmetric tap pair is bounded by 2 * 255, which fits in 16 bits before the widening multiply-accumulate.
+static inline void vmaf_hpass_8_neon(const uint16x8_t p[6], uint16x8_t c, uint32_t* h_row) {
+    uint32x4_t lo = vmovl_u16(vget_low_u16(p[0]));
+    uint32x4_t hi = vmovl_high_u16(p[0]);
+    lo            = vmlal_n_u16(lo, vget_low_u16(p[1]), 12);
+    hi            = vmlal_high_n_u16(hi, p[1], 12);
+    lo            = vmlal_n_u16(lo, vget_low_u16(p[2]), 66);
+    hi            = vmlal_high_n_u16(hi, p[2], 66);
+    lo            = vmlal_n_u16(lo, vget_low_u16(p[3]), 220);
+    hi            = vmlal_high_n_u16(hi, p[3], 220);
+    lo            = vmlal_n_u16(lo, vget_low_u16(p[4]), 495);
+    hi            = vmlal_high_n_u16(hi, p[4], 495);
+    lo            = vmlal_n_u16(lo, vget_low_u16(p[5]), 792);
+    hi            = vmlal_high_n_u16(hi, p[5], 792);
+    lo            = vmlal_n_u16(lo, vget_low_u16(c), 924);
+    hi            = vmlal_high_n_u16(hi, c, 924);
+    vst1q_u32(h_row, lo);
+    vst1q_u32(h_row + 4, hi);
+}
 
-DECLARE_ALIGNED(16, static const uint8_t, vmaf_hpass_last4_tbl[2 * 8]) = {
-    // clang-format off
-    1, 2, 3, 3, 3, 3, 3, 3,
-    2, 3, 3, 3, 3, 3, 3, 3,
-    // clang-format on
-};
+void svt_vmaf_hpass_row_neon(const uint8_t* src, int count, uint32_t* h_row) {
+    int x = 0;
+    for (; x + 16 <= count; x += 16) {
+        uint8x16_t s[13];
+        for (int t = 0; t < 13; t++) {
+            s[t] = vld1q_u8(src + x + t);
+        }
 
-void svt_vmaf_hpass_row_neon(const uint8_t* src_row, int width, int16_t* h_row) {
-    assert(width % 8 == 0 && "width must be multiple of 8");
-
-    const uint8x16_t   src0    = vcombine_u8(vld1_u8(src_row), vdup_n_u8(0));
-    const uint8x16x2_t tbl0123 = vld1q_u8_x2(vmaf_hpass_first8_tbl);
-    const uint8x8_t    tbl4    = vld1_u8(vmaf_hpass_first8_tbl + 32);
-
-    const uint8x16_t s01 = vqtbl1q_u8(src0, tbl0123.val[0]);
-    const uint8x16_t s23 = vqtbl1q_u8(src0, tbl0123.val[1]);
-    const uint8x8_t  s4  = vtbl1_u8(vget_low_u8(src0), tbl4);
-
-    uint16x8_t acc = vaddl_u8(vget_low_u8(s01), s4);
-    acc            = vmlaq_n_u16(acc, vaddl_u8(vget_high_u8(s01), vget_high_u8(s23)), 4);
-    acc            = vmlal_u8(acc, vget_low_u8(s23), vdup_n_u8(6));
-
-    vst1q_s16(h_row, vreinterpretq_s16_u16(acc));
-
-    int j = 8;
-    for (; j + 16 <= width; j += 16) {
-        const uint8_t* base = src_row + (j - 6);
-
-        uint8x16_t s[5];
-        load_u8_16x5(base, 1, &s[0], &s[1], &s[2], &s[3], &s[4]);
-
-        uint16x8_t acc0 = vaddl_u8(vget_low_u8(s[0]), vget_low_u8(s[4]));
-        uint16x8_t acc1 = vaddl_u8(vget_high_u8(s[0]), vget_high_u8(s[4]));
-        acc0            = vmlaq_n_u16(acc0, vaddl_u8(vget_low_u8(s[1]), vget_low_u8(s[3])), 4);
-        acc1            = vmlaq_n_u16(acc1, vaddl_u8(vget_high_u8(s[1]), vget_high_u8(s[3])), 4);
-        acc0            = vmlal_u8(acc0, vget_low_u8(s[2]), vdup_n_u8(6));
-        acc1            = vmlal_u8(acc1, vget_high_u8(s[2]), vdup_n_u8(6));
-
-        vst1q_s16(h_row + j + 0, vreinterpretq_s16_u16(acc0));
-        vst1q_s16(h_row + j + 8, vreinterpretq_s16_u16(acc1));
+        uint16x8_t p_lo[6], p_hi[6];
+        for (int t = 0; t < 6; t++) {
+            p_lo[t] = vaddl_u8(vget_low_u8(s[t]), vget_low_u8(s[12 - t]));
+            p_hi[t] = vaddl_high_u8(s[t], s[12 - t]);
+        }
+        vmaf_hpass_8_neon(p_lo, vmovl_u8(vget_low_u8(s[6])), h_row + x);
+        vmaf_hpass_8_neon(p_hi, vmovl_high_u8(s[6]), h_row + x + 8);
     }
-    if (j + 8 <= width) {
-        const uint8_t* base = src_row + (j - 6);
-
-        uint8x8_t s[5];
-        load_u8_8x5(base, 1, &s[0], &s[1], &s[2], &s[3], &s[4]);
-
-        uint16x8_t acc0 = vaddl_u8(s[0], s[4]);
-        acc0            = vmlaq_n_u16(acc0, vaddl_u8(s[1], s[3]), 4);
-        acc0            = vmlal_u8(acc0, s[2], vdup_n_u8(6));
-
-        vst1q_s16(h_row + j, vreinterpretq_s16_u16(acc0));
-
-        j += 8;
+    for (; x < count; x++) {
+        const uint8_t* s = src + x;
+        h_row[x]         = (uint32_t)(s[0] + s[12] + 12 * (s[1] + s[11]) + 66 * (s[2] + s[10]) + 220 * (s[3] + s[9]) +
+                                      495 * (s[4] + s[8]) + 792 * (s[5] + s[7]) + 924 * s[6]);
     }
-
-    const uint8x8_t  s0_tail  = load_u8_4x1(src_row + width - 6);
-    const uint8x8_t  s1_tail  = load_u8_4x1(src_row + width - 5);
-    const uint8x8_t  s2_tail  = load_u8_4x1(src_row + width - 4);
-    const uint8x16_t tbl_tail = vld1q_u8(vmaf_hpass_last4_tbl);
-    const uint8x16_t s34_tail = vqtbl1q_u8(vcombine_u8(s2_tail, vdup_n_u8(0)), tbl_tail);
-
-    uint16x8_t acc_tail = vaddl_u8(s0_tail, vget_high_u8(s34_tail));
-    acc_tail            = vmlaq_n_u16(acc_tail, vaddl_u8(s1_tail, vget_low_u8(s34_tail)), 4);
-    acc_tail            = vmlal_u8(acc_tail, s2_tail, vdup_n_u8(6));
-
-    vst1_s16(h_row + width, vget_low_s16(vreinterpretq_s16_u16(acc_tail)));
 }
 
 static inline void gradient_coherence_accumulate_row_8_neon(uint8x8_t row_r, uint8x8_t row_l, uint8x8_t row_d,

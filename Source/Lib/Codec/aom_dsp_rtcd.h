@@ -945,18 +945,16 @@ RTCD_EXTERN void (*svt_vmaf_apply_unsharp_row)(const uint8_t* src, const uint8_t
                                                int amount, int32_t max_delta);
 void svt_vmaf_apply_unsharp_row_c(const uint8_t* src, const uint8_t* blur, uint8_t* dst, int width, int amount,
                                   int32_t max_delta);
-RTCD_EXTERN void (*svt_vmaf_vpass_row)(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3,
-                                       const int16_t* r4, uint8_t* blur_row, int width, int steps_x);
-void svt_vmaf_vpass_row_c(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3, const int16_t* r4,
-                          uint8_t* blur_row, int width, int steps_x);
+RTCD_EXTERN void (*svt_vmaf_vpass_row)(uint32_t* const* rows, int width, uint8_t* blur_row);
+void svt_vmaf_vpass_row_c(uint32_t* const* rows, int width, uint8_t* blur_row);
 RTCD_EXTERN float (*svt_vmaf_compute_gradient_coherence)(const uint8_t* src, int width, int height, int stride);
 float       svt_vmaf_compute_gradient_coherence_c(const uint8_t* src, int width, int height, int stride);
 RTCD_EXTERN uint32_t (*svt_vmaf_count_detail_le)(const uint8_t* src, const uint8_t* blur, int width, int height,
                                                  int src_stride, int thresh);
 uint32_t    svt_vmaf_count_detail_le_c(const uint8_t* src, const uint8_t* blur, int width, int height, int src_stride,
                                        int thresh);
-RTCD_EXTERN void (*svt_vmaf_hpass_row)(const uint8_t* src_row, int width, int16_t* h_row);
-void svt_vmaf_hpass_row_c(const uint8_t* src_row, int width, int16_t* h_row);
+RTCD_EXTERN void (*svt_vmaf_hpass_row)(const uint8_t* src, int count, uint32_t* h_row);
+void svt_vmaf_hpass_row_c(const uint8_t* src, int count, uint32_t* h_row);
 RTCD_EXTERN void(*svt_copy_mi_map_grid)(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
 void svt_copy_mi_map_grid_c(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
 void svt_copy_mi_map_grid_avx2(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
@@ -1289,14 +1287,13 @@ uint32_t svt_vmaf_compute_avg_mad_neon_dotprod(const uint8_t* src, int width, in
 uint32_t svt_vmaf_compute_avg_mad_neon_i8mm(const uint8_t* src, int width, int height, int stride);
 void     svt_vmaf_apply_unsharp_row_neon(const uint8_t* src, const uint8_t* blur, uint8_t* dst, int width, int amount,
                                          int32_t max_delta);
-void     svt_vmaf_vpass_row_neon(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3,
-                                 const int16_t* r4, uint8_t* blur_row, int width, int steps_x);
+void     svt_vmaf_vpass_row_neon(uint32_t* const* rows, int width, uint8_t* blur_row);
 float    svt_vmaf_compute_gradient_coherence_neon(const uint8_t* src, int width, int height, int stride);
 float    svt_vmaf_compute_gradient_coherence_neon_dotprod(const uint8_t* src, int width, int height, int stride);
 float    svt_vmaf_compute_gradient_coherence_sve(const uint8_t* src, int width, int height, int stride);
 uint32_t svt_vmaf_count_detail_le_neon(const uint8_t* src, const uint8_t* blur, int width, int height, int src_stride,
                                        int thresh);
-void     svt_vmaf_hpass_row_neon(const uint8_t* src_row, int width, int16_t* h_row);
+void     svt_vmaf_hpass_row_neon(const uint8_t* src, int count, uint32_t* h_row);
 
 void svt_av2_fwd_txfm2d_4x4_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -2180,12 +2177,11 @@ int32_t svt_estimate_noise_highbd_fp16_avx2(const uint16_t *src, int width, int 
 uint32_t svt_vmaf_compute_avg_mad_avx2(const uint8_t* src, int width, int height, int stride);
 void     svt_vmaf_apply_unsharp_row_avx2(const uint8_t* src, const uint8_t* blur, uint8_t* dst, int width, int amount,
                                          int32_t max_delta);
-void     svt_vmaf_vpass_row_avx2(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3,
-                                 const int16_t* r4, uint8_t* blur_row, int width, int steps_x);
+void     svt_vmaf_vpass_row_avx2(uint32_t* const* rows, int width, uint8_t* blur_row);
 float    svt_vmaf_compute_gradient_coherence_avx2(const uint8_t* src, int width, int height, int stride);
 uint32_t svt_vmaf_count_detail_le_avx2(const uint8_t* src, const uint8_t* blur, int width, int height, int src_stride,
                                        int thresh);
-void     svt_vmaf_hpass_row_avx2(const uint8_t* src_row, int width, int16_t* h_row);
+void     svt_vmaf_hpass_row_avx2(const uint8_t* src, int count, uint32_t* h_row);
 void svt_av2_add_block_observations_internal_avx2(uint32_t n, const double val, const double recp_sqr_norm, double *buffer, double *buffer_norm, double *b, double *A);
 void svt_av2_pointwise_multiply_avx2(const float *a, float *b, float *c, double *b_d, double *c_d, int32_t n);
 void svt_av2_apply_window_function_to_plane_avx2(int32_t y_size, int32_t x_size, float *result_ptr, uint32_t result_stride, float *block, float *plane, const float *window_function);

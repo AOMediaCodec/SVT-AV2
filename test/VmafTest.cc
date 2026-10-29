@@ -264,31 +264,36 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(&svt_vmaf_apply_unsharp_row_neon)));
 #endif  // ARCH_AARCH64
 
-using VmafHpassRowFunc = void (*)(const uint8_t *src_row, int width,
-                                  int16_t *h_row);
+// Blur row lengths: below and around one SIMD block (16), odd tails, a 1080p
+// row and the max legal width.
+static const int kVmafBlurWidths[] = {
+    1, 7, 8, 15, 16, 17, 33, 1912, 1920, kSvtAv2MaxWidth};
+
+using VmafHpassRowFunc = void (*)(const uint8_t *src, int count,
+                                  uint32_t *h_row);
 
 using VmafHpassRowParam = std::tuple<int, VmafHpassRowFunc>;
 
 class VmafHpassRowTest : public ::testing::TestWithParam<VmafHpassRowParam> {
   public:
     VmafHpassRowTest()
-        : width_(TEST_GET_PARAM(0)), test_func_(TEST_GET_PARAM(1)) {
+        : count_(TEST_GET_PARAM(0)), test_func_(TEST_GET_PARAM(1)) {
     }
 
     ~VmafHpassRowTest() override = default;
 
   protected:
     static const int kIterations = 100;
-    static const int kStepsX = 2;
+    static const int kTaps = 13;
 
     void SetUp() override {
-        const size_t src_size = (size_t)width_ * sizeof(*src_);
-        const size_t out_size =
-            ((size_t)width_ + 2 * kStepsX) * sizeof(*h_ref_);
+        // The kernel reads src[0 .. count + kTaps - 2].
+        const size_t src_size = (size_t)count_ + kTaps - 1;
+        const size_t out_size = (size_t)count_ * sizeof(*h_ref_);
 
         src_ = static_cast<uint8_t *>(svt_aom_memalign(16, src_size));
-        h_ref_ = static_cast<int16_t *>(svt_aom_memalign(16, out_size));
-        h_tst_ = static_cast<int16_t *>(svt_aom_memalign(16, out_size));
+        h_ref_ = static_cast<uint32_t *>(svt_aom_memalign(16, out_size));
+        h_tst_ = static_cast<uint32_t *>(svt_aom_memalign(16, out_size));
         ASSERT_NE(src_, nullptr);
         ASSERT_NE(h_ref_, nullptr);
         ASSERT_NE(h_tst_, nullptr);
@@ -300,46 +305,39 @@ class VmafHpassRowTest : public ::testing::TestWithParam<VmafHpassRowParam> {
         svt_aom_free(h_tst_);
     }
 
-    int width_;
+    int count_;
     VmafHpassRowFunc test_func_;
     uint8_t *src_ = nullptr;
-    int16_t *h_ref_ = nullptr;
-    int16_t *h_tst_ = nullptr;
+    uint32_t *h_ref_ = nullptr;
+    uint32_t *h_tst_ = nullptr;
+
+    void check(int iteration) {
+        svt_vmaf_hpass_row_c(src_, count_, h_ref_);
+        test_func_(src_, count_, h_tst_);
+
+        for (int x = 0; x < count_; ++x) {
+            ASSERT_EQ(h_ref_[x], h_tst_[x])
+                << "h_row mismatch, x " << x << ", count " << count_
+                << ", iteration " << iteration;
+        }
+    }
 
     void run_match_test() {
         SVTRandom rnd(8, false);
-        const int out_count = width_ + 2 * kStepsX;
 
         for (int i = 0; i < kIterations; ++i) {
-            for (int x = 0; x < width_; ++x) {
+            for (int x = 0; x < count_ + kTaps - 1; ++x) {
                 src_[x] = rnd.Rand8();
             }
-
-            svt_vmaf_hpass_row_c(src_, width_, h_ref_);
-            test_func_(src_, width_, h_tst_);
-
-            for (int x = 0; x < out_count; ++x) {
-                ASSERT_EQ(h_ref_[x], h_tst_[x])
-                    << "h_row mismatch, x " << x << ", width " << width_
-                    << ", iteration " << i;
-            }
+            check(i);
         }
     }
 
     void run_max_input_test() {
-        const int out_count = width_ + 2 * kStepsX;
-
-        for (int x = 0; x < width_; ++x) {
+        for (int x = 0; x < count_ + kTaps - 1; ++x) {
             src_[x] = 255;
         }
-
-        svt_vmaf_hpass_row_c(src_, width_, h_ref_);
-        test_func_(src_, width_, h_tst_);
-
-        for (int x = 0; x < out_count; ++x) {
-            ASSERT_EQ(h_ref_[x], h_tst_[x])
-                << "h_row mismatch, x " << x << ", width " << width_;
-        }
+        check(0);
     }
 };
 
@@ -356,21 +354,19 @@ TEST_P(VmafHpassRowTest, MaxInputTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, VmafHpassRowTest,
-    ::testing::Combine(::testing::ValuesIn(kVmafWidths),
+    ::testing::Combine(::testing::ValuesIn(kVmafBlurWidths),
                        ::testing::Values(&svt_vmaf_hpass_row_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, VmafHpassRowTest,
-    ::testing::Combine(::testing::ValuesIn(kVmafWidths),
+    ::testing::Combine(::testing::ValuesIn(kVmafBlurWidths),
                        ::testing::Values(&svt_vmaf_hpass_row_neon)));
 #endif  // ARCH_AARCH64
 
-using VmafVpassRowFunc = void (*)(const int16_t *r0, const int16_t *r1,
-                                  const int16_t *r2, const int16_t *r3,
-                                  const int16_t *r4, uint8_t *blur_row,
-                                  int width, int steps_x);
+using VmafVpassRowFunc = void (*)(uint32_t *const *rows, int width,
+                                  uint8_t *blur_row);
 
 using VmafVpassRowParam = std::tuple<int, VmafVpassRowFunc>;
 
@@ -384,13 +380,14 @@ class VmafVpassRowTest : public ::testing::TestWithParam<VmafVpassRowParam> {
 
   protected:
     static const int kIterations = 100;
+    static const int kTaps = 13;
+    // Largest horizontal-pass output: 255 times the kernel sum (4096).
+    static const int kMaxHpass = 255 * 4096;
 
     void SetUp() override {
-        const int steps_x = 2;
-        const int alloc_width = width_ + 2 * steps_x;
-        for (int k = 0; k < 5; ++k) {
-            rows_[k] = static_cast<int16_t *>(
-                svt_aom_memalign(16, (size_t)alloc_width * sizeof(int16_t)));
+        for (int k = 0; k < kTaps; ++k) {
+            rows_[k] = static_cast<uint32_t *>(
+                svt_aom_memalign(16, (size_t)width_ * sizeof(uint32_t)));
             ASSERT_NE(rows_[k], nullptr);
         }
         blur_ref_ = static_cast<uint8_t *>(
@@ -402,7 +399,7 @@ class VmafVpassRowTest : public ::testing::TestWithParam<VmafVpassRowParam> {
     }
 
     void TearDown() override {
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < kTaps; ++k) {
             svt_aom_free(rows_[k]);
         }
         svt_aom_free(blur_ref_);
@@ -411,50 +408,41 @@ class VmafVpassRowTest : public ::testing::TestWithParam<VmafVpassRowParam> {
 
     int width_;
     VmafVpassRowFunc test_func_;
-    int16_t *rows_[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+    uint32_t *rows_[kTaps] = {nullptr};
     uint8_t *blur_ref_ = nullptr;
     uint8_t *blur_tst_ = nullptr;
 
+    void check(int iteration) {
+        svt_vmaf_vpass_row_c(rows_, width_, blur_ref_);
+        test_func_(rows_, width_, blur_tst_);
+
+        for (int x = 0; x < width_; ++x) {
+            ASSERT_EQ(blur_ref_[x], blur_tst_[x])
+                << "blur_row mismatch, x " << x << ", width " << width_
+                << ", iteration " << iteration;
+        }
+    }
+
     void run_match_test() {
-        SVTRandom rnd(8, false);
-        const int steps_x = 2;
-        const int alloc_width = width_ + 2 * steps_x;
+        SVTRandom rnd(0, kMaxHpass);
 
         for (int i = 0; i < kIterations; ++i) {
-            for (int k = 0; k < 5; ++k) {
-                for (int x = 0; x < alloc_width; ++x) {
-                    // H-pass outputs span [0, 16*255]; exercise the full range.
-                    rows_[k][x] = (int16_t)(rnd.Rand8() << 4);
+            for (int k = 0; k < kTaps; ++k) {
+                for (int x = 0; x < width_; ++x) {
+                    rows_[k][x] = (uint32_t)rnd.random();
                 }
             }
-            for (int x = 0; x < width_; ++x) {
-                blur_ref_[x] = rnd.Rand8();
-                blur_tst_[x] = blur_ref_[x];
-            }
+            check(i);
+        }
+    }
 
-            svt_vmaf_vpass_row_c(rows_[0],
-                                 rows_[1],
-                                 rows_[2],
-                                 rows_[3],
-                                 rows_[4],
-                                 blur_ref_,
-                                 width_,
-                                 steps_x);
-            test_func_(rows_[0],
-                       rows_[1],
-                       rows_[2],
-                       rows_[3],
-                       rows_[4],
-                       blur_tst_,
-                       width_,
-                       steps_x);
-
+    void run_max_input_test() {
+        for (int k = 0; k < kTaps; ++k) {
             for (int x = 0; x < width_; ++x) {
-                ASSERT_EQ(blur_ref_[x], blur_tst_[x])
-                    << "blur_row mismatch, x " << x << ", width " << width_
-                    << ", iteration " << i;
+                rows_[k][x] = kMaxHpass;
             }
         }
+        check(0);
     }
 };
 
@@ -464,17 +452,21 @@ TEST_P(VmafVpassRowTest, MatchTest) {
     run_match_test();
 }
 
+TEST_P(VmafVpassRowTest, MaxInputTest) {
+    run_max_input_test();
+}
+
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, VmafVpassRowTest,
-    ::testing::Combine(::testing::ValuesIn(kVmafWidths),
+    ::testing::Combine(::testing::ValuesIn(kVmafBlurWidths),
                        ::testing::Values(&svt_vmaf_vpass_row_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, VmafVpassRowTest,
-    ::testing::Combine(::testing::ValuesIn(kVmafWidths),
+    ::testing::Combine(::testing::ValuesIn(kVmafBlurWidths),
                        ::testing::Values(&svt_vmaf_vpass_row_neon)));
 #endif  // ARCH_AARCH64
 
