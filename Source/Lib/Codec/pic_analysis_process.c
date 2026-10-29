@@ -36,19 +36,22 @@
 /**************************************
  * Context
  **************************************/
+// Taps of the TUNE_VMAF separable binomial blur
+#define VMAF_BLUR_TAPS 13
+
 typedef struct PictureAnalysisContext {
-    Fifo*    resource_coordination_results_input_fifo_ptr;
-    Fifo*    picture_analysis_results_output_fifo_ptr;
-    int16_t* vmaf_hring[5];
-    int      vmaf_padded_w;
-    uint8_t* vmaf_blur_plane;
-    int      vmaf_blur_pixels;
+    Fifo*     resource_coordination_results_input_fifo_ptr;
+    Fifo*     picture_analysis_results_output_fifo_ptr;
+    uint32_t* vmaf_hring[VMAF_BLUR_TAPS];
+    int       vmaf_hring_w;
+    uint8_t*  vmaf_blur_plane;
+    int       vmaf_blur_pixels;
 } PictureAnalysisContext;
 
 static void picture_analysis_context_dctor(Ptr p) {
     ThreadContext*          thread_ctx = (ThreadContext*)p;
     PictureAnalysisContext* obj        = (PictureAnalysisContext*)thread_ctx->priv;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < VMAF_BLUR_TAPS; i++) {
         SVT_FREE_ARRAY(obj->vmaf_hring[i]);
     }
     SVT_FREE_ARRAY(obj->vmaf_blur_plane);
@@ -1377,8 +1380,9 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* inpu
  *     high qindex, where it buys VMAF for little PSNR.
  *
  *  5. vmaf_compute_combined_amount: pulls the pieces together by blending the
- *     per-qindex and spatial amounts; the qindex scale and the coherence factor then
- *     scale the result.
+ *     per-qindex and spatial amounts; the qindex scale, the coherence factor and a
+ *     global 0.65 then scale the result. The 13x13 blur (vmaf_blur_frame) gives a
+ *     strong detail signal, and the 0.65 keeps the overall sharpening strength down.
  *
  ********************************************************************************/
 
@@ -1434,7 +1438,7 @@ static float vmaf_compute_combined_amount(PictureParentControlSet* pcs, uint32_t
 
     float combined_amount = (per_qindex + spatial) / 2.0f;
     combined_amount *= vmaf_get_qindex_scale(qindex);
-    return combined_amount * coh_factor;
+    return combined_amount * coh_factor * 0.65f;
 }
 
 /*********************************************************************************
@@ -1517,45 +1521,71 @@ static int32_t vmaf_get_delta_clip(int32_t qindex, int busy_frame) {
 /*********************************************************************************
  *
  * @brief
- *  Applies a separable cascaded box blur to the luma plane to produce the
+ *  Applies a separable 13x13 binomial blur to the luma plane to produce the
  *  reference blur for the unsharp mask.
  *
  * @par Description:
- *  Uses a separable box blur: instead of a full 2D kernel, the filter is split
- *  into a horizontal pass that processes each row independently, followed by a
- *  vertical pass over those outputs. Each direction runs two consecutive box
- *  stages (steps_x = steps_y = 2); cascading two box filters approximates a
- *  Gaussian while a running accumulator keeps the cost constant per pixel (no
- *  multiplies). The horizontal pass stores uint32_t intermediates that the
- *  vertical pass then smooths into the final blurred plane used by the unsharp
- *  mask.
+ *  The kernel is [1 12 66 220 495 792 924 792 495 220 66 12 1] / 4096 in each
+ *  direction (a Gaussian with sigma ~1.7), with replicated edges. A horizontal pass
+ *  keeps the exact 32-bit sums of the last VMAF_BLUR_TAPS rows in a ring, and a vertical pass
+ *  over the ring writes the rounded blurred row. A kernel this wide makes the
+ *  detail signal (source - blur) reach into lower and mid frequencies; VMAF
+ *  rewards enhancing those at a lower rate cost than enhancing only the finest detail.
  *
  ********************************************************************************/
-static void vmaf_box_blur_frame(const uint8_t* luma_plane, int stride, uint8_t* blur_plane, int width, int height,
-                                int16_t* const hring[5]) {
-    const int steps_x = 2;
-    const int steps_y = 2;
+#define VMAF_BLUR_RADIUS (VMAF_BLUR_TAPS / 2)
 
-    int16_t* r[5] = {hring[0], hring[1], hring[2], hring[3], hring[4]};
-    for (int k = 0; k < 4; k++) {
-        int row = k - steps_y;
+static const uint32_t vmaf_blur_kernel[VMAF_BLUR_TAPS] = {1, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1};
+
+static uint32_t vmaf_blur_hpass_edge(const uint8_t* src, int width, int x) {
+    uint32_t sum = 0;
+    for (int t = 0; t < VMAF_BLUR_TAPS; t++) {
+        int xx = x - VMAF_BLUR_RADIUS + t;
+        xx     = xx < 0 ? 0 : (xx >= width ? width - 1 : xx);
+        sum += vmaf_blur_kernel[t] * src[xx];
+    }
+    return sum;
+}
+
+// Columns closer than VMAF_BLUR_RADIUS to an edge replicate the edge pixel; svt_vmaf_hpass_row does the rest.
+static void vmaf_blur_hpass_row(const uint8_t* src, int width, uint32_t* dst) {
+    const int lo = VMAF_BLUR_RADIUS < width ? VMAF_BLUR_RADIUS : width;
+    const int hi = width - VMAF_BLUR_RADIUS > lo ? width - VMAF_BLUR_RADIUS : lo;
+    for (int x = 0; x < lo; x++) {
+        dst[x] = vmaf_blur_hpass_edge(src, width, x);
+    }
+    if (hi > lo) {
+        svt_vmaf_hpass_row(src + lo - VMAF_BLUR_RADIUS, hi - lo, dst + lo);
+    }
+    for (int x = hi; x < width; x++) {
+        dst[x] = vmaf_blur_hpass_edge(src, width, x);
+    }
+}
+
+static void vmaf_blur_frame(const uint8_t* luma_plane, int stride, uint8_t* blur_plane, int width, int height,
+                            uint32_t* const hring[VMAF_BLUR_TAPS]) {
+    uint32_t* r[VMAF_BLUR_TAPS];
+    for (int k = 0; k < VMAF_BLUR_TAPS; k++) {
+        r[k] = hring[k];
+    }
+    for (int k = 0; k < VMAF_BLUR_TAPS - 1; k++) {
+        int row = k - VMAF_BLUR_RADIUS;
         row     = row < 0 ? 0 : (row >= height ? height - 1 : row);
-        svt_vmaf_hpass_row(luma_plane + (size_t)row * stride, width, r[k]);
+        vmaf_blur_hpass_row(luma_plane + (size_t)row * stride, width, r[k]);
     }
 
     for (int m = 0; m < height; m++) {
-        int row = m + steps_y;
+        int row = m + VMAF_BLUR_RADIUS;
         row     = row >= height ? height - 1 : row;
-        svt_vmaf_hpass_row(luma_plane + (size_t)row * stride, width, r[4]);
+        vmaf_blur_hpass_row(luma_plane + (size_t)row * stride, width, r[VMAF_BLUR_TAPS - 1]);
 
-        svt_vmaf_vpass_row(r[0], r[1], r[2], r[3], r[4], blur_plane + (size_t)m * width, width, steps_x);
+        svt_vmaf_vpass_row(r, width, blur_plane + (size_t)m * width);
 
-        int16_t* oldest = r[0];
-        r[0]            = r[1];
-        r[1]            = r[2];
-        r[2]            = r[3];
-        r[3]            = r[4];
-        r[4]            = oldest;
+        uint32_t* oldest = r[0];
+        for (int k = 0; k < VMAF_BLUR_TAPS - 1; k++) {
+            r[k] = r[k + 1];
+        }
+        r[VMAF_BLUR_TAPS - 1] = oldest;
     }
 }
 
@@ -1592,7 +1622,7 @@ static void vmaf_unsharp_apply_frame(const uint8_t* src, const uint8_t* blur_pla
  *    1. Computes the adaptive sharpening amount from the per-qindex, spatial-
  *       activity and gradient-coherence signals, then scales it down with the
  *       noise gate on noisy frames.
- *    2. Blurs the luma with vmaf_box_blur_frame to build the low-pass
+ *    2. Blurs the luma with vmaf_blur_frame to build the low-pass
  *       reference the unsharp mask needs.
  *    3. Derives the per-pixel delta clip with vmaf_get_delta_clip, from the
  *       qindex and how busy the frame is, to bound PSNR loss on strong edges.
@@ -1613,21 +1643,19 @@ static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentC
     sharp_amount          = (int)(sharp_amount * vmaf_get_noise_gate(pcs));
     pcs->vmaf_sharpening_amount = sharp_amount;
 
-    /* Step 2: build the low-pass reference by box-blurring the luma plane. */
-    const int padded_width = pic_width + 2 * 2; /* 2 * steps_x */
-    if (pa_ctx->vmaf_padded_w < padded_width) {
-        for (int i = 0; i < 5; i++) {
+    /* Step 2: build the low-pass reference by blurring the luma plane. */
+    if (pa_ctx->vmaf_hring_w < pic_width) {
+        for (int i = 0; i < VMAF_BLUR_TAPS; i++) {
             SVT_FREE_ARRAY(pa_ctx->vmaf_hring[i]);
         }
-        pa_ctx->vmaf_padded_w = 0;
-        for (int i = 0; i < 5; i++) {
-            SVT_MALLOC_ARRAY_NO_CHECK(pa_ctx->vmaf_hring[i], padded_width);
+        pa_ctx->vmaf_hring_w = 0;
+        for (int i = 0; i < VMAF_BLUR_TAPS; i++) {
+            SVT_MALLOC_ARRAY_NO_CHECK(pa_ctx->vmaf_hring[i], pic_width);
+            if (!pa_ctx->vmaf_hring[i]) {
+                return;
+            }
         }
-        if (!pa_ctx->vmaf_hring[0] || !pa_ctx->vmaf_hring[1] || !pa_ctx->vmaf_hring[2] || !pa_ctx->vmaf_hring[3] ||
-            !pa_ctx->vmaf_hring[4]) {
-            return;
-        }
-        pa_ctx->vmaf_padded_w = padded_width;
+        pa_ctx->vmaf_hring_w = pic_width;
     }
 
     const int blur_pixels = pic_width * pic_height;
@@ -1643,7 +1671,7 @@ static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentC
 
     uint8_t* luma       = pic_ptr->y_buffer;
     uint8_t* blur_plane = pa_ctx->vmaf_blur_plane;
-    vmaf_box_blur_frame(luma, y_stride, blur_plane, pic_width, pic_height, pa_ctx->vmaf_hring);
+    vmaf_blur_frame(luma, y_stride, blur_plane, pic_width, pic_height, pa_ctx->vmaf_hring);
 
     /* Step 3: flag busy frames (under 85% flat pixels) and derive the per-pixel delta clip. */
     const int32_t  flat_detail_thr   = 12;

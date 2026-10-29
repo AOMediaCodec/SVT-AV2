@@ -3642,14 +3642,15 @@ void svt_vmaf_apply_unsharp_row_c(const uint8_t* src, const uint8_t* blur, uint8
     }
 }
 
-void svt_vmaf_vpass_row_c(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3, const int16_t* r4,
-                          uint8_t* blur_row, int width, int steps_x) {
-    const int blur_start = 2 * steps_x;
+// Vertical pass of the 13-tap binomial blur [1 12 66 220 495 792 924 792 495 220 66 12 1]: combines 13 rows of
+// horizontal-pass sums (each at most 255 * 4096) and writes the rounded blurred row. The exact sum is at most
+// 255 * 4096 * 4096, which still fits uint32 together with the rounding offset.
+void svt_vmaf_vpass_row_c(uint32_t* const* rows, int width, uint8_t* blur_row) {
     for (int x = 0; x < width; x++) {
-        const int j = x + blur_start;
-        uint32_t  v = (uint32_t)r0[j] + (uint32_t)r4[j] + 4u * ((uint32_t)r1[j] + (uint32_t)r3[j]) +
-            6u * (uint32_t)r2[j];
-        blur_row[x] = (uint8_t)((v + 128u) >> 8);
+        const uint32_t sum = rows[0][x] + rows[12][x] + 12u * (rows[1][x] + rows[11][x]) +
+            66u * (rows[2][x] + rows[10][x]) + 220u * (rows[3][x] + rows[9][x]) + 495u * (rows[4][x] + rows[8][x]) +
+            792u * (rows[5][x] + rows[7][x]) + 924u * rows[6][x];
+        blur_row[x] = (uint8_t)((sum + (1u << 23)) >> 24);
     }
 }
 
@@ -3702,18 +3703,13 @@ uint32_t svt_vmaf_count_detail_le_c(const uint8_t* src, const uint8_t* blur, int
     return match_count;
 }
 
-void svt_vmaf_hpass_row_c(const uint8_t* src_row, int width, int16_t* h_row) {
-    const int steps_x  = 2;
-    uint32_t  h_acc[4] = {0};
-    for (int x = -steps_x; x < width + steps_x; x++) {
-        uint32_t tmp1 = x <= 0 ? src_row[0] : x >= width ? src_row[width - 1] : (uint32_t)src_row[x];
-        for (int s = 0; s < steps_x * 2; s += 2) {
-            uint32_t tmp2 = h_acc[s] + tmp1;
-            h_acc[s]      = tmp1;
-            tmp1          = h_acc[s + 1] + tmp2;
-            h_acc[s + 1]  = tmp2;
-        }
-        h_row[x + steps_x] = (int16_t)tmp1;
+// Horizontal pass of the 13-tap binomial blur [1 12 66 220 495 792 924 792 495 220 66 12 1] without edge handling:
+// h_row[x] = sum of kernel[t] * src[x + t] for x in [0, count), reading src[0 .. count + 11].
+void svt_vmaf_hpass_row_c(const uint8_t* src, int count, uint32_t* h_row) {
+    for (int x = 0; x < count; x++) {
+        const uint8_t* s = src + x;
+        h_row[x]         = (uint32_t)(s[0] + s[12] + 12 * (s[1] + s[11]) + 66 * (s[2] + s[10]) + 220 * (s[3] + s[9]) +
+                                      495 * (s[4] + s[8]) + 792 * (s[5] + s[7]) + 924 * s[6]);
     }
 }
 
