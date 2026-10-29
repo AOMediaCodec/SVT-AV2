@@ -795,6 +795,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             continue;
         }
 
+        // The 16-bit path: 10-bit encodes only (the 8-bit MD takes the 8-bit branches above)
+        assert(is_16bit);
         svt_av2_copy_recon_neighbors(
             ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_array, left_neigh_array);
 
@@ -828,27 +830,13 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             ctx->mrl_recon_staged             = false;
         }
 
-        //copy result from pred_buf16 to pred_buf
-        const int     dst_offset_x = 0;
-        const int     dst_offset_y = 0;
-        const int32_t dst_stride   = cand_bf->pred->stride[plane];
-        const int     copy_w       = tx_size_wide[tx_size];
-        const int     copy_h       = tx_size_high[tx_size];
-        uint8_t*      dst = cand_bf->pred->buffer[plane] + ((dst_offset_x + (dst_offset_y)*dst_stride) << is_16bit);
-        if (is_16bit) {
-            uint16_t* dst16 = (uint16_t*)dst;
-            for (int r = 0; r < copy_h; ++r) {
-                svt_memcpy(&dst16[r * dst_stride],
-                           &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
-                           (size_t)copy_w * sizeof(uint16_t));
-            }
-        } else {
-            svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
-                                      (uint32_t)cand_bf->pred_stride16,
-                                      dst,
-                                      (uint32_t)dst_stride,
-                                      (uint32_t)copy_w,
-                                      (uint32_t)copy_h);
+        // copy the result from pred_buf16 to the (16-bit) cand_bf->pred
+        uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
+        const int32_t   dst_stride = cand_bf->pred->stride[plane];
+        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+            svt_memcpy(&dst16[r * dst_stride],
+                       &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                       (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
         }
     }
 }
