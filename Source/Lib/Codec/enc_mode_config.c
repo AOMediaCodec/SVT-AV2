@@ -3190,7 +3190,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     uint8_t cwp_level;
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         cwp_level = 1;
     } else {
         cwp_level = 0;
@@ -3780,11 +3780,10 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     uint8_t jmvd_level;
 
     if (enc_mode <= ENC_M3) {
-        jmvd_level = 1;
+        jmvd_level = 2;
     } else {
         jmvd_level = 0;
     }
-
     return jmvd_level;
 }
 
@@ -3822,18 +3821,28 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         jmvd_ctrls->max_drl        = 0;
         jmvd_ctrls->mvp_dist_th    = 0;
         jmvd_ctrls->dist_vs_mvd_th = 0;
+        jmvd_ctrls->scale_refine   = 0;
         break;
     case 1:
         jmvd_ctrls->enabled        = 1;
         jmvd_ctrls->max_drl        = max_drl;
         jmvd_ctrls->mvp_dist_th    = 0;
         jmvd_ctrls->dist_vs_mvd_th = 0;
+        jmvd_ctrls->scale_refine   = 0;
         break;
     case 2:
+        jmvd_ctrls->enabled = 1;
+        jmvd_ctrls->max_drl = max_drl;
+        jmvd_ctrls->mvp_dist_th = 0;
+        jmvd_ctrls->dist_vs_mvd_th = 0;
+        jmvd_ctrls->scale_refine = 1;
+        break;
+    case 3:
         jmvd_ctrls->enabled        = 1;
         jmvd_ctrls->max_drl        = 1;
         jmvd_ctrls->mvp_dist_th    = 10;
         jmvd_ctrls->dist_vs_mvd_th = 20;
+        jmvd_ctrls->scale_refine   = 1;
         break;
     default:
         assert(0);
@@ -3895,7 +3904,7 @@ uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         amvd_level = 1;
     } else {
         amvd_level = 0;
@@ -3930,6 +3939,7 @@ static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         amvd_ctrls->inj_opfl          = 0;
         amvd_ctrls->max_drl           = max_drl;
         amvd_ctrls->dist_vs_mvd_th    = 0;
+        amvd_ctrls->scale_refine      = 0;
         break;
     case 1:
         amvd_ctrls->enabled           = 1;
@@ -3941,8 +3951,21 @@ static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         amvd_ctrls->inj_opfl          = 1;
         amvd_ctrls->max_drl           = max_drl;
         amvd_ctrls->dist_vs_mvd_th    = 0;
+        amvd_ctrls->scale_refine      = 0;
         break;
     case 2:
+        amvd_ctrls->enabled           = 1;
+        amvd_ctrls->inj_near_new      = 1;
+        amvd_ctrls->inj_new           = 1;
+        amvd_ctrls->inj_new_new       = 1;
+        amvd_ctrls->inj_joint_new     = 1;
+        amvd_ctrls->inj_near_new_opfl = 1;
+        amvd_ctrls->inj_opfl          = 1;
+        amvd_ctrls->max_drl           = max_drl;
+        amvd_ctrls->dist_vs_mvd_th    = 0;
+        amvd_ctrls->scale_refine      = 1;
+        break;
+    case 3:
         amvd_ctrls->enabled           = 1;
         amvd_ctrls->inj_near_new      = 0;
         amvd_ctrls->inj_new           = 1;
@@ -3952,6 +3975,7 @@ static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         amvd_ctrls->inj_opfl          = 1;
         amvd_ctrls->max_drl           = 2;
         amvd_ctrls->dist_vs_mvd_th    = 20;
+        amvd_ctrls->scale_refine      = 1;
         break;
     default:
         assert(0);

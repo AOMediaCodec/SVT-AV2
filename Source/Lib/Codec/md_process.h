@@ -511,6 +511,10 @@ typedef struct JmvdCtrls {
     // then jmvd candidates will be skipped for that ref pair. This assumes the distortion would not be improved
     // enough to justify the MVD signalling. 0 is off; higher is more aggressive
     uint32_t dist_vs_mvd_th;
+    // Where the scale factor of the regular joint candidates is decided. 0 injects one candidate per
+    // factor and lets them compete; 1, 2 and 3 inject only the base factor and run the search of the
+    // other factors on the survivor in MDS1, MDS2 or MDS3, picking on the luma prediction
+    uint8_t scale_refine;
 } JmvdCtrls;
 
 typedef struct CompMvSearchCtrls {
@@ -541,6 +545,8 @@ typedef struct AmvdCtrls {
     // then jmvd candidates will be skipped for that ref pair. This assumes the distortion would not be improved
     // enough to justify the MVD signalling. 0 is off; higher is more aggressive
     uint32_t dist_vs_mvd_th;
+    // Where the scale factor of the AMVD joint candidates is decided, as JmvdCtrls::scale_refine
+    uint8_t scale_refine;
 } AmvdCtrls;
 
 typedef struct UvCtrls {
@@ -989,6 +995,9 @@ typedef struct ModeDecisionContext {
     uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
+    // The joint-MVD scale pick of this stage: regular joint candidates, AMVD joint candidates
+    bool mds_do_jmvd_scale;
+    bool mds_do_amvd_scale;
     bool mds_do_txt;
     bool mds_do_rdoq;
     bool mds_do_tcq;
@@ -1177,6 +1186,11 @@ typedef struct ModeDecisionContext {
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
+
+// The joint-MVD scale pick of this MD stage applies to this candidate
+static INLINE bool mds_jmvd_scale_active(const ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
+    return mbmi->mode == JOINT_NEWMV && (mbmi->use_amvd ? ctx->mds_do_amvd_scale : ctx->mds_do_jmvd_scale);
+}
 
 // True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).
 bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionContext* ctx);

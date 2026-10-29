@@ -1969,6 +1969,12 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
         }
     }
 
+    // The MDS0 scale search, on the candidate that carried the base factor there. Luma only, into
+    // the 16-bit buffer the paths below rebuild. Never on the chroma-only BAWP call
+    if (!ctx->uv_inter_comp_only && mds_jmvd_scale_active(ctx, xd->mi[0])) {
+        svt2_jmvd_scale_search(pcs, ctx, cand_bf, bsize);
+    }
+
     if (lbd) {
         struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
         memset(pre_lbd, 0, sizeof(pre_lbd));

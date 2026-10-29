@@ -958,6 +958,18 @@ static void inject_pruned_mrl_candidates(PictureControlSet* pcs, ModeDecisionCon
     }
 }
 
+// Whether scale refinement should run
+static bool should_run_scale_refinement(const ModeDecisionContext* ctx, uint8_t level, uint8_t stage) {
+    switch (stage) {
+    case 1: return level == 1;
+    case 2: return level == 2 || (level == 1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1));
+    default:
+        return level == 3 ||
+            (level == 1 && (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
+            (level == 2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2));
+    }
+}
+
 static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        ModeDecisionCandidateBuffer** cand_bf_ptr_array_base,
                        ModeDecisionCandidate* fast_candidate_array, uint32_t fast_cand_count,
@@ -965,6 +977,8 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        uint32_t max_buffers) {
     // Set MD Staging fast_loop_core settings
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS0);
+    ctx->mds_do_jmvd_scale = false;
+    ctx->mds_do_amvd_scale = false;
     ctx->mds_do_chroma = false;
     // 2nd fast loop: src-to-recon
     uint32_t highest_cost_index = cand_bf_start_index;
@@ -2239,6 +2253,8 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_txt    = false;
     ctx->mds_do_chroma = false;
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS1);
+    ctx->mds_do_jmvd_scale = should_run_scale_refinement(ctx, ctx->jmvd_ctrls.scale_refine, 1);
+    ctx->mds_do_amvd_scale = should_run_scale_refinement(ctx, ctx->amvd_ctrls.scale_refine, 1);
     ctx->mds_do_rdoq   = false;
     ctx->mds_do_tcq    = false;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
@@ -2258,6 +2274,8 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
+    ctx->mds_do_jmvd_scale = should_run_scale_refinement(ctx, ctx->jmvd_ctrls.scale_refine, 2);
+    ctx->mds_do_amvd_scale = should_run_scale_refinement(ctx, ctx->amvd_ctrls.scale_refine, 2);
     // The rough stage of the TX partition search: inter only, with the multiway partitions
     // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
@@ -2275,7 +2293,9 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf     = cand_bf_ptr_array[cand_bf_idx];
         ModeDecisionCandidate*       cand        = cand_bf->cand;
-        if (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra) {
+        const bool redo = is_inter_mode(cand->mbmi.mode) ? redo_inter || mds_jmvd_scale_active(ctx, &cand->mbmi)
+                                                         : redo_intra;
+        if (!redo) {
             continue;
         }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
@@ -2322,6 +2342,8 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 &&
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
+    ctx->mds_do_jmvd_scale = should_run_scale_refinement(ctx, ctx->jmvd_ctrls.scale_refine, 3);
+    ctx->mds_do_amvd_scale = should_run_scale_refinement(ctx, ctx->amvd_ctrls.scale_refine, 3);
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
@@ -3919,6 +3941,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     }
     const bool lossless               = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
     ctx->mds_do_ifs                   = false;
+    ctx->mds_do_jmvd_scale            = false;
+    ctx->mds_do_amvd_scale            = false;
     disable_mds_txs(ctx);
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;

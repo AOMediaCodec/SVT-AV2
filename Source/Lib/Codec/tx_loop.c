@@ -1764,7 +1764,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->full_dist                            = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (is_inter_mode(cand->mbmi.mode)) {
-        if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
+        // Only the candidates the factor pick applies to need the rebuild; pulling anything else onto
+        // this branch changes that candidate's cost for an unrelated reason
+        if (ctx->mds_do_ifs || mds_jmvd_scale_active(ctx, &cand->mbmi) || ctx->need_hbd_comp_mds3) {
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {
