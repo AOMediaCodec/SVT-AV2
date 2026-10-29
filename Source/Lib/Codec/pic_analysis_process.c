@@ -1372,8 +1372,13 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* inpu
  *  3. vmaf_get_coherence_factor: reduces the amount on low gradient-coherence
  *     (noise/grain) frames, which cost the most PSNR per unit VMAF.
  *
- *  4. vmaf_compute_combined_amount: pulls the pieces together by blending the
- *     per-qindex and spatial amounts; the coherence factor then scales the result.
+ *  4. vmaf_get_qindex_scale: scales the blended amount by qindex -- weak at low qindex,
+ *     where VMAF is already saturated and sharpening mostly costs PSNR, and stronger at
+ *     high qindex, where it buys VMAF for little PSNR.
+ *
+ *  5. vmaf_compute_combined_amount: pulls the pieces together by blending the
+ *     per-qindex and spatial amounts; the qindex scale and the coherence factor then
+ *     scale the result.
  *
  ********************************************************************************/
 
@@ -1397,6 +1402,18 @@ static float vmaf_get_qindex_amount(uint32_t qindex) {
     return 0.5f - (qindex / 138.0f) * (0.5f - 0.3f);
 }
 
+static float vmaf_get_qindex_scale(uint32_t qindex) {
+    const float q = (float)qindex;
+    if (q <= 110.0f) {
+        return 0.35f;
+    } else if (q <= 170.0f) {
+        return 0.35f + (0.8f - 0.35f) * (q - 110.0f) / (170.0f - 110.0f);
+    } else if (q <= 215.0f) {
+        return 0.8f + (1.5f - 0.8f) * (q - 170.0f) / (215.0f - 170.0f);
+    }
+    return 1.5f;
+}
+
 static float vmaf_get_coherence_factor(float gcoh) {
     if (gcoh < 0.40f) {
         return 0.80f;
@@ -1408,12 +1425,15 @@ static float vmaf_get_coherence_factor(float gcoh) {
 }
 
 static float vmaf_compute_combined_amount(PictureParentControlSet* pcs, uint32_t avg_mad, float gcoh) {
-    float per_qindex = vmaf_get_qindex_amount(
-        normalize_qindex_to_8bit(pcs->scs->static_config.qp, pcs->scs->static_config.encoder_bit_depth));
+    const uint32_t qindex = normalize_qindex_to_8bit(pcs->scs->static_config.qp,
+                                                     pcs->scs->static_config.encoder_bit_depth);
+
+    float per_qindex = vmaf_get_qindex_amount(qindex);
     float spatial    = vmaf_get_spatial_amount(avg_mad);
     float coh_factor = vmaf_get_coherence_factor(gcoh);
 
     float combined_amount = (per_qindex + spatial) / 2.0f;
+    combined_amount *= vmaf_get_qindex_scale(qindex);
     return combined_amount * coh_factor;
 }
 
