@@ -1476,8 +1476,8 @@ void svt_vmaf_apply_unsharp_row_neon(const uint8_t* src, const uint8_t* blur, ui
         detail_hi           = vminq_s16(detail_hi, clamp_max);
         detail_hi           = vmaxq_s16(detail_hi, clamp_min);
 
-        int16x8_t res_lo = vqdmulhq_s16(detail_lo, amount_vec);
-        int16x8_t res_hi = vqdmulhq_s16(detail_hi, amount_vec);
+        int16x8_t res_lo = vqrdmulhq_s16(detail_lo, amount_vec);
+        int16x8_t res_hi = vqrdmulhq_s16(detail_hi, amount_vec);
         res_lo           = vreinterpretq_s16_u16(vaddw_u8(vreinterpretq_u16_s16(res_lo), vget_low_u8(s_u8)));
         res_hi           = vreinterpretq_s16_u16(vaddw_u8(vreinterpretq_u16_s16(res_hi), vget_high_u8(s_u8)));
 
@@ -1492,7 +1492,7 @@ void svt_vmaf_apply_unsharp_row_neon(const uint8_t* src, const uint8_t* blur, ui
         detail           = vminq_s16(detail, clamp_max);
         detail           = vmaxq_s16(detail, clamp_min);
 
-        int16x8_t res_s16 = vqdmulhq_s16(detail, amount_vec);
+        int16x8_t res_s16 = vqrdmulhq_s16(detail, amount_vec);
         res_s16           = vreinterpretq_s16_u16(vaddw_u8(vreinterpretq_u16_s16(res_s16), s_u8));
 
         vst1_u8(dst + w, vqmovun_s16(res_s16));
