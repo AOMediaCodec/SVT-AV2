@@ -944,6 +944,7 @@ void svt_vmaf_apply_unsharp_row_avx2(const uint8_t* src, const uint8_t* blur, ui
     const __m256i clamp_max     = _mm256_set1_epi16(max_delta_i16);
     const __m256i clamp_min     = _mm256_sub_epi16(_mm256_setzero_si256(), clamp_max);
     const __m256i zero          = _mm256_setzero_si256();
+    const __m256i rnd           = _mm256_set1_epi32(1 << 14);
 
     int j = 0;
     for (; j + 16 <= width; j += 16) {
@@ -954,8 +955,10 @@ void svt_vmaf_apply_unsharp_row_avx2(const uint8_t* src, const uint8_t* blur, ui
         detail                = _mm256_min_epi16(detail, clamp_max);
         __m256i detail_lo     = _mm256_cvtepi16_epi32(_mm256_castsi256_si128(detail));
         __m256i detail_hi     = _mm256_cvtepi16_epi32(_mm256_extracti128_si256(detail, 1));
-        detail_lo             = _mm256_srai_epi32(_mm256_mullo_epi32(detail_lo, amount_vec), 15);
-        detail_hi             = _mm256_srai_epi32(_mm256_mullo_epi32(detail_hi, amount_vec), 15);
+        detail_lo             = _mm256_add_epi32(_mm256_mullo_epi32(detail_lo, amount_vec), rnd);
+        detail_hi             = _mm256_add_epi32(_mm256_mullo_epi32(detail_hi, amount_vec), rnd);
+        detail_lo             = _mm256_srai_epi32(detail_lo, 15);
+        detail_hi             = _mm256_srai_epi32(detail_hi, 15);
         __m256i detail_scaled = _mm256_permute4x64_epi64(_mm256_packs_epi32(detail_lo, detail_hi), 0xD8);
         __m256i result        = _mm256_add_epi16(src_16, detail_scaled);
         __m256i packed        = _mm256_packus_epi16(result, zero);
@@ -965,7 +968,7 @@ void svt_vmaf_apply_unsharp_row_avx2(const uint8_t* src, const uint8_t* blur, ui
     for (; j < width; j++) {
         int32_t detail = (int32_t)src[j] - (int32_t)blur[j];
         detail         = detail > max_delta ? max_delta : detail < -max_delta ? -max_delta : detail;
-        int32_t result = (int32_t)src[j] + ((detail * amount) >> 15);
+        int32_t result = (int32_t)src[j] + ((detail * amount + (1 << 14)) >> 15);
         dst[j]         = (uint8_t)(result < 0 ? 0 : result > 255 ? 255 : result);
     }
 }

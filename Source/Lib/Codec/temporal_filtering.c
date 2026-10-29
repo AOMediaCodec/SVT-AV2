@@ -3637,7 +3637,7 @@ void svt_vmaf_apply_unsharp_row_c(const uint8_t* src, const uint8_t* blur, uint8
     for (int j = 0; j < width; j++) {
         int32_t detail = (int32_t)src[j] - (int32_t)blur[j];
         detail         = detail > max_delta ? max_delta : detail < -max_delta ? -max_delta : detail;
-        int32_t result = (int32_t)src[j] + ((detail * amount) >> 15);
+        int32_t result = (int32_t)src[j] + ((detail * amount + (1 << 14)) >> 15);
         dst[j]         = (uint8_t)(result < 0 ? 0 : result > 255 ? 255 : result);
     }
 }
