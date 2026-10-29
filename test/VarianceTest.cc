@@ -36,6 +36,8 @@
 using svt_av2_test_tool::SVTRandom;  // to generate the random
 namespace {
 #define MAX_BLOCK_SIZE (128 * 128)
+// VarianceTest::run_match_test() reads the reference with a stride of width + 1
+#define MAX_REF_SIZE (129 * 128)
 
 using MSE_NXM_FUNC = uint32_t (*)(const uint8_t *src_ptr, int32_t src_stride,
                                   const uint8_t *ref_ptr, int32_t ref_stride);
@@ -360,7 +362,7 @@ class VarianceTest : public ::testing::TestWithParam<VarianceParam> {
         src_data_ =
             reinterpret_cast<uint8_t *>(svt_aom_memalign(32, MAX_BLOCK_SIZE));
         ref_data_ =
-            reinterpret_cast<uint8_t *>(svt_aom_memalign(32, MAX_BLOCK_SIZE));
+            reinterpret_cast<uint8_t *>(svt_aom_memalign(32, MAX_REF_SIZE));
     }
 
     ~VarianceTest() {
@@ -393,6 +395,8 @@ class VarianceTest : public ::testing::TestWithParam<VarianceParam> {
                 src_data_[j] = rnd.random();
                 ref_data_[j] = rnd.random();
             }
+            for (int j = MAX_BLOCK_SIZE; j < MAX_REF_SIZE; j++)
+                ref_data_[j] = rnd.random();
             uint32_t sse_c, sse_asm, var_c, var_asm;
 
             var_c = func_c_(src_data_, width_, ref_data_, width_ + 1, &sse_c);
