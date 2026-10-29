@@ -3277,6 +3277,27 @@ void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON *cm,
         input += input_stride;
       }
     }
+    // The rows / columns of the block past the tile edge are not fetched (ref_height / ref_width stop there) but
+    // the MHCCP prediction covers the whole transform block: repeat the last fetched row / column there, so the
+    // prediction of those (invisible) samples does not depend on what the buffer held before
+    uint16_t *const buf = cfl->mhccp_ref_buf_q3[0];
+    const int buf_stride = CFL_BUF_LINE * 2;
+    const int blk_top = *above_lines >> sub_y;
+    const int blk_bottom = blk_top + (height >> sub_y);
+    const int blk_right = (*left_lines >> sub_x) + (width >> sub_x);
+    const int avail_h = *ref_height >> sub_y;
+    const int avail_w = *ref_width >> sub_x;
+    if (avail_w < blk_right) {
+      for (int r = blk_top; r < AVMMIN(avail_h, blk_bottom); ++r) {
+        for (int c = avail_w; c < blk_right; ++c) {
+          buf[r * buf_stride + c] = buf[r * buf_stride + avail_w - 1];
+        }
+      }
+    }
+    for (int r = avail_h; r < blk_bottom; ++r) {
+      memcpy(buf + r * buf_stride, buf + (avail_h - 1) * buf_stride,
+             blk_right * sizeof(*buf));
+    }
   }
 }
 
@@ -3491,6 +3512,27 @@ void mhccp_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON *cm,
         output_q3 += output_stride;
         input += input_stride;
       }
+    }
+    // The rows / columns of the block past the tile edge are not fetched (ref_height / ref_width stop there) but
+    // the MHCCP prediction covers the whole transform block: repeat the last fetched row / column there, so the
+    // prediction of those (invisible) samples does not depend on what the buffer held before
+    uint16_t *const buf = cfl->mhccp_ref_buf_q3[0];
+    const int buf_stride = CFL_BUF_LINE * 2;
+    const int blk_top = *above_lines >> sub_y;
+    const int blk_bottom = blk_top + (height >> sub_y);
+    const int blk_right = (*left_lines >> sub_x) + (width >> sub_x);
+    const int avail_h = *ref_height >> sub_y;
+    const int avail_w = *ref_width >> sub_x;
+    if (avail_w < blk_right) {
+      for (int r = blk_top; r < AVMMIN(avail_h, blk_bottom); ++r) {
+        for (int c = avail_w; c < blk_right; ++c) {
+          buf[r * buf_stride + c] = buf[r * buf_stride + avail_w - 1];
+        }
+      }
+    }
+    for (int r = avail_h; r < blk_bottom; ++r) {
+      memcpy(buf + r * buf_stride, buf + (avail_h - 1) * buf_stride,
+             blk_right * sizeof(*buf));
     }
   }
 }
