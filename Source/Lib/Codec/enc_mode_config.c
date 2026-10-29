@@ -1061,7 +1061,7 @@ uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
 
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
     uint8_t mhccp_level;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M3) {
         mhccp_level = 1;
     } else {
         mhccp_level = 0;
