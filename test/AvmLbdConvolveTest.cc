@@ -1726,6 +1726,7 @@ class AvmLbdCflTest : public ::testing::Test {
             out8_[i] = out16_[i] = 0x5a5a;
     }
 
+#ifdef ARCH_X86_64
     // The AVX2 version of the 8-bit kernel just checked, on the same input
     bool avx2() {
         if (!(svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2))
@@ -1744,6 +1745,7 @@ class AvmLbdCflTest : public ::testing::Test {
             out16_[i] = 0x5a5a;
         return true;
     }
+#endif  // ARCH_X86_64
 
     void expect_out(const char *what, int tx) {
         for (int i = 0; i < kOut; ++i)
@@ -1769,28 +1771,34 @@ TEST_F(AvmLbdCflTest, LumaSubsampling) {
                 i16, kStride, out16_);
             cfl_luma_subsampling_420_lbd_c(i8, kStride, out8_, w, h);
             expect_out("420", tx);
+#ifdef ARCH_X86_64
             if (avx2()) {
                 cfl_luma_subsampling_420_lbd_avx2(i8, kStride, out8_, w, h);
                 expect_out("420 avx2", tx);
             }
+#endif  // ARCH_X86_64
             fill(extreme);
             cfl_luma_subsampling_420_hbd_121_c(i16, kStride, out16_, w, h);
             cfl_luma_subsampling_420_lbd_121_c(i8, kStride, out8_, w, h);
             expect_out("420 121", tx);
+#ifdef ARCH_X86_64
             if (avx2()) {
                 cfl_luma_subsampling_420_lbd_121_avx2(i8, kStride, out8_, w, h);
                 expect_out("420 121 avx2", tx);
             }
+#endif  // ARCH_X86_64
             fill(extreme);
             cfl_luma_subsampling_420_hbd_colocated_c(
                 i16, kStride, out16_, w, h);
             cfl_luma_subsampling_420_lbd_colocated_c(i8, kStride, out8_, w, h);
             expect_out("420 colocated", tx);
+#ifdef ARCH_X86_64
             if (avx2()) {
                 cfl_luma_subsampling_420_lbd_colocated_avx2(
                     i8, kStride, out8_, w, h);
                 expect_out("420 colocated avx2", tx);
             }
+#endif  // ARCH_X86_64
             fill(extreme);
             av2_cfl_get_luma_subsampling_422_hbd_c((TX_SIZE)tx)(
                 i16, kStride, out16_);
@@ -1814,6 +1822,7 @@ TEST_F(AvmLbdCflTest, LumaSubsampling) {
     }
 }
 
+#ifdef ARCH_X86_64
 // The 4:2:0 filters on 128-wide luma (blocks larger than 64): the left
 // neighbour of the samples at a multiple of 64
 TEST_F(AvmLbdCflTest, LumaSubsampling128) {
@@ -1846,13 +1855,16 @@ TEST_F(AvmLbdCflTest, LumaSubsampling128) {
         }
     }
 }
+#endif  // ARCH_X86_64
 
 TEST_F(AvmLbdCflTest, Predict) {
     static int16_t ac[CFL_BUF_SQUARE];
     static uint8_t dst8[64 * 64], dst8_avx2[64 * 64];
     static uint16_t dst16[64 * 64];
+#ifdef ARCH_X86_64
     const bool has_avx2 =
         (svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2) != 0;
+#endif  // ARCH_X86_64
     for (int iter = 0; iter < 4; ++iter) {
         for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
             const int w = tx_size_wide[tx], h = tx_size_high[tx];
@@ -1867,12 +1879,14 @@ TEST_F(AvmLbdCflTest, Predict) {
             av2_cfl_predict_lbd_c(ac, dst8, 64, alpha_q3, w, h);
             for (int i = 0; i < 64 * 64; ++i)
                 ASSERT_EQ(dst16[i], dst8[i]) << "tx " << tx << " at " << i;
+#ifdef ARCH_X86_64
             if (has_avx2) {
                 av2_cfl_predict_lbd_avx2(ac, dst8_avx2, 64, alpha_q3, w, h);
                 for (int i = 0; i < 64 * 64; ++i)
                     ASSERT_EQ(dst16[i], dst8_avx2[i])
                         << "avx2 tx " << tx << " at " << i;
             }
+#endif  // ARCH_X86_64
         }
     }
 }
@@ -1880,8 +1894,10 @@ TEST_F(AvmLbdCflTest, Predict) {
 TEST_F(AvmLbdCflTest, MhccpPredict) {
     static uint8_t dst8[64 * 64], dst8_avx2[64 * 64];
     static uint16_t dst16[64 * 64];
+#ifdef ARCH_X86_64
     const bool has_avx2 =
         (svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2) != 0;
+#endif  // ARCH_X86_64
     for (int iter = 0; iter < 4; ++iter) {
         for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
             const int w = tx_size_wide[tx], h = tx_size_high[tx];
@@ -1905,6 +1921,7 @@ TEST_F(AvmLbdCflTest, MhccpPredict) {
                 for (int i = 0; i < 64 * 64; ++i)
                     ASSERT_EQ(dst16[i], dst8[i])
                         << "tx " << tx << " dir " << dir << " at " << i;
+#ifdef ARCH_X86_64
                 if (has_avx2) {
                     mhccp_predict_hv_lbd_avx2(in,
                                               dst8_avx2,
@@ -1920,6 +1937,7 @@ TEST_F(AvmLbdCflTest, MhccpPredict) {
                             << "avx2 tx " << tx << " dir " << dir << " at "
                             << i;
                 }
+#endif  // ARCH_X86_64
             }
         }
     }
@@ -1958,6 +1976,7 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
                                                                ref_h,
                                                                out8_);
                 expect_out("mhccp chroma", tx);
+#ifdef ARCH_X86_64
                 if (avx2_vs_avx2()) {
                     av2_mhccp_implicit_fetch_neighbor_chroma_avx2(in16_ + kOrg,
                                                                   kStride,
@@ -1980,6 +1999,8 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
                         out8_);
                     expect_out("mhccp chroma avx2", tx);
                 }
+#endif  // ARCH_X86_64
+
                 // Luma 4:2:0, every downsampling filter
                 for (int filter = 0; filter < 3; ++filter) {
                     const int above_l = above << 1, left_l = left << 1;
@@ -2017,6 +2038,7 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
                         out8_,
                         CFL_BUF_LINE * 2);
                     expect_out("mhccp luma 420", tx);
+#ifdef ARCH_X86_64
                     if (avx2_vs_avx2()) {
                         av2_mhccp_implicit_fetch_neighbor_luma_420_avx2(
                             in16_ + kOrg,
@@ -2048,6 +2070,7 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
                             CFL_BUF_LINE * 2);
                         expect_out("mhccp luma 420 avx2", tx);
                     }
+#endif  // ARCH_X86_64
                 }
                 if (HasFatalFailure())
                     return;
