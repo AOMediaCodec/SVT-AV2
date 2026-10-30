@@ -731,6 +731,11 @@ int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
 // Returns the cost of using the current mv during the motion search
 int av2_get_mv_err_cost(const MV *mv, const MV_COST_PARAMS *mv_cost_params);
 
+// Returns the rate of the mvd (mv - ref_mv)
+int av2_get_mvd_rate(const MV *mv, const MV *ref_mv,
+                     MvSubpelPrecision pb_mv_precision,
+                     const MvCosts *mv_costs);
+
 // Set the reference MV for the motion search
 void get_default_ref_bv(int_mv *cur_ref_bv, const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
 

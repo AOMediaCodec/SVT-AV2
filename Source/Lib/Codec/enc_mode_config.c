@@ -4155,6 +4155,45 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
     }
 }
 
+static void set_md_mv_cost_ctrls(ModeDecisionContext* ctx, uint8_t md_mv_cost_level) {
+    MdMvCostCtrls* ctrls = &ctx->md_mv_cost_ctrls;
+
+    switch (md_mv_cost_level) {
+    case 0:
+        ctrls->entropy_cost = 0;
+        break;
+    case 1:
+        ctrls->entropy_cost = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+uint8_t svt_aom_get_md_mv_cost_level_default(EncMode enc_mode) {
+    uint8_t md_mv_cost_level;
+    if (enc_mode <= ENC_M3) {
+        md_mv_cost_level = 1;
+    } else {
+        md_mv_cost_level = 0;
+    }
+    return md_mv_cost_level;
+}
+
+uint8_t svt_aom_get_md_mv_cost_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t md_mv_cost_level = 0;
+    return md_mv_cost_level;
+}
+
+uint8_t svt_aom_get_md_mv_cost_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    // MV cost is only used in inter search, so it is not used in the all-intra path
+    uint8_t md_mv_cost_level = 0;
+    return md_mv_cost_level;
+}
+
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
@@ -5918,6 +5957,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
+    set_md_mv_cost_ctrls(ctx, svt_aom_get_md_mv_cost_level_default(enc_mode));
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
@@ -6024,6 +6064,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
+    set_md_mv_cost_ctrls(ctx, svt_aom_get_md_mv_cost_level_rtc(enc_mode));
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
@@ -6128,6 +6169,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     ctx->max_refs = INTER_REFS_PER_FRAME;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
+    set_md_mv_cost_ctrls(ctx, svt_aom_get_md_mv_cost_level_allintra(enc_mode));
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);

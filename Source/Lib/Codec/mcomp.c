@@ -39,16 +39,18 @@
 // used when var is used as the error metric.
 #define PIXEL_TRANSFORM_ERROR_SCALE 4
 
-static INLINE int svt_mv_err_cost(const Mv* mv, const Mv* ref_mv, const int* mvjcost, const int* const mvcost[2],
-                                  int error_per_bit, SV1_MV_COST_TYPE mv_cost_type) {
-    const Mv diff     = {{mv->x - ref_mv->x, mv->y - ref_mv->y}};
-    const Mv abs_diff = {{abs(diff.x), abs(diff.y)}};
+static INLINE int svt_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
+    const Mv*        ref_mv        = mv_cost_params->ref_mv;
+    const int        error_per_bit = mv_cost_params->error_per_bit;
+    SV1_MV_COST_TYPE mv_cost_type  = mv_cost_params->mv_cost_type;
+    const Mv         diff          = {{mv->x - ref_mv->x, mv->y - ref_mv->y}};
+    const Mv         abs_diff      = {{abs(diff.x), abs(diff.y)}};
 
     switch (mv_cost_type) {
     case SV1_MV_COST_ENTROPY:
-        if (mvcost) {
+        if (mv_cost_params->mv_costs) {
             return (int)ROUND_POWER_OF_TWO_64(
-                (int64_t)svt_mv_cost(&diff, mvjcost, mvcost) * error_per_bit,
+                (int64_t)svt_mv_cost(mv, ref_mv, mv_cost_params) * error_per_bit,
                 RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
         }
         return 0;
@@ -71,29 +73,22 @@ static INLINE int svt_mv_err_cost(const Mv* mv, const Mv* ref_mv, const int* mvj
     }
 }
 
-static INLINE int svt_mv_err_cost_(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
-    return svt_mv_err_cost(mv,
-                           mv_cost_params->ref_mv,
-                           mv_cost_params->mvjcost,
-                           mv_cost_params->mvcost,
-                           mv_cost_params->error_per_bit,
-                           mv_cost_params->mv_cost_type);
-}
-
 // =============================================================================
 //  SVT Functions
 // =============================================================================
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
-    return svt_mv_err_cost_(mv, mv_cost_params);
+    return svt_mv_err_cost(mv, mv_cost_params);
 }
 
-// libaom-style SAD-domain MV cost: rate(mv) * sad_per_bit. Mirrors mvsad_err_cost() in av1me.c but
-// takes the svt_mv_cost_param already built by svt_init_mv_cost_params, and operates in the 1/8-pel
-// MV domain used by md_full_pel_search (so NO *8 diff scaling, unlike av1me.c where MVs are full-pel).
+// Returns the SAD-domain mv cost (rate * sad_per_bit), as in mvsad_err_cost(). The mv is in 1/8-pel
+// units as used in md_full_pel_search.
 int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
-    const Mv* ref  = mv_cost_params->ref_mv;
-    const Mv  diff = {{mv->x - ref->x, mv->y - ref->y}};
-    return ROUND_POWER_OF_TWO(
-        (unsigned)svt_mv_cost(&diff, mv_cost_params->mvjcost, mv_cost_params->mvcost) * mv_cost_params->sad_per_bit,
-        AV2_PROB_COST_SHIFT);
+    if (mv_cost_params->mv_cost_type == SV1_MV_COST_ENTROPY && mv_cost_params->mv_costs) {
+        // Rate is computed against the full-pel ref_mv
+        const Mv full_ref_mv = SV1_get_mv_from_fullmv(&mv_cost_params->full_ref_mv);
+        return ROUND_POWER_OF_TWO((unsigned)svt_mv_cost(mv, &full_ref_mv, mv_cost_params) * mv_cost_params->sad_per_bit,
+                                  AV2_PROB_COST_SHIFT);
+    }
+    // Constant rate of 1 for the other cost types
+    return ROUND_POWER_OF_TWO((unsigned)1 * mv_cost_params->sad_per_bit, AV2_PROB_COST_SHIFT);
 }
