@@ -30,3 +30,6 @@ third_party/safestringlib/dummy.c
 /offline_ci/
 .claude/
 CLAUDE.md
+
+# Python bytecode
+__pycache__/
