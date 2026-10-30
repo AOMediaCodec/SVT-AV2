@@ -673,8 +673,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         }
     }
 
-    const uint32_t na_max_pic_w = init_data_ptr->picture_width + 2 * (init_data_ptr->sb_size >> 1);
-    const uint32_t na_max_pic_h = init_data_ptr->picture_height + 2 * (init_data_ptr->sb_size >> 1);
+    // Intra edge preparation copies 2 * block size of top/left neighbours from a block origin inside the picture,
+    // and a block crossing the picture boundary can be up to one SB wide, so reads can reach picture size + 2 * SB
+    const uint32_t na_max_pic_w = init_data_ptr->picture_width + 2 * init_data_ptr->sb_size;
+    const uint32_t na_max_pic_h = init_data_ptr->picture_height + 2 * init_data_ptr->sb_size;
 
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
         for (depth = 0; depth < NA_TOT_CNT; depth++) {

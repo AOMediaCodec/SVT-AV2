@@ -709,6 +709,9 @@ typedef struct InterPuParams {
     BLOCK_SIZE bsize;
     int        plane_from;
     int        plane_to;
+    // Last plane whose buffers are wired: the interpolation filter search models the chroma planes too, also at the
+    // MD stages that skip chroma
+    int        plane_wire_to;
     bool       ibc_pred;
     bool       is_tip_pred;
     bool       ifs_runs;
@@ -925,7 +928,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
     // IntraBC predicts in place in the recon: save the block area, restored after the prediction
     BufferSetLbd ibc_dst = {{NULL, NULL, NULL}, {0, 0, 0}};
     uint8_t      ibc_save[MAX_MB_PLANE][64 * 64];
-    for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
+    for (int plane = pu->plane_from; plane <= pu->plane_wire_to; ++plane) {
         struct macroblockd_plane* pd = &xd->plane[plane];
         const int                 w  = (int)recon->width >> pd->subsampling_x;
         const int                 h  = (int)recon->height >> pd->subsampling_y;
@@ -1092,7 +1095,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
     // IntraBC predicts in place in the recon: save the block area, restored after the prediction
     BUFFER_SET ibc_dst = {{NULL, NULL, NULL}, {0, 0, 0}};
     uint16_t   ibc_save[MAX_MB_PLANE][64 * 64];
-    for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
+    for (int plane = pu->plane_from; plane <= pu->plane_wire_to; ++plane) {
         struct macroblockd_plane* pd = &xd->plane[plane];
         const int                 w  = (int)recon->width >> pd->subsampling_x;
         const int                 h  = (int)recon->height >> pd->subsampling_y;
@@ -1132,7 +1135,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         const PictureBufferDesc* ref_pic = pu->is_tip_pred
             ? NULL
             : svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[ref]);
-        for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
+        for (int plane = pu->plane_from; plane <= pu->plane_wire_to; ++plane) {
             struct macroblockd_plane* pd = &xd->plane[plane];
             if (pu->is_tip_pred) {
                 const TIP* const          tip_ref = &pcs->ppcs->av2_cm->tip_ref;
@@ -1250,17 +1253,22 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
                        xd->mi[0]->ref_frame[0] == cand->mbmi.ref_frame[0] &&
                        xd->mi[0]->bawp_flag[0] == cand->mbmi.bawp_flag[0]));
 
-    const bool          ibc_pred    = cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
-    const bool          is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
-    const InterPuParams pu          = {
-        .bsize       = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
-        .plane_from  = ctx->uv_inter_comp_only ? 1 : 0,
-        .plane_to    = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0,
-        .ibc_pred    = ibc_pred,
-        .is_tip_pred = is_tip_pred,
-        .ifs_runs    = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
-            av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !ibc_pred,
-        .bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred,
+    const bool ibc_pred    = cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
+    const bool is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
+    const bool ifs_runs    = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
+        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !ibc_pred;
+    const int plane_to = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
+
+    const InterPuParams pu = {
+        .bsize         = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
+        .plane_from    = ctx->uv_inter_comp_only ? 1 : 0,
+        .plane_to      = plane_to,
+        .plane_wire_to = ifs_runs && xd->is_chroma_ref && av2_num_planes(pcs->ppcs->av2_cm) > 1 ? AVM_PLANE_V
+                                                                                                : plane_to,
+        .ibc_pred      = ibc_pred,
+        .is_tip_pred   = is_tip_pred,
+        .ifs_runs      = ifs_runs,
+        .bawp_stage    = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred,
     };
     // The only chroma-only inter prediction (uv_inter_comp_only) is the BAWP chroma search, never an IntraBC block
     assert(!pu.ibc_pred || pu.plane_from == AVM_PLANE_Y);
