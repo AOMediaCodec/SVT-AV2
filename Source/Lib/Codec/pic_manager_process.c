@@ -166,17 +166,11 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
     ImplicitRefSlot slots[REF_FRAMES] = {0};
     for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
         const uint64_t poc = ppcs->dpb_picture_number[slot];
-        int            ref = 0;
-        while (ref < n_refs && rps->ref_poc_array[ref] != poc) {
-            ref++;
-        }
-        if (ref == n_refs) {
-            return;
-        }
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
         const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, poc);
+        const bool available = ref_entry && ref_entry->reference_available && ref_entry->reference_object_ptr;
         svt_release_mutex(enc_ctx->ref_pic_list_mutex);
-        if (!ref_entry) {
+        if (!available) {
             return;
         }
         const ReferenceObject* ref_obj = (const ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
@@ -200,15 +194,30 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
     uint8_t perm[INTER_REFS_PER_FRAME];
     bool    ranked   = cm->ref_frames_info.num_total_refs == n_refs;
     bool    identity = true;
+    int     swap_new                   = -1;
+    bool    used[INTER_REFS_PER_FRAME] = {false};
     for (int i = 0; ranked && i < n_refs; i++) {
         const uint64_t poc = ppcs->dpb_picture_number[cm->remapped_ref_idx[i]];
         int            ref = 0;
         while (ref < n_refs && rps->ref_poc_array[ref] != poc) {
             ref++;
         }
-        ranked  = ref < n_refs;
-        perm[i] = (uint8_t)ref;
+        if (ref == n_refs) {
+            ranked   = swap_new < 0;
+            swap_new = i;
+            continue;
+        }
+        used[ref] = true;
+        perm[i]   = (uint8_t)ref;
         identity &= ref == i;
+    }
+    if (ranked && swap_new >= 0) {
+        int swap_old = 0;
+        while (used[swap_old]) {
+            swap_old++;
+        }
+        perm[swap_new] = (uint8_t)swap_old;
+        identity       = false;
     }
     if (!ranked) {
         cm->ref_frames_info = ref_frames_info;
@@ -235,6 +244,13 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
         order_hint[i] = ppcs->ref_order_hint[perm[i]];
         gm[i]         = cm->global_motion[perm[i]];
     }
+    if (swap_new >= 0) {
+        poc[swap_new]        = ppcs->dpb_picture_number[cm->remapped_ref_idx[swap_new]];
+        disp[swap_new]       = (int)poc[swap_new];
+        order_hint[swap_new] = (int)(poc[swap_new] %
+                                     (uint64_t)(1 << ppcs->scs->seq_header.order_hint_info.order_hint_bits));
+        gm[swap_new]         = default_warp_params;
+    }
     for (int i = 0; i < n_refs; i++) {
         rps->ref_poc_array[i]                         = poc[i];
         cm->ref_frames_info.ref_display_order_hint[i] = disp[i];
@@ -251,6 +267,9 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
             MeCandidate  tmp[INTER_REFS_PER_FRAME];
             for (int i = 0; i < n_refs; i++) {
                 tmp[i] = cands[perm[i]];
+            }
+            if (swap_new >= 0) {
+                tmp[swap_new].valid = false;
             }
             memcpy(cands, tmp, n_refs * sizeof(*cands));
         }

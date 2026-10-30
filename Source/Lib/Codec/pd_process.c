@@ -37,6 +37,8 @@
 #include "avm_compat/av2/common/mvref_common.h"
 
 #include "pic_operators.h"
+#include "rc_process.h"
+#include "pred_structure.h"
 #if CONFIG_SINGLE_THREAD_KERNEL
 #include "me_process.h"
 #endif
@@ -1490,6 +1492,45 @@ static INLINE void update_ref_poc_array(uint8_t* ref_dpb_idx, uint64_t* ref_poc_
     ref_poc_array[6] = dpb[ref_dpb_idx[6]].picture_number;
 }
 #endif
+
+static void set_ranked_refs(PictureParentControlSet* pcs, const PictureDecisionContext* ctx) {
+    AV2_COMMON* const cm       = pcs->av2_cm;
+    Av1RpsNode* const rps      = &pcs->av1_ref_signal;
+    const bool        is_base  = pcs->temporal_layer_index == 0;
+    const int         max_refs = is_base ? pcs->scs->mrp_ctrls.base_ref_count : pcs->scs->mrp_ctrls.non_base_ref_count;
+
+    ImplicitRefSlot slots[REF_FRAMES] = {0};
+    for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
+        if (!ctx->dpb[slot].ref_valid) {
+            continue;
+        }
+        if (ctx->dpb[slot].base_q_idx < 0) {
+            return;
+        }
+        slots[slot].valid        = true;
+        slots[slot].decode_order = ctx->dpb[slot].decode_order;
+        slots[slot].disp_order   = (int32_t)ctx->dpb[slot].picture_number;
+        slots[slot].base_q_idx   = ctx->dpb[slot].base_q_idx;
+    }
+    const RefFramesInfo ref_frames_info = cm->ref_frames_info;
+    int                 remapped_ref_idx[INTER_REFS_PER_FRAME];
+    memcpy(remapped_ref_idx, cm->remapped_ref_idx, sizeof(remapped_ref_idx));
+    cm->current_frame.display_order_hint = (unsigned int)pcs->picture_number;
+    svt_av2_get_implicit_ref_frames(cm, slots);
+    const int n_refs = cm->ref_frames_info.num_total_refs;
+    if (n_refs < 1 || n_refs > max_refs) {
+        cm->ref_frames_info = ref_frames_info;
+        memcpy(cm->remapped_ref_idx, remapped_ref_idx, sizeof(remapped_ref_idx));
+        return;
+    }
+    for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+        const int slot        = cm->remapped_ref_idx[i < n_refs ? i : 0];
+        rps->ref_dpb_index[i] = (uint16_t)slot;
+        rps->ref_poc_array[i] = ctx->dpb[slot].picture_number;
+    }
+    cm->ref_frames_info                = ref_frames_info;
+    cm->ref_frames_info.num_total_refs = n_refs;
+}
 
 static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* enc_ctx, PictureDecisionContext* ctx,
                                   uint32_t pic_idx, uint32_t mg_idx) {
@@ -2967,6 +3008,12 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     // This should already be the case
     if (pcs->is_overlay) {
         av1_rps->refresh_frame_mask = 0;
+    }
+
+    if (pcs->slice_type == B_SLICE && !pcs->is_overlay && scs->implicit_ref_ctrls.enabled &&
+        scs->implicit_ref_ctrls.ranked_refs && scs->static_config.use_fixed_qindex_offsets == 1 &&
+        frm_hdr->frame_type == INTER_FRAME) {
+        set_ranked_refs(pcs, ctx);
     }
 
     // Update corresponding AV2 fields
@@ -4676,6 +4723,9 @@ static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx
             ctx->dpb[i].picture_number       = pcs->picture_number;
             ctx->dpb[i].decode_order         = pcs->decode_order;
             ctx->dpb[i].temporal_layer_index = pcs->temporal_layer_index;
+            ctx->dpb[i].base_q_idx           = pcs->scs->static_config.use_fixed_qindex_offsets == 1
+                ? svt_av2_fixed_offsets_qindex(pcs)
+                : -1;
             ctx->dpb[i].ref_valid            = kf_or_sframe ? first : true;
             first                            = false;
         }
@@ -5194,6 +5244,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                             pcs->ref_order_remap[i] = (uint8_t)i;
                         }
                         pcs->av2_cm->implicit_ref_frame_map = 0;
+                        set_layer_depth(pcs);
                         update_dpb(pcs, ctx);
 
                         // Set picture settings, incl. normative frame header fields and feature levels in signal_derivation function

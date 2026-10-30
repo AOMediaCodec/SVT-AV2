@@ -49,6 +49,7 @@ typedef struct DpbEntry {
     uint64_t picture_number;
     uint64_t decode_order;
     uint8_t  temporal_layer_index;
+    int32_t  base_q_idx;
 #if UPDATE_DPB
     bool ref_valid;
 #endif

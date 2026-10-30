@@ -2116,6 +2116,7 @@ static AVM_INLINE void write_uncompressed_header(
                     !(current_frame->frame_type == KEY_FRAME && !cm->immediate_output_picture) &&
                     !frame_is_sframe(cm)) {
                     const bool has_refresh_frame_flags = current_frame->refresh_frame_flags != 0;
+                    assert(!(current_frame->refresh_frame_flags & (current_frame->refresh_frame_flags - 1)));
                     avm_wb_write_literal(wb, has_refresh_frame_flags, 1);
                     if (has_refresh_frame_flags) {
                         int refresh_idx = 0;

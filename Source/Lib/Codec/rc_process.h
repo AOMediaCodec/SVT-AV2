@@ -259,6 +259,7 @@ void svt_aom_cyclic_refresh_init(struct PictureParentControlSet* ppcs);
 
 // CQP/CRF
 void svt_av2_rc_calc_qindex_crf_cqp(struct PictureControlSet* pcs, struct SequenceControlSet* scs);
+int  svt_av2_fixed_offsets_qindex(struct PictureParentControlSet* ppcs);
 void svt_av2_coded_frames_stat_calc(struct PictureParentControlSet* ppcs);
 
 // VBR/CBR
