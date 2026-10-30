@@ -576,13 +576,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     //p->seq_seg_info_present_flag                = 1;
     // Temporarily disabled until debugged
     p->enable_intra_edge_filter = 0;
-    const uint8_t mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
     if (svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
         p->enable_cfl_intra = 1;
     } else {
         p->enable_cfl_intra = 0;
     }
-    if (mhccp_bd_allowed && svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
+    if (svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
         p->enable_mhccp = 1;
     } else {
         p->enable_mhccp = 0;
