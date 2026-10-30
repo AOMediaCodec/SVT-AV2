@@ -1919,15 +1919,18 @@ static AVM_INLINE void build_second_inter_pred(/*const AV2_COMP *cpi,*/
   const int plane = 0;
   struct buf_2d ref_yv12 = xd->plane[plane].pre[!ref_idx];
 
-  struct scale_factors sf;
-  av2_setup_scale_factors_for_frame(
-      &sf, ref_yv12.crop_width, ref_yv12.crop_height, cm->width, cm->height);
-  assert(av2_is_valid_scale(&sf));
+  // SVT-AV2: use the block scale factors (identity, see adaptive_mv_pred.c)
+  // instead of deriving them from the crop size. The SVT reference buffers
+  // carry the 8-aligned frame size, so for frame sizes that are not a multiple
+  // of 8 the derivation in AVM would wrongly report a scaled reference.
+  (void)cm;
+  const struct scale_factors *const sf = xd->block_ref_scale_factors[!ref_idx];
+  assert(av2_is_valid_scale(sf));
 
   InterPredParams inter_pred_params;
 
   av2_init_inter_params(&inter_pred_params, pw, ph, p_row, p_col,
-                        pd->subsampling_x, pd->subsampling_y, xd->bd, 0, &sf,
+                        pd->subsampling_x, pd->subsampling_y, xd->bd, 0, sf,
                         &ref_yv12, EIGHTTAP_REGULAR);
   inter_pred_params.conv_params = get_conv_params(0, plane, xd->bd);
 

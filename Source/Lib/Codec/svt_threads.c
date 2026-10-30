@@ -222,7 +222,14 @@ Handle svt_create_semaphore(uint32_t initial_count, uint32_t max_count) {
                                                NULL); // semaphore is not named
 #elif defined(__APPLE__)
     UNUSED(max_count);
-    semaphore_handle = (Handle)dispatch_semaphore_create(initial_count);
+    // libdispatch traps (SIGTRAP) when a semaphore is released with a count below the value it was
+    // created with, and the encoder can end a stream with reference buffers still held. Start at 0
+    // and signal up to the initial count, so only the count matters, as on the other platforms.
+    // Same fix as SVT-AV1 (https://gitlab.com/AOMediaCodec/SVT-AV1/-/issues/2251).
+    semaphore_handle = (Handle)dispatch_semaphore_create(0);
+    for (uint32_t i = 0; semaphore_handle != NULL && i < initial_count; i++) {
+        dispatch_semaphore_signal((dispatch_semaphore_t)semaphore_handle);
+    }
 #else
     UNUSED(max_count);
 

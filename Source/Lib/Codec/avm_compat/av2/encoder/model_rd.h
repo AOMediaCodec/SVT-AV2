@@ -247,10 +247,10 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit(
       sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
                                (const uint8_t *)pd->dst.buf, pd->dst.stride,
                                bw, bh);
-    else
-      sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
-                               (const uint8_t *)pd->dst.buf, pd->dst.stride,
-                               bw, bh);
+    else  // the visible part can have odd dimensions, which the SIMD kernels do not support
+      sse = svt_aom_highbd_sse_c((const uint8_t *)p->src.buf, p->src.stride,
+                                 (const uint8_t *)pd->dst.buf, pd->dst.stride,
+                                 bw, bh);
 
     sse = ROUND_POWER_OF_TWO(sse, shift * 2);
     model_rd_with_curvfit(x, plane_bsize, plane, sse, bw * bh, &rate,
@@ -310,9 +310,9 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit_lbd(
     if (!is_border_block)
       sse = svt_aom_sse(src->buf8, src->stride8,
                         pd->dst.buf8, pd->dst.stride8, bw, bh);
-    else
-      sse = svt_aom_sse(src->buf8, src->stride8,
-                        pd->dst.buf8, pd->dst.stride8, bw, bh);
+    else  // the visible part can have odd dimensions, which the SIMD kernels do not support
+      sse = svt_aom_sse_c(src->buf8, src->stride8,
+                          pd->dst.buf8, pd->dst.stride8, bw, bh);
 
     sse = ROUND_POWER_OF_TWO(sse, shift * 2);
     model_rd_with_curvfit(x, plane_bsize, plane, sse, bw * bh, &rate,
