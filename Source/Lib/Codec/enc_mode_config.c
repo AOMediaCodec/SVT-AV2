@@ -3393,9 +3393,9 @@ void set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_leve
 uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
     if (enc_mode <= ENC_MR) {
-        sdp_level = SDP_TEST_LEVEL;
+        sdp_level = 2;
     } else if (enc_mode <= ENC_M3) {
-        sdp_level = 1;
+        sdp_level = 3;
     } else {
         sdp_level = 0;
     }
@@ -3409,18 +3409,32 @@ void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
         ctrls->ext_sdp            = 0;
         ctrls->max_region_size    = 0;
         ctrls->region_follow_tree = 0;
+        ctrls->region_cost_bound  = 0;
+        ctrls->region_luma_est_th = 0;
         break;
     case 1: // intra SDP with chroma-tree search
         ctrls->intra_sdp          = 1;
         ctrls->ext_sdp            = 0;
         ctrls->max_region_size    = 0;
         ctrls->region_follow_tree = 0;
+        ctrls->region_cost_bound  = 0;
+        ctrls->region_luma_est_th = 0;
         break;
     case 2: // intra SDP with chroma-tree search and extended SDP for inter
         ctrls->intra_sdp          = 1;
         ctrls->ext_sdp            = 1;
         ctrls->max_region_size    = 64;
         ctrls->region_follow_tree = 1;
+        ctrls->region_cost_bound  = 100;
+        ctrls->region_luma_est_th = 0;
+        break;
+    case 3: // level 2 with the intra region luma search bounded by the cost of the normal tree
+        ctrls->intra_sdp          = 1;
+        ctrls->ext_sdp            = 1;
+        ctrls->max_region_size    = 64;
+        ctrls->region_follow_tree = 1;
+        ctrls->region_cost_bound  = 75;
+        ctrls->region_luma_est_th = 75;
         break;
     default:
         assert(0);

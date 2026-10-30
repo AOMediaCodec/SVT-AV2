@@ -756,6 +756,7 @@ typedef struct PC_TREE {
     struct PC_TREE*       region_luma; // LUMA_TREE of INTRA_REGION
     struct PC_TREE*       region_chroma; // CHROMA_TREE of INTRA_REGION
     const struct PC_TREE* region_ref; // in an INTRA_REGION: the node of the normal tree at the same place (or NULL)
+    int64_t               region_budget; // in an INTRA_REGION luma tree: cost the node must stay below (INT64_MAX: none)
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
@@ -1123,6 +1124,7 @@ typedef struct ModeDecisionContext {
     bool            mrl0_mode_survived[INTRA_MODES];
     uint32_t        mds1_best_idx;
     CandClass       mds1_best_class_it;
+    uint64_t        mds3_best_intra_luma_cost;
     Mds0Ctrls       mds0_ctrls;
     uint32_t        md_me_dist;
     uint32_t        md_pme_dist;

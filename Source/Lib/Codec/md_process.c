@@ -307,7 +307,8 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     pc_tree->depth  = parent ? parent->depth + 1 : 0;
     assert(pc_tree->depth < MAX_MD_PARTITION_RECURSION_DEPTH &&
            "MAX_MD_PARTITION_RECURSION_DEPTH exceeded - increase the constant (pcs.h)");
-    pc_tree->rdc.valid = 0;
+    pc_tree->rdc.valid     = 0;
+    pc_tree->region_budget = INT64_MAX;
     // region_type: the region the node is in, inherited from the parent.
     // The root defaults to INTRA_REGION.
     pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
