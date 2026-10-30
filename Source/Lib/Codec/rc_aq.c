@@ -504,8 +504,9 @@ void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
 
     assert(delta_q_res == 2 || delta_q_res == 4 || delta_q_res == 8);
 
-    uint8_t mask              = ~(delta_q_res - 1);
-    uint8_t delta_q_remainder = (ppcs->frm_hdr.quantization_params.base_q_idx) & ~mask;
+    // 16 bits: 10-bit q-indexes go above 255
+    uint16_t mask              = (uint16_t)~(delta_q_res - 1);
+    uint8_t  delta_q_remainder = (uint8_t)((ppcs->frm_hdr.quantization_params.base_q_idx) & ~mask);
     // Adjustment to push sb qindex toward the nearest multiple of delta_q_res, relative to base_q_idx
     int8_t delta_q_adjustment = (delta_q_res - delta_q_remainder) - (delta_q_res / 2);
 

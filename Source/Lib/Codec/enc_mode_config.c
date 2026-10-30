@@ -866,7 +866,7 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx) {
 
 static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_search_level) {
     CdefSearchControls* cdef_ctrls = &pcs->cdef_search_ctrls;
-    // CDEF search is on/off only: 0 = off, any non-zero level = full search with no speed shortcuts.
+    // 0 = off, 1 = full search, 2-3 = fast searches. --enable-cdef / cdef_level selects these levels directly.
     switch (cdef_search_level) {
     case 0: // OFF
         cdef_ctrls->enabled               = 0;
@@ -965,10 +965,8 @@ static void set_cdef_recon_controls(PictureParentControlSet* pcs, uint8_t cdef_r
         cdef_ctrls->zero_filter_strength_lvl = 3;
         break;
     case 3: // level 2 with 2x the ME-distortion thresholds
+    default: // the all intra and rtc level tables can go above 3; use the strongest defined level
         cdef_ctrls->zero_filter_strength_lvl = 4;
-        break;
-    default:
-        assert(0);
         break;
     }
 }
