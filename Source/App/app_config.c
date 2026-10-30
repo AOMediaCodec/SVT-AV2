@@ -1010,20 +1010,21 @@ ConfigDescription config_entry_rc[] = {
     {USE_FIXED_QINDEX_OFFSETS_TOKEN,
      "Overwrite the encoder default hierarchical layer based QP assignment and use fixed Q index "
      "offsets, default is 0 [0-2]"},
-    {KEY_FRAME_QINDEX_OFFSET_TOKEN, "Overwrite the encoder default keyframe Q index assignment, default is 0 [-64-63]"},
-    {KEY_FRAME_CHROMA_QINDEX_OFFSET_TOKEN,
-     "Overwrite the encoder default chroma keyframe Q index assignment, default is 0 [-64-63]"},
+    {KEY_FRAME_QINDEX_OFFSET_TOKEN,
+     "Overwrite the encoder default keyframe Q index assignment, only with --use-fixed-qindex-offsets, default is 0 "
+     "[-64-63]"},
+    {KEY_FRAME_CHROMA_QINDEX_OFFSET_TOKEN, "Chroma keyframe Q index offset, not supported yet, default is 0 [0]"},
     {QINDEX_OFFSETS_TOKEN,
      "list of luma Q index offsets per hierarchical layer, separated by `,` with each offset in "
      "the range of [-64-63], only applicable with --use-fixed-qindex-offsets, default is `0,0,..,0`"},
     {CHROMA_QINDEX_OFFSETS_TOKEN,
      "list of chroma Q index offsets per hierarchical layer, separated by `,` with each offset in "
-     "the range of [-64-63], default is `0,0,..,0`"},
-    {LUMA_Y_DC_QINDEX_OFFSET_TOKEN, "Luma Y DC Qindex Offset, default is 0 [-64-63]"},
-    {CHROMA_U_DC_QINDEX_OFFSET_TOKEN, "Chroma U DC Qindex Offset, default is 0 [-64-63]"},
-    {CHROMA_U_AC_QINDEX_OFFSET_TOKEN, "Chroma U AC Qindex Offset, default is 0 [-64-63]"},
-    {CHROMA_V_DC_QINDEX_OFFSET_TOKEN, "Chroma V DC Qindex Offset, default is 0 [-64-63]"},
-    {CHROMA_V_AC_QINDEX_OFFSET_TOKEN, "Chroma V AC Qindex Offset, default is 0 [-64-63]"},
+     "the range of [-64-63], not supported yet, default is `0,0,..,0`"},
+    {LUMA_Y_DC_QINDEX_OFFSET_TOKEN, "Luma Y DC Qindex Offset, not supported yet, default is 0 [0]"},
+    {CHROMA_U_DC_QINDEX_OFFSET_TOKEN, "Chroma U DC Qindex Offset, not supported yet, default is 0 [0]"},
+    {CHROMA_U_AC_QINDEX_OFFSET_TOKEN, "Chroma U AC Qindex Offset, not supported yet, default is 0 [0]"},
+    {CHROMA_V_DC_QINDEX_OFFSET_TOKEN, "Chroma V DC Qindex Offset, not supported yet, default is 0 [0]"},
+    {CHROMA_V_AC_QINDEX_OFFSET_TOKEN, "Chroma V AC Qindex Offset, not supported yet, default is 0 [0]"},
     {LAMBDA_SCALE_FACTORS_TOKEN,
      "list of scale factor for lambda values used for different frame types defined by SvtAv2FrameUpdateType, separated by `,` \
       with each scale factor as integer. \
@@ -1054,7 +1055,7 @@ ConfigDescription config_entry_rc[] = {
     {VBR_MAX_SECTION_PCT_TOKEN,
      "GOP max bitrate (expressed as a percentage of the target rate), default is 2000 [0-10000]"},
 #if CONFIG_ENABLE_QUANT_MATRIX
-    {ENABLE_QM_TOKEN, "Enable quantisation matrices, default is 0 [0-1]"},
+    {ENABLE_QM_TOKEN, "Quantisation matrices, not supported yet, default is 0 [0]"},
     {MIN_QM_LEVEL_TOKEN, "Min quant matrix flatness, default is 8 [0-15]"},
     {MAX_QM_LEVEL_TOKEN, "Max quant matrix flatness, default is 15 [0-15]"},
     {MIN_CHROMA_QM_LEVEL_TOKEN, "Min chroma quant matrix flatness, default is 8 [0-15]"},
@@ -1210,7 +1211,7 @@ ConfigDescription config_entry_psychovisual[] = {
     {ADAPTIVE_FILM_GRAIN_TOKEN,
      "Adapts film grain blocksize based on video resolution (film grain is not supported yet), default is 1 [0-1]"},
     // Max TX size
-    {MAX_TX_SIZE_TOKEN, "Limits the allowed transform sizes to the specified, default is 64 [32,64]"},
+    {MAX_TX_SIZE_TOKEN, "Limits the allowed transform sizes, not supported yet, default is 64 [64]"},
     //AC-Bias
     {AC_BIAS_TOKEN, "Strength of AC bias in rate distortion, default is 0.0 [0.0-8.0]"},
     // Termination
