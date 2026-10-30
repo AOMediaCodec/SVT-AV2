@@ -62,6 +62,9 @@ typedef enum ATTRIBUTE_PACKED {
     MAX_ENC_PRESET = ENC_M13
 } EncMode;
 
+// Fastest preset currently supported. Faster presets are mapped to it with a warning.
+#define SVT_AV2_MAX_SUPPORTED_PRESET ENC_M5
+
 #define DEFAULT -1
 
 #define SVT_AV2_MIN_QP_AUTO INT32_MIN
@@ -202,13 +205,14 @@ typedef struct SvtAv2SFramePositions {
 typedef struct SvtAv2EncConfiguration {
     /**
      * @brief Encoder preset used.
-     * -2 and -1 are for debug purposes and should not be used.
-     * 0 is the highest quality mode but is the slowest,
-     * 13 is the fastest mode but is not as high quality.
+     * -2 (MRS) and -1 (MR) are research modes with higher quality than 0.
+     * 0 is the highest quality regular mode but is the slowest,
+     * SVT_AV2_MAX_SUPPORTED_PRESET is the fastest supported mode. Faster presets
+     * are mapped to SVT_AV2_MAX_SUPPORTED_PRESET with a warning.
      *
      * Min value is -2.
-     * Max value is 13.
-     * Default is 12.
+     * Max value is SVT_AV2_MAX_SUPPORTED_PRESET (5).
+     * Default is 5.
      */
     int8_t enc_mode;
 

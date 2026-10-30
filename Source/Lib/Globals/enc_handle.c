@@ -3956,13 +3956,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 
     ResolutionRange input_resolution;
     svt_aom_derive_input_resolution(&input_resolution, scs->max_input_luma_width * scs->max_input_luma_height);
-    if (!scs->allintra && scs->static_config.pred_structure == RANDOM_ACCESS && scs->static_config.enc_mode > ENC_M9 &&
-        input_resolution >= INPUT_SIZE_4K_RANGE) {
-        scs->static_config.enc_mode = ENC_M9;
-        SVT_WARN(
-            "Setting preset to M9 as it is the highest supported preset for 4k and higher resolutions in Random Access "
-            "mode\n");
-    }
 
     scs->static_config.use_qp_file                    = config_struct->use_qp_file;
     scs->static_config.use_fixed_qindex_offsets       = config_struct->use_fixed_qindex_offsets;
@@ -4240,15 +4233,8 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     // Buffers - Hardcoded(Cleanup)
     scs->static_config.use_cpu_flags = config_struct->use_cpu_flags;
 
+    // Out of range values are rejected in svt_av2_verify_settings()
     scs->static_config.level_of_parallelism = config_struct->level_of_parallelism;
-    if (scs->static_config.level_of_parallelism >= PARALLEL_LEVEL_COUNT) {
-        SVT_WARN("Level of parallelism supports levels [0-%d]. Setting maximum parallelism level.\n",
-                 PARALLEL_LEVEL_COUNT - 1);
-        SVT_WARN(
-            "Level of parallelism does not correspond to a target number of processors to use. See Docs/Parameters.md "
-            "for info.\n");
-        scs->static_config.level_of_parallelism = PARALLEL_LEVEL_6;
-    }
     // Resolve an unset lp (0) to the core-count default here, before the pipeline setup reads
     // static_config.level_of_parallelism. Otherwise a single-core host derives scs->lp == 1 for
     // segment/dispatch setup while the downstream "== 1" checks still see 0, so the encoder is

@@ -477,6 +477,10 @@ int main(int argc, char* argv[]) {
 
     enc_app_ctor(&enc_app);
     passes = get_passes(argc, argv, enc_pass);
+    // get_passes() returns 0 when the pass configuration is invalid
+    if (passes == 0) {
+        return_error = SVT_ErrorBadParameter;
+    }
     for (uint8_t pass_idx = 0; pass_idx < passes; pass_idx++) {
         return_error = enc_context_ctor(&enc_app, &enc_context, argc, argv, enc_pass[pass_idx], passes);
 
