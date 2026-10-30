@@ -810,7 +810,11 @@ static SvtErrorType set_cdef_enable(Config* cfg, const char* token, const char* 
     // Set CDEF to either DEFAULT or 0
     int32_t      cdef_enable = DEFAULT;
     SvtErrorType err         = str_to_int(token, value, &cdef_enable);
-    cfg->config.cdef_level   = (cdef_enable == 0) ? 0 : DEFAULT;
+    if (err == SVT_ErrorNone && cdef_enable != 0 && cdef_enable != 1) {
+        fprintf(stderr, "[SVT-Error]: %s must be 0 or 1\n", token);
+        return SVT_ErrorBadParameter;
+    }
+    cfg->config.cdef_level = (cdef_enable == 0) ? 0 : DEFAULT;
     return err;
 };
 
@@ -883,7 +887,7 @@ typedef struct config_description_s {
 ConfigDescription config_entry_options[] = {
     // File I/O
     {HELP_TOKEN, "Shows the command line options currently available"},
-    {COLORH_TOKEN, "Extra help for adding AV1 metadata to the bitstream"},
+    {COLORH_TOKEN, "Extra help for the color description and HDR metadata options"},
     {VERSION_TOKEN, "Shows the version of the library that's linked to the library"},
     {INPUT_FILE_TOKEN, "Input raw video (y4m and yuv) file path, use `stdin` or `-` to read from pipe"},
     {INPUT_FILE_LONG_TOKEN, "Input raw video (y4m and yuv) file path, use `stdin` or `-` to read from pipe"},
@@ -922,15 +926,17 @@ ConfigDescription config_entry_options[] = {
 
 ConfigDescription config_entry_global_options[] = {
     // Picture Dimensions
-    {WIDTH_TOKEN, "Frame width in pixels, inferred if y4m, default is 0 [4-16384]"},
-    {WIDTH_LONG_TOKEN, "Frame width in pixels, inferred if y4m, default is 0 [4-16384]"},
+    {WIDTH_TOKEN, "Frame width in pixels, inferred if y4m, default is 0 [1-16384]"},
+    {WIDTH_LONG_TOKEN, "Frame width in pixels, inferred if y4m, default is 0 [1-16384]"},
 
-    {HEIGHT_TOKEN, "Frame height in pixels, inferred if y4m, default is 0 [4-8704]"},
-    {HEIGHT_LONG_TOKEN, "Frame height in pixels, inferred if y4m, default is 0 [4-8704]"},
+    {HEIGHT_TOKEN, "Frame height in pixels, inferred if y4m, default is 0 [1-8704]"},
+    {HEIGHT_LONG_TOKEN, "Frame height in pixels, inferred if y4m, default is 0 [1-8704]"},
 
-    {FORCED_MAX_FRAME_WIDTH_TOKEN, "Maximum frame width value to force, default is 0 [4-16384]"},
+    {FORCED_MAX_FRAME_WIDTH_TOKEN,
+     "Maximum frame width value to force, only the source width is supported, default is 0 [0: source width]"},
 
-    {FORCED_MAX_FRAME_HEIGHT_TOKEN, "Maximum frame height value to force, default is 0 [4-8704]"},
+    {FORCED_MAX_FRAME_HEIGHT_TOKEN,
+     "Maximum frame height value to force, only the source height is supported, default is 0 [0: source height]"},
 
     {NUMBER_OF_PICTURES_TOKEN,
      "Number of frames to encode. If `n` is larger than the input, the encoder will loop back and "
@@ -951,10 +957,11 @@ ConfigDescription config_entry_global_options[] = {
      "Bitstream profile, default is 0 [0-2: main 4:2:0 10-bit interoperability point 0-2, 3: main 4:2:2 "
      "10-bit, 4: main 4:4:4 10-bit, 31: configurable]"},
     {LEVEL_TOKEN,
-     "Bitstream level, defined in A.3 of the av1 spec, default is 0 [0: autodetect from input, "
+     "Bitstream level, defined in Annex A of the AV2 spec, default is 0 [0: autodetect from input, "
      "2.0-7.3]"},
-    {FRAME_RATE_NUMERATOR_TOKEN, "Input video frame rate numerator, default is 60000 [0-2^32-1]"},
-    {FRAME_RATE_DENOMINATOR_TOKEN, "Input video frame rate denominator, default is 1000 [0-2^32-1]"},
+    {FRAME_RATE_NUMERATOR_TOKEN,
+     "Input video frame rate numerator, inferred if y4m, default is 60000 [1-2^32-1], frame rate up to 240 fps"},
+    {FRAME_RATE_DENOMINATOR_TOKEN, "Input video frame rate denominator, inferred if y4m, default is 1000 [1-2^32-1]"},
     {INPUT_DEPTH_TOKEN, "Input video file and output bitstream bit-depth, default is 8 [8, 10]"},
     // Latency
     {INJECTOR_TOKEN, "Inject pictures to the library at defined frame rate, default is 0 [0-1]"},
@@ -982,53 +989,50 @@ ConfigDescription config_entry_rc[] = {
     {RATE_CONTROL_ENABLE_TOKEN,
      "Rate control mode, default is 0 [0: CRF or CQP (if `--aq-mode` is 0), 1: VBR, 2: CBR]"},
     {QP_TOKEN,
-     "Initial q-index value, default is 128 (effective: 8-bit 128, 10-bit 176, 12-bit 224), range depends "
-     "on bit-depth [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
-    {TARGET_BIT_RATE_TOKEN,
-     "Target Bitrate (kbps), only applicable for VBR and CBR encoding, default is 7000 [1-100000]"},
+     "Initial q-index value, default is 140 (effective: 8-bit 140, 10-bit 188), range depends "
+     "on bit-depth [8-bit: 0-255, 10-bit: -48-255]"},
+    {TARGET_BIT_RATE_TOKEN, "Target Bitrate (kbps), only applicable for VBR encoding, default is 2000 [1-100000]"},
     {MAX_BIT_RATE_TOKEN, "Maximum Bitrate (kbps) only applicable for CRF encoding, default is 0 [1-100000]"},
     {USE_QP_FILE_TOKEN,
      "Overwrite the encoder default picture based QP assignments and use QP values from "
      "`" QP_FILE_NEW_TOKEN "`, default is 0 [0-1]"},
     {QP_FILE_NEW_TOKEN, "Path to a file containing per picture QP value separated by newlines"},
     {MAX_QP_TOKEN,
-     "Maximum (highest) q-index, only applicable for VBR and CBR, default is 255, range depends on bit-depth "
-     "[8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
+     "Maximum (highest) q-index, only applicable for VBR, default is 255, range depends on bit-depth "
+     "[8-bit: 0-255, 10-bit: -48-255]"},
     {MIN_QP_TOKEN,
-     "Minimum (lowest) q-index, only applicable for VBR and CBR, default depends on bit-depth [8-bit: 0, "
-     "10-bit: -48, 12-bit: -96], range depends on bit-depth [8-bit: 0-255, 10-bit: -48-255, "
-     "12-bit: -96-255]"},
+     "Minimum (lowest) q-index, only applicable for VBR, default is 1 (10-bit: -47), range depends on "
+     "bit-depth [8-bit: 0-255, 10-bit: -48-255]"},
 
     {ADAPTIVE_QP_ENABLE_NEW_TOKEN,
-     "Set adaptive QP level, default is 2 [0: off, 1: variance base using AV1 segments, 2: deltaq "
-     "pred efficiency]"},
+     "Set adaptive QP level, default is 2 [0: off, 2: deltaq pred efficiency], 1 (segmentation based) is "
+     "not supported yet"},
     {USE_FIXED_QINDEX_OFFSETS_TOKEN,
      "Overwrite the encoder default hierarchical layer based QP assignment and use fixed Q index "
      "offsets, default is 0 [0-2]"},
-    {KEY_FRAME_QINDEX_OFFSET_TOKEN,
-     "Overwrite the encoder default keyframe Q index assignment, default is 0 [-256-255]"},
+    {KEY_FRAME_QINDEX_OFFSET_TOKEN, "Overwrite the encoder default keyframe Q index assignment, default is 0 [-64-63]"},
     {KEY_FRAME_CHROMA_QINDEX_OFFSET_TOKEN,
-     "Overwrite the encoder default chroma keyframe Q index assignment, default is 0 [-256-255]"},
+     "Overwrite the encoder default chroma keyframe Q index assignment, default is 0 [-64-63]"},
     {QINDEX_OFFSETS_TOKEN,
      "list of luma Q index offsets per hierarchical layer, separated by `,` with each offset in "
-     "the range of [-256-255], default is `0,0,..,0`"},
+     "the range of [-64-63], only applicable with --use-fixed-qindex-offsets, default is `0,0,..,0`"},
     {CHROMA_QINDEX_OFFSETS_TOKEN,
      "list of chroma Q index offsets per hierarchical layer, separated by `,` with each offset in "
-     "the range of [-256-255], default is `0,0,..,0`"},
-    {LUMA_Y_DC_QINDEX_OFFSET_TOKEN, "Luma Y DC Qindex Offset"},
-    {CHROMA_U_DC_QINDEX_OFFSET_TOKEN, "Chroma U DC Qindex Offset"},
-    {CHROMA_U_AC_QINDEX_OFFSET_TOKEN, "Chroma U AC Qindex Offset"},
-    {CHROMA_V_DC_QINDEX_OFFSET_TOKEN, "Chroma V DC Qindex Offset"},
-    {CHROMA_V_AC_QINDEX_OFFSET_TOKEN, "Chroma V AC Qindex Offset"},
+     "the range of [-64-63], default is `0,0,..,0`"},
+    {LUMA_Y_DC_QINDEX_OFFSET_TOKEN, "Luma Y DC Qindex Offset, default is 0 [-64-63]"},
+    {CHROMA_U_DC_QINDEX_OFFSET_TOKEN, "Chroma U DC Qindex Offset, default is 0 [-64-63]"},
+    {CHROMA_U_AC_QINDEX_OFFSET_TOKEN, "Chroma U AC Qindex Offset, default is 0 [-64-63]"},
+    {CHROMA_V_DC_QINDEX_OFFSET_TOKEN, "Chroma V DC Qindex Offset, default is 0 [-64-63]"},
+    {CHROMA_V_AC_QINDEX_OFFSET_TOKEN, "Chroma V AC Qindex Offset, default is 0 [-64-63]"},
     {LAMBDA_SCALE_FACTORS_TOKEN,
      "list of scale factor for lambda values used for different frame types defined by SvtAv2FrameUpdateType, separated by `,` \
       with each scale factor as integer. \
-      value divided by 128 is the actual scale factor in float, default is `128,128,..,128`"},
+      value divided by 128 is the actual scale factor in float, must be non-negative, default is `128,128,..,128`"},
     {UNDER_SHOOT_PCT_TOKEN,
-     "Only for VBR and CBR, allowable datarate undershoot (min) target (percentage), default is "
+     "Only for VBR, allowable datarate undershoot (min) target (percentage), default is "
      "25, but can change based on rate control [0-100]"},
     {OVER_SHOOT_PCT_TOKEN,
-     "Only for VBR and CBR, allowable datarate overshoot (max) target (percentage), default is 25, "
+     "Only for VBR, allowable datarate overshoot (max) target (percentage), default is 25, "
      "but can change based on rate control [0-100]"},
     {MBR_OVER_SHOOT_PCT_TOKEN,
      "Only for Capped CRF, allowable datarate overshoot (max) target (percentage), default is 50, "
@@ -1040,12 +1044,12 @@ ConfigDescription config_entry_rc[] = {
     {GOP_CONSTRAINT_RC_TOKEN,
      "Enable GoP constraint rc.  When enabled, the rate control matches the target rate for each "
      "GoP, default is 0 [0-1]"},
-    {BUFFER_SIZE_TOKEN, "Client buffer size (ms), only applicable for CBR, default is 6000 [0-10000]"},
-    {BUFFER_INITIAL_SIZE_TOKEN, "Client initial buffer size (ms), only applicable for CBR, default is 4000 [0-10000]"},
-    {BUFFER_OPTIMAL_SIZE_TOKEN, "Client optimal buffer size (ms), only applicable for CBR, default is 5000 [0-10000]"},
+    {BUFFER_SIZE_TOKEN, "Client buffer size (ms), only applicable for CBR, default is 1000 [20-10000]"},
+    {BUFFER_INITIAL_SIZE_TOKEN, "Client initial buffer size (ms), only applicable for CBR, default is 600 [20-10000]"},
+    {BUFFER_OPTIMAL_SIZE_TOKEN, "Client optimal buffer size (ms), only applicable for CBR, default is 600 [20-10000]"},
     {RECODE_LOOP_TOKEN,
-     "Recode loop level, refer to \"Recode loop level table\" in the user guide for more info [0: "
-     "off, 4: preset based]"},
+     "Recode loop level, default is 4 [0: off, 1: key frames and frames over the maximum bandwidth, 2: key and "
+     "ARF frames, 4: preset based], 3 (all frames) is not supported yet"},
     {VBR_MIN_SECTION_PCT_TOKEN, "GOP min bitrate (expressed as a percentage of the target rate), default is 0 [0-100]"},
     {VBR_MAX_SECTION_PCT_TOKEN,
      "GOP max bitrate (expressed as a percentage of the target rate), default is 2000 [0-10000]"},
@@ -1072,9 +1076,7 @@ ConfigDescription config_entry_2p[] = {
      "Multi-pass selection, pass 2 is only available for VBR, default is 0 [0: single pass encode, "
      "1: first pass, 2: second pass]"},
     {TWO_PASS_STATS_TOKEN, "Filename for multi-pass encoding, default is \"svtav2_2pass.log\""},
-    {PASSES_TOKEN,
-     "Number of encoding passes, default is preset dependent but generally 1 [1: one pass encode, "
-     "2: multi-pass encode]"},
+    {PASSES_TOKEN, "Number of encoding passes, default is 1 [1: one pass encode, 2: multi-pass encode, VBR only]"},
     // Termination
     {NULL, NULL}};
 
@@ -1083,68 +1085,66 @@ ConfigDescription config_entry_intra_refresh[] = {
      "GOP size (frames), default is -2 [-2: ~5 seconds, -1: \"infinite\" and only applicable for "
      "CRF, 0: same as -1]"},
     {INTRA_REFRESH_TYPE_TOKEN, "Intra refresh type, default is 2 [1: FWD Frame (Open GOP), 2: KEY Frame (Closed GOP)]"},
-    {SCENE_CHANGE_DETECTION_TOKEN, "Scene change detection control, default is 0 [0-1]"},
+    {SCENE_CHANGE_DETECTION_TOKEN, "Scene change detection is not supported, default is 0 [0]"},
     {LOOKAHEAD_NEW_TOKEN,
      "Number of frames in the future to look ahead, not including minigop, temporal filtering, and "
      "rate control, default is -1 [-1: auto, 0-120]"},
     {HIERARCHICAL_LEVELS_TOKEN,
-     "Set hierarchical levels beyond the base layer, default is <=M12: 5, else: 4 [2: 3 temporal "
-     "layers, 3: 4 temporal layers, 4: 5 layers, 5: 6 layers]"},
-    {PRED_STRUCT_TOKEN, "Set prediction structure, default is 2 [1: low delay frames, 2: random access]"},
-    {RTC_TOKEN,
-     "Enables fast settings for rtc when using low-delay mode. Forces low-delay pred struct to be used, "
-     "default is 0, [0-1]]"},
+     "Set hierarchical levels beyond the base layer, default is chosen by the encoder [0: flat, 1: 2 temporal "
+     "layers, 2: 3 temporal layers, 3: 4 temporal layers, 4: 5 layers, 5: 6 layers]"},
+    {PRED_STRUCT_TOKEN,
+     "Set prediction structure, default is 2 [0: all intra (experimental), 1: low delay (experimental), 2: random "
+     "access]"},
+    {RTC_TOKEN, "Real-time mode, not supported yet, default is 0 [0]"},
     {FORCE_KEY_FRAMES_TOKEN, "Force key frames at the comma separated specifiers. `#f` for frames, `#.#s` for seconds"},
     {STARTUP_MG_SIZE_TOKEN,
-     "Specify another mini-gop configuration for the first mini-gop after the key-frame, default "
+     "Specify another mini-gop configuration for the first mini-gop after the key-frame, CRF only, default "
      "is 0 [0: OFF, 2: 3 temporal layers, 3: 4 temporal layers, 4: 5 temporal layers]"},
     {STARTUP_QP_OFFSET_TOKEN,
-     "Specify an offset to the input-qp of the startup GOP prior to the picture-qp derivation, default "
-     "is 0 [-63,63]"},
+     "Specify an offset to the input-qp of the startup GOP prior to the picture-qp derivation, CRF only, "
+     "default is 0 [-63,63]"},
     // Termination
     {NULL, NULL}};
 
 ConfigDescription config_entry_specific[] = {
-    {TILE_ROW_TOKEN, "Number of tile rows to use, `TileRow == log2(x)`, default changes per resolution but is 1 [0-6]"},
-    {TILE_COL_TOKEN,
-     "Number of tile columns to use, `TileCol == log2(x)`, default changes per resolution but is 1 [0-4]"},
+    {TILE_ROW_TOKEN, "Number of tile rows to use, `TileRow == log2(x)`, default is 0 [0-6]"},
+    {TILE_COL_TOKEN, "Number of tile columns to use, `TileCol == log2(x)`, default is 0 [0-4]"},
 
     // DLF
     {LOOP_FILTER_ENABLE, "Deblocking loop filter control, default is 1 [0-2]"},
     // CDEF
-    {CDEF_ENABLE_TOKEN, "Enable Constrained Directional Enhancement Filter, default is 1 [0-1]"},
+    {CDEF_ENABLE_TOKEN,
+     "Enable Constrained Directional Enhancement Filter, default is preset based [0: off, 1: preset based]"},
     // RESTORATION
-    {ENABLE_RESTORATION_TOKEN, "Enable loop restoration filter, default is 1 [0-1]"},
-    {ENABLE_GDF_TOKEN, "Enable Guided Detail Filter, default is 1 [0-1]"},
+    {ENABLE_RESTORATION_TOKEN, "Enable loop restoration filter, default is -1 [-1: preset based, 0-1]"},
+    {ENABLE_GDF_TOKEN, "Enable Guided Detail Filter, default is -1 [-1: preset based, 0-1]"},
     {MFMV_ENABLE_NEW_TOKEN, "Motion Field Motion Vector control, default is -1 [-1: auto, 0-1]"},
     {DG_ENABLE_NEW_TOKEN, "Dynamic GoP control, default is 1 [0-1]"},
     {FAST_DECODE_TOKEN, "Fast Decoder levels, default is 0 [0-2]"},
     // --- start: ALTREF_FILTERING_SUPPORT
     {ENABLE_TF_TOKEN, "Enable ALT-REF (temporally filtered) frames, default is 1 [0-2]"},
     {ENABLE_TF_KEY_TOKEN, "Enable MCTF for key frames, default is 1 [0-1]"},
-    {ENABLE_OVERLAYS,
-     "Enable the insertion of overlayer pictures which will be used as an additional reference "
-     "frame for the base layer picture, default is 0 [0-1]"},
+    {ENABLE_OVERLAYS, "Overlay pictures, not supported yet, default is 0 [0]"},
     // --- end: ALTREF_FILTERING_SUPPORT
     {TUNE_TOKEN,
      "Optimize the encoding process for different desired outcomes [0 = VQ, 1 = PSNR, 2 = SSIM, 3 = IQ (Image "
-     "Quality)], 4 = MS_SSIM (MS_SSIM and SSIMULACRA2 optimized mode), 5 = VMAF, default is 1 [0-5]"},
+     "Quality), all intra only], 4 = MS_SSIM (MS_SSIM and SSIMULACRA2 optimized mode), 5 = VMAF, default is 1 [0-5]"},
     // MD Parameters
     {SCREEN_CONTENT_TOKEN,
      "Set screen content detection level, default is 2 [0: off, 1: on, 2: content adaptive (anti-alias aware)]"},
 #if CONFIG_ENABLE_FILM_GRAIN
     // Annex A parameters
-    {FILM_GRAIN_TOKEN, "Enable film grain, default is 0 [0: off, 1-50: level of denoising for film grain]"},
+    {FILM_GRAIN_TOKEN, "Film grain synthesis, not supported yet, default is 0 [0]"},
 
     {FILM_GRAIN_DENOISE_APPLY_TOKEN,
      "Apply denoising when film grain is ON, default is 0 [0: no denoising, film grain data is "
      "still in frame header, 1: level of denoising is set by the film-grain parameter]"},
 
-    {FGS_TABLE_TOKEN, "Set the film grain model table path"},
+    {FGS_TABLE_TOKEN, "Film grain model table path, not supported yet"},
 #endif
 
     // --- start: SWITCH_FRAME SUPPORT
-    {SFRAME_DIST_TOKEN, "S-Frame interval (frames) (0: OFF[default], > 0: ON)"},
+    {SFRAME_DIST_TOKEN, "S-Frame interval (frames), switch frames are not supported yet, default is 0 [0]"},
     {SFRAME_MODE_TOKEN,
      "S-Frame insertion mode ([1-3], 1: the considered frame will be made into an S-Frame only if "
      "it is an altref frame, 2: the next altref frame will be made into an S-Frame[default], "
@@ -1158,9 +1158,7 @@ ConfigDescription config_entry_specific[] = {
      "S-Frame setup qp offset, a list separated by ',', QP offset value(s) set with S-Frame insertion"},
     // --- end: SWITCH_FRAME SUPPORT
     // --- start: REFERENCE SCALING SUPPORT
-    {RESIZE_MODE_INPUT,
-     "Enable resize mode [0: none, 1: fixed scale, 2: random scale, 3: dynamic scale, 4: random "
-     "access]"},
+    {RESIZE_MODE_INPUT, "Resize mode, reference scaling is not supported yet, default is 0 [0: none]"},
     {RESIZE_DENOM, "Resize denominator, only applicable for mode == 1 [8-16]"},
     {RESIZE_KF_DENOM, "Resize denominator for key frames, only applicable for mode == 1 [8-16]"},
     {RESIZE_FRAME_EVTS,
@@ -1171,8 +1169,8 @@ ConfigDescription config_entry_specific[] = {
      "mode == 4"},
     {RESIZE_FRAME_DENOMS, "Resize denominator in event, in a list separated by ',', only applicable for mode == 4"},
     // --- end: REFERENCE SCALING SUPPORT
-    {LOSSLESS_TOKEN, "Enable lossless coding, default is 0 [0-1]"},
-    {AVIF_TOKEN, "Enable still-picture coding, default is 0 [0-1]"},
+    {LOSSLESS_TOKEN, "Lossless coding, not supported yet, default is 0 [0]"},
+    {AVIF_TOKEN, "Enable still-picture coding (experimental), default is 0 [0-1]"},
     // Termination
     {NULL, NULL}};
 
@@ -1180,19 +1178,22 @@ ConfigDescription config_entry_color_description[] = {
     // Color description help
     {COLORH_TOKEN, "Metadata help from user guide Appendix A.2"},
     // Color description
-    {COLOR_PRIMARIES_NEW_TOKEN, "Color primaries, refer to --color-help. Default is 2 [0-12, 22]"},
-    {TRANSFER_CHARACTERISTICS_NEW_TOKEN, "Transfer characteristics, refer to --color-help. Default is 2 [0-22]"},
-    {MATRIX_COEFFICIENTS_NEW_TOKEN, "Matrix coefficients, refer to --color-help. Default is 2 [0-14]"},
-    {COLOR_RANGE_NEW_TOKEN, "Color range, default is 0 [0: Studio, 1: Full]"},
+    {COLOR_PRIMARIES_NEW_TOKEN,
+     "Color primaries, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-12, 22]"},
+    {TRANSFER_CHARACTERISTICS_NEW_TOKEN,
+     "Transfer characteristics, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-22]"},
+    {MATRIX_COEFFICIENTS_NEW_TOKEN,
+     "Matrix coefficients, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-14]"},
+    {COLOR_RANGE_NEW_TOKEN, "Color range, not signaled in the bitstream yet, default is 0 [0: Studio, 1: Full]"},
     {CHROMA_SAMPLE_POSITION_TOKEN,
      "Chroma sample position, default is 'unknown' ['unknown', 'vertical'/'left', 'colocated'/'topleft']"},
 
     {MASTERING_DISPLAY_TOKEN,
-     "Mastering display metadata in the format of \"G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)\", refer "
-     "to the user guide Appendix A.2"},
+     "Mastering display metadata in the format of \"G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)\", HDR metadata is "
+     "not supported yet"},
 
     {CONTENT_LIGHT_LEVEL_TOKEN,
-     "Set content light level in the format of \"max_cll,max_fall\", refer to the user guide Appendix A.2"},
+     "Set content light level in the format of \"max_cll,max_fall\", HDR metadata is not supported yet"},
 
     // Termination
     {NULL, NULL}};
@@ -1206,7 +1207,8 @@ ConfigDescription config_entry_psychovisual[] = {
     // QP scale compress
     {QP_SCALE_COMPRESS_STRENGTH_TOKEN, "QP scale compress strength, default is 0 [0-3]"},
     // Adaptive film grain
-    {ADAPTIVE_FILM_GRAIN_TOKEN, "Adapts film grain blocksize based on video resolution, default is 1 [0-1]"},
+    {ADAPTIVE_FILM_GRAIN_TOKEN,
+     "Adapts film grain blocksize based on video resolution (film grain is not supported yet), default is 1 [0-1]"},
     // Max TX size
     {MAX_TX_SIZE_TOKEN, "Limits the allowed transform sizes to the specified, default is 64 [32,64]"},
     //AC-Bias
@@ -1351,7 +1353,7 @@ ConfigEntry config_entry[] = {
     {FORCE_KEY_FRAMES_TOKEN, "ForceKeyFrames", set_cfg_force_key_frames},
     {STARTUP_MG_SIZE_TOKEN, "StartupMgSize", set_cfg_generic_token},
     {STARTUP_QP_OFFSET_TOKEN, "StartupGopQpOffset", set_cfg_generic_token},
-    // AV1 Specific Options
+    // AV2 Specific Options
     {TILE_ROW_TOKEN, "TileRow", set_cfg_generic_token},
     {TILE_COL_TOKEN, "TileCol", set_cfg_generic_token},
     {LOOP_FILTER_ENABLE, "LoopFilterEnable", set_cfg_generic_token},
@@ -2037,9 +2039,8 @@ uint32_t get_help(int32_t argc, char* const argv[]) {
         "Multi-pass encode (VBR):\n"
         "    svtav2 <--stats svtav2_2pass.log> --passes 2 --rc 1 --tbr 1000 -b dst_filename "
         "-i src_filename\n"
-        "Multi-pass encode (CRF):\n"
-        "    svtav2 <--stats svtav2_2pass.log> --passes 2 --rc 0 --crf 43 -b dst_filename -i "
-        "src_filename\n"
+        "Single-pass encode (CRF):\n"
+        "    svtav2 --crf 140 -b dst_filename -i src_filename\n"
         "Single-pass encode (VBR):\n"
         "    svtav2 --passes 1 --rc 1 --tbr 1000 -b dst_filename -i src_filename\n");
     print_options("Options", config_entry_options);
@@ -2047,7 +2048,7 @@ uint32_t get_help(int32_t argc, char* const argv[]) {
     print_options("Rate Control Options", config_entry_rc);
     print_options("Multi-pass Options", config_entry_2p);
     print_options("GOP size and type Options", config_entry_intra_refresh);
-    print_options("AV1 Specific Options", config_entry_specific);
+    print_options("AV2 Specific Options", config_entry_specific);
     print_options("Color Description Options", config_entry_color_description);
     print_options("Psychovisual Options", config_entry_psychovisual);
     print_options("Multi-view Options", config_entry_multiview);
@@ -2155,11 +2156,11 @@ uint32_t get_color_help(int32_t argc, char* const argv[]) {
 #if defined(_WIN64) || defined(_MSC_VER) || defined(_WIN32)
     printf(
         "The --mastering-display and --content-light parameters are used to set the mastering display and "
-        "content light level in the AV1 bitstream.\n\n");
+        "content light level metadata. HDR metadata is not supported yet in SVT-AV2.\n\n");
 #else
     printf(
         "The \x1b[32m--mastering-display\x1b[0m and \x1b[32m--content-light\x1b[0m parameters are used to set the "
-        "mastering display and content light level in the AV1 bitstream.\n\n");
+        "mastering display and content light level metadata. HDR metadata is not supported yet in SVT-AV2.\n\n");
 #endif
 
 #if defined(_WIN64) || defined(_MSC_VER) || defined(_WIN32)
@@ -2245,8 +2246,7 @@ uint32_t get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_P
         {"cbr", 2},
     };
 
-    const size_t rc_size  = sizeof(rc) / sizeof(rc[0]);
-    int          enc_mode = 0;
+    const size_t rc_size = sizeof(rc) / sizeof(rc[0]);
     // Read required inputs to decide on the number of passes and check the validity of their ranges
     if (find_token(argc, argv, RATE_CONTROL_ENABLE_TOKEN, config_string) == 0) {
         for (size_t i = 0; i < rc_size; i++) {
@@ -2281,14 +2281,6 @@ uint32_t get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_P
 #endif
         }
     }
-    if (find_token(argc, argv, PRESET_TOKEN, config_string) == 0) {
-        enc_mode = strtol(config_string, NULL, 0);
-        // Only preset 8 is supported for now; any other value is forced to 8
-        // (with a warning) in the library's svt_av2_verify_settings(). Pin the
-        // app-side value too so downstream checks are consistent.
-        enc_mode = ENC_M8;
-    }
-
     if (!find_token(argc, argv, INTRA_PERIOD_TOKEN, NULL) && !find_token(argc, argv, KEYINT_TOKEN, NULL)) {
         fprintf(stderr,
                 "[SVT-Warning]: --keyint and --intra-period specified, --keyint will take "
@@ -2357,14 +2349,8 @@ uint32_t get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_P
         if (passes == 1) {
             multi_pass_mode = SINGLE_PASS;
         } else if (passes > 1) {
-            // M11, M12, and M13 are mapped to M10, so treat M11, M12, and M13 the same as M10
-            if (enc_mode > ENC_M9) {
-                fprintf(stderr, "[SVT-Error]:  Multipass VBR is not supported for preset %d.\n\n", enc_mode);
-                return 0;
-            } else {
-                passes          = 2;
-                multi_pass_mode = TWO_PASS;
-            }
+            passes          = 2;
+            multi_pass_mode = TWO_PASS;
         }
     } else {
         if (passes > 1) {

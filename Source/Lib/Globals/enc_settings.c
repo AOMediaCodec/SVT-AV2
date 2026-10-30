@@ -657,14 +657,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
-    /* Warnings about the use of features that are incomplete */
-    if (config->aq_mode == 1) {
-        SVT_WARN(
-            "The adaptive quantization mode using segmentation is at a support level "
-            "only to be available for demos, experimentation, and further development uses and "
-            "should not be used for benchmarking until fully implemented.\n");
-    }
-
     // color description
     if (config->color_primaries == 0 || config->color_primaries == 3 ||
         (config->color_primaries >= 13 && config->color_primaries <= 21) || config->color_primaries > 22) {
@@ -737,10 +729,10 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     }
 
     if (scs->static_config.scene_change_detection) {
-        scs->static_config.scene_change_detection = 0;
-        SVT_WARN(
-            "SVT-AV2 has an integrated mode decision mechanism to handle scene changes and will "
-            "not insert a key frame at scene changes\n");
+        SVT_ERROR(
+            "Scene change detection is not supported: SVT-AV2 handles scene changes in mode decision and does not "
+            "insert key frames at scene changes\n");
+        return_error = SVT_ErrorBadParameter;
     }
     if ((config->tile_columns > 0 || config->tile_rows > 0)) {
         SVT_WARN(
@@ -855,6 +847,128 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     if (config->multiview_dep_qindex_offset < -64 || config->multiview_dep_qindex_offset > 64) {
         SVT_ERROR("Invalid multiview_dep_qindex_offset. multiview_dep_qindex_offset must be [-64 - 64]\n");
         return_error = SVT_ErrorBadParameter;
+    }
+
+    // Presets above SVT_AV2_MAX_SUPPORTED_PRESET are already mapped down in copy_api_from_app()
+    if (config->enc_mode < ENC_MRS) {
+        SVT_ERROR("Preset must be [%d - %d]\n", ENC_MRS, SVT_AV2_MAX_SUPPORTED_PRESET);
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->tier > 1) {
+        SVT_ERROR("Tier must be [0 - 1]\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->level_of_parallelism > 6) {
+        SVT_ERROR("Level of parallelism must be [0 - 6]. It does not correspond to a number of processors\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->enable_tf > 2) {
+        SVT_ERROR("Temporal filtering mode must be [0 - 2]\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->color_range > SVT_CR_FULL_RANGE) {
+        SVT_ERROR("Color range must be [0 - 1]\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->min_qm_level > 15 || config->max_qm_level > 15 || config->min_chroma_qm_level > 15 ||
+        config->max_chroma_qm_level > 15) {
+        SVT_ERROR("Quant matrix levels must be [0 - 15]\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    if (config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF && config->target_bit_rate == 0) {
+        SVT_ERROR("The target bit rate must be between [1, 100000] kbps\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    for (int i = 0; i < SVT_AV2_FRAME_UPDATE_TYPES; i++) {
+        if (config->lambda_scale_factors[i] < 0) {
+            SVT_ERROR("Lambda scale factors must be non-negative\n");
+            return_error = SVT_ErrorBadParameter;
+            break;
+        }
+    }
+
+    /* Features that are not supported yet: they crash or produce streams that the AV2 reference decoder rejects or
+     * decodes differently from the encoder reconstruction. Remove an entry once the feature passes
+     * test/param_check. */
+    if (config->rtc) {
+        SVT_ERROR("Real-time mode (rtc) is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->aq_mode == 1) {
+        SVT_ERROR("AQ mode 1 (segmentation based) is not supported yet in SVT-AV2, use 0 or 2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->lossless) {
+        SVT_ERROR("Lossless coding is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->film_grain_denoise_strength > 0 || config->fgs_table) {
+        SVT_ERROR("Film grain synthesis is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->enable_overlays) {
+        SVT_ERROR("Overlay frames are not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->recode_loop == ALLOW_RECODE) {
+        SVT_ERROR("Recode loop %d (recode all frames) is not supported yet in SVT-AV2\n", ALLOW_RECODE);
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->resize_mode != RESIZE_NONE || config->frame_scale_evts.evt_num) {
+        SVT_ERROR("Reference scaling (resize-mode, frame-resz-*) is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->sframe_dist > 0 || config->sframe_posi.sframe_num) {
+        SVT_ERROR("Switch frames are not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (scs->seq_header.max_frame_width != scs->max_input_luma_width ||
+        scs->seq_header.max_frame_height != scs->max_input_luma_height) {
+        SVT_ERROR("A forced maximum frame size different from the source size is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->mastering_display.max_luma || config->content_light_level.max_cll ||
+        config->content_light_level.max_fall) {
+        SVT_ERROR("HDR metadata (mastering-display, content-light) is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    /* Features that work but are not tuned or tested as thoroughly as random access */
+    if (config->pred_structure == LOW_DELAY && !config->rtc) {
+        SVT_WARN("Low delay coding is experimental in SVT-AV2, random access is the supported mode\n");
+    }
+    if (config->pred_structure == ALL_INTRA) {
+        SVT_WARN("All intra coding is experimental in SVT-AV2, random access is the supported mode\n");
+    }
+    if (config->color_primaries != SVT_CICP_CP_UNSPECIFIED ||
+        config->transfer_characteristics != SVT_CICP_TC_UNSPECIFIED ||
+        config->matrix_coefficients != SVT_CICP_MC_UNSPECIFIED || config->color_range != SVT_CR_STUDIO_RANGE ||
+        config->chroma_sample_position != SVT_CSP_UNKNOWN) {
+        SVT_WARN(
+            "Color description is not signaled in the bitstream yet (the AV2 content interpretation OBU is not "
+            "implemented); the values are ignored\n");
+    }
+
+    for (uint32_t i = 0; i < config->frame_scale_evts.evt_num; i++) {
+        const uint32_t denom    = config->frame_scale_evts.resize_denoms ? config->frame_scale_evts.resize_denoms[i]
+                                                                         : MIN_RESIZE_DENOM;
+        const uint32_t kf_denom = config->frame_scale_evts.resize_kf_denoms
+            ? config->frame_scale_evts.resize_kf_denoms[i]
+            : MIN_RESIZE_DENOM;
+        if (denom < MIN_RESIZE_DENOM || denom > MAX_RESIZE_DENOM || kf_denom < MIN_RESIZE_DENOM ||
+            kf_denom > MAX_RESIZE_DENOM) {
+            SVT_ERROR(
+                "Frame resize event denominators must be in the range [%d - %d]\n", MIN_RESIZE_DENOM, MAX_RESIZE_DENOM);
+            return_error = SVT_ErrorBadParameter;
+            break;
+        }
     }
 
     return return_error;
@@ -1575,8 +1689,8 @@ static SvtErrorType str_to_bitrate(const char* nptr, uint32_t* out) {
         return SVT_ErrorBadParameter;
     }
     if (*out > 100000000) {
-        *out = 100000000;
-        SVT_WARN("Bitrate value: %s has been set to 100000000\n", nptr);
+        SVT_ERROR("Bitrate value: %s is above the maximum of 100000 kbps\n", nptr);
+        return SVT_ErrorBadParameter;
     }
     return SVT_ErrorNone;
 }
@@ -2127,6 +2241,31 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         return str_to_rc_mode(value, &config_struct->rate_control_mode, &config_struct->aq_mode);
     }
 
+    // q-index aliases: qp is the same as q, crf / cqp also select the matching rate control mode (see str_to_rc_mode)
+    if (!strcmp(name, "qp")) {
+        return str_to_int(value, &config_struct->qp, NULL);
+    }
+
+    if (!strcmp(name, "crf") || !strcmp(name, "cqp")) {
+        return_error = str_to_int(value, &config_struct->qp, NULL);
+        if (return_error == SVT_ErrorNone) {
+            config_struct->rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
+            config_struct->aq_mode           = !strcmp(name, "crf") ? 2 : 0;
+        }
+        return return_error;
+    }
+
+    // -1 selects the automatic lookahead distance
+    if (!strcmp(name, "lookahead")) {
+        int32_t val;
+        return_error = str_to_int(value, &val, NULL);
+        if (return_error != SVT_ErrorNone || val < -1) {
+            return SVT_ErrorBadParameter;
+        }
+        config_struct->look_ahead_distance = val == -1 ? (uint32_t)~0 : (uint32_t)val;
+        return SVT_ErrorNone;
+    }
+
     // custom enum fields
     if (!strcmp(name, "profile")) {
         return str_to_profile(value, &config_struct->profile) == SVT_ErrorBadParameter
@@ -2231,7 +2370,6 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"lp", &config_struct->level_of_parallelism},
         {"fps-num", &config_struct->frame_rate_numerator},
         {"fps-denom", &config_struct->frame_rate_denominator},
-        {"lookahead", &config_struct->look_ahead_distance},
         {"scd", &config_struct->scene_change_detection},
         {"minsection-pct", &config_struct->vbr_min_section_pct},
         {"maxsection-pct", &config_struct->vbr_max_section_pct},
@@ -2405,6 +2543,7 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         bool*       out;
     } bool_opts[] = {
         {"use-qp-file", &config_struct->use_qp_file},
+        {"use-q-file", &config_struct->use_qp_file},
         {"enable-overlays", &config_struct->enable_overlays},
         {"enable-force-key-frames", &config_struct->force_key_frames},
 #if CONFIG_ENABLE_QUANT_MATRIX
