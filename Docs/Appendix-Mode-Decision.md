@@ -1,243 +1,382 @@
 [Top level](../README.md)
 
-# Mode Decision and Encode Pass Appendix
+# Partitioning and Mode Decision
 
-## High Level Description
+## 1. Description of the algorithm
 
-The Mode Decision process encapsulates the partitioning decision, mode
-decisions, and conformant AV1 encoding. The partitioning decision (PD) stages
-output the final partitioning of each SB, along with the final mode decision
-for each block. Mode decision (MD) happens within each PD stage and is where
-many of the encoder tasks such as Intra Prediction, Motion Compensated
-Prediction, Transform, and Quantization are performed. Finally, the final
-partitioning and mode decisions are passed to the Encode Pass, where conformant
-reconstructed samples are generated and final mode info is stored, to be passed
-to in-loop filters and entropy coding. The flow of the Mode Decision process is
-summarized in Figure 1.
+### Superblocks
 
-The Mode Decision process takes as input the motion vector and distortion
-estimations from the Motion Estimation process and the picture-level QP from
-the Rate Control process. The Mode Decision process operates on an SB basis
-(i.e. each step in the Mode Decision process is performed for each SB).
+AV2 codes a frame in superblocks (SB) of 64x64, 128x128 or 256x256 luma
+samples ([sequence partition config](https://av2.aomedia.org/v1.0.0/index.html#sequence_partition_config_syntax),
+[get_seq_sb_size()](https://av2.aomedia.org/v1.0.0/index.html#get_seq_sb_size_function)).
+When `use_256x256_superblock` is 1, intra frames still use 128x128
+superblocks (`SbSize = FrameIsIntra ? BLOCK_128X128 : BLOCK_256X256`).
 
-![md_figure1](./img/md_figure1.png)
+### Partition tree
 
-##### Figure 1. Partitioning, mode decision, encoding and filtering tasks.
+Each superblock is the root of a recursive partition tree
+([decode_partition()](https://av2.aomedia.org/v1.0.0/index.html#decode_partition_syntax),
+[read_partition()](https://av2.aomedia.org/v1.0.0/index.html#read_partition_syntax)).
+At every node the partition is one of the types in Table 1. Sub-blocks are
+partitioned again, so a quad split below 128x128 is coded as HORZ followed by
+VERT in each half (or the reverse).
 
-### Partitioning Decision
+##### Table 1. AV2 partition types.
 
-Given the large number of block sizes and the large number of modes that could
-be considered for each block, it would be computationally very expensive to
-evaluate all options using all available prediction and coding tools to
-converge on the final partitioning and coding modes. Consequently, a staged
-decision approach is considered in SVT-AV2 as shown in Figure 2. Each PD stage
-performs MD to determine the best partitions to consider (based on rate
-distortion optimization (RDO) analysis). The tools used in MD depend on the PD
-stage being performed.
+| **Partition**          | **Sub-blocks**                                                                                     |
+| ---                    | ---                                                                                                |
+| PARTITION_NONE         | The block is coded as one block.                                                                   |
+| PARTITION_HORZ / VERT  | Two halves.                                                                                        |
+| PARTITION_HORZ_3       | Top quarter, two side-by-side blocks of half height in the middle, bottom quarter (4 sub-blocks).  |
+| PARTITION_VERT_3       | Transposed HORZ_3.                                                                                 |
+| PARTITION_HORZ_4A / 4B | Four horizontal strips with heights 1:2:4:1 (4A) or 1:4:2:1 (4B).                                  |
+| PARTITION_VERT_4A / 4B | Four vertical strips with widths 1:2:4:1 (4A) or 1:4:2:1 (4B).                                     |
+| PARTITION_SPLIT        | Four squares. Allowed only for 128x128 and 256x256 blocks.                                         |
 
-The process starts with the very large number $`N_0`$ of partitions at the input of partitioning decision stage 0 (PD Stage 0). At
-this stage, very elementary MD tools and performance measures are used in
-evaluating the fitness of the different partitions. The best
-$`N_1\ll N_0`$ partitions are selected and passed on to PD
-stage 1. More sophisticated MD prediction and performance measure tools are
-considered in PD Stage 1 to evaluate all the $`N_1`$ input partitions and select
-the top $`N_2\ll N_1`$ from among the tested $`N_1`$ partitions. The same idea
-is applied in subsequent steps until PD Stage n where $`N_N`$ partitions will be
-tested. The output of the final (nth) PD stage is the final partition and its
-corresponding coding modes that are selected.
+The partition is coded as a short decision tree: `do_split` (NONE or not),
+`do_square_split` (SPLIT, 128x128 and 256x256 only), `rect_type` (horizontal or
+vertical), `do_ext_partition` (2-way or extended), `do_uneven_4way_partition`
+(3-way or uneven 4-way) and `uneven_4way_partition_type` (4A or 4B). Syntax
+elements whose value is implied by the allowed set are not coded.
 
-![md_figure2](./img/md_figure2.png)
+The allowed set (`init_allowed_partitions()` / `is_partition_allowed()` in the
+spec) depends on:
 
-##### Figure 2. Partitioning decision stages.
+- `enable_ext_partitions` (HORZ_3/VERT_3) and `enable_uneven_4way_partitions`
+  (4A/4B, only when extended partitions are enabled).
+- `MaxPbAspectRatio` (2, 4 or 8): a block whose aspect ratio exceeds it cannot
+  be coded as NONE and must be split further. When it is below 8, partitions
+  that produce sub-blocks of 8:1 or more are not allowed.
+- 4x4 sub-blocks are not allowed in inter frames outside an intra region.
+- Picture boundaries: a block crossing the bottom or right edge has an implied
+  partition (`partition_implied_at_boundary()`).
+- Chroma constraints (the chroma block of a split must be valid).
 
-An illustration of the different processing details that can take place in each
-PD stage are given in Figure 3. In this example, PD Stage 0 is based on the ME
-data. Candidate cost, which includes the MV rate, is used in making decisions
-to select the best subset of candidate partitions to pass on to PD Stage 1. The
-latter may involve more precise prediction tools and more accurate cost
-calculations as part of the MD process to select an even smaller subset of
-partition candidates to pass on to PD stage 2. For example, PD Stage 1 may use
-more accurate interpolation filters in the sub-pel search. The same idea is
-applied in subsequent stages. In the last stage, only very few candidates as
-considered at the input and usually the full set of high-performance prediction
-tools are used to finalize the selected partitions and modes.
+### Semi-decoupled partitioning (SDP)
 
-![md_figure3](./img/md_figure3.png)
+With `enable_sdp`, intra frames code a separate luma tree and chroma tree for
+every 64x64 node ([decode_partition()](https://av2.aomedia.org/v1.0.0/index.html#decode_partition_syntax),
+[sdp](https://av2.aomedia.org/v1.0.0/index.html#sdp)). Above 64x64 the two
+planes share the partition. At a 64x64 node, the chroma partition is inferred
+from the luma partition when luma is not split into blocks smaller than 32x32
+(`ChromaFollowsLuma`, `ChromaPartitionKnown`).
 
-##### Figure 3. Example of the processing details in each PD stage.
+With `enable_extended_sdp`, inter frames may code `region_type` after the
+partition of a node of 8x8 to 64x64 (not the SB root, not NONE, not the uneven
+4-way types). `INTRA_REGION` means the node is coded as a luma-only intra
+partition tree followed by one chroma block that covers the whole node; all
+blocks in the region are intra.
 
-### Mode Decision
+## 2. Implementation of the algorithm
 
-The mode decision takes place in each of the PD Stages 0 to n (where n=1 in the
-current implementation). The mode decision tasks performed in each PD stage are
-structured as shown in Figure 4. As with the partitioning decisions, multiple
-MD stages are involved in each PD stage, where the complexity of the MD stages
-increases from MD Stage 0 to MD Stage n due to the use of more accurate
-prediction tools and more accurate performance measures. For each block in the
-PD stage, MD is performed to determine the best coding mode and cost for the
-block.
+### Pipeline
 
-The input candidates to the MD stages are grouped according to classes. In the
-current implementation, there are four classes corresponding to Intra, Inter
-(NEWMV and NEW_NEWMV), MV Pred (Nearest, Near…) and Palette prediction
-candidates. Once the input candidates to a given MD stage are processed, only
-the best among the processed candidates are passed on to the next MD stage,
-hence reducing the number of candidates to be processed in the subsequent
-stage. In the process, some classes might be retired (not considered in
-subsequent MD stages) if the performance of their corresponding candidates is
-not satisfactory. The main idea behind introducing candidate classes is to
-ensure that important types of candidates are given a chance to be present in
-the final MD stage and to compete at that stage against the best from other
-candidate classes.
+Partitioning and mode decision run per superblock in the EncDec process
+(`enc_dec_process.c`). For each SB:
 
-It should be noted that the prediction tools considered in MD are not
-necessarily conformant tools, as the objective of MD is to produce partitioning
-and mode decisions, and not necessarily residuals to be coded and transmitted
-in the bitstream, which is the task performed by the Encode Pass discussed
-next. The exception is that final MD stage must be conformant when the Encode
-Pass is bypassed (controlled using the ```bypass_encdec``` signal).
+1. `svt_aom_mode_decision_configure_sb()` (`md_process.c`) sets the SB q-index
+   and lambda.
+2. `svt_aom_sig_deriv_enc_dec_common()` (`enc_mode_config.c`) sets the per-SB
+   signals that do not change between PD passes (depth refinement).
+3. When Multi-Pass PD is on, PD_PASS_0 runs `svt_av2_pick_partition()` with
+   light tools, `svt_aom_record_pd0_info()` stores its decision, and the tree and
+   neighbor state are reset.
+4. PD_PASS_1 runs `svt_av2_pick_partition()` with the full tools.
+5. `svt_aom_encode_sb()` (`coding_loop.c`) walks the chosen tree and stores the
+   final mode info, coefficients and reconstruction for entropy coding. The
+   EncDec encode pass is bypassed (`BYPASS_ENCDEC` = 1, except on frames with
+   segmentation enabled): the last MD stage of PD_PASS_1 produces the
+   conformant coefficients and reconstruction.
+6. Intra frames with SDP: steps 3 to 5 code the luma tree (`LUMA_PART`). The
+   chroma tree (`CHROMA_PART`) is then searched in one pass with
+   `svt_av2_pick_partition()`, using the luma tree as `ptree_luma`, and encoded.
 
-![md_figure4](./img/md_figure4.png)
+### Superblock size
 
-##### Figure 4. MD flow within a single PD stage.
+`select_sb_size()` (`Source/Lib/Globals/enc_handle.c`) picks 128x128 below the
+720p resolution class (fewer than about 0.66 M luma samples) and 256x256
+otherwise, then reduces the size until it fits the shorter frame side. The
+size is forced to 64x64 when resize, rtc, variance boost or switch frames are
+used. `svt_aom_get_frame_sb_bsize()` (`pcs.c`) returns 128x128 for intra frames
+of a 256x256 sequence, as the spec requires.
 
-### Encode Pass
+### Partition search
 
-The encode pass takes as input the selected partitioning and coding modes from
-mode decision for each SB and produces quantized transform coefficients for the
-residuals and syntax elements that would be included in an AV1 conformant bit
-stream. The encode pass includes intra prediction, motion compensation,
-transform, quantization, inverse quantization, inverse transform, and
-reconstruction. All the prediction tools considered in the encode pass are
-conformant tools.
+`svt_av2_pick_partition()` (`product_coding_loop.c`) is a recursive
+rate-distortion search over the AV2 partition types. For each node:
 
-## Optimizations
+1. **Allowed partitions.** `get_allowed_partitions()` calls the normative
+   `init_allowed_partitions_for_signaling()` and
+   `av2_get_normative_forced_partition_type()` (boundaries, SDP chroma tree).
+2. **PD_PASS_0 constraint.** In PD_PASS_1, `pd0_allowed_partitions()` keeps only
+   the partitions whose sub-blocks stay within the size window derived from the
+   PD_PASS_0 decision (see Multi-Pass PD).
+3. **Reuse.** With `reuse_prev_partition`, a node searched again in the same
+   PD_PASS_1 (same size and position) keeps the partition it chose before.
+4. **Rates.** `svt_aom_init_partition_costs()` (`rd_cost.c`) computes the
+   signaling rate of each allowed partition, plus the `region_type` rate at
+   nodes where extended SDP codes it.
+5. **Search order.** The types are tested in enum order (NONE, HORZ, VERT,
+   HORZ_3, VERT_3, HORZ_4A, HORZ_4B, VERT_4A, VERT_4B, SPLIT). With
+   `adaptive_partition_search_order`, NONE is tested after HORZ/VERT next to much
+   smaller neighbors and skipped if a sub-block of the best shape splits
+   (`svt_av2_try_none_after_rect()`, `svt_av2_prune_none_after_rect()`).
+6. **Pruning.** `is_valid_av2_split_partition()` applies the speed features of
+   the partition level (Table 5), and `update_ext_part_prunes()` the libavm
+   extended-partition prunes (`svt_av2_prune_ext_part_rect()`,
+   `svt_av2_prune_part_4_with_part_3()`,
+   `svt_av2_prune_part_4_with_partition_boundary()`, 4B after a losing 4A).
+7. **Evaluation.** NONE runs mode decision on the block (`md_encode_block()`, or
+   `md_encode_chroma_block()` in an SDP chroma tree). Other types recurse into
+   their sub-blocks; the recursion depth below a 3-way or uneven 4-way node is
+   capped by `svt_av2_get_ext_partitions_recur_depth()`. A shape is abandoned as
+   soon as its accumulated cost exceeds a fraction of the best cost of the node
+   or of the parent (`current_depth_*_th`, `parent_depth_*_th`).
+8. **Deblock-aware NONE cost.** When `md_dlk_rd` is set, the NONE distortion is
+   lowered by what deblocking its top and left edges removes
+   (`get_dist_offset_by_deblock()`).
+9. **Extended SDP.** After the regular search, `sdp_search_intra_region()` codes
+   the node as an intra region (luma tree plus one chroma block) and keeps it if
+   cheaper. It is skipped when more than half of the blocks of the chosen tree
+   are inter.
 
-Optimizations for PD will reduce the number of partitions (i.e. blocks) tested.
-This can be done by limiting allowable block sizes and/or reducing non-square
-(NSQ) shapes. Optimizations for MD will reduce the processing needed for each
-block, by reducing the complexity of the coding tools used in the MD stages.
-The quality/complexity trade-offs are achieved by optimizing the number of
-blocks tested and the processing required per block.
+The best partition is kept, the losing shapes are freed, and the neighbor
+arrays are re-committed for the chosen subtree.
 
-### Depth Refinement
+### Multi-Pass PD
 
-Depth refinement aims to limit the number of partitions passed from PD stage
-(N-1) to N. The output from PD stage (N-1) will be the best partition, based on
-the MD tools used in that PD stage. The ```depth_level``` signal controls the
-number of additional depths that are sent to PD stage N for evaluation. The
-available depths are shown in the Table 1.
+When `multi_pass_pd_level` is `MULTI_PASS_PD_ON`, each SB is searched twice.
 
-##### Table 1. Definitions of the partitioning depths.
+- **PD_PASS_0** uses partition level 7, NIC level 11, no TX type or TX size
+  search, no RDOQ/TCQ, no chroma, no interpolation filter search and only the
+  basic candidates (no warp, CWP, BAWP, MRLS, DIP, FSC, IntraBC, palette, global
+  or NEAR injection; TIP only at M0; the two closest references only at M2 and
+  M3) (`svt_aom_sig_deriv_enc_dec_default()`).
+- `svt_aom_record_pd0_info()` stores, for every 4x4 unit of the SB, the size of
+  the PD_PASS_0 block and how many levels PD_PASS_1 may refine up and down. The
+  levels come from `get_refine_up_level()` and `get_refine_down_level()`: a
+  level is allowed only if the cost of the alternative (the NONE cost of a
+  square ancestor, or the best split below the block) is within a percentage of
+  the chosen cost (Table 7).
+- **PD_PASS_1** searches only the block sizes within that window
+  (`pd0_allowed_partitions()`).
 
-| **Depth**   | **SQ block size** |
-| ----------- | ----------------- |
-| 0           | 128x128           |
-| 1           | 64x64             |
-| 2           | 32x32             |
-| 3           | 16x16             |
-| 4           | 8x8               |
-| 5           | 4x4               |
+### Mode decision stages
 
-For example, if PD stage (N-1) selects depth 2 (i.e. a 32x32 block) as the best
-partitioning, then depth level may specify to test (-1) and (+1) depth from the
-current depth in PD stage N. That means PD stage N would test depth 1, 2, and
-3. The best partition depth from PD stage (N-1) is always tested in PD stage N.
+`md_encode_block()` (`product_coding_loop.c`) evaluates the candidates of a block
+in four MD stages (MDS). Candidates are generated by
+`generate_md_stage_0_cand()` (`mode_decision.c`) and grouped in classes
+(Table 2). After each stage, `post_mds0_nic_pruning()`,
+`post_mds1_nic_pruning()` and `post_mds2_nic_pruning()` keep at most the number
+of candidates (NIC) of the next stage per class and prune classes and
+candidates whose cost deviates too much from the best.
 
-The allowable refinements are set in depth_level’s sub-signas, s_depth and e_depth, which control how many depths above and below (respectively) PD stage N will test.
+##### Table 2. Candidate classes.
 
-The signal ```pic_block_based_depth_refinement_level``` acts to reduce the
-number of partition depths passed from PD stage (N-1) to PD stage N. The
-feature uses information from ME and previous PD stages (especially the
-relative costs of each depth) to eliminate unlikely partition depths.
+| **Class**    | **Candidates**                                 |
+| ---          | ---                                            |
+| CAND_CLASS_0 | Intra, default reference line                  |
+| CAND_CLASS_1 | Inter without a new MV (NEAR, GLOBAL, TIP...)  |
+| CAND_CLASS_2 | Inter with a new MV (NEWMV modes)              |
+| CAND_CLASS_3 | Palette                                        |
+| CAND_CLASS_4 | IntraBC                                        |
+| CAND_CLASS_5 | Intra with a non-zero MRL index                |
 
-### Depth Removal
+##### Table 3. MD stages.
 
-Depth removal (signal ```pic_depth_removal_level```) aims to reduce the number
-of partition depths passed to PD0 (so some depths would not be tested at all by
-any PD stage). The depth removal algorithm uses the ME distortions of each
-depth to generate a cost estimate for each depth. The ME distortions are
-normalized so that each distortion represents a 64x64 area (i.e. a complete
-SB). If the absolute cost of a depth is low (below a threshold set based on the
-level of ```pic_depth_removal_level```) then all depths below that depth are
-skipped. Additionally, if the relative cost between depths is low, then lower
-depths may be skipped. For example, if:
+| **Stage** | **Function**                            | **Processing**                                                                                                                                                             |
+| ---       | ---                                     | ---                                                                                                                                                                        |
+| MDS0      | `md_stage_0()`, `fast_loop_core()`      | Luma prediction, luma distortion (variance kernel), fast rate (`svt_av2_fast_rate()`). Candidates are sorted per class by fast cost.                                      |
+| MDS1      | `md_stage_1()`, `av2_full_loop_core()`  | Luma transform, quantization and reconstruction with DCT_DCT and no TX partition; no RDOQ/TCQ, no chroma. Interpolation filter search at `IFS_MDS1`; FSC when `allow_fsc_in_mds1`. |
+| MDS2      | `md_stage_2()`, `av2_full_loop_core()`  | Rough inter TX partition search (multiway partitions restricted). Only inter candidates that need it are re-coded; the others keep their MDS1 cost.                        |
+| MDS3      | `md_stage_3()`, `av2_full_loop_core()`  | Full coding: TX type search with IST, inter and intra TX partition search, RDOQ, TCQ, chroma (CfL, MHCCP, CCTX), FSC. Produces the final coefficients and reconstruction. |
 
-$`\frac{cost_{16x16}-cost_{8x8}}{cost_{8x8}} < TH`$
+`svt_aom_product_full_mode_decision()` (`mode_decision.c`) picks the candidate
+with the lowest MDS3 cost. The NIC level sets `md_staging_mode`: mode 2 runs
+MDS1, MDS2 and MDS3, mode 1 bypasses MDS2. With `enable_skipping_mds1`, MDS1 and
+MDS2 are skipped when one candidate is left after MDS0. The TX search done in
+each stage is described in [Appendix-TX-Search.md](Appendix-TX-Search.md).
 
-then block sizes below 16x16 will not be passed to PD stage 0.
+### Depth removal
 
-### Light MD Paths
+`set_depth_removal_level_controls()` (`enc_mode_config.c`) derives
+`depth_removal_ctrls` from ME distortions, but `pic_depth_removal_level` is 0 at
+all supported presets and `svt_av2_pick_partition()` does not read
+`depth_removal_ctrls`. Depth removal has no effect.
 
-Some PD stages may employ so-called light MD paths. The light paths use lighter
-MD prediction tools than would regularly be used, towards reducing the
-computations performed at a given PD stage. The MD path for each PD will be
-selected based on previously available information (such as ME information or
-results from previous PD stages). In this way, the prediction and coding of
-“easy” SBs that require only light prediction tools can be performed by fewer
-computations by not using more complex prediction tools.
+### Intra block size limit
 
-The MD paths are controlled by the signals; ```pic_pd0_level``` (for MD within
-PD stage 0) and ```pic_lpd1_lvl``` (for MD within PD stage 1).
+In I-slices, `is_valid_av2_split_partition()` does not test NONE for blocks
+larger than `svt_aom_get_intra_max_dim()` (64, 128 or 256, set by
+`intra_max_size_level`), and `generate_md_stage_0_cand()` does not inject intra
+candidates for them.
 
-### Bypass Encode Pass
+### Control tokens/flags
 
-The ```bypass_encdec``` signal allows the Encode Pass to be skipped. When this
-signal is enabled, the final MD stage of the final PD stage must be conformant,
-i.e. it must produce AV1 conformant reconstructed samples and signal all coding
-mode information required to produce a conformant bitstream.
+There is no command line token for partitioning or MD; the settings follow the
+preset (`--preset`).
 
-## Neighbor Array
+##### Table 4. Control flags.
 
-The Neighbor Array is a structure that manages neighboring block information in
-the Mode Decision process by continuously updating its memory locations
-throughout the encoding process. The Neighbor Array replaces the normal
-entire-picture block array solutions that are used to access neighboring block
-data. There are three neighbor array types: Top block, Left block, and Top-left
-block as illustrated in Figure 5. Also note that the neighbor array design can
-store either mode information directly or reference data indirectly (e.g.
-pointers).
+| **Flag**                 | **Level (Sequence/Picture/Block)** | **Description**                                                                                     |
+| ---                      | ---                                | ---                                                                                                 |
+| super_block_size         | Sequence                           | 64, 128 or 256 (`select_sb_size()`).                                                                |
+| sdp_ctrls                | Sequence                           | `intra_sdp`, `ext_sdp`, `max_region_size`, `region_follow_tree` (`set_sdp_ctrls()`).                |
+| multi_pass_pd_level      | Picture                            | `MULTI_PASS_PD_OFF`: PD_PASS_1 only. `MULTI_PASS_PD_ON`: PD_PASS_0 then PD_PASS_1.                  |
+| part_ctrls               | Block (per PD pass)                | Partition level controls (`set_partition_ctrls()`).                                                 |
+| depth_refinement_ctrls   | SB                                 | PD_PASS_1 refinement window around PD_PASS_0 (`set_block_based_depth_refinement_controls()`).       |
+| nic_level                | Picture                            | NIC scaling, pruning and staging mode (`svt_aom_set_nic_controls()`).                               |
+| mds0_level               | Picture                            | MDS0 distortion-based pruning (`set_mds0_controls()`).                                              |
+| intra_max_size_level     | Picture                            | Largest intra block in I-slices.                                                                    |
+| md_dlk_rd                | Picture                            | Deblock-aware NONE cost.                                                                            |
+| SDP_TEST_LEVEL           | Build                              | `svt_av2_debug_macros.h`, SDP level used at MR (currently 2).                                       |
+| BYPASS_ENCDEC            | Build                              | `svt_av2_debug_macros.h`, currently 1: the EncDec encode pass is always bypassed.                   |
+| DISALLOW_4X4             | Build                              | `svt_av2_debug_macros.h`, currently 0. When 1, disables 4xN blocks.                                 |
 
-![md_figure5](./img/md_figure5.png)
+## 3. Optimization of the algorithm
 
-##### Figure 5. Neighbor array structure.
+Only presets MR (-1) to M3 are supported; higher presets are mapped to M3. The
+default prediction structure is random access. Low delay (without `--rtc`)
+uses the same settings; all intra uses the `*_allintra` functions and is
+experimental. rtc is not supported.
 
-The Neighbor Array design hinges on how its memory locations are accessed and
-updated. The Left Neighbor Array is approximately one SB tall and is accessed
-by using the SB y-location of the current block. The Top Neighbor Array is
-approximately one Picture wide and is accessed by using the x-location of the
-current block. The Top-Left Neighbor Array is accessed as seen in Figure 5.
+### Partition levels
 
-The basic processing flow is that at the beginning of a picture, each of the
-Neighbor Arrays is reset. As each block is completed, its mode information or
-reference information is written to each of the Neighbor Arrays using the
-appropriate index. The Neighbor Array update and access flow can be described
-as follows:
+`get_partition_level_default()` selects the level and `set_partition_ctrls()`
+sets the controls. PD_PASS_0 always uses level 7. The level also sets the
+sequence header flags (`av2_fill_sequence_header_defaults()`).
 
-1. Construct neighbor information using the Neighbor Arrays
+##### Table 5. Partition levels (levels used by MR to M3 and PD_PASS_0).
 
-2. Block Mode Decision
+| **Level** | **Used by**          | **3-way** | **Uneven 4-way** | **Max PB aspect ratio** | **use_split_only** | **Split cost th current / parent (per mille)** | **H_vs_V_split_rate_th** | **dist / rate exit th** | **Other prunes**                                                                                   |
+| ---       | ---                  | ---       | ---              | ---                     | ---                | ---                                            | ---                      | ---                     | ---                                                                                                |
+| 2         | MR                   | 1         | 1                | 8                       | 0                  | 60 / 110                                       | 16                       | 150 / 2500              | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP)  |
+| 3         | M0, up to 240p       | 1         | 1                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | Level 2 plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer |
+| 4         | M0, above 240p       | 1         | 0                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | As level 3                                                                                         |
+| 5         | M1                   | 0         | 0                | 4                       | 1                  | 50 / 100                                       | 30                       | 150 / 2500              | Skip breakout also skips SPLIT                                                                     |
+| 6         | M2, M3               | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 300 / 3000              | As level 5                                                                                         |
+| 7         | PD_PASS_0            | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 90                       | 300 / 3000              | As level 6; 4xN in inter frames only when the parent NONE is intra                                 |
 
-3. Update each of the Neighbor Arrays using the current block location
+All levels allow 4xN blocks (subject to the normative rules). The split cost,
+H/V rate and extended-partition rate thresholds are offset by a q-index based
+weight (`svt_aom_get_qp_based_th_scaling_factors()`). On intra-only frames with
+base q-index of at least 135 (8-bit scale), the uneven 4-way recursion cap is
+removed (`set_intra_uneven_4way_recur_depth()`). For all intra, the levels are
+1 (MR), 3 (M0) and 5 (M1 to M3).
 
-4. If at a partitioning (Quadtree or otherwise) mode decision point, update the neighbor array
+### Superblock size, SDP and intra block size
 
-5. Proceed to the next block
+##### Table 6. Per-preset settings.
 
-This process is illustrated in Figure 6. The arrows represent the block z-scan
-coding order and the colors represent each block’s mode information. The three
-neighbor arrays contain a snapshot of the mode information currently stored in
-each block position at the time that the block labeled “Current Block” is being
-processed.
+| **Setting**                         | **MR**             | **M0**            | **M1**            | **M2**            | **M3**            |
+| ---                                 | ---                | ---               | ---               | ---               | ---               |
+| SB size, below 720p class           | 128                | 128               | 128               | 128               | 128               |
+| SB size, 720p class and above       | 256                | 256               | 256               | 256               | 256               |
+| SDP level                           | 2 (intra + ext.)   | 1 (intra)         | 1 (intra)         | 1 (intra)         | 1 (intra)         |
+| Max intra block in I-slices, < 720p | 64                 | 64                | 64                | 64                | 64                |
+| Max intra block in I-slices, ≥ 720p | 256                | 128               | 128               | 128               | 128               |
+| Multi-Pass PD                       | Off                | On                | On                | On                | On                |
+| Depth refinement level              | -                  | 2                 | 3                 | 3                 | 3                 |
+| Deblock-aware NONE cost             | On                 | On                | On                | On                | Off               |
+| MDS0 level                          | 0                  | 0                 | 0                 | 0                 | 0                 |
+| Interpolation filter search stage   | MDS1               | MDS3              | MDS3              | MDS3              | MDS3              |
 
-![md_figure6](./img/md_figure6.png)
+SDP level 2 sets `intra_sdp` = 1, `ext_sdp` = 1, `max_region_size` = 64 and
+`region_follow_tree` = 1 (the luma tree of an intra region follows the
+partition of the regular tree at the same place; only intra modes are
+searched). The deblock-aware cost also requires the deblocking filter to be on
+and is off for screen content class 1. With MDS0 level 0, MDS0 does not prune
+on distortion.
 
-##### Figure 6. Neighbor array data illustration.
+### Depth refinement
+
+##### Table 7. Depth refinement levels (`set_block_based_depth_refinement_controls()`).
+
+| **Level** | **Levels up / down** | **Up thresholds (%)** | **Down thresholds (%)** | **QP weight** |
+| ---       | ---                  | ---                   | ---                     | ---           |
+| 0         | 0 / 0                | -                     | -                       | -             |
+| 1         | 3 / 3                | none                  | none                    | No            |
+| 2         | 2 / 3                | none, 125             | none, 100, 50           | Yes           |
+| 3         | 2 / 2                | 150, 125              | 125, 100                | Yes           |
+| 4         | 2 / 2                | 100, 75               | 75, 50                  | Yes           |
+| 5         | 1 / 1                | 75                    | 50                      | Yes           |
+
+When the sequence q-index is 125 or lower (173 at 10-bit), M0 to M3 use level
+4. The QP weight only lowers the thresholds, most at low q-index.
+
+### NIC levels
+
+`svt_aom_get_nic_level_default()` selects the NIC level. The base NIC per class
+(`MD_STAGE_NICS` in `definitions.h`) is 64/0/0/64/64/40 for I-slices,
+32/32/32/32/4/32 for reference frames and 16/16/16/16/4/16 for the highest
+temporal layer (classes 0 to 5); MDS2 uses half and MDS3 a quarter of it. The
+scaling numerators below (out of 16) are applied, then a q-index based weight;
+the minimum is 1 candidate (2 for I-slices and reference frames when the
+numerator is not 0).
+
+##### Table 8. NIC levels.
+
+| **NIC level** | **MDS1 / MDS2 / MDS3 scaling** | **Staging mode** | **Skip MDS1 with 1 candidate** | **MDS1 class prune th (%)** | **Used by (base layer / other layers)** |
+| ---           | ---                            | ---              | ---                            | ---                         | ---                                     |
+| 3             | 16 / 16 / 16                   | 2                | No                             | Off                         | MR, M0 base                             |
+| 4             | 12 / 12 / 12                   | 2                | No                             | Off                         | M1 base                                 |
+| 5             | 10 / 10 / 10                   | 2                | No                             | 300                         | M2, M3 base; MR, M0 other layers        |
+| 6             | 6 / 6 / 6                      | 2                | No                             | 300                         | M1 other layers                         |
+| 8             | 2 / 1 / 1                      | 2                | Yes                            | 200                         | M2 other layers                         |
+| 9             | 2 / 0 / 0                      | 2                | Yes                            | 200                         | M3 other layers                         |
+| 11            | 0 / 0 / 0                      | 1                | Yes                            | 75                          | PD_PASS_0                               |
+
+### 8-bit and 10-bit
+
+MD runs at 8 bits for 8-bit input and at 10 bits for 10-bit input (`hbd_md`).
+Q-index based thresholds are given on the 8-bit scale and offset by 48 at
+10 bits.
+
+## 4. Signaling
+
+Sequence header (`av2_fill_sequence_header_defaults()` in
+`resource_coordination_process.c`, written by
+`write_sequence_partition_group_tool_flags()` in `avm_bitstream.c`):
+
+| **Syntax element**                        | **Value written by SVT-AV2**                                                  |
+| ---                                       | ---                                                                           |
+| use_256x256_superblock, use_128x128_superblock | From `super_block_size`.                                                 |
+| enable_sdp                                | 1 (`intra_sdp`) at MR to M3, 0 for monochrome.                                |
+| enable_extended_sdp                       | 1 at MR, 0 at M0 to M3.                                                       |
+| enable_ext_partitions                     | 1 at MR and M0, 0 at M1 to M3.                                                |
+| enable_uneven_4way_partitions             | 1 at MR and at M0 up to 240p, 0 otherwise.                                    |
+| reduce_pb_aspect_ratio, max_pb_aspect_ratio_log2_minus_1 | 0 (ratio 8) at MR and M0; 1 and 1 (ratio 4) at M1 to M3.       |
+
+Per node, `write_partition()` (`entropy_coding.c`) codes `do_split`,
+`do_square_split`, `rect_type`, `do_ext_partition`, `do_uneven_4way_partition`
+and `uneven_4way_partition_type` as needed, and `svt_avm_write_modes_sb()` codes
+`region_type` where `svt_av2_region_type_coded()` is true.
+
+## 5. Code provenance
+
+| **Component**                                                                                     | **Origin**                                                                                                                                   |
+| ---                                                                                               | ---                                                                                                                                          |
+| `svt_av2_pick_partition()`, `is_valid_av2_split_partition()`, `pd0_allowed_partitions()`, `svt_aom_record_pd0_info()`, `sdp_search_intra_region()` (`product_coding_loop.c`) | SVT-AV2 original. The PD pass, depth refinement and early-exit concepts come from SVT-AV1. |
+| Extended-partition prunes, `try_none_after_rect()`, `get_ext_partitions_recur_depth()`, deblock-aware NONE cost (`avm_compat/av2/encoder/partition_search.c`) | libavm `av2/encoder/partition_search.c`, with `svt_av2_*` wrappers for the SVT tree. |
+| Allowed/forced partitions (`init_allowed_partitions_for_signaling()`, `av2_get_normative_forced_partition_type()`, `avm_compat/av2/common/av2_common_int.h`) | libavm `av2/common/av2_common_int.h`. |
+| MD stages, candidate classes, NIC scaling and pruning (`product_coding_loop.c`, `mode_decision.c`, `enc_mode_config.c`) | SVT-AV1, adapted to AV2 (MDS2 rough TX partition stage, CAND_CLASS_5 for MRL). |
+| `av2_full_loop_core()` (`tx_loop.c`)                                                              | SVT-AV2 original, calling the libavm coding functions in `avm_compat/av2/encoder/`.                                                          |
+| `svt_aom_init_partition_costs()` (`rd_cost.c`)                                                    | SVT-AV2.                                                                                                                                     |
+| `write_partition()` (`entropy_coding.c`)                                                          | Ported from libavm `av2/encoder/bitstream.c` (`write_partition()`).                                                                          |
+| `svt_avm_write_modes_sb()` (`entropy_coding.c`)                                                   | SVT-AV2, following libavm `write_modes_sb()`.                                                                                                |
+| `write_sequence_partition_group_tool_flags()` (`avm_bitstream.c`)                                 | Ported from libavm `av2/encoder/bitstream.c`.                                                                                                |
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
+
+## References
+
+- AV2 Bitstream and Decoding Process Specification v1.0.0,
+  https://av2.aomedia.org/v1.0.0/index.html
+- libavm (AV2 reference software), research-v15.0.0,
+  https://gitlab.com/AOMediaCodec/avm

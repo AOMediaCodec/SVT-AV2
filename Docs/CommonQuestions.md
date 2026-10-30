@@ -27,57 +27,12 @@ PGO and LTO can be combined.
 Presets control how many efficiency features are used during the encoding
 process, and the intensity with which those features are used. Lower presets
 use more features and produce a more efficient file (smaller file, for a given
-visual quality). However, lower presets also require more compute time during the
-encode process. If a file is to be widely distributed, it can be worth it to
-use very low presets, while high presets allow fast encoding, such
-as for real-time applications.
+visual quality), at the cost of more compute time.
 
-Generally speaking, presets 1-3 represent extremely high efficiency, for
-use when encode time is not important and quality/size of the resulting
-video file is critical. Presets 4-6 are commonly used by home enthusiasts
-as they represent a balance of efficiency and reasonable compute time. Presets
-between 7 and 13 are used for fast and real-time encoding. One
-should use the lowest preset that is tolerable.
-
-The features enabled or changed by each preset are as follows
-
-| **Category**                | **Feature**                                 | **0** | **1** | **2** | **3** | **4** | **5** | **6** | **7** | **8** | **9** | **10** |
-| --------------------------- | ------------------------------------------  | ----  | ----  | ----  | ----  | ----  | ----  | ----  | ----  | ----  | ----  | -----  |
-| Prediction structure & RC   | Hierarchical levels                         | 6L    | 6L    | 6L    | 6L    | 6L    | 6L    | 6L    | 6L    | 6L    | 5L    | 5L     |
-|                             | aq-mode                                     | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | max reference frame count                   | 7     | 7     | 7     | 7     | 7     | 5     | 5     | 5     | 5     | 5     | 2      |
-| Motion Estimation           | Full pel Motion Estimation                  | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Hierarchical ME                             | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | subpel                                      | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-| Block Partitioning          | sb size                                     | 128   | 128   | 128   | 128   | 128   | 128   | 128   | 64    | 64    | 64    | 64     |
-|                             | min block size                              | 4     | 4     | 4     | 8     | 8     | 8     | 8     | 8     | 8     | 8     | 8      |
-|                             | Non-square partitions                       | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-| AV1 mode decision features  | DC                                          | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Smooth, Smooth_V, Smooth_H                  | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Directional Angular modes                   | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Paeth                                       | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Chroma from Luma (CfL)                      | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Filter intra                                | ON    | ON    | ON    | ON    | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF    |
-|                             | Intra block copy (IBC) (SC)                 | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Palette prediction (SC)                     | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Single-reference prediction                 | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Compound-reference prediction               | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Eighth-pel f(resolution, qindex)            | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Interpolation Filter Search                 | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Warped motion compensation                  | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Global motion compensation                  | ON    | ON    | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF   | OFF   | OFF    |
-|                             | Motion Field Motion Vector (MFMV)           | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Inter-Intra prediction                      | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | OFF    |
-|                             | Wedge prediction                            | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF    |
-|                             | Difference-weighted prediction              | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF    |
-|                             | Distance-weighted prediction                | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF    |
-| Transform                   | Transform type search                       | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Transform Size search                       | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-| AV1 inloop filters          | Deblocking Filter                           | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | CDEF                                        | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON     |
-|                             | Restoration Filter - Wiener Filter          | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | ON    | OFF   | OFF    |
-|                             | Restoration Filter - SG Filter              | ON    | ON    | ON    | ON    | OFF   | OFF   | OFF   | OFF   | OFF   | OFF   | OFF    |
-
+SVT-AV2 currently supports presets MR (-1) and 0 to 3; faster presets are mapped
+to 3. The tools enabled at each preset are listed in
+[AV2 Feature Support](AV2-Feature-Support.md), and the search levels of each
+tool in its appendix.
 
 # Scene Change Detection
 
@@ -149,33 +104,10 @@ resolution increases, threading capabilities go up as well.
 Note that the highest quality presets (0-3) use features that have a lot of
 dependencies and may lead to lower parallel CPU usage.
 
-# Practical Advice on Grain Synthesis
+# Grain Synthesis
 
-The random pattern associated with film grain (or CCD noise) is notoriously difficult
-to compress. When grain is present in the original source, significant efficiency gains
-can be made by deleting film grain and replacing it with synthetic grain that
-does not take up significant space in the file. When `film-grain` is enabled, SVT-AV2
-denoises the image, compares the resulting image with the original, and analyzes
-the nature of the grain. It then inserts synthetic grain with similar
-properties. This can greatly improve efficiency while retaining visual quality and
-character.
-
-The process of removing grain can sometimes delete very fine detail from the
-original image, so it should not be used too aggressively. The level passed
-to the `film-grain` parameter controls how aggressively this procedure is
-employed. As a general rule, a `film-grain` level of around 8 is sufficient for
-live action video with a normal amount of grain. Noisier video benefits
-from higher levels in the 10-15 range. 2-D animation typically has less grain,
-so a level of around 4 works well with standard (hand-drawn) animation. Grainy
-animation can benefit from higher levels up to around 10.
-
-If grain synthesis levels can be manually verified through subjective evaluation or
-high fidelity metrics, then passing `film-grain-denoise=0` may
-result in higher fidelity by disabling source denoising. In that case, the
-correct `film-grain` level is important because a more conservative smoothing
-process is used--too high a `film-grain` level can lead to noise stacking.
-
-More detail on film grain synthesis is available in the [appendix](Appendix-Film-Grain-Synthesis.md).
+Film grain synthesis is not supported yet in SVT-AV2; `--film-grain` and
+`--fgs-table` are rejected.
 
 # Improving Decoding Performance
 
@@ -249,11 +181,12 @@ can force 8-bit using `-pix_fmt yuv420p` in ffmpeg.
 # HDR and SDR Video
 
 Some video sources now come designed for display on high dynamic range (HDR) hardware.
-SVT-AV2 can encode these sources correctly and embed the required metadata in the final
-output. High definition typically involves a high definition color space (such as BT.2020)
+SVT-AV2 can encode these sources at 10 bits, but it does not signal the color
+description or the HDR metadata (mastering display, content light level) in the
+bitstream yet. High definition typically involves a high definition color space (such as BT.2020)
 and an associated set of transfer functions (such as PQ or HLG). HDR video is also
 typically encoded with 10-bit color. Detailed information on forcing these
-settings is available in the [full parameters description](parameters.md).
+settings is available in the [full parameters description](Parameters.md).
 
 Colors can be mapped from a wider space into a less wide space (such as the
 frequently used BT.709) using ffmpeg or other tools, but there are always
@@ -269,7 +202,7 @@ preserving the types of details that humans notice, so significant reduction in
 objective quality (PNSR and similar measures) can still result in a video with
 good subjective quality.
 
-[Film grain synthesis](#practical-advice-on-grain-synethsis) can also significantly
+Film grain synthesis, once supported, can also significantly
 reduce file size while retaining apparent visual quality. It is not enabled by
 default because not all sources have film grain or CCD noise, Additionally,
 the de-noising process used in this procedure can delete very fine details

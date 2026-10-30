@@ -4,325 +4,295 @@
 
 ## 1. Description of the algorithm
 
-Global motion compensation concerns the estimation and compensation of
-motion characteristics that affect the whole frame, as for example in
-video clips shot using a hand-held camera. In the example shown in the
-Figure 1 below, matched features in the two images below indicate a
-translation and rotation motion between the two pictures. In general,
-the key steps involved in estimating global motion comprise identifying
-features in both images, matching the identified features, and
-estimating global motion parameters based on the matched features.
+Global motion (GM) compensation models motion that affects the whole frame,
+such as camera pan, rotation and zoom. For each reference frame, the encoder
+estimates one parametric warp model and signals it in the frame header. Blocks
+coded with `GLOBALMV` (single reference) or `GLOBAL_GLOBALMV` (compound) then
+use this model instead of a coded motion vector. Figure 1 shows an example:
+matched features in two pictures indicate a translation and a rotation.
 
 ![gm_fig1](./img/gm_fig1.svg)
 
 ##### Figure 1. Example of global motion between two frames involving translation and rotation motion.
 
-The general motion model is given by:
+The model maps a pixel position $`(x, y)`$ in the current frame to a position
+$`(x_r, y_r)`$ in the reference frame:
 
-$`\begin{bmatrix} x_r \\  y_r \\ 1 \\
-\end{bmatrix} = \begin{bmatrix} h_{11} & h_{12} & h_{13} \\  h_{21} & h_{22} &
-h_{23} \\ h_{31} & h_{32} & h_{33} \\
-\end{bmatrix} \begin{bmatrix} x \\  y \\ 1 \\
-\end{bmatrix}`$
+$`\begin{bmatrix} x_r \\ y_r \end{bmatrix} = \begin{bmatrix} h_{11} & h_{12} & h_{13} \\ h_{21} & h_{22} & h_{23}
+\end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}`$
 
-where $`\begin{bmatrix} x \\ y\end{bmatrix}`$  and $`\begin{bmatrix} x_r \\ y_r \end{bmatrix}`$ are the pixel coordinates in the
-current and reference
-frames respectively. The supported motion models include:
+AV2 global motion supports three model types (`GmType`):
 
-  - Affine projection: $`h_{31} = h_{32} = 0, h_{33}=1`$ . This
-    transformation preserves parallelism and has six parameters to estimate.
+- `IDENTITY`: no global motion for this reference.
+- `ROTZOOM`: rotation and zoom, $`h_{11}=h_{22}`$ and $`h_{12}=-h_{21}`$
+  (four parameters).
+- `AFFINE`: general affine model (six parameters).
 
-  - Rotation-zoom projection: $`h_{31} = h_{32} = 0, h_{33}=1; h_{11}=h_{22};h_{12}=-h_{21}`$, which
-    corresponds rotation + scaling. This transformation preserves
-    angles and has four parameters to estimate.
+Unlike AV1, AV2 has no `TRANSLATION` global motion type: the frame header can
+only signal `IDENTITY`, `ROTZOOM` or `AFFINE`
+([5.18.9.1](https://av2.aomedia.org/v1.0.0/index.html#global_motion_params_syntax)).
 
-  - Translation: $`h_{31} = h_{32} = 0, h_{33}=1; h_{11}=h_{22}=1;h_{12}=h_{21}=0`$. This transformation
-    preserves orientation and size and has two parameters to estimate.
+The main normative points of AV2 global motion are:
 
-The global motion estimation involves two main steps. The first step
-concerns feature matching where the objective is to identify features
-that are present in both the source and reference pictures. The second
-step concerns model identification, where the identified features are
-used to estimate the motion model parameters. In SVT-AV2, the global
-motion parameters are computed for each reference frame using feature
-matching followed by applying the random sample consensus (RANSAC) algorithm. The
-estimated parameters are sent in the bitstream.
+- **Enable.** `enable_global_motion` in the sequence header
+  ([5.4.6](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax))
+  allows global motion. Each inter frame then sends `use_global_motion`; when
+  it is 0, all references use `IDENTITY`.
+- **Parameter prediction from a base model.** AV2 codes the parameters
+  relative to a base model instead of the previous frame's parameters. The base
+  model is selected with `our_ref` (a reference of the current frame, or
+  `NumTotalRefs` for the identity model) and `their_ref` (a reference used by
+  `our_ref`). The base model is then scaled to the temporal distance of each
+  reference (`scale_warp_model()`), and the result (`PrevGmParams`) is the
+  reference value for the sub-exponential coding of each parameter
+  ([5.18.9.2](https://av2.aomedia.org/v1.0.0/index.html#global_param_syntax),
+  [6.17.9.1](https://av2.aomedia.org/v1.0.0/index.html#global_motion_params_semantics)).
+- **Restrictions.** No model is coded for a reference at the same temporal
+  instant as the current frame (distance 0) or for a restricted reference.
+- **Block level.** `GLOBALMV` is one of the single-reference modes and
+  `GLOBAL_GLOBALMV` one of the compound modes
+  ([5.20.7.6](https://av2.aomedia.org/v1.0.0/index.html#inter_block_mode_info_syntax)).
+  The block motion vector is the projection of the block center with the
+  global model
+  ([7.12.2.1](https://av2.aomedia.org/v1.0.0/index.html#setup_global_mv_process)).
+  The prediction is warped with the global model when `GmType` is greater than
+  `IDENTITY` and the smaller block dimension is at least 8; otherwise it is a
+  translational prediction with that motion vector
+  ([7.13.3.14](https://av2.aomedia.org/v1.0.0/index.html#predict_subblock_process)).
 
-### Feature matching
+### Estimation
 
-To identify features that are common to both the source and reference
-pictures, the features from the Accelerated Segment Test (FAST) algorithm are
-used as a feature detector. The Fast algorithm identifies *corner
-points* by examining a circle of 16 pixels (Brensenhan circle of radius
-3) around the pixel p of interest. If out of the 16 pixels, 12
-contiguous pixels all have values above the pixel p by at least a given
-threshold or all have values below that of p by at least a given
-threshold, then the pixel is considered a feature (corner point) in the
-image. Such features are robust to motion and brightness changes. Once
-features on the source frame and on the reference frame are identified,
-feature matching is performed by computing the normalized
-cross-correlation function between the two sets of features. A feature
-(i.e. corner point) is selected if:
+The model of each reference is estimated in two steps:
 
-  - The feature on the reference frame is located within a pre-specified
-    distance from the feature in the source frame.
-
-  - The correlation between the point in the reference frame and that in
-    the source frame is highest.
-
-### Model identification
-
-The model is identified based on the matched feature points from the
-feature matching step. A least squares estimation is performed to
-compute the model parameters using the matched feature points. The
-RANSAC (Random Sample Consensus) algorithm is used in the estimation.
-The algorithm minimizes the impact of noise and outliers in the data.
-The set of parameters to be estimated depends on the motion model
-(Translation, rotation-zoom, affine) specified. The identified
-parameters are included in the bitstream.
-
-The RANSAC algorithm finds model parameters that yield the best match to
-the motion of the identified features. The steps involved in the
-algorithm are as follows:
-
-  - A small number of matched features (corner points) are used in the
-    model parameter estimation (as dictated by the number of
-    parameters to estimate).
-
-  - The remaining features are used to evaluate the fitness of the
-    model by counting the number of those matched features where the
-    model yields a small error (inliers). The remaining tested
-    features are considered outliers.
-
-  - Steps 1 and 2 are repeated based on another small set of matched
-    features and the number of resulting outliers is recorded.
-
-  - The process stops when the number of outliers is below a specified
-    threshold.
-
+1. **Correspondences.** Pairs of matching points between the current frame
+   and the reference are collected. They come either from feature matching
+   (FAST corners matched with normalized cross-correlation) or, in the
+   SVT-AV2 default path, from the open-loop ME motion vectors.
+2. **Model fitting.** The random sample consensus (RANSAC) algorithm fits the
+   model on random subsets of the correspondences and keeps the model with the
+   most inliers. The parameters are then refined by a local search that
+   minimizes the warp error, and the model is kept only if it reduces the
+   frame error enough to pay for its signaling cost.
 
 ## 2. Implementation of the algorithm
 
-### 2.1. Global Motion inputs/outputs
+### Inputs and outputs
 
-**Input to Motion Estimation**: Input frames of the stream.
-**Outputs of Motion Estimation**: Estimated global motion models per frame with their references.
-**Input to Mode Decision**: Estimated global motion models.
-**Outputs of Mode Decision**: Encoded frame with global motion encoded blocks if they provide a cost advantage.
+- **Input to motion estimation:** source pictures (open loop) and the ME
+  results of the current picture.
+- **Output of motion estimation:** one warp model per reference
+  (`cm->global_motion[ref]`).
+- **Input to mode decision:** the warp models.
+- **Output of mode decision:** blocks coded with `GLOBALMV` or
+  `GLOBAL_GLOBALMV` when they win the RD decision.
 
-### 2.2 Global Motion API
+### Functions
 
-Table 1 below summarises the invoked functions when global motion is enabled.
-The process where each function is invoked is also indicated as well as a brief
-description of each function.
+##### Table 1. Main global motion functions.
 
-##### Table 1. Global motion estimation API.
-
-| **Process**                         | **Function**             | **Purpose**                                                                                                                                    |
-| ---                                 | ---                      | ---                                                                                                                                            |
-| Picture Decision Process            | svt_aom_set_gm_controls  | Set global motion controls                                                                                                                     |
-| Motion Estimation Process           | perform_gm_detection     | Detect whether a global motion may be identified based on the uniformity of the motion vectors produced by the normal motion estimation search |
-| Motion Estimation Process           | svt_aom_global_motion_estimation | Perform global motion estimation search                                                                                                |
-| Mode Decision Configuration process | set_global_motion_field  | Map the global motion information generated in EbMotionEstimationProcess to EbEncDecProcess                                                    |
-| Mode Decision Process               | inject_global_candidates | Inject global motion as a mode candidate to the mode decision                                                                                  |
-
-### Details of the implementation
-
-The global motion data flow is summarized in the Figure 2 below.
-
-![gm_fig2](./img/gm_fig2.svg)
-
-##### Figure 2. Global motion data flow in the encoder pipeline.
-
-The main algorithmic components of the global motion feature are the estimation
-component which takes place in the motion estimation process, and the injection
-and processing component which takes place in the Mode Decision
-process(injection and processing).
+| **Process** | **Function** | **Purpose** |
+| --- | --- | --- |
+| Picture decision | `svt_aom_set_gm_controls()` (`enc_mode_config.c`) | Sets the GM controls from `svt_aom_derive_gm_level()`. |
+| Motion estimation (TF task) | `svt_aom_gm_pre_processor()` (`global_me.c`) | Optional pre-processing pass that detects GM activity on the base layer (`pp_enabled`). |
+| Motion estimation | `perform_gm_detection()` (`motion_estimation.c`) | Per 64x64 block, flags blocks whose ME MVs are uniform enough for GM (`rc_me_allow_gm`). |
+| Motion estimation | `svt_aom_global_motion_estimation()` (`global_me.c`) | Runs the GM search for the frame once ME is done for all 64x64 blocks. |
+| Motion estimation | `compute_global_motion()` (`global_me.c`) | Per reference: correspondences, RANSAC, refinement and model selection. |
+| Picture manager | `apply_implicit_ref_order()` (`pic_manager_process.c`) | Permutes the models together with the references when the references are reordered to the decoder ranking. |
+| Mode decision | `av2_inject_global_candidates()` (`mode_decision.c`) | Injects `GLOBALMV` and `GLOBAL_GLOBALMV` candidates. |
+| Entropy coding | `write_global_motion()` (`avm_bitstream.c`) | Writes the frame-level GM syntax. |
 
 ### Global motion estimation
 
-This process is executed by the ```global_motion_estimation``` function. This function
-is called only for the first segment of each frame in the ```motion_estimation_kernel```
-but it computes the global motion for the whole frame. The function involves a loop
-that runs over all reference frames.
+`svt_aom_global_motion_estimation()` is called by the ME kernel
+(`me_process.c`) after the last 64x64 block of the picture has been processed,
+when `gm_ctrls.enabled` is set and either the pre-processor is off or it
+detected global motion. It computes the models for the whole frame:
 
-To compute the global motion between two frames, the FAST features of the reference
-frames are extracted and matched to those of the current frame in the ```svt_av2_fast_corner_detect```
-function, thanks to the fastfeat third-party library. The ```svt_av2_fast_corner_detect``` function
-is first called to determine the features in the source picture. Then it is called again
-from the function ```svt_av2_compute_global_motion``` to determine the features in the reference picture.
+1. **Bypass.** When `bypass_based_on_me` is set, the search is skipped if the
+   average ME SAD per pixel is below 1, or if fewer than half of the 64x64
+   blocks were flagged by `perform_gm_detection()`.
+2. **Resolution.** `downsample_level` selects the full, quarter or sixteenth
+   resolution source pictures. The translation parameters found on a
+   downsampled picture are scaled back by `svt_aom_upscale_wm_params()`.
+3. **References.** Models are searched for the first
+   `min(num_total_refs, max_ref_frames)` references (`max_ref_frames` is 2).
+   The other references keep `IDENTITY`.
+4. **Correspondences** (`gm_compute_correspondence()`, `global_motion.c`):
+   - `CORNERS`: FAST-9 corners (`svt_av2_fast_corner_detect()`,
+     `corner_detect.c`, using `third_party/fastfeat`) are detected in both
+     pictures. A fraction of them (`corners`) is matched with
+     `svt_av2_determine_correspondence()` (`corner_match.c`), which keeps the
+     match with the highest normalized cross-correlation over a `match_sz` x
+     `match_sz` window if it exceeds `THRESHOLD_NCC`, then refines it in
+     `improve_correspondence()`.
+   - `MV_8x8`, `MV_16x16`, `MV_32x32`, `MV_64x64`: each ME block of that size
+     gives one correspondence, its position and its position displaced by the
+     ME motion vector (`correspondence_from_mvs()`).
+5. **Model fitting.** For each model from `search_start_model` to
+   `search_end_model`, `determine_gm_params()` runs `svt_aom_ransac()`
+   (`ransac.c`). One motion is kept (`RANSAC_NUM_MOTIONS` = 1).
+6. **Refinement.** `svt_av2_refine_integerized_param()` (`global_motion.c`)
+   refines each parameter with a step that halves at each of the
+   `params_refinement_steps` iterations. The error is the SAD of the warped
+   reference against the source (`svt_av2_warp_error()`,
+   `enc_warped_motion.c`), computed in 32x32 blocks with an early exit against
+   the best error. `chess_rfn` evaluates only half of the blocks, in a chess
+   pattern, and doubles the error. `rfn_early_exit` stops the refinement when the starting model does
+   not give enough error advantage.
+7. **Selection.** `svt_av2_is_enough_erroradvantage()` keeps the model only if
+   the ratio of warped error to unwarped SAD, and its product with the
+   parameter cost (`svt_aom_gm_get_params_cost()`), are below thresholds. A
+   model that falls back to `TRANSLATION` or below is discarded. The search
+   stops at the first valid model, so `ROTZOOM` is preferred over `AFFINE`.
+8. **Validity.** The selected model is stored in `cm->global_motion[ref]` and
+   reset to the default (identity) model if its shear parameters are not
+   allowed (`svt_is_affine_shear_allowed()`).
 
-Once the features have been extracted, they are matched. This is done in the
-```svt_av2_determine_correspondence``` function by two nested loops over the features of the
-reference frame and the current frame. A current frame feature is matched to a reference
-frame feature that maximizes their cross-correlation computed by ```svt_av2_compute_cross_correlation_c```.
-However, the match is kept only if the cross-correlation is superior to the ```THRESHOLD_NCC```
-threshold multiplied by the variance of the current feature patch.
+The search runs on the luma of the source pictures used by ME (8-bit; for
+10-bit input, the 8 most significant bits).
 
-The matched feature positions are further refined in the ```improve_correspondence``` function.
-This function performs a double iteration to look for the best match in a patch of size
-```SEARCH_SZ``` located around the previously found match position.
+### Injection in mode decision
 
-The rotation-zoom and affine global motion models are tested with the ```RANSAC``` algorithm
-by the ransac function. This function takes as argument three function pointers:
-```is_degenerate```, ```transformation``` and ```projectpoints```. They are set according to the type
-of transformation that is estimated.
+`av2_inject_global_candidates()` (`mode_decision.c`) runs when
+`ctx->global_mv_injection` is set. It is 0 in PD_PASS_0 and equal to
+`gm_ctrls.enabled` otherwise (`svt_aom_sig_deriv_enc_dec_default()`). For each
+reference frame type allowed by the reference pruning (`GLOBAL_GROUP`):
 
-The minimum number of transformation estimation trials is defined by the ```MIN_TRIALS``` macro.
-For each trial, the algorithm selects random feature match indices with the ```get_rand_indices``` function.
+- **Single reference:** one `GLOBALMV` candidate with the global motion
+  vector `xd->global_mvs[ref]`, at the frame MV precision. An inter-intra
+  variant is also injected (`av2_inject_interintra_candidates()`).
+- **Compound** (when bi-prediction is allowed for the block): one
+  `GLOBAL_GLOBALMV` candidate with average compound
+  (`determine_compound_mode()` with `MD_COMP_AVG`).
 
-It first checks if the current match selection does not lead to a degenerated version of
-the transformation with the ```is_degenerate``` function pointer. The parameters of the
-transformation are then estimated by the ```find_transformation``` function pointer.
-The positions of the feature matches that have not been used to compute the transformation
-parameters are projected with the ```projectpoints``` function pointer. Finally, the number of
-inliers and outliers of the current transformation are counted. A feature match is considered
-as an outlier if its distance with its position calculated with the transformation is
-superior to the ```INLIER_THRESHOLD``` macro.
+The candidates are injected for every allowed reference, including references
+whose model is `IDENTITY` (in which case the global motion vector is (0,0)
+and the prediction is translational). The prediction itself is built by the
+AVM inter prediction path (`av2_enc_build_inter_predictor()`,
+`enc_inter_prediction.c`, and `avm_compat/av2/common/reconinter.c`), which
+applies the warp when `is_global_mv_block()` is true.
 
-The parameters of the top ```RANSAC_NUM_MOTIONS``` transformations that have the greatest
-numbers of inliers and smallest position variance are kept. These transformations are
-then ranked by their number of inliers and their parameters are recomputed by using
-only with the inliers.
+### Control tokens/flags
 
-The transformation parameters are refined in the ```svt_av2_refine_integerized_param``` function.
-It uses the ```svt_av2_warp_error``` function to estimate the error between the reference frame
-and the current frame in order to select the model with the smallest error.
+Global motion has no command line token.
 
-As saving global motion parameters takes space in the bit stream, the global motion model
-is kept only if the potential rate-distortion gain is significant. This decision is made
-by the ```svt_av2_is_enough_erroradvantage``` function thanks to the computed frame error, the storage
-cost of the global motion parameters and empirical thresholds.
+##### Table 2. Control flags for global motion.
 
-
-The AV1 specifications define four global motion types:
-
-  - IDENTITY for an identity model,
-
-  - TRANSLATION for a translation model,
-
-  - ROTZOOM for a rotation and zoom model,
-
-  - AFFINE for an affine model.
-
-
-#### Injection and processing
-
-Each block that is 8x8 or larger in size can be a candidate for local or
-global warped motion. For each block, we insert in the
-```inject_inter_candidates``` function global motion candidates for the
-simple and compound modes for the ```LAST_FRAME``` and the ```BWDREF_FRAME```
-frame types. The compound mode implementation only mixes global warped
-motions for both references.
-
-To identify global warped motion candidates, the
-```warped_motion_prediction``` function has been modified to support the
-compound mode for warped motions for the case where high bit-depth is
-enabled and for the case where it is not.
-
-The two main steps involved in MD are the injection of GLOBAL and GLOBAL_GLOBAL candidates, and the processing of those candidates through MD stages.
-The conditions for the injection of GLOBAL candidates are as follows: For the case where downsample_level <= GM_DOWN:
-1. The global motion vector points inside the current tile AND
-2. (((Transformation Type > TRANSLATION AND block width >= 8 AND block height >= 8) OR Transformation type <= TRANSLATION))
-
-Otherwise, only condition 1 above applies.
-
-The conditions for the injection of GLOBAL_GLOBAL candidates are as follows:
-
-For the case where downsample_level <= GM_DOWN:
-
-1. Is_compound_enabled (i.e. compound reference mode) AND
-2. allow_bipred (i.e. block height > 4 or block width > 4) AND
-3. (List_0 Transformation type > TRANSLATION AND List_1 Transformation type > TRANSLATION))
-
-Otherwise, only conditions 1 and 2 above apply.
-
-It should be noted that for the case of compound mode prediction, only GLOBAL_GLOBAL
-candidates corresponding to compound prediction modes MD_COMP_AVG and MD_COMP_DIST are injected.
-
-The three main functions associated with the injection of GLOBAL_GLOBAL candidates are
-```precompute_intra_pred_for_inter_intra```, ```inter_intra_search``` and ```determine_compound_mode```.
-The first two are related to the generation of inter-intra compound candidates. The third
-is related to the injection of inter-inter compound candidates.
-
+| **Flag** | **Level** | **Description** | **Where set** |
+| --- | --- | --- | --- |
+| `enable_global_motion` | Sequence | 1 when `svt_aom_get_gm_core_level()` is nonzero (MR only). | `av2_fill_sequence_header_defaults()` (`resource_coordination_process.c`) |
+| `gm_level` | Picture | 0 for I slices, when `enable_global_motion` is 0, or when reference scaling (`resize_mode` other than `RESIZE_NONE`) is on; `svt_aom_get_gm_core_level()` otherwise. | `svt_aom_derive_gm_level()` (`enc_mode_config.c`) |
+| `gm_ctrls` | Picture | Search controls derived from `gm_level` (Table 3). | `svt_aom_set_gm_controls()` |
+| `global_mv_injection` | Block (MD pass) | Injection of `GLOBALMV` / `GLOBAL_GLOBALMV` candidates. | `svt_aom_sig_deriv_enc_dec_default()` |
 
 ## 3. Optimization of the algorithm
 
-Different quality-complexity tradeoffs of the global motion algorithm can be
-achieved by manipulating a set of control parameters that are set in the
-gm_controls() function. These control parameters are set according to the flag
-gm_level which is set in the picture decision process according to the encoder
-preset. The different parameters that are controlled by the flag gm_level are
-described in Table 2 below.
+`svt_aom_set_gm_controls()` turns `gm_level` into the signals of Table 3. It is
+called in picture decision (`pd_process.c`) and, assuming no resize, at the
+start of `svt_aom_sig_deriv_multi_processes_default()` and
+`svt_aom_sig_deriv_multi_processes_rtc()`.
 
-##### Table 2. Optimization flags associated with global motion compensation.
+##### Table 3. Global motion search signals.
 
-|**Flag**|**Level (Sequence/Picture)**|**Description**|
-|--- |--- |--- |
-|enabled|Picture|Enable/Disable global motion knob|
-|identiy_exit|Picture|0: Generate GM params for both list_0 and list_1, 1: Do not generate GM params for list_1 if list_0/ref_idx_0 is identity.|
-|rotzoom_model_only|Picture|0: Use both rotzoom and affine models, 1: Use rotzoom model only|
-|bipred_only|Picture|0: Inject both unipred and bipred GM candidates, 1: Inject only bipred GM candidates. |
-|bypass_based_on_me|Picture|Bypass global motion search based on the uniformity of motion estimation MVs. 0/1: Do not bypass/Bypass GM search. |
-|use_stationary_block|Picture|0: Do not consider stationary_block info at me-based bypass, 1: Consider stationary_block info at me-based bypass (only if bypass_based_on_me=1)|
-|use_distance_based_active_th|Picture|Active_th is the threshold used to decide on the uniformity of MVs from motion estimation. 0: Use default active_th, 1: Increase active_th based on distance to ref (only if bypass_based_on_me=1)|
-|params_refinement_steps|Picture|Specify the number of refinement steps to use in the GM parameters refinement.|
-|downsample_level|Picture|GM_FULL: Exhaustive search mode. GM_DOWN: GM search based on down-sampled resolution with a down-sampling factor of 2 in each dimension. GM_TRAN_ONLY: Translation only using ME MV|
-| use_ref_info | do GM in the closed loop instead of the open loop and use reference information 0: off 1: on |
-| layer_offset | do the detection bypass for last layer pictures   0:off     1:last layer     2:last 2 layers 3: last 3 layers |
-| corners | use a fraction of corner points for computing correspondences for RANSAC in detection. 1:1/4   2:2/4   3:3/4   4:all |
-| chess_rfn | skip global motion refinement using a chess pattern to skip blocks |
-| match_sz | change the window size for correlation calculations. must be odd. N: NxN window size goes from 1 to 15 |
-| inj_psq_glb | Inject global only if Parent SQ is global |
-| pp_enabled | enable Pre-processor for GM |
-| ref_idx0_only | limit the search to  ref index = 0 only |
+| **Signal** | **Description** |
+| --- | --- |
+| `enabled` | Enables the GM search and the injection of GM candidates. |
+| `max_ref_frames` | Maximum number of references searched (first references in the list). |
+| `search_start_model`, `search_end_model` | Range of models searched (`ROTZOOM`, `AFFINE`). `TRANSLATION` is not allowed. |
+| `bypass_based_on_me` | Skips the search when the ME MVs do not show uniform motion (see section 2). |
+| `params_refinement_steps` | Number of refinement iterations. |
+| `downsample_level` | `GM_FULL`, `GM_DOWN` (1/2 per dimension), `GM_DOWN16` (1/4 per dimension), or adaptive (`GM_ADAPT_0`, `GM_ADAPT_1`) based on the ME distortion. |
+| `corners` | Fraction of the detected corners used (1: 1/4 to 4: all). Corner method only. |
+| `chess_rfn` | Evaluates the refinement error on half of the blocks. |
+| `match_sz` | Window size for the cross-correlation (odd). Corner method only. |
+| `pp_enabled` | Enables the pre-processor pass (forced to 0 with MV-based correspondences). |
+| `rfn_early_exit` | Early exit from the refinement. |
+| `correspondence_method` | `CORNERS` or MV-based (`MV_8x8` ... `MV_64x64`). |
 
-The generated global motion information may be used in all or some of the mode decision Partitioning Decision (PD) passes.
-The injection of global motion candidates in MD is controlled by the flag global_mv_injection.
+##### Table 4. Global motion levels.
+
+| **Level** | **Models** | **Bypass on ME** | **Correspondences** | **corners / match_sz** | **chess_rfn** | **pp_enabled** | **rfn_early_exit** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | GM off | | | | | | |
+| 1 | ROTZOOM, AFFINE | 0 | CORNERS | 4 / 13 | 0 | 0 | 0 |
+| 2 | ROTZOOM | 0 | CORNERS | 2 / 7 | 0 | 1 | 0 |
+| 3 | ROTZOOM | 1 | MV_8x8 (up to 480p), MV_16x16 (up to 1080p), MV_32x32 (above) | not used | 1 | 0 | 1 |
+| 4 | Same as level 3 | | | | | | |
+
+All levels use `max_ref_frames` = 2, `params_refinement_steps` = 5 and
+`GM_FULL`.
+
+##### Table 5. Global motion level per preset.
+
+| **Preset** | **MR** | **M0** | **M1** | **M2** | **M3** |
+| --- | --- | --- | --- | --- | --- |
+| `gm_level` (all prediction structures) | 3 | 0 | 0 | 0 | 0 |
+
+`svt_aom_get_gm_core_level()` depends only on the preset, so global motion is
+on only at MR, and only on inter frames without reference scaling. At M0 to M3,
+`enable_global_motion` is 0, and since `global_mv_injection` follows
+`gm_ctrls.enabled`, no `GLOBALMV` or `GLOBAL_GLOBALMV` candidate is evaluated.
+At MR the pre-processor and the corner-based matching are not used (level 3
+uses ME-based correspondences); they are only reachable with levels 1 and 2.
+There is no difference between 8-bit and 10-bit encoding.
 
 ## 4. Signaling
 
-The global motion parameters are written in the bitstream for each
-encoded frame with their corresponding references.
+- **Sequence header:** `enable_global_motion` (1 at MR, 0 otherwise).
+- **Frame header** (`global_motion_params()`, written by
+  `write_global_motion()`):
+  - `use_global_motion`: 1 if at least one reference has a non-identity
+    model.
+  - `our_ref`: SVT always writes `NumTotalRefs` (set in `pd_process.c`), that
+    is, the base model is the identity model and `their_ref` is not sent. The
+    parameters are therefore coded relative to the default model; SVT does not
+    use the base-model prediction from a reference frame.
+  - Per reference (skipped for distance-0 and restricted references):
+    `is_global`, `is_rot_zoom`, then the parameters with
+    `avm_wb_write_signed_primitive_refsubexpfin()`: `wmmat[2]` and `wmmat[3]`
+    for `ROTZOOM`, plus `wmmat[4]` and `wmmat[5]` for `AFFINE`, then the
+    translation `wmmat[0]` and `wmmat[1]`.
+- **Block level:** `GLOBALMV` through `single_mode`, and `GLOBAL_GLOBALMV`
+  through the compound mode syntax. No motion vector difference or DRL index
+  is coded for these modes.
 
-Boolean parameters encode the type of global motion models among the four available: IDENTITY, TRANSLATION, ROTZOOM or AFFINE (See Table 3).
+## 5. Code provenance
 
-##### Table 3. Global motion types signaled in the bitstream.
+##### Table 6. Code provenance.
 
-| **Frame level** | **Values**                     | **Number of bits** |
-| --------------- | ------------------------------ | ------------------ |
-| is\_global      | {0, 1}                         | 1                  |
-| is\_rot\_zoom   | {0, 1}                         | 1                  |
-| is\_translation | {0, 1}                         | 1                  |
+| **SVT-AV2 file / function** | **Origin** | **Notes** |
+| --- | --- | --- |
+| `global_me.c` (`svt_aom_global_motion_estimation()`, `compute_global_motion()`, `svt_aom_gm_pre_processor()`) | SVT-AV1 | Adapted for AV2: `TRANSLATION` models rejected, parameter cost computed with the AVM sub-exponential coder (`avm_count_signed_primitive_refsubexpfin()`), MV-based correspondences indexed per AV2 reference. The libavm counterpart is `av2/encoder/global_motion_facade.c`. |
+| `global_motion.c` (`svt_av2_refine_integerized_param()`, `svt_av2_is_enough_erroradvantage()`, `gm_compute_correspondence()`) | SVT-AV1 (from libaom) | libavm counterpart: `av2/encoder/global_motion.c`. SVT keeps three error-advantage threshold sets and the chess-pattern refinement. |
+| `corner_detect.c`, `corner_match.c` (+ SIMD in `ASM_SSE4_1`, `ASM_AVX2`, `ASM_NEON`, `ASM_NEON_DOTPROD`, `ASM_SVE`) | SVT-AV1 (from libaom) | libavm counterparts: `avm_dsp/flow_estimation/corner_detect.c`, `corner_match.c`. SVT adds the configurable `match_sz`. |
+| `ransac.c` (`svt_aom_ransac()`) | libaom / libavm | Same code as libavm `avm_dsp/flow_estimation/ransac.c` (`avm_ransac()`) up to includes and naming. |
+| `third_party/fastfeat` | libaom | FAST-9 corner detector. |
+| `enc_warped_motion.c` (`svt_av2_warp_error()`), `warped_motion.c` | SVT-AV1 (from libaom) | SAD-based warp error used by the search. |
+| `motion_estimation.c: perform_gm_detection()`, `enc_mode_config.c: svt_aom_set_gm_controls()` | SVT-AV1 | GM level and ME-based bypass. |
+| `mode_decision.c: av2_inject_global_candidates()` | SVT-AV2 | Candidate injection on the AV2 mode set. |
+| `avm_bitstream.c: write_global_motion()`, `write_global_motion_params()` | libavm | From `av2/encoder/bitstream.c`. |
+| `avm_compat/av2/common/reconinter.c`, `blockd.h: is_global_mv_block()` | libavm | Global warp prediction. |
+| `pic_manager_process.c: apply_implicit_ref_order()` | SVT-AV2 | Reorders the models with the references. |
 
-Depending on the model complexity, several parameters are also encoded (See
-Table 4). Each of those parameters corresponds to an entry in the affine
-transformation matrix.
-
-##### Table 4. Global motion parameters signaled in the bitstream.
-
-|**Frame level**|**Number of bits**|
-|--- |--- |
-|Global motion parameters:|Up to 12|
-|0 parameter for IDENTITY|Up to 12|
-|2 parameters for TRANSLATION|Up to 12|
-|4 parameters for ROTZOOM|Up to 12|
-|6 parameters for AFFINE|Up to 12|
+The libavm base-model selection (`pick_base_gm_params()` in
+`av2/encoder/global_motion_facade.c`) is not ported.
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
 
 ## References
 
-[1] Sarah Parker, Yue Chen, David Barker, Peter de Rivaz, Debargha
-  Mukherjee, “Global and Locally Adaptive Warped Motion Compensation in
-  Video Compression,” International Conference on Image Processing, pp.
-  275-279, 2017.
+[1] AV2 Bitstream and Decoding Process Specification v1.0.0,
+<https://av2.aomedia.org/v1.0.0/index.html>.
 
-[2] Peter de Rivaz and Jack Haughton, “AV1 Bitstream & Decoding Process
-  Specification”, 2019
+[2] libavm (AV2 reference software), <https://gitlab.com/AOMediaCodec/avm>.
+
+[3] Sarah Parker, Yue Chen, David Barker, Peter de Rivaz, Debargha
+Mukherjee, "Global and Locally Adaptive Warped Motion Compensation in Video
+Compression," International Conference on Image Processing, pp. 275-279,
+2017.

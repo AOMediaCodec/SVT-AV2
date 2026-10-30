@@ -5,8 +5,8 @@
 We welcome community contributions to the SVT-AV2 Encoder. Thank
 you for your time! By contributing to the project, you agree to the license,
 patent and copyright terms in the AOM License and Patent License and to the
-release of your contribution under these terms. See [LICENSE](LICENSE.md) and
-[PATENTS](PATENTS.md) for details.
+release of your contribution under these terms. See [LICENSE](../LICENSE.md) and
+[PATENTS](../PATENTS.md) for details.
 
 ## Contributor agreement
 
@@ -15,7 +15,7 @@ to ensure that the AOMedia Project has the right to distribute your changes.
 
 ## Contribution process
 
-- Follow the [coding guidelines](STYLE.md) and the [contributing guidelines](CONTRIBUTING.md)
+- Follow the [coding guidelines](../STYLE.md) and the [contributing guidelines](../CONTRIBUTING.md)
 
 - Validate that your changes do not break a build
 

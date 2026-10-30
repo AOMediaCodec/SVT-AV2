@@ -1,62 +1,86 @@
 [Top level](../README.md)
 
-# Anti-Aliasing Aware Screen Content Detection Mode
+# Anti-Aliasing Aware Screen Content Detection
 
-SVT-AV2 uses an anti-aliasing aware screen content detection algorithm (`--scm 2`, the default) to determine whether screen content tools should be enabled for a given frame (i.e. palette mode and intra block copy, or intraBC). It detects text and graphics with very few colors, as well as text and graphics rendered with anti-aliasing technologies (like Microsoft’s ClearType and grayscale anti-aliasing present in macOS, iOS and Android).
+## 1. Description of the algorithm
 
-# Rationale
+SVT-AV2 decides per key frame whether the content is screen content, and
+enables the screen content tools (palette mode and IntraBC) and the screen
+content encoder settings accordingly. The default detector (`--scm 2`) finds
+text and graphics with very few colors, and also text and graphics rendered
+with anti-aliasing (for example ClearType, or the grayscale anti-aliasing of
+macOS, iOS and Android).
 
-Simpler screen content detection algorithms, which only count blocks with very few colors, have trouble detecting screen content with anti-aliased text and graphics. Usually, this kind of screen content has too many colors in total, and so the detection algorithm can get easily fooled into thinking it’s actually natural content. As a result, screen content tools end up being disabled, impacting coding efficiency.
+Simple detectors only count blocks with very few colors. Anti-aliased text
+has many intermediate shades, so these detectors classify it as natural
+content and turn the screen content tools off. The anti-aliasing aware
+detector first removes the anti-aliasing pixels with a dilation, then counts
+colors.
 
-The anti-aliasing aware screen content detection algorithm addresses this issue by first processing the image in a way that makes the screen content detection process more robust.
+The algorithm:
 
-# Overview
+1. Split the luma plane into 8x8 blocks.
+2. Classify each block as simple, complex or photo-like.
+3. Decide whether the block is a palette and/or IntraBC candidate, from its
+   class and its per-pixel variance.
+4. Count the candidates over the picture and over each of its four
+   quadrants, and decide with a set of thresholds.
 
-The algorithm consists of the following steps:
-1. Splitting the source image's luma plane into 8x8 blocks
-2. Classifying each block into three main categories: simple, complex and photo-like blocks
-3. Determining each block's suitability for palette mode or intra block copy (intraBC), by leveraging the block classification from 2. and per-pixel block variance
-4. Tallying up each block from 3. over the whole image and over each of its four quadrants, and with a formula, determine if screen content tools (palette mode and intra block copy, or intraBC) should be enabled for the entire image
+## 2. Implementation of the algorithm
 
-# Description
+### 2.1 When detection runs
 
-## Block classification
+`--scm` selects the mode (`screen_content_mode`):
 
-8x8 blocks are classified in one of three categories: **simple**, **complex** and **photo-like blocks**. Determining each block's category helps finding their suitability for palette mode and intraBC.
+| **--scm** | **Behavior** |
+| --- | --- |
+| 0 | Screen content tools off (`sc_class1` = 0). |
+| 1 | Screen content tools forced on (`sc_class1` = 1). |
+| 2 (default) | Anti-aliasing aware detection (`pic_analysis_process.c: svt_aom_is_screen_content_antialiasing_aware()`). |
 
-**Simple blocks** can only have 2 to 4 distinct “colors” (in reality these are luma or brightness levels). Due to their nature, these blocks are great candidates for palette mode, so they unconditionally contribute to the palette mode count (`count_palette`).
-Additionally, simple blocks with high variance (defined as having a per-pixel variance of > 50) are also considered good intraBC candidates, so they contribute to the intraBC count (`count_intrabc`).
+The decision is made on intra pictures and kept for the following inter
+pictures until the next intra picture (`pd_process.c:
+perform_sc_detection()`). With `--lp` other than 1, the detector runs in the
+Picture Analysis process; with `--lp 1`, it runs in Picture Decision.
 
-**Complex blocks** have 5 to 40 distinct luma values. Complex blocks fall into a gray area where we can't tell if these are candidates for screen content coding without further processing.
+`copy_api_from_app()` keeps `--scm` for presets up to M8 (all supported
+presets); at M9 and above it forces `--scm 0`. In all intra coding, `--scm 2`
+is kept up to M7. `--tune 3` (IQ) forces `--scm 2`. The detector works on
+8-bit samples; for 10-bit input it uses the 8 most significant bits
+(`enhanced_pic`).
 
-This processing consists of performing a round of [pixel dilation](https://en.wikipedia.org/wiki/Dilation_(morphology)) with `svt_av2_dilate_block()`. This has the effect of removing most or all of the pixels around the borders of fonts or graphics used to make up the anti-aliasing effect, and greatly reduces the total color count of the block.
+### 2.2 Block classification
 
-After the dilation round, if the block has in between 2 and 8 distinct luma values then it's considered a “proper” complex block. Complex blocks with low variance (per-pixel variance of <= 50) have been found to not be good candidates for either palette mode or intraBC coding, and so those aren't tallied up in either category. However, complex blocks with high variance (> 50) are good candidates for both palette mode (`count_palette`) and intraBC coding (`count_intrabc`).
+`svt_aom_sc_AA_collect_counts()` classifies each 8x8 block from its number of
+distinct luma values (`svt_av2_count_colors_with_threshold()`):
 
-Complex blocks with greater than 8 distinct luma values after the round of dilation are considered “unpalettizable”, and are poor candidates for both palette mode and intraBC coding.
+| **Class** | **Distinct values** | **Candidate for** |
+| --- | --- | --- |
+| Single value | 1 | Nothing. |
+| Simple | 2 to 4 | Palette always; IntraBC too when the per-pixel variance is above 50. |
+| Complex | 5 to 40 | Dilated first (below). If the dilated block has at most 8 values and the per-pixel variance of the original block is above 50: palette and IntraBC. Otherwise nothing. |
+| Photo-like | More than 40 | Nothing (counted in `count_photo`). |
 
-**Photo-like blocks** have greater than 40 distinct luma values. Due to their high complexity, photo blocks are very poor candidates for both palette mode and intraBC coding. These blocks are tallied up in count_photo instead.
+The thresholds are `simple_color_thresh` (4), `complex_initial_color_thresh`
+(40), `complex_final_color_thresh8` (8) and `var_thresh8` (50). Complex blocks
+with low variance are not candidates: they were found to be poor candidates
+for both tools.
 
-Note: the anti-aliasing aware screen content detection mode natively works with 8-bit buffers. 10-bit and 12-bit content is downconverted to 8 bits by taking the 8 most-significant bits of the luma channel.
+### 2.3 Dominant value and dilation
 
-# Algorithms
+`svt_av2_find_dominant_value()` builds a histogram of the 256 luma values of
+the block and returns the most frequent value (on a tie, the first value to
+reach the highest count).
 
-## Finding the dominant color
-
-For each block, `svt_av2_find_dominant_value()` builds a histogram of luma values (0 to 255), and takes the luma value that occurs most often within the block. There's no need to break ties in any particular way – any value will work fine in practice. The current implementation just picks the first value from the tie.
-
-## Dilation
-
-For each block, `svt_av2_dilate_block()` finds the dominant value (i.e. the value that occurs most often within a block), then performs a round of dilation by "extending" all occurrences of the dominant value outwards in all 8 directions (4 sides + 4 corners).
-
-To understand how dilating blocks with the dominant color helps increase the detection rate of anti-aliased text and graphics, here's a visual example. Let's have a scaled-down (9x5 pixel) version of a block containing an anti-aliased dot (•):
+`svt_av2_dilate_block()` copies the block, then extends every occurrence of the
+dominant value to its 8 neighbors (4 sides and 4 corners). Example on a 9x6
+block with an anti-aliased dot:
 
 ![Zoomed-in view of anti-aliased dot](img/aa-aware-scd-mode-dot.png)
 
-Let:
-- `D:` the dominant value (black)
-- `[a-p]:` different non-dominant values (anti-aliased pixels in various shades of gray)
-- `[-]:` the second-most dominant value (white)
+- `D`: dominant value (black).
+- `a` to `p`: anti-aliased pixels (shades of gray).
+- `-`: second most frequent value (white).
 
 ```
 Before dilation:       After dilation:
@@ -68,15 +92,17 @@ Before dilation:       After dilation:
 - - m n D o p - -     - - D D D D D - -
 ```
 
-As shown above, after dilating the dot with the dominant value, the pixels that make up the anti-aliasing effect are removed, leaving just the dominant (black) and the second-most dominant (white) pixels. The number of total values is reduced to just 2, which makes it more obvious to the screen content detection algorithm that the block can use screen content tools.
+After dilation, only the dominant and the second value remain, so the block
+looks like what it is: two-color text. Anti-aliasing pixels usually sit within
+one pixel between the glyph and the background, so one dilation removes most
+of them, whether the dominant value is the glyph or the background.
 
-The dilation process works well in practice because most of the pixels that make up the anti-aliasing effect are “sandwiched” in between the anti-aliased element and the background, and do not extend beyond a 1-pixel radius. Even in the case where the dominant color is the background and the second-most dominant color is the anti-aliased element, the dilation process still eliminates anti-aliased pixels, by extending the background to the anti-aliased pixels instead of the anti-aliased element.
-Formulas
+### 2.4 Decision
 
-Once all blocks have been tallied up for palette mode (`count_palette`) and intraBC (`count_intrabc`) suitability, both over the whole image and over each of its four quadrants (`region_palette[]`, `region_intrabc[]`), the anti-aliasing aware screen content detection algorithm determines whether screen content tools should be enabled with the following formula:
+With `area` the picture area, `blk_area8` = 64, and the counts collected over
+the picture and its four quadrants (`region_palette[]`, `region_intrabc[]`):
 
 ```c
-    // The threshold values are selected experimentally.
     const int64_t region_area = area >> 2; // area/4 for 2x2 regions
     int           pass        = 0;
 
@@ -90,33 +116,90 @@ Once all blocks have been tallied up for palette mode (`count_palette`) and intr
         ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 ```
 
-There are a few remarks worth mentioning about the formula:
-- The threshold values were determined experimentally.
-- The algorithm was ported from SVT-AV1 to SVT-AV2.
-- `pcs->sc_class1` is the single screen content decision of the encoder: it enables palette mode and intraBC, the screen content specific encoder settings and the screen content rate control.
-- At presets M3 and above, the detection runs in a fast mode that only analyzes every other block in a checkerboard pattern and doubles the counts.
+`sc_class1` is set when all of the following hold:
 
-The formula follows a similar pattern for the quadrants and for the whole image. For example, let's take a look at the final condition:
-```c
-    pcs->sc_class1 = (pass >= 3) &&
-        ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
-```
+- At least 3 of the 4 quadrants pass. A quadrant passes when palette
+  candidates cover more than 10 % of it and IntraBC candidates more than 4 %.
+  This requires screen content over most of the picture.
+- Palette candidates cover more than 10 % of the picture.
+- IntraBC candidates cover more than 1/23 (about 4.3 %) of the picture.
 
-To analyze this formula, let's rewrite it so it's easier to understand (excluding rounding errors caused by integer division):
-```c
-    pcs->sc_class1 = (pass >= 3) &&
-        ((count_palette8 > (0.1 * area / blk_area8)) && (count_intrabc8 > (area / 23 / blk_area8)));
-```
+The thresholds were set experimentally. The function also computes
+`sc_class2`, a less strict class (1 quadrant, 1/33 of the picture for IntraBC).
+`sc_class2` is experimental and no tool uses it.
 
-In other words, `pcs->sc_class1` is set when all of the following conditions hold:
-- At least 3 of the 4 quadrants pass. A quadrant passes when palette mode candidates cover more than 10% of its area and intraBC candidates cover more than 4% of its area, which ensures that screen content is spread over most of the image.
-- Over the whole image, palette mode candidates cover more than 10% of the area.
-- Over the whole image, intraBC candidates cover more than 1/23 (about 4.3%) of the area.
+**Fast detection.** When `fast_aa_aware_screen_detection_mode` is 1, only
+every other block is analyzed, in a checkerboard pattern, and the counts are
+doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
+
+### 2.5 What sc_class1 controls
+
+`sc_class1` is the single screen content decision of the encoder:
+
+- **Palette and IntraBC** (`enc_mode_config.c:
+  svt_aom_sig_deriv_multi_processes_default()` for random access and low
+  delay, `svt_aom_sig_deriv_multi_processes_allintra()` for all intra), see
+  section 3. `allow_screen_content_tools` is set when palette or IntraBC is
+  on for the frame. IntraBC in inter frames is local only
+  (`allow_global_intrabc` = 0).
+- **Motion estimation**: HME level 2 is enabled up to M2 (instead of MR
+  only), and `sc_class_me_boost` is set (`svt_aom_sig_deriv_me()`).
+- **Rate control**: screen content rate model in `svt_av2_rc_bits_per_mb()`
+  (lower bits per block), lower key frame q-index in CQP
+  (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
+  and a larger cyclic refresh in CBR (`svt_aom_cyclic_refresh_init()`).
+
+### Control tokens/flags
+
+##### Table 1. Options and flags.
+
+| **Flag** | **Level** | **Description** |
+| --- | --- | --- |
+| `--scm` | Sequence | 0-2 (`svt_av2_verify_settings()`), default 2. |
+| fast_aa_aware_screen_detection_mode | Sequence | 1: checkerboard fast detection (M3). |
+| sc_class1 | Picture | Screen content decision, set on intra pictures and inherited by inter pictures. |
+| sc_class2 | Picture | Less strict class, unused. |
+
+## 3. Optimization of the algorithm
+
+##### Table 2. Screen content settings at the supported presets (random access and low delay, `sc_class1` = 1).
+
+| **Preset** | **Detection** | **Palette level** | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC, other frames** |
+| --- | --- | --- | --- | --- | --- |
+| MR | Full | 1 | 1 | 3 | Off |
+| M0 | Full | 1 | 1 | 3 | Off |
+| M1 | Full | 1 | 2 | 3 | Off |
+| M2 | Full | 1 | 2 | 3 | Off |
+| M3 | Fast | 1 | 2 | 4 | Off |
+
+Palette level 1 is the most thorough palette search (all frames). IntraBC
+levels (`set_intrabc_level()`): level 1 uses a 128-wide mesh search, levels 2
+to 4 a 64-wide mesh; levels 3 and 4 skip IntraBC in inter frames when the
+per-pixel ME distortion of the block is below 64 and 128
+(`mode_decision.c`). See [Appendix-Palette-Prediction.md](Appendix-Palette-Prediction.md)
+and [Appendix-Intra-Block-Copy.md](Appendix-Intra-Block-Copy.md).
+
+In all intra coding (experimental): IntraBC level 1 at M0 and 2 at M1 to M3,
+palette level 1 (MR is mapped to M0 in all intra).
+
+## 4. Signaling
+
+The detection is not signaled. Its outcome sets `allow_screen_content_tools`
+and the IntraBC flags in the frame header, and enables palette and IntraBC
+syntax in the blocks.
+
+## 5. Code provenance
+
+The anti-aliasing aware detector is SVT-AV1 heritage; libavm has no
+equivalent. SVT-AV2 made it the `--scm 2` default, removed the older detector
+and the extra classes (leaving `sc_class1` and the unused `sc_class2`), and set
+the palette and IntraBC levels of section 3 for the AV2 tools (for example
+IntraBC in base layer inter frames).
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.

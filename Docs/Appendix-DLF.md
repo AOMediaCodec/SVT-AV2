@@ -1,528 +1,244 @@
 [Top level](../README.md)
 
-# Deblocking Loop Filter Appendix
+# Deblocking Loop Filter (DLF) Appendix
 
 ## 1. Description of the algorithm
 
-The deblocking loop filter is used to address blocking artifacts in
-reconstructed pictures. The filter was developed based on VP9 deblocking
-filter. The filter switches between multiple filters according to the
-minimum transform size across the edge and according to whether the
-areas around the edge are relatively flat. For a given block, vertical
-edges are filtered first, followed by the filtering of the horizontal
-edges. The main idea behind the filter can be summarized as follows:
-
-  - Pixels on either side of the boundary are not filtered if they show
-    a clear difference in values, i.e. the edge is most likely a true
-    edge and not a blockiness artifact.
-
-  - If the pixels on both sides of the boundary are to be filtered, the
-    selection of the filter is performed according to the
-    guidelines presented in Table 1:
-
-##### Table 1. Summary of the loop filter decisions.
-
-|**Min TX size across the edge**|**Flat areas around the edge**|**Filter (Luma)**|**Filter_Size (Luma)**|**Filter (Chroma)**|**Filter_Size (Chroma)**|
-|--- |--- |--- |--- |--- |--- |
-|>TX_8x8|Yes|Filter14 (13-tap)|14|Filter6 (5-tap)|6|
-||No|Filter8 (7-tap)/ Filter4|4|Filter4|4|
-| TX_8x8 | Yes | Filter8 (7-tap) | 8 | Filter6 (5-tap) | 6 |
-||No|Filter4|4|Filter4|4|
-|TX_4x4|-|Filter4|4|Filter4|4|
-
-
-A block diagram illustrating the flow of the different steps involved in
-filtering is given in Figure 1 below.
-
-![dlf_fig1](./img/dlf_fig1.svg)
-
-##### Figure 1. Steps in the loop filter decisions making process.
-
-The steps shown in the block diagram above are now discussed in more
-detail.
-
-### Determine the loopfilter level and sharpness
-
-Both the loop filter level and sharpness are frame-level parameters.
-
-  - Loop filter level: The loop filter level takes value in \[0, 63\]
-    and can be set using different methods: (see the functions
-    ```av1_pick_filter_level``` and ```search_filter_level```)
-
-<!-- end list -->
-
-  - Set to 0 to disable filtering.
-
-  - Set as a function of AC quantization step size.
-
-  - Set through the evaluation of filtering using different level values
-    and selecting the level that yields the lowest distortion in the
-    filtered frame.
-
-<!-- end list -->
-
-  - Sharpness: The sharpness parameter takes value in \[0, 7\] and is an
-    input parameter to the encoder (--sharpness).
-
-### Filter Strength Parameters: lvl, limit, blimit, thresh
-
-  - lvl: At the block level, the loopfilter level is referred to as
-    lvl. The parameter lvl builds on the loopfilter level for the
-    frame and includes refinements based on segmentation, coding mode
-    and reference picture. The lvl parameter is computed as follows:
-
-    *lvl = (filter\_level for the frame) + (segment delta) + (mode delta) + (reference delta)*
-
-where
-
-  - ```filter_level``` is the loopfilter level for the frame that has
-    already been determined.
-  - Segment delta is specified on an 8x8 basis for each of the eight
-    segments.
-  - Mode delta and reference delta are determined as follows:
-    - Define ```scale = 1 << (((filter_level for the frame) + (segment
-      delta)) >> 5 )```
-    - ```mode delta = mode_deltas[mode_lf_lut[mode]] * scale```, where ```mode_deltas``` is
-      specified for each frame (default is 0), the mode is the prediction mode of the block,
-      and mode_lf_lut is obtained from Table 2.
-    - Reference delta = ```ref_deltas[ref_frame] * scale```, where ref_frame is the 0th ref frame, and
-      the ```ref_deltas```is specified for each from, with the default values obtained from Table 3 below.
-
-Note that delta values are not enabled in SVT-AV2.
-
-##### Table 2. Mode deltas offset for the loop filter level.
-
-| **Intra modes** | **mode\_lf\_lut** | **Inter modes**    | **mode\_lf\_lut** |
-| --------------- | ---------------- | ------------------ | ---------------- |
-| DC\_PRED        | 0                | NEARESTMV          | 1                |
-| V\_PRED         | 0                | NEARMV             | 1                |
-| H\_PRED         | 0                | GLOBALMV           | 0                |
-| D45\_PRED       | 0                | NEWMV              | 1                |
-| D135\_PRED      | 0                | NEAREST\_NEARESTMV | 1                |
-| D113\_PRED      | 0                | NEAR\_NEARMV       | 1                |
-| D157\_PRED      | 0                | NEAREST\_NEWMV     | 1                |
-| D203\_PRED      | 0                | NEW\_NEARESTMV     | 1                |
-| D67\_PRED       | 0                | NEAR\_NEWMV        | 1                |
-| SMOOTH\_PRED    | 0                | NEW\_NEARMV        | 1                |
-| SMOOTH\_V\_PRED | 0                | GLOBAL\_GLOBALMV   | 0                |
-| SMOOTH\_H\_PRED | 0                | NEW\_NEWMV         | 1                |
-| PAETH\_PRED     | 0                |                    |                  |
-
-##### Table 3. Default reference deltas for the loop filter level.
-
-| **Reference Picture** | **Default ref\_deltas** |
-| --------------------- | ----------------------- |
-| INTRA\_FRAME          | 1                       |
-| LAST\_FRAME           | 0                       |
-| LAST2\_FRAME          | 0                       |
-| LAST3\_FRAME          | 0                       |
-| BWDREF\_FRAME         | 0                       |
-| GOLDEN\_FRAME         | \-1                     |
-| ALTREF2\_FRAME        | \-1                     |
-| ALTREF\_FRAME         | \-1                     |
-
-  - shift: The shift parameter is computed as follows:
-
-      - If sharpness \> 4, shift = 2.
-      - Otherwise, if sharpness \> 0, shift = 1.
-      - Otherwise, shift = 0.
-
-  - limit
-
-      - If sharpness \> 0, limit = Clip3( 1, 9 - sharpness, lvl \>\>
-        shift ).
-      - Otherwise, limit = Max( 1, lvl \>\> shift ).
-  - blimit = 2 \* (lvl + 2) + limit.
-  - Thresh = lvl \>\> 4.
-
-### Identify edges to filter
-
-The edges to filter should satisfy the following conditions:
-
-  - Transform unit edges AND
-
-  - (non-zero level on either side of the edge) AND ((Non-skip inter
-    blocks on either side of the edge) OR block edge).
-
-### Filtering Process for luma
-
-The decisions on the filtering operation is based on a number of masks
-used to evaluate the level of difference between the samples across the
-edge to be filtered. The filtering masks are outlined first, followed by a
-description of the filtering decision making process.
-
-*Filter Masks.* The filter masks to be discussed are Filter\_Mask, High
-Edge Variance Mask (Hev\_Mask), Flat\_Mask, Flat\_Mask2
-
-  - Filter\_Mask: Indicates whether the edge is a true edge or an
-    artifact, and consequently whether the tested samples are to be
-    filtered or not. (See the functions ```filter_mask3_chroma``` and
-    ```filter_mask```)
-
-    Original idea:
-
-    - Let n = 2 when filter\_length = 6 and n = 3 when filter\_length = 8 or 14.
-
-        If
-
-        - $`ABS(p_{i} - p_{i-1}) > limit, i=1,…,n`$; OR
-
-        - $`ABS(q_{i} - q_{i-1}) > limit, i=1,…,n`$; OR
-
-        - $`ABS(p_{0} - q_{0}) * 2 + ABS(p_{1} - q_{1}) / 2 > blimit`$.
-
-        then the edge is most likely a true edge. In that case, do not filter
-        the tested samples and set Filter\_Mask to zero. Otherwise,
-        Filter\_Mask is set to 1 and the tested samples are to be filtered.
-
-  - Hev\_Mask: Used to identify edges with large change in pixel values
-    on either side of the edge. (See the function ```hev_mask```)
-
-       If $`ABS(p_{1}-p_{0}) > thresh`$ OR $`ABS(q_{1}-q_{0}) > thresh`$, then $`Hev\_Mask = 1`$,
-       else $`Hev\_Mask = 0`$.
-
-  - Flat\_Mask: Considered when Filter\_Length \>= 6. Indicates whether
-    samples 0,…,n on each side of the boundary belong to relatively flat
-    areas, where n = 2 for Filter\_length = 6 and n=3 when
-    Filter\_length = 8 or 14
-
-    Flat\_Mask = 1 when the following conditions are true:
-
-    - $`ABS(p_{i} - p_{0}) <= thresh, i=1,…,n`$; AND
-
-    - $`ABS(q_{i} - q_{0}) <= thresh, i=1,…,n`$
-
-    Otherwise, Flat\_Mask = 0.
-
-  - Flat\_Mask2: Considered when Filter\_Length = 14. Indicates whether
-    samples 4, 5 and 6 on each side of the boundary belong to relatively
-    flat areas.
-
-    Flat\_Mask2 = 1 when the following conditions are true:
-    $`ABS(p_{i} - p_{0}) <= thresh, i=4,…,6`$; and
-    $`ABS(q_{i} - q_{0}) <= thresh, i=4,…,6`$. Otherwise,
-    Flat\_Mask2 = 0.
-
-### Filtering decision making process
-
-The steps involved in the filtering operation are as follows:
-
-  - Determine min\_ts = The smaller of the two transform sizes on either
-    side of the edge (e.g. min(TX\_16x16, TX\_8x8) = TX\_8x8)
-
-  - Determine filter masks: hevMask, filterMask, flatMask and flatMask2.
-
-  - If filterMask == 0, no filtering takes place.
-
-  - Otherwise, if ((min\_ts == TX\_4x4) OR (flatMask == 0)), then use
-    filter4.
-
-  - Otherwise, if ((min\_ts == TX\_8x8) OR (flatMask2 == 0)), then use
-    filter8.
-
-  - Otherwise, use filter14.
-
-The filtering decisions are outlined in the diagram shown in Figure 2 below.
-
-![dlf_fig2](./img/dlf_fig2.svg)
-
-##### Figure 2. Flow of the loop filter decision making process.
-
-The different filters that could be considered in the filtering
-operation are outlined below. Figure 3 below indicates the positions
-of the samples across the horizontal edge to be filtered, with similar
-arrangement of the samples for the case of a vertical edge.
-
-![dlf_fig3](./img/dlf_fig3.svg)
-
-##### Figure 3. Sample positions across the horizontal edge to be filtered.
-
-*Filter4:* Modifies up to two samples on each side of the boundary,
-  depending on High Variance Edge Mask (Hev\_Mask). Rough outline of
-  the main idea:
-  - Hev\_Mask = 1 $`\rightarrow`$ only q0 and p0 are filtered.
-      - $`Delta = ((p_{1} – q_{1}) + 3(q_{0}-p_{0}))/8`$
-      - $`q0 \leftarrow  q0 – Delta; p0 \leftarrow  p0 + Delta`$
-  - Hev\_Mask = 0 $`\rightarrow`$ q0, q1, p0 and p1 are filtered.
-      - $`Delta = 3(q0-p0)/8`$
-      - $`q0 \leftarrow q0 - Delta; p0 \leftarrow p0 + Delta`$
-      - $`q1 \leftarrow q1 - Delta/2; p1 \leftarrow p1+Delta/2`$
-
-*Filter6*
-
-- 5-tap filter: \[1, 2, 2, 2, 1\]
-- Applies to chroma planes only.
-- Modifies two samples on each side of the edge. (See the function
-filter6)
-  - $`p1 \leftarrow (p2 * 3 + p1 * 2 + p0 * 2 + q0 + 4) \gg 3`$;
-  - $`p0 \leftarrow (p2 + p1 * 2 + p0 * 2 + q0 * 2 + q1 + 4)\gg 3`$;
-  - $`q0 \leftarrow (p1 + p0 * 2 + q0 * 2 + q1 * 2 + q2 + 4)\gg 3`$;
-  - $`q1 \leftarrow (p0 + q0 * 2 + q1 * 2 + q2 * 3 + 4)\gg 3`$;
-
-*Filter8*
-- 7-tap filter: \[1, 1, 1, 2, 1, 1, 1\]
-- Applies to luma plane only.
-- Modifies three samples on each side of the edge. (See the function
-filter8)
-  - $`p2 \leftarrow (p3 + p3 + p3 + 2 * p2 + p1 + p0 + q0 + 4)\gg 3`$;
-  - $`p1 \leftarrow (p3 + p3 + p2 + 2 * p1 + p0 + q0 + q1 + 4)\gg 3`$;
-  - $`p0 \leftarrow (p3 + p2 + p1 + 2 * p0 + q0 + q1 + q2 + 4)\gg 3`$;
-  - $`q0 \leftarrow (p2 + p1 + p0 + 2 * q0 + q1 + q2 + q3 + 4)\gg 3`$;
-  - $`q1 \leftarrow (p1 + p0 + q0 + 2 * q1 + q2 + q3 + q3 + 4)\gg 3`$;
-  - $`q2 \leftarrow (p0 + q0 + q1 + 2 * q2 + q3 + q3 + q3 + 4)\gg 3`$;
-
-*Filter14*
-
-- 13-tap filter: \[1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1\]
-- Applies to luma plane only.
-- Modifies six samples on each side of the edge. (See the function
-filter14)
-  - $`p5 \leftarrow (p6 * 7 + p5 * 2 + p4 * 2 + p3 + p2 + p1 + p0 + q0 + 8)\gg 4`$,
-  - $`p4 \leftarrow (p6 * 5 + p5 * 2 + p4 * 2 + p3 * 2 + p2 + p1 + p0 + q0 + q1 + 8)\gg 4`$
-  - $`p3 \leftarrow (p6 * 4 + p5 + p4 * 2 + p3 * 2 + p2 * 2 + p1 + p0 + q0 + q1 + q2 + 8)\gg 4`$
-  - $`p2 \leftarrow (p6 * 3 + p5 + p4 + p3 * 2 + p2 * 2 + p1 * 2 + p0 + q0 + q1 + q2 + q3 + 8)\gg 4`$
-  - $`p1 \leftarrow (p6 * 2 + p5 + p4 + p3 + p2 * 2 + p1 * 2 + p0 * 2 + q0 + q1 + q2 + q3 + q4 + 8)\gg 4`$
-  - $`p0 \leftarrow (p6 + p5 + p4 + p3 + p2 + p1 * 2 + p0 * 2 + q0 * 2 + q1 + q2 + q3 + q4 + q5 + 8)\gg 4`$
-  - $`q0 \leftarrow (p5 + p4 + p3 + p2 + p1 + p0 * 2 + q0 * 2 + q1 * 2 + q2 + q3 + q4 + q5 + q6 + 8)\gg 4`$
-  - $`q1 \leftarrow (p4 + p3 + p2 + p1 + p0 + q0 * 2 + q1 * 2 + q2 * 2 + q3 + q4 + q5 + q6 * 2 + 8)\gg 4`$
-  - $`q2 \leftarrow (p3 + p2 + p1 + p0 + q0 + q1 * 2 + q2 * 2 + q3 * 2 + q4 + q5 + q6 * 3 + 8)\gg 4`$
-  - $`q3 \leftarrow (p2 + p1 + p0 + q0 + q1 + q2 * 2 + q3 * 2 + q4 * 2 + q5 + q6 * 4 +8)\gg 4`$
-  - $`q4 \leftarrow (p1 + p0 + q0 + q1 + q2 + q3 * 2 + q4 * 2 + q5 * 2 + q6 * 5 + 8)\gg 4`$
-  - $`q5 \leftarrow (p0 + q0 + q1 + q2 + q3 + q4 * 2 + q5 * 2 + q6 * 7 + 8)\gg 4`$
-
-
-
-## 2. Implementation
-
-**Inputs**: Block mode, transform size and reconstructed picture.
-
-**Outputs**: Filtered frame, filter parameters.
-
-**Controlling tokens/flags**:
-
-##### Table 4. List of loop filter control flags.
-
-| **Flag**                | **Level**     | **Description**                                                                                                                                                                                                                                                                                         |
-| ----------------------- | ---------     | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| --enable-dlf            | Configuration | Deblocking loop filter control (0:ON (Default), 1: OFF)                                                                                                                                                                                                                                                 |
-| DlfCtrls                | Picture       | Describes the Dlf control signal.                                                                                                                                                                                                                                                                       |
-| combine\_vert\_horz\_lf | Picture       | When set, it implies performing filtering of vertical edges in the current SB followed by filtering of horizontal edges in the preceding SB in the same SB row. When OFF, it implies performing filtering of vertical edges in the current SB followed by filtering of horizontal edges in the same SB. |
-
-![dlf_new_fig4](./img/dlf_new_fig4.svg)
-
-##### Figure 4. High-level encoder process dataflow with DLF feature.
-
-The high level dataflow of deblocking loop filter in SVT-AV2 is shown in Figure 4.
-The main steps involved in the implementation of the algorithm are
-outlined below, followed by more details on some of the important
-functions.
-
-The loop filtering operation consists of the following three main steps:
-
-  - Initializing the loop filter parameters (limits and thresholds).
-
-  - Choosing the optimal loop filter levels
-
-  - Applying loop filtering to the frame
-
-The steps above are performed only when DlfCtrls is enabled.
-Otherwise, loop filtering is not applied to the frame. The details of
-the three steps mentioned above are outlined in the following.
-
-**Step 1**: Initialize the loop filter limits and thresholds
-(```av1_loop_filter_init```)
-
-- Initialize ```lfi->lfthr[lvl].lim = block_inside_limit```, for
-0\<=lvl\<=63 (update\_sharpness)
-- Initialize ```lfi->lfthr[lvl].mblim = *2 * (lvl + 2) +*
-block_inside_limit```, for 0\<=lvl\<=63 (```update_sharpness```)
-- Initialize ```lfi->lfthr[lvl].hev_thr = (lvl >> 4)```, for 0\<=lvl\<=63
-  where block\_inside\_limit is given by
-  - If sharpness\_lvl \> 0, block\_inside\_lim = Clip3(1, 9 –
-    sharpness\_lvl, lvl \>\> shift).
-  - Otherwise, block\_inside\_limit = Max(1, lvl \>\> shift ).
-
-  Moreover, ```lf->combine_vert_horz_lf = 1```, implying that both
-vertical and horizontal filtering are to be considered.
-
-**Step 2**: Choosing the optimal loop filter levels
-(```av1_pick_filter_level```)
-
-In this step, a search is performed for the best loop filter level to
-work with. The loop filter levels are:
-
-```filter_level[0]```: Loop filter level for luma vertical edge filtering.
-
-```filter_level[1]```: Loop filter level for luma horizontal edge filtering.
-
-```filter_level_u```: Loop filter level for Cb edge filtering.
-
-```filter_level_v```: Loop filter level for Cr edge filtering.
-
-
-- if method == LPF\_PICK\_MINIMAL\_LPF
-  - Set filter\_level\[0\] = filter\_level\[1\] = 0;
-- else if method \>= LPF\_PICK\_FROM\_Q
-
-  - generate ```filt_guess``` based on the quantization parameter, the encoder
-  bit depth, the frame type and the picture plane. Update
-  ```filter_level[0], filter_level[1], filter_level_u, filter_level_v```;
-
-- else {
-
-  - Get the last frame filter levels ```filter_level[0],
-    filter_level[1], filter_level_u, filter_level_v```.
-
-  - For each of the picture data planes, perform a binary search for the best
-    filter level for the picture data plane (search\_filter\_level)
-
-    - Set the filter level ```filt_mid``` to the frame level for the last frame,
-and the filter search step to 4 if (```fil\_mid < 16```), otherwise it is
-set to ```filt_mid/4```.
-
-    - Filter the frame with filter level set to filt\_mid and evaluate the
-SSE for the filtered frame (```try_filter_frame``` and then
-```svt_av2_loop_filter_frame```. See below for more details on the two
-functions), update the best SSE ```best_err``` and corresponding filter
-level ```filt_best```.
-
-    - Search for the best filter level,
-starting with filter level (```filt_mid-filter_step```) or
-(```filt_mid+filter_step```), depending on the search direction
-(```try_filter_frame```). Keep track of the best filtering SSE and filter
-level, as well as the search direction. At each iteration, the best
-filter level becomes the search starting point for the next iteration.
-If the best filter level in the current iteration is the same as in
-the previous iteration, halve the ```filter_step```.
-
-    - Return the best filter level and corresponding cost.
-
-**Step 3**: Applying loop filtering to the frame based on the selected
-loop filter parameters (```svt_av2_loop_filter_frame```).
-
-**More details on** (```try_filter_frame```)
-
-(```try_filter_frame```) is just an intermediate function to prepare for
-(```svt_av2_loop_filter_frame```), mainly setting the filter levels,
-computing the filtering sse, and resetting the recon buffer. Returns the
-filtering SSE.
-
-**More details on** (```svt_av2_loop_filter_frame```)
-
-The function calls that start at ```svt_av2_loop_filter_frame``` are
-indicated in Figure 5 below according to the depth of the function
-call.
-
-![dlf_fig4](./img/dlf_fig4.svg)
-
-##### Figure 5. Function calls starting at eb\_av1\_loop\_filter\_frame.
-
-The main steps involved in are outlines as follows.
-
-1.  (```svt_av2_loop_filter_frame_init```)
-
-    - For the given plane, loop over all segments (i.e. segments as defined
-by the segmentation feature in AV1 specifications) in the picture
-      - Loop over the filtering directions (vertical and horizontal)
-        - Adjust the level calculations for each segment to account for the
-level deltas related to each segment, reference pictures, encoding
-modes (intra or inter).
-
-2.  Loop over all superblocks in the picture and filter each superblock
-    (```loop_filter_sb```)
-
-    - Perform combined filtering of both vertical edges in the current
-superblock and filtering of horizontal edges in the *preceding*
-superblock in the same superblock row **OR** Perform filtering of all vertical edges in the superblock followed by
-filtering all the horizontal edges in the *same* superblock.
-(```av1_filter_block_plane_vert```) and
-(```av1_filter_block_plane_horz```).
-    - (``av1_filter_block_plane_vert``) \[The description for
-(```av1_filter_block_plane_horz```) is similar, except that the
-filtering would be applied to horizontal edges\].
-      - Loop over rows of 4x4 blocks in the superblock
-        - For each block that intersects the current row of 4x4 blocks
-(```set_lpf_parameters```)
-          - Determine the transform size to work with for the vertical edges.
-(```get_transform_size```)
-            - For luma plane, If inter block, then ```tx_size =
-tx_depth_to_tx_size[0][mbmi->block_mi.sb_type]```, else
-```tx_size = tx_depth_to_tx_size[mbmi->tx_depth][mbmi->block_mi.sb_type]```.
-Otherwise, ```tx_size``` is determined through the function call
-(```av1_get_max_uv_txsize```).
-            - For luma plane, If inter block and no skip, then ```tx_size =
-tx_depth_to_tx_size[mbmi->tx_depth][mbmi->block_mi.sb_type]```
-            - ```tx_size``` is ultimately set to the width the transform block.
-
-          - Determine the loop filter level to use (```get_filter_level_delta_```), which
-accounts for the loop filter level deltas associated with
-segmentation, reference pictures and encoding modes.
-
-          - If not at the picture left or top boundaries, filtering is to be
-considered if the filter level for the current or the previous 4x4
-blocks are non-zero, and \[the current or the previous 4x4 blocks are
-inter non-skip blocks, or the edge is a CU edge\]. Under these
-conditions, min\_ts, the minimum of the transform sizes associated
-with the current and previous 4x4 blocks, is considered. The selection
-of the filter length depends on the data plane and min\_ts, as
-indicated in the Table above.
-
-      - Apply the selected filter to the four samples along the vertical edge.
-
-3. Return the frame filtering sse for the loop filter level and the
-   picture data plane being considered.
-
-<!-- end list -->
+The deblocking filter is the first in-loop filter. It smooths prediction and
+transform block edges of the reconstructed frame. Its output feeds CDEF, CCSO
+and loop restoration
+([7.2](https://av2.aomedia.org/v1.0.0/index.html#decode_frame_wrapup_process)).
+The process is specified in
+[7.17](https://av2.aomedia.org/v1.0.0/index.html#deblocking_filter_process).
+
+**Edges and order.** For each plane, all vertical edges are filtered first,
+then all horizontal edges. An edge on the 4x4 grid is filtered when it is a
+transform block edge, or a sub-PU edge when sub-PU deblocking is on
+([7.17.2](https://av2.aomedia.org/v1.0.0/index.html#edge_deblocking_filter_process)).
+A transform edge inside a skipped block is filtered only when it is also a
+prediction block edge. For chroma, blocks in an intra region (or in intra
+frames with SDP) are never treated as skipped. Edges between two lossless
+blocks are not filtered.
+
+**Strength from the quantizer.** AV2 has no filter level syntax as in AV1.
+The thresholds are derived from the quantizer of each block
+([7.17.5](https://av2.aomedia.org/v1.0.0/index.html#adaptive_filter_strength_process),
+[7.17.6](https://av2.aomedia.org/v1.0.0/index.html#adaptive_filter_strength_selection_process)):
+
+- `lvl = q_clamped(qindex + chroma AC delta) + DF_DELTA_SCALE * DfDeltaQ[i]`,
+  with `DF_DELTA_SCALE = 8`. Here `qindex` is the block qindex, so it follows
+  segmentation and delta q. `i` selects luma vertical, luma horizontal, U or V.
+- `qThr = Round2(get_q(lvl, 0), QUANT_TABLE_BITS) >> 6` limits the filter
+  correction.
+- `side` comes from the `Side_Thresholds` table, indexed by
+  `lvl - 24 * (BitDepth - 8)`. It limits the second derivative allowed across
+  the edge.
+- The values of the two sides of the edge are averaged. On a sub-PU edge that
+  is not a transform edge, both thresholds are divided by 8.
+
+`DfDeltaQ[i]` is the only frame-level strength control. It is coded in
+`df_par_bits_minus_2 + 2` bits
+([5.18.5.2](https://av2.aomedia.org/v1.0.0/index.html#deblocking_filter_params_syntax)).
+
+**Filter length.** The largest allowed length follows from the smaller of the
+two transform sizes across the edge
+([7.17.4](https://av2.aomedia.org/v1.0.0/index.html#filter_size_process)).
+It allows up to 8 modified samples per side for luma and 4 for chroma
+([7.17.3](https://av2.aomedia.org/v1.0.0/index.html#filter_maximum_width_process)).
+On horizontal edges of the 64-row grid, and on vertical tile edges, the
+negative side is limited to 6 luma or 2 chroma samples. The filter choice process
+([7.17.7.2](https://av2.aomedia.org/v1.0.0/index.html#filter_choice_process))
+estimates second derivatives on the first and last line of the 4-sample edge
+segment. It compares them with `qThr` and `side` and returns a width from 0 to
+the maximum.
+
+**Sample filtering.** A single correction,
+`clip(4 * (p1 - q1 + 3 * (q0 - p0)), ±qThr * Q_Thresh_Mults[width - 1])`, is
+spread over up to `width` samples on each side. The weights decrease linearly
+from the edge, and each side can have its own width
+([7.17.7](https://av2.aomedia.org/v1.0.0/index.html#sample_filtering_process)).
+Samples in lossless blocks are not modified.
+
+**Sub-PU deblocking.** When `enable_df_sub_pu` (sequence) and
+`allow_df_sub_pu` (inter frame) are set, edges between motion sub-blocks inside
+a prediction unit are also filtered
+([6.17.2](https://av2.aomedia.org/v1.0.0/index.html#frame_header_info_semantics)).
+
+**TIP frames.** A frame output directly as a TIP frame
+(`TIP_FRAME_AS_OUTPUT`) uses a separate fixed-grid deblocking process
+([7.16](https://av2.aomedia.org/v1.0.0/index.html#deblocking_filter_tip)),
+enabled by `apply_deblocking_filter_tip`.
+
+## 2. Implementation of the algorithm
+
+### Process and data flow
+
+DLF runs in the DLF process (`dlf_process.c: svt_aom_dlf_kernel_iter()`),
+between EncDec and CDEF. The DLF process receives one EncDec result per
+picture. It processes the whole picture in one task: there are no DLF
+segments, so parallelism comes only from several pictures running at once
+(`dlf_process_init_count` threads). After DLF, the process saves the deblocked
+rows used as stripe-boundary context when loop restoration or GDF is on for the
+picture (`enc_rest.c: svt_av2_loop_restoration_save_boundary_lines()`),
+prepares the CDEF input, and posts one CDEF task per CDEF segment.
+
+When `dlf_ctrls.enabled` is set, the kernel runs these steps:
+
+1. `deblocking_filter.c: svt_aom_dlf_build_shadows()` builds three 16-bit
+   copies of each plane, with mi-aligned strides: the recon (filtered during
+   the search), an untouched copy of the recon, and the source. The AVM
+   filter code works on 16-bit samples, so 8-bit content is widened here.
+2. `deblocking_filter.c: svt_av2_dlf_search()` calls
+   `picklpf.c: av2_pick_filter_level()` with the frame RD multiplier
+   (`av2_compute_rd_mult()` on `base_q_idx`). The search sets `cm->lf`:
+   `apply_deblocking_filter[0..1]`, `apply_deblocking_filter_u/v`, and the
+   delta q of each direction and plane.
+3. `deblocking_filter.c: svt_av2_dlf_frame()` filters the untouched copy with
+   `av2_loopfilter.c: av2_loop_filter_frame()` and writes it back to the recon
+   picture (16 to 8 bits when needed).
+4. `svt_aom_dlf_free_shadows()` releases the copies.
+
+When DLF is disabled, `cm->lf` is cleared, so that the frame header signals
+deblocking off.
+
+### Filter-offset search
+
+`av2_pick_filter_level()` measures the SSE against the source over the whole
+plane and minimizes an RD cost:
+
+- **Luma, same offset.** `search_filter_offsets()` searches one offset used for
+  both directions (`dir = 2`).
+- **Luma, separate offsets.** It then searches the vertical offset and then
+  the horizontal offset (`dir = 0`, `dir = 1`).
+- **Luma decision.** The search keeps the cheapest of no deblocking, one
+  shared offset and two offsets.
+- **Chroma.** Each chroma plane is searched (two passes, the second one
+  starting from the result of the first) only when luma deblocking is on for
+  at least one direction. The chroma lambda is multiplied by
+  `CHROMA_LAMBDA_MULT` (6). A chroma plane is turned off when not filtering is
+  cheaper.
+- **Offset search.** `search_filter_offsets()` is a step search in the range
+  allowed by `df_par_bits` (`[-4, 3]` with the SVT-AV2 setting of 3 bits). It
+  starts at 0 with a step of `DF_SEARCH_STEP_SIZE` (2) and halves the step when
+  the center stays best. Each trial (`try_filter_frame()`) filters the plane,
+  measures the SSE and restores the plane from the untouched copy.
+- **Rate.** The rate is the number of header bits that `encode_loopfilter()`
+  writes for the offsets: a presence flag, plus `df_par_bits` when the offset
+  differs from its reference value.
+- **Validity.** `is_filter_valid()` turns a direction or plane off when the
+  offset gives a zero `qThr` or `side` at the frame qindex (including the
+  chroma AC delta for chroma).
+- **Same delta for both thresholds.** The search always sets `delta_side`
+  equal to `delta_q`. The bitstream has a single `DfDeltaQ` per direction and
+  plane, and `encode_loopfilter()` asserts that the two are equal.
+
+### Deblocking-aware partition search
+
+At MR to M2, the partition search accounts for deblocking:
+
+- `md_config_process.c` sets `pcs->md_dlk_rd` from
+  `enc_mode_config.c: svt_av2_get_md_dlk_rd()` when DLF is enabled. It then
+  calls `deblocking_filter.c: svt_av2_dlf_init_for_md()`, which sets a neutral
+  luma deblocking state (both directions on, offsets 0).
+- In PD pass 1, `product_coding_loop.c` lowers the distortion of the
+  PARTITION_NONE candidate by the amount that deblocking its top and left
+  edges removes (`partition_search.c: get_dist_offset_by_deblock()`).
+- This is skipped for fixed partitions and screen content class 1
+  (`dlk_rd_allowed()`).
+
+### Not implemented
+
+- **Sub-PU deblocking.** `enable_lf_sub_pu` (the code name of
+  `enable_df_sub_pu`) is left at 0 in
+  `resource_coordination_process.c: av2_fill_sequence_header_defaults()`.
+  `allow_df_sub_pu` is therefore never signaled, and sub-PU edges are never
+  filtered.
+- **TIP deblocking.** The TIP deblocking code (`loop_filter_tip_frame()` and
+  related code in `av2_loopfilter.c`) and its search
+  (`search_tip_filter_level()` in `picklpf.c`) are commented out.
+  `apply_deblocking_filter_tip` is never signaled, because it requires
+  `allow_df_sub_pu`.
+- **Multi-frame header deblocking parameters** are not used.
+
+### Control tokens/flags
+
+##### Table 1. Control flags for the deblocking filter.
+
+| **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                          |
+| ---                              | ---                          | ---                                                                                                                                      |
+| --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives the same level at MR-M3. |
+| `dlf_ctrls.enabled`              | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: any non-zero level enables the search and the filter.                           |
+| `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                          |
+| `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                 |
+| `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                        |
 
 ## 3. Optimization of the algorithm
 
-The algorithmic optimization of the loop filter is performed by considering different loop filter search methods. If LPF_PICK_FROM_Q is chosen as the search
-method, the filter levels are determined using the picture qindex; however if LPF_PICK_FROM_FULL_IMAGE is selected, a binary search is performed to find the
-best filter levels. Table 5 shows the DLF control signals and their descriptions. The encoder mode and the picture being used as a reference are used to
-determine the search method.
+The DLF level is set per picture by `enc_mode_config.c: get_dlf_level_default()`
+(random access, and low delay, which is experimental),
+`get_dlf_level_allintra()` (all intra, experimental) and `get_dlf_level_rtc()`
+(rtc, not supported). The level only switches DLF on or off: all non-zero
+levels give the same `dlf_ctrls`. The search itself has no speed levels. Presets
+faster than M3 are mapped to M3.
 
-##### Table 5. DLF control signals description.
+##### Table 2. DLF levels for the supported presets.
 
-| **Signal** | **Description** |
-| --- | --- |
-| enabled | 0/1: Enable/Disable DLF |
-| sb_based_dlf | 0: perform picture-based DLF with LPF_PICK_FROM_FULL_IMAGE search method 1: perform DLF per SB using LPF_PICK_FROM_Q method |
-| dlf_avg | Start search from average DLF instead of 0 |
-| dlf_avg_uv | Use average DLF as a starting point for qp based filter strength selection for Chroma planes |
-| early_exit_convergence | Number of convergence points before exiting the filter search, 1 = exit on first convergence point, 2 = exit on second, 0 = off |
-| zero_filter_strength_lvl | Threshold used when sb_based_dlf is used to use filter strength zero, there are four levels of thresholds [0..3], 0 = off |
+| **Configuration**                                        | **MR** | **M0** | **M1** | **M2** | **M3** |
+| ---                                                      | ---    | ---    | ---    | ---    | ---    |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p | on (1) | on (1) | on (1) | on (1) | on (1) |
+| Random access / low delay, `--fast-decode` 2 and > 360p   | on (4) | on (4) | on (4) | on (4) | on (4) |
+| All intra, `--fast-decode` 0-1 or <= 360p                 | on (1) | on (1) | on (1) | on (1) | on (1) |
+| All intra, `--fast-decode` 2 and > 360p                   | off    | off    | off    | off    | off    |
+| Deblocking-aware partition search (`md_dlk_rd`)          | on     | on     | on     | on     | off    |
+
+The modulation by the skip area of the references (`dlf_level_modulation()`)
+is not active at MR-M3. DLF does not depend on the temporal layer or the bit
+depth at these presets. The thresholds themselves depend on the bit depth
+through the spec formulas.
 
 ## 4. Signaling
 
-The loop filter parameters are signaled at the frame level and include
-the following parameters: ```filter_level[0]```, ```filter_level[1]```,
-```filter_level_u```, ```filter_level_v``` and ```sharpness_level```,
-seen in Table 6.
+##### Table 3. Deblocking syntax written by SVT-AV2.
 
-##### Table 6. Frame level loop filter parameters signaled in the bitstream.
+| **Syntax element**                        | **Level**    | **Value written by SVT-AV2**                                                                                       |
+| ---                                       | ---          | ---                                                                                                                |
+| `disable_loopfilters_across_tiles`        | Sequence     | 0                                                                                                                  |
+| `enable_df_sub_pu`                        | Sequence     | 0                                                                                                                  |
+| `df_par_bits_minus_2`                     | Sequence     | 1                                                                                                                  |
+| `allow_df_sub_pu`                         | Frame        | Not present (`enable_df_sub_pu` = 0)                                                                               |
+| `apply_deblocking_filter[0]`, `[1]`       | Frame        | Luma vertical / horizontal on/off from the search                                                                  |
+| `apply_deblocking_filter[2]`, `[3]`       | Frame        | U / V on/off, present when luma is on in one direction                                                             |
+| `df_delta_q_present[i]`, `df_delta_q[i]`  | Frame        | Present for each enabled `i`. Luma horizontal is coded against luma vertical, the others against 0. Written as `delta + 4`. |
+| `apply_deblocking_filter_tip`             | Frame        | Not present                                                                                                        |
 
-| **Parameters**     | **Values** |
-| ------------------ | ---------- |
-| filter\_level\[0\] | {0,…,63}   |
-| filter\_level\[1\] | {0,…,63}   |
-| filter\_level\_u   | {0,…,63}   |
-| filter\_level\_v   | {0,…,63}   |
-| sharpness\_level   | {0,…,7}    |
+`encode_loopfilter()` in `avm_bitstream.c` writes the frame syntax. The sequence
+syntax is written by `write_sequence_filter_group_tool_flags()` and the
+inter-tool flags of the sequence header.
+
+## 5. Code provenance
+
+##### Table 4. Code provenance.
+
+| **SVT-AV2 file**                                      | **Origin**                                                                                                                                                                                                                                                                                             |
+| ---                                                   | ---                                                                                                                                                                                                                                                                                                    |
+| `avm_compat/av2/common/av2_loopfilter.c`              | Ported from libavm `av2/common/av2_loopfilter.c`. The TIP deblocking functions are commented out.                                                                                                                                                                                                      |
+| `avm_compat/avm_dsp/loopfilter.c`                     | Ported from libavm `avm_dsp/loopfilter.c` (generic asymmetric filters).                                                                                                                                                                                                                                |
+| `ASM_SSE4_1/loopfilter_sse4_1.c`                      | Ported from libavm `avm_dsp/x86/loopfilter_sse4.c`.                                                                                                                                                                                                                                                    |
+| `avm_compat/av2/encoder/picklpf.c`                    | Ported from libavm `av2/encoder/picklpf.c`, with changes. The rate counts the bits that `encode_loopfilter()` writes. Chroma is searched only when luma is on. The chroma validity check includes the chroma AC delta. The `LPF_PICK_MINIMAL_LPF` and `LPF_PICK_FROM_Q` paths and the TIP search are commented out. |
+| `avm_compat/av2/encoder/partition_search.c: get_dist_offset_by_deblock()` | SVT-AV2 adaptation of the libavm function of the same name (`av2/encoder/partition_search.c`).                                                                                                                                                                               |
+| `deblocking_filter.c`, `dlf_process.c`                | SVT-AV2. The process structure comes from SVT-AV1. The 16-bit shadow buffers and the search/apply glue are new.                                                                                                                                                                                        |
+| DLF levels in `enc_mode_config.c`                     | SVT-AV2 (level structure from SVT-AV1).                                                                                                                                                                                                                                                                |
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
 
 ## References
 
-\[1\] Zhijun Lei, Srinath Reddy, Victor Cherepanov, and Zhiping Deng,
-“GPGPU Implementation of VP9 Inloop Deblocking Filter and Improvements
-for AV1 CODEC,” International Conference on Image Processing, pp.
-925-929, 2017.
-
-\[2\] Jingning Han, Bohan Li, Debargha Mukherjee, Ching-Han Chiang, Adrian Grange, Cheng Chen, Hui Su, Sarah Parker, Sai Deng, Urvang Joshi, Yue Chen,
-Yunqing Wang, Paul Wilkins, Yaowu Xu, James Bankoski, “A Technical Overview of AV1,” Proceedings of the IEEE, vol. 109, no. 9, pp. 1435-1462, Sept. 2021.
+- AV2 Bitstream & Decoding Process Specification v1.0.0, sections 5.18.5.2,
+  7.16 and 7.17. https://av2.aomedia.org/v1.0.0/index.html
+- libavm (AV2 reference software). https://gitlab.com/AOMediaCodec/avm

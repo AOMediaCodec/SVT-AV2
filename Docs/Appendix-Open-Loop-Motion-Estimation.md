@@ -12,7 +12,9 @@ current picture uses as references according to the hierarchical prediction
 structure under consideration. The ME process is multithreaded, so pictures can
 be processed out of order as long as corresponding reference input pictures are
 available. The ME process generates motion estimation information for all
-square blocks starting at 8x8 size up to the superblock (SB) size. The motion
+square blocks from 8x8 up to 64x64. ME works on 64x64 blocks (`b64_size` is
+64) whatever the superblock (SB) size (64x64, 128x128 or 256x256); in this
+document, "SB" refers to these 64x64 ME blocks. The motion
 vector information is generated at full-pel precision. The candidates’ costs
 generated in the ME processes are further refined in downstream processes and
 as more neighbor information becomes available allowing for more accurate costs
@@ -65,7 +67,7 @@ N-search centers. Of the N-search centers, one search center is finally
 selected. Having multiple search centers prevents the Level-0 and Level-1
 searches from choosing local minima and missing the true center of motion
 completely. Currently, N is 4 for all presets (the search region at HME-level-0
-is divided into a 2x2 grid). All search and selection decisions are based on a
+is divided into a 2x2 grid, `num_hme_sa_w` = `num_hme_sa_h` = 2). All search and selection decisions are based on a
 pure SAD distortion metric. Figure 3 depicts an example HME full search and
 refinement data flow through Level-0, Level-1, and Level-2.
 
@@ -127,9 +129,12 @@ relevant functions that are associated with each part of the algorithm.
 
 | **Signal**          | **Description**                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| enable              | Enables pre-HME                                                                                                     |
+| prehme_sa_cfg       | Minimum and maximum search areas of the vertical and horizontal search regions                                     |
 | skip_search_line    | If true, skips every other search region line                                                                       |
-| l1_early_exit       | Skip pre-HME search for list 1 references if the SAD from list 0 is low, or the list 0 MVs are small                |
-| use_tf_motion       | Use TF motion to direct prehme searches (if TF motion is horizontal (vertical), search only horizontal (vertical))  |
+
+Pre-HME is disabled when HME level 1 is disabled. In the default (random
+access) path, `prehme_level` is 2 for all supported presets (MR to M3).
 
 ### Search Area Sizes
 
@@ -147,16 +152,21 @@ less than or equal to the maximum area). Closer frames are expected to have
 less motion relative to the current frame, thus the search areas are scaled-up
 more for distant frames.
 
-Pre-HME level is set with ```prehme_level```, and the search areas are set in
-```set_prehme_ctrls()```. ME and HME search areas are set in
-```set_me_hme_params_oq()```.
+Pre-HME level is set with ```prehme_level``` in ```svt_aom_sig_deriv_me()```,
+and the search areas are set in ```svt_aom_set_prehme_ctrls()```. ME and HME
+search areas are set in ```set_me_search_params()``` and
+```set_hme_search_params()``` (`enc_mode_config.c`). The search areas are also
+scaled with the QP when `qp_based_th_scaling_ctrls` is enabled.
 
 ### HME Level 0 Search Area Adjustment
 
 The HME-level-0 search region can also be adjusted. HME adjustment is done
 based on the distance of the reference frames and the results of previously
 processed reference frames. Reducing the search area based on distance from the
-current frame is controlled by ```distance_based_hme_resizing```.
+current frame is controlled by ```distance_based_hme_resizing``` (a field of
+the ME search region adjustment controls; 0 at MR to M1, 1 at M2 and M3). When
+it is set, the HME-level-0 search area is also divided by a factor that grows
+with the reference index.
 
 Search region adjustment is also done based on the HME search centre chosen by
 the first reference frame (list 0, index 0). Subsequent frames can see whether
@@ -165,7 +175,9 @@ or still. If the motion is vertical (horizontal), the horizontal (vertical)
 search area will be reduced. If the motion is still (i.e. low motion) then both
 dimensions are reduced. The thresholds for characterising motion as vertical,
 horizontal, or still are set by ```reduce_hme_l0_sr_th_min``` and
-```reduce_hme_l0_sr_th_max```.
+```reduce_hme_l0_sr_th_max```. Both are currently set to 0 in
+```svt_aom_sig_deriv_me()```, so this direction-based reduction is not
+active.
 
 ### ME Search Area Adjustment
 
@@ -184,7 +196,7 @@ ELSE IF (HME_SAD < general_sad_th)
 ```
 
 Where the variables in the pseudo-code above correspond to the following
-signals in the code (set in ```set_me_sr_adjustment_ctrls()```):
+signals in the code (set in ```svt_aom_set_me_sr_adjustment_ctrls()```):
 
 | **Signal in code**                   | **Name in pseudo-code** | **Description**                                                                      |
 | ------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------ |
@@ -205,15 +217,18 @@ relative SAD of each reference frame (relative to the best SAD), as follows:
 
 $`\frac{`Curr\_frame\_SAD - Best\_frame\_SAD`}{Best\_frame\_SAD}>TH`$
 
-Reference pruning controls are set in ```set_me_hme_ref_prune_ctrls()```, with
-the following controls:
+Reference pruning controls are set in ```svt_aom_set_me_hme_ref_prune_ctrls()```,
+with the following controls. The first two references in the list are never
+pruned. The pruning level is 0 at MR, and at M0 to M3 it is 0 for base-layer
+pictures and 4 for the other pictures.
 
 | **Signal**                              | **Description**                                                        |
 | --------------------------------------  | ---------------------------------------------------------------------- |
-| enable_me_hme_ref_pruning               |                                                                        |
+| enable_me_hme_ref_pruning               | Enables HME/ME-based reference pruning                                 |
 | prune_ref_if_hme_sad_dev_bigger_than_th | TH used to prune references based on HME sad deviation                 |
 | prune_ref_if_me_sad_dev_bigger_than_th  | TH used to prune references based on ME sad deviation                  |
-| protect_closest_refs                    | If true, do not prune closest ref frames                               |
+| zz_sad_th, zz_sad_pct                   | Zero-MV SAD based pruning: enabled if the zero-MV SAD is below zz_sad_th; prunes references whose SAD deviation to the best exceeds zz_sad_pct |
+| phme_sad_th, phme_sad_pct               | Same as above, based on the pre-HME SAD                                |
 
 
 ### ME Early Exit
@@ -221,12 +236,21 @@ the following controls:
 If the (0,0) SAD is low, pre-HME and HME can be skipped, and the ME search area
 can be reduced. The feature is controlled by ```me_early_exit_th```, which is
 the threshold used to determine if the (0,0) SAD is low enough to apply the
-optimizations.
+optimizations. It is 0 (off) at all supported presets (MR to M3).
+
+## Code provenance
+
+The open-loop ME (`motion_estimation.c`, `me_process.c`, `me_context.c`,
+`me_sad_calculation.c` and the ME settings in `enc_mode_config.c`) comes from
+SVT-AV1. SVT-AV2 adapts it to the AV2 reference list (references indexed
+`0..num_total_refs-1` in a single ranked list) and to the AV2 picture
+structures. It has no libavm counterpart: libavm uses closed-loop motion
+search, and ME is not normative.
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.

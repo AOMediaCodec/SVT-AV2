@@ -1,217 +1,327 @@
 [Top level](../README.md)
 
-# Sub-pel Interpolation and Interpolation Filter Search
+# Sub-pel Motion Search and Interpolation Filter Search
 
-## 1. Compliant Sub-Pel Interpolation
-### 1.1 Introduction
+## 1. Description of the algorithm
 
-Motion vectors in SVT-AV2 can be provided with up to eighth-pel accuracy
-for luma. The main compliant interpolation filters in AV1 are the
-following three 8-tap filters:
+### Sub-pel interpolation in AV2
 
-  - Regular
-
-  - Sharp - Sharpens the prediction around the edges.
-
-  - Smooth - Blurs the prediction.
-
-Table 1 below lists the different compliant interpolation filters. The
-8-tap filters (Regular, Smooth, Sharp) are used with large blocks sizes
-(width \> 4). Bilinear filters are also used in fast interpolation
-operations (i.e. a speed feature). The 4-tap filters (Regular/Sharp,
-Smooth) are used with small block sizes (width \<= 4).
-
-Vertical and horizontal interpolation can be performed using different
-1D filters. Interpolation filter selection can be performed at the frame
-level or at the block level. Luma filters are different from chroma
-filters. As noted in Table 1 below, beyond $`8/16^{th}`$ position,
-filter coefficients are in reverse order as compared to the filter coefficients for the
-mirror position before $`8/16^{th}`$ position.
-
-##### Table 1. Sub-pel interpolation filters.
-
-![csifsa_fig1](./img/csifsa_fig1.svg)
-
-To illustrate the process by which subpel samples are generated,
-consider the diagram shown in Figure 1 below where All sub-pel positions
-shown in the diagram are associated with the full-pel position (red
-dot). All sub-pel positions are generated directly from full-pel values,
-either in one step or in two steps.
-
-  - Sub-pel positions in the row of full-pel pixels are generated using
-    only horizontal filtering. The filter to use is deduced from the
-    1/16th x offset of the sub-pel position from the full pel position.
-
-  - Sub-pel positions in the column of full-pel pixels are generated
-    using only vertical filtering. The filter to use is deduced from the
-    1/16th y offset of the sub-pel position from the full pel position.
-
-  - Diagonal sub-pel positions are generated in two steps using a
-    combination of horizontal and vertical filters.
-
-      - Horizontal filtering is performed first. The filter to use is
-    deduced from the $`1/16^{th}`$ offset of the sub-pel position
-    from the full-pel position. The buffer for horizontal filtering is
-    expanded in the y direction on both ends of the block to produce
-    additional filtered rows that would be used in vertical filtering.
-
-      - Vertical filtering is then performed. The filter to use is deduced
-    from the $`1/16^{th}`$ offset of the sub-pel position from the
-    full-pel position.
+AV2 luma motion vectors have up to 1/8-pel precision. The frame MV precision
+and the per-block precision (flexible MV resolution) are described in the
+[MV prediction and coding appendix](Appendix-MV-Prediction-and-Coding.md).
+The prediction of a translational inter block is built by separable
+interpolation: a horizontal pass into an intermediate buffer, then a vertical
+pass. Each pass uses an 8-tap kernel picked from a 1/16-sample phase table
+(`Subpel_Filters`, AV2 spec section
+[7.13.3.18, Block inter prediction process](https://av2.aomedia.org/v1.0.0/index.html#block_inter_prediction_process)).
+Positions are computed with the motion vector scaling process (section
+[7.13.3.17](https://av2.aomedia.org/v1.0.0/index.html#motion_vector_scaling_process)).
+A zero fractional phase is a plain sample copy.
 
 ![csifsa_fig2](./img/csifsa_fig2.svg)
 
-##### Figure 1. Sub-pel positions.
+##### Figure 1. Full-pel, half-pel, quarter-pel and eighth-pel luma positions around a full-pel sample.
 
-An illustration of the interpolation process is given in the following
-by considering the sub-pel positions illustrated in Figure 2 below.
-Consider for example the case of generating half-pel samples around the
-best full-pel position (in orange), and assume regular filters are used.
-The steps involved in the process are outlined in the following:
-  - All half-pel positions are generated using the $`8/16^{th}`$
-    filter: **{** **0,** **2,** **-14,** **76,** **76,** **-14,**
-    **2,** **0** **}**
-  - Half-pel positions (orange and yellow) in the row of full-pel
-    pixels:
-      - Generated using only horizontal filtering.
-      - The full-pel buffer used in the interpolation is pointed to by
-        the full-pel position having the same color as the half-pel
-        position being generated.
-  - Half-pel positions (green and orange) in the column of full-pel
-    pixels:
-      - Generated using only vertical filtering.
-      - The full-pel buffer used in the interpolation is pointed to by
-        the full-pel position having the same color as the half-pel
-        position being generated.
-  - Diagonal sub-pel positions are generated using a combination of
-    horizontal and vertical filters.
-      - Horizontal filtering is performed first. The buffer for
-        horizontal filtering is expanded in the y direction on both
-        ends of the block to produce additional filtered rows that
-        would be used in vertical filtering in the second step (e.g. 3
-        lines of full-pel pixels are added at the top of the block and
-        4 lines of full-pel pixels are added at the bottom of the
-        block).
-      - Vertical filtering is then performed on the intermediate
-        results from horizontal filtering.
+##### Table 1. AV2 interpolation filters.
 
-![csifsa_fig3](./img/csifsa_fig3.svg)
+| **Value** | **Spec name**   | **SVT-AV2 / AVM name** | **Use**                                                                                              |
+| ---       | ---             | ---                    | ---                                                                                                  |
+| 0         | EIGHTTAP        | `EIGHTTAP_REGULAR`     | Switchable. Default filter.                                                                          |
+| 1         | EIGHTTAP_SMOOTH | `EIGHTTAP_SMOOTH`      | Switchable.                                                                                          |
+| 2         | EIGHTTAP_SHARP  | `MULTITAP_SHARP`       | Switchable. Forced for skip mode, optical flow refinement, refinemv and TIP blocks.                  |
+| 3         | BILINEAR        | `BILINEAR`             | Frame-level value only, not a per-block choice. SVT-AV2 never selects it for inter frames.           |
+| 4         | SWITCHABLE      | `SWITCHABLE`           | Frame-level value: the filter is signaled per block.                                                 |
 
-##### Figure 2. Example of sub-pel calculations.
+The kernels are the same as in AV1. When the block dimension in the filtered
+direction is 4 or less, EIGHTTAP and EIGHTTAP_SHARP use the 4-tap regular
+kernel and EIGHTTAP_SMOOTH uses the 4-tap smooth kernel.
 
-### 1.2 Implementation of the sub-pel search
-#### 1.2.1 Sub-pel search in the SVT-AV2 Encoder
+AV2 has no dual filter. A block carries a single `interp_filter`, used for
+both the horizontal and the vertical pass, and the AV1 `enable_dual_filter`
+sequence flag no longer exists.
 
-Figure 3 illustrates the different encoder tasks that involve sub-pel search.
-The Motion Estimation (ME) performs a Hierarchical Motion Estimation (HME) for
-each single 64x64, and a Full-Pel search around the HME-MV for the square
-blocks from 8x8 to 64x64. Those operations are performed at the Motion
-Estimation Process where only source input pictures could be used as reference
-pictures. In the Mode Decision Process, where the reconstructed pictures could
-be used as reference pictures, full-pel MVs are derived for the 4x4, the
-128x128 and the non-square bocks, a then sub-pel search could take place.
+The decoder infers the filter without reading it in these cases
+(section [5.20.7.6, Inter block mode info syntax](https://av2.aomedia.org/v1.0.0/index.html#inter_block_mode_info_syntax)):
 
-The sub-pel refinement could be performed at both partitioning decision pass 0
-(PD_PASS_0) and the partitioning decision pass 1 (PD_PASS_1). However the
-refinement accuracy is always higher at PD_PASS_1. The sub-pel refinement is
-also considered in the Predictive Motion Estimation (PME) step.
+- EIGHTTAP_SHARP for skip mode, optical flow refinement (`use_optflow`),
+  `use_refinemv` and TIP blocks.
+- EIGHTTAP when `needs_interp_filter()` is 0: local warp, warp delta or
+  extended warp motion modes, and GLOBALMV / GLOBAL_GLOBALMV blocks of at
+  least 8x8.
 
-The sub-pel search deploys non-compliant/short filters (e.g., 4-tap or
-bilinear), and once all full-pel ME/PME MVs for a each given (list, reference)
-are refined, the MD candidates are constructed and then placed into the MD
-queue for evaluation through the different MD stages where the use of compliant
-filters becomes necessary (e.g., at MD_Stage_0 towards an accurate prediction,
-and at MD_Stage_3 towards compliant streams for the cases where the Encode-Pass
-is bypassed).
+### Encoder-side searches
 
-![csifs_figure3](./img/csifs_figure3.svg)
+The encoder chooses two things per inter candidate:
 
-Figure 3. Sub-pel calculations in the Mode Decision process.
+- **The sub-pel MV.** It refines a full-pel MV around its best integer
+  position. The search compares predictions built with a short or long
+  interpolation kernel; this kernel only serves the search and is not
+  signaled.
+- **The interpolation filter.** For a fixed MV, it compares the compliant
+  switchable filters (regular, smooth, sharp) by RD cost and keeps the
+  cheapest.
 
-#### 1.2.2 Search method
+## 2. Implementation of the algorithm
 
-The Sub-pel search is a logarithmic search that keeps stepping at 1/2-Pel units
-until no further block-error reduction, then repeats the same process for
-1/4-Pel refinement and 1/8-Pel refinement. Along the way it skips many diagonal
-positions.
+### 2.1 Sub-pel search in mode decision
 
-#### 1.2.3 Sub-pel search control
+The open-loop ME (see [Open-Loop Motion Estimation](Appendix-Open-Loop-Motion-Estimation.md))
+produces full-pel MVs from source pictures. Mode decision refines them against
+the reconstructed references in `product_coding_loop.c`:
 
-##### Table 2. Sub-Pel search control signals.
-| **Signal(s)**         | **Description**                                                                                                                                                                                                                                                                                                                                                    |
-| -----------           | -----------------                                                                                                                                                                                                                                                                                                                                                  |
-| enabled               | Specifies whether the sub-pel search will be performed or not (0: OFF, 1: ON).                                                                                                                                                                                                                                                                                     |
-| subpel_search_type    | Specifies the interpolation filter tap (1: 2-tap filter, 2: 4-tap filter, 3: 8-tap filter).                                                                                                                                                                                                                                                                        |
-| max_precision         | Specifies the refinement precision (or number of rounds) (0: 1/8-pel (3 rounds), 1: 1/4-pel (2 rounds), 2: 1/2-pel (1 round), 3: Full-pel-no refinement (0 round)).                                                                                                                                                                                                |
-| subpel_iters_per_step | Specifies the maximum number of steps in the logarithmic sub-pel search before giving up.                                                                                                                                                                                                                                                                          |
+- **ME MVs.** `read_refine_me_mvs()` reads the ME MV of each reference,
+  optionally refines it at full-pel (`md_me_refinement()`), then calls
+  `md_subpel_search(SPEL_ME, ...)` when `md_subpel_me_ctrls.enabled` is set.
+  The result is the ME candidate MV (`sub_me_mv`), and its error is used for
+  reference pruning and PME (`fp_me_dist`, `post_subpel_me_mv_cost`).
+- **PME MVs.** The predictive ME (`pme_search()`) runs a full-pel search
+  around the MV predictors, then calls `md_subpel_search(SPEL_PME, ...)`
+  with `md_subpel_pme_ctrls`.
 
-## 2. Interpolation Filter Search
-### 2.1 Search Method
+`md_subpel_search()` wires the 16-bit reference
+(`svt_aom_get_ref_pic16b_buffer()`) and the 16-bit source
+(`pcs->input_frame16bit`), fills the AVM search parameters with
+`av2_make_default_subpel_ms_params()` (`avm_compat/av2/encoder/mcomp2.c`),
+then overrides three of them from the SVT control: `forced_stop`
+(`max_precision`), `iters_per_step` and `var_params.subpel_search_type`.
+It aligns the start MV with the phase of the reference MV
+(`get_phase_from_mv()`) and runs `av2_find_best_sub_pixel_tree()`.
 
-To account for the varying characteristics of the video picture in both the
-horizontal and vertical directions, the selection of the interpolation filter
-could be done independently for each of the two directions. The selection could
-be performed through an interpolation filter search, where in addition to the
-(Regular, Regular) vertical and horizontal filter pair, eight other combination
-pairs could be evaluated in motion compensation for the same motion vector. The
-selection of the pair to work with is based on a rate-distortion cost where the
-filter combination that provides the lowest rate-distortion cost is selected as
-the best filter pair. The selected filter pair (which corresponds to the best
-filter combination) is used in the Encode Pass final motion compensation in the
-case where the associated candidate is selected as the best candidate in
-inter-depth decision.
+`av2_find_best_sub_pixel_tree()` is the AVM iterative tree search:
 
-As depicted in the Figure 4 below, the interpolation filter search consists of three main steps:
-- Step1: Test Regular filters for both vertical and horizontal directions.
-- Step2: Fix the horizontal filter to be Regular and search for the best vertical filter.
-- Step3: Fix the vertical filter to be the best filter from step 2 and search for the best horizontal filter.
+1. Compute the error at the start MV (`upsampled_setup_center_error()`).
+2. For each round, at step 1/2, then 1/4, then 1/8 pel:
+   `first_level_check()` tests left, right, up and down, then the diagonal
+   between the two best directions. If the best MV moved and
+   `iters_per_step > 1`, `second_level_check_v2()` tests more positions
+   around the new best.
+3. The number of rounds is
+   `min(FULL_PEL - forced_stop, fr_mv_precision - MV_PRECISION_ONE_PEL)`, so
+   the search never goes finer than the frame MV precision. With a 1/4-pel
+   frame precision, an `EIGHTH_PEL` stop gives 2 rounds.
 
-![csifsa_fig4](./img/csifsa_fig4.svg)
-Figure 4. Diagram illustrating the interpolation filter search process.
+Each tested position costs the variance of the residual
+(`upsampled_pref_error()`, through `avm_highbd_upsampled_pred()`) plus the
+MV rate (`mv_cost_params`). The prediction kernel is
+`av2_get_filter(subpel_search_type)`: `USE_8_TAPS` is the 8-tap regular
+filter, `USE_4_TAPS` the 4-tap regular filter and `USE_2_TAPS` bilinear.
 
-In the current implementation, the dual option is not active in any of the
-presets. Only (Regular, Regular), (Smooth, Smooth) and (Sharp, Sharp) are
-available.
+The sub-pel search always runs on 16-bit buffers, for 8-bit and 10-bit
+encodes.
 
-### 2.2 Optimization of the Interpolation Filter Search
+Other MD searches call the same AVM function with the AVM defaults of
+`av2_make_default_subpel_ms_params()` (8-tap, 1/8-pel stop, 2 iterations per
+step): the MVD sign derivation search (`svt2_setup_subpel_ms_params()` in
+`mode_decision.c`), and the warp, IntraBC and TPL searches. They are
+described in their own appendices.
 
-Various signals are used to specify the interpolation filter search settings.
-The following table presents a brief description for each signal. These
-parameters are decided by ```interpolation_search_level```, which is also
-function of the enc_mode, input resolution, and skip selection at the reference
-frame(s) if available (for temporal layer 1 and higher). Basically, the higher
-the resolution and the skip selection at the reference frame(s), the higher is
-```interpolation_search_level``` towards a faster interpolation filter search.
+### 2.2 Interpolation filter search (IFS)
 
-The ```interpolation_search_level``` is set at the Mode Decision Configuration
-Process, while ```set_interpolation_search_level_ctrls()``` is called at the
-Mode Decision Process for only the second Partitioning Decision Pass
-(PD_PASS_1) as the interpolation filter search is not used in the first
-Partitioning Decision Pass (PD_PASS_0) (i.e. (Regular, Regular) is used for all
-candidates).
+IFS is the AVM search `av2_interpolation_filter_search()` from
+`avm_compat/av2/encoder/interp_search.c`. It is called from
+`svt_aom_inter_pu_prediction_av2()` (`enc_inter_prediction.c`) when all of
+the following hold:
 
-##### Table 3. Control flags for the interpolation filter search.
-| **Signal(s)**                  | **Description**                                                                                                                                                                                                                        |
-| -----------                    | -----------------                                                                                                                                                                                                                      |
-| Level                          | Specifies the MD Stage where the interpolation filter search will take place (IFS_MDS0, IFS_MDS1, IFS_MDS2, or IFS_MDS3 for MD Stage 0, MD Stage 1, MD Stage 2, and MD Stage 3, respectively).                                         |
-| subsampled_distortion          | Specifies whether sub-sampled input/prediction will be used at the distortion computation (0: OFF, 1: ON, NA for block height 16 and lower).                                                                                           |
-| skip_sse_rd_model              | Specifies whether a model will be used for rate estimation or not (0: NO (assume rate is 0), 1: estimate rate from distortion).                                                                                                        |
+- `ctx->mds_do_ifs` is set (the current MD stage is the IFS stage, section 3);
+- the frame-level filter is `SWITCHABLE`;
+- `av2_is_interp_needed()` returns 1: not skip mode, not WARPMV, not
+  optical flow refinement, not refinemv, not a warp motion mode, not a
+  non-translational global MV, not a TIP reference;
+- the candidate is not IntraBC.
 
-## 3. Signaling
+The search:
 
-Each of the vertical filter type and horizontal filter type can be signaled
-independently in the bitstream when enable_dual_filter, under the sequence header, is true.  Otherwise, only one filter type is signaled, and will be the horizontal and vertical filter type.
+1. Sets the default filter (`set_default_interp_filters()`: regular, or
+   sharp for the forced cases) and builds the luma and chroma predictions.
+2. Computes a model RD cost for each plane with
+   `model_rd_for_sb_with_curvfit()` (curve-fit rate/distortion model, no
+   transform), plus the switchable filter rate
+   (`switchable_interp_costs`).
+3. `calc_interp_skip_pred_flag()` checks whether the MV has a zero
+   fractional part in each direction. Those directions need no new
+   prediction for the other filters.
+4. `find_best_non_dual_interp_filter()` evaluates `EIGHTTAP_SMOOTH` and
+   `MULTITAP_SHARP` with `interpolation_filter_rd()`. A filter is dropped
+   early when its filter rate alone, or its luma cost before chroma, already
+   exceeds the best cost. The filter with the lowest model RD cost is kept.
+
+The best filter is written to `cand->mbmi.interp_fltr` and
+`cand->block_mi.interp_filters`, and its switchable rate is added to
+`fast_luma_rate`. The prediction is then rebuilt with this filter. The filter
+stays with the candidate in the later MD stages and in EncDec.
+
+Compared with AVM, the SVT-AV2 port has no reuse of earlier filter search
+results (`av2_find_interp_filter_match()`) and no compound early exit based
+on the single-reference modelled RD (`args->modelled_rd`).
+
+Candidates that are not searched keep the default filter set in MD stage 0
+by `set_default_interp_filters()` (`md_stage_0()` in
+`product_coding_loop.c`).
+
+### 2.3 8-bit and 16-bit paths
+
+- **8-bit encodes** (`!hbd_md`, 8-bit input, `!need_hbd_comp_mds3`) predict
+  at 8 bits into `cand_bf->pred`. IFS runs
+  `av2_interpolation_filter_search_lbd()`: same algorithm, with 8-bit
+  predictions (`av2_enc_build_inter_predictor_lbd()`), the 8-bit source
+  (`ppcs->enhanced_pic`) and `model_rd_for_sb_with_curvfit_lbd()`. The 8-bit
+  convolution goes through `av2_convolve_2d_facade_lbd()`
+  (`avm_compat/av2/common/convolve2.c`), which calls the SVT-AV1 derived
+  `svt_av2_convolve_*` / `svt_av2_jnt_convolve_*` kernels (C, SSE2, AVX2,
+  AVX-512, NEON).
+- **10-bit encodes** predict into the 16-bit `pred_buf16` with
+  `av2_enc_build_inter_predictor()` and run
+  `av2_interpolation_filter_search()`. The convolution uses the AVM
+  `av2_highbd_convolve_*_sr` kernels (C, SSSE3, AVX2).
+- The sub-pel search (section 2.1) uses 16-bit buffers in both cases.
+
+### 2.4 Control tokens/flags
+
+No command line token controls these searches.
+
+##### Table 2. Control flags.
+
+| **Flag**                         | **Level (Sequence/Picture/Block)** | **Description**                                                                                             | **Where set**                                                          |
+| ---                              | ---                                | ---                                                                                                         | ---                                                                    |
+| `features.interp_filter`         | Picture                            | Frame-level filter. Always `SWITCHABLE` on inter frames.                                                    | `svt_aom_sig_deriv_mode_decision_config_default()` (and `_rtc()`)      |
+| `interpolation_search_level`     | Picture                            | IFS level: 0 off, 1 to 4 run IFS at MD stage 0 to 3 (Table 4).                                              | `svt_aom_sig_deriv_mode_decision_config_default()`                     |
+| `ifs_ctrls.level`                | Block (MD context)                 | `IFS_OFF`, `IFS_MDS0`..`IFS_MDS3`. Forced to `IFS_OFF` in PD_PASS_0.                                        | `set_interpolation_search_level_ctrls()`                               |
+| `mds_do_ifs`                     | Block (MD stage)                   | 1 when the current MD stage runs IFS.                                                                       | `md_stage_0()`, `md_stage_1()`, `md_stage_2()`, `md_stage_3()`         |
+| `md_subpel_me_ctrls`             | Block (MD context)                 | Sub-pel search of the ME MVs (Table 3).                                                                     | `md_subpel_me_controls()`                                              |
+| `md_subpel_pme_ctrls`            | Block (MD context)                 | Sub-pel search of the PME MVs (Table 3).                                                                    | `md_subpel_pme_controls()`                                             |
+| `interp_fltr`                    | Block                              | Selected filter of the block.                                                                               | `svt_aom_inter_pu_prediction_av2()`, `set_default_interp_filters()`    |
+
+## 3. Optimization of the algorithm
+
+### 3.1 Sub-pel search levels
+
+##### Table 3. Sub-pel search signals.
+
+| **Signal**              | **Description**                                                                                                    |
+| ---                     | ---                                                                                                                |
+| `enabled`               | 0: no sub-pel refinement. 1: refine.                                                                               |
+| `subpel_search_type`    | Kernel used for the search predictions: `USE_2_TAPS` (bilinear), `USE_4_TAPS`, `USE_8_TAPS`.                       |
+| `max_precision`         | Finest step (`forced_stop`): `EIGHTH_PEL`, `QUARTER_PEL`, `HALF_PEL`, `FULL_PEL`. Also capped by the frame MV precision. |
+| `subpel_iters_per_step` | 1: only `first_level_check()` per round. 2: also `second_level_check_v2()` when the best MV moved.                 |
+
+| **ME level** | **subpel_search_type** | **iters_per_step** | **max_precision** |
+| ---          | ---                    | ---                | ---               |
+| 0            | off                    |                    |                   |
+| 1            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      |
+| 2            | `USE_4_TAPS`           | 2                  | `EIGHTH_PEL`      |
+| 3            | `USE_4_TAPS`           | 2                  | `QUARTER_PEL`     |
+| 4            | `USE_4_TAPS`           | 1                  | `QUARTER_PEL`     |
+| 5            | `USE_4_TAPS`           | 1                  | `HALF_PEL`        |
+
+| **PME level** | **subpel_search_type** | **iters_per_step** | **max_precision** |
+| ---           | ---                    | ---                | ---               |
+| 0             | off                    |                    |                   |
+| 1             | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      |
+| 2             | `USE_8_TAPS`           | 2                  | `QUARTER_PEL`     |
+| 3             | `USE_8_TAPS`           | 2                  | `HALF_PEL`        |
+
+### 3.2 IFS levels
+
+##### Table 4. IFS levels.
+
+| **interpolation_search_level** | **ifs_ctrls.level** | **IFS stage**                                                                     |
+| ---                            | ---                 | ---                                                                               |
+| 0                              | `IFS_OFF`           | No search: default filter only.                                                   |
+| 1                              | `IFS_MDS0`          | MD stage 0                                                                        |
+| 2                              | `IFS_MDS1`          | MD stage 1; MD stage 2 if MD stage 1 is bypassed; MD stage 3 if both are bypassed  |
+| 3                              | `IFS_MDS2`          | MD stage 2; MD stage 3 if MD stage 2 is bypassed                                  |
+| 4                              | `IFS_MDS3`          | MD stage 3                                                                        |
+
+An earlier IFS stage searches more candidates, because fewer candidates
+survive to the later MD stages.
+
+### 3.3 Levels per preset
+
+Default path (random access; low delay uses the same functions and is
+experimental). Presets above M3 are mapped to M3.
+
+##### Table 5. Levels used by the supported presets.
+
+| **Signal**                            | **MR (-1)** | **M0** | **M1** | **M2** | **M3** | **Set in**                                       |
+| ---                                   | ---         | ---    | ---    | ---    | ---    | ---                                              |
+| ME sub-pel level, PD_PASS_1           | 1           | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
+| ME sub-pel level, PD_PASS_0           | 1           | 1      | 5      | 5      | 5      | `svt_aom_sig_deriv_enc_dec_default()`            |
+| PME sub-pel level                     | 1           | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
+| `interpolation_search_level`          | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| IFS in PD_PASS_0                      | off         | off    | off    | off    | off    | `svt_aom_sig_deriv_enc_dec_default()`            |
+
+The PME sub-pel level only matters when PME is enabled (`md_pme_level`, set
+in the same function). All intra: `interpolation_search_level` is 0
+(`svt_aom_sig_deriv_mode_decision_config_allintra()`).
+
+8-bit and 10-bit encodes use the same levels. They differ only in the IFS
+prediction path (section 2.3).
+
+The final sub-pel precision is also bounded by the frame MV precision,
+`fr_mv_precision` (`set_frame_mv_precision()` in `md_config_process.c`). It
+is 1/8 pel only for inputs of 480p or less with a low `base_q_idx`; otherwise
+it is 1/4 pel, which removes the 1/8-pel round.
+
+## 4. Signaling
+
+- Frame header (section
+  [5.18.5.1, Interpolation filter syntax](https://av2.aomedia.org/v1.0.0/index.html#interpolation_filter_syntax),
+  semantics in
+  [6.17.5.1](https://av2.aomedia.org/v1.0.0/index.html#interpolation_filter_semantics)):
+  `is_filter_switchable` f(1), then `interpolation_filter` f(2) when it is 0.
+  SVT-AV2 writes `is_filter_switchable` = 1 on every inter frame
+  (`write_frame_interp_filter()` in `avm_bitstream.c`).
+- Block level (section
+  [5.20.7.6](https://av2.aomedia.org/v1.0.0/index.html#inter_block_mode_info_syntax)):
+  `interp_filter` S() is coded with `switchable_interp_cdf[ctx]` (3 symbols:
+  regular, smooth, sharp) when the frame filter is SWITCHABLE and
+  `av2_is_interp_needed()` is 1 (`write_mb_interp_filter()` in
+  `entropy_coding.c`). Only one filter is coded per block. In the other
+  cases the filter is inferred (section 1).
+- The sub-pel search kernel (`subpel_search_type`) is an encoder choice and is
+  never signaled. The MV itself is coded as described in the
+  [MV prediction and coding appendix](Appendix-MV-Prediction-and-Coding.md).
+
+## 5. Code provenance
+
+| **SVT-AV2 file / function** | **Origin** |
+| --- | --- |
+| `avm_compat/av2/encoder/interp_search.c`: `av2_interpolation_filter_search()`, `interpolation_filter_rd()`, `interp_model_rd_eval()`, `find_best_non_dual_interp_filter()`, `calc_interp_skip_pred_flag()` | libavm `av2/encoder/interp_search.c`. `AV2_COMP` replaced by `AV2_COMMON`. Filter-stat reuse and the modelled-RD compound exit are commented out. |
+| `avm_compat/av2/encoder/interp_search.c`: `av2_interpolation_filter_search_lbd()` and the other `*_lbd()` functions | SVT-AV2 original (8-bit versions of the libavm functions). |
+| `avm_compat/av2/encoder/model_rd.h`: `model_rd_for_sb_with_curvfit()` | libavm `av2/encoder/model_rd.h`. `model_rd_for_sb_with_curvfit_lbd()` is SVT-AV2 original. |
+| `avm_compat/av2/common/filter.h`: filter kernels, `av2_get_interp_filter_params_with_block_size()`, `av2_get_filter()` | libavm `av2/common/filter.h`. |
+| `avm_compat/av2/common/reconinter.h`: `set_default_interp_filters()`, `av2_is_interp_needed()` | libavm `av2/common/reconinter.h`. |
+| `avm_compat/av2/common/convolve2.c`: `av2_highbd_convolve_*_sr_c()`, `av2_highbd_convolve_2d_facade()` | libavm `av2/common/convolve.c`. |
+| `avm_compat/av2/common/convolve2.c`: `av2_convolve_2d_facade_lbd()` | SVT-AV2 original. Calls the `svt_av2_convolve_*` kernels (`inter_prediction.c`, `ASM_*`), which come from SVT-AV1. |
+| `avm_compat/av2/encoder/reconinter_enc.c`: `av2_enc_build_inter_predictor()` | libavm `av2/encoder/reconinter_enc.c`. `av2_enc_build_inter_predictor_lbd()` is SVT-AV2 original. |
+| `avm_compat/av2/encoder/mcomp2.c`: `av2_make_default_subpel_ms_params()`, `av2_find_best_sub_pixel_tree()`, `first_level_check()`, `second_level_check_v2()`, `upsampled_pref_error()` | libavm `av2/encoder/mcomp.c`. `AV2_COMP` replaced by `AV2_COMMON`; speed-feature fields are fixed to the libavm defaults. |
+| `avm_compat/avm_dsp/variance.c`: `avm_highbd_upsampled_pred_c()` | libavm `avm_dsp/variance.c`. |
+| `avm_bitstream.c`: `write_frame_interp_filter()`; `entropy_coding.c`: `write_mb_interp_filter()` | libavm `av2/encoder/bitstream.c`. |
+| `product_coding_loop.c`: `md_subpel_search()`, `read_refine_me_mvs()`, `pme_search()` | SVT-AV1 structure, adapted in SVT-AV2 to call the libavm sub-pel search on 16-bit buffers. |
+| `enc_inter_prediction.c`: `svt_aom_inter_pu_prediction_av2()` | SVT-AV2 original (wires the MD buffers to the libavm prediction and IFS). |
+| `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()` | SVT-AV1, with SVT-AV2 preset levels. |
 
 ## Notes
 
+- `md_subpel_search()` overrides `subpel_search_type` after
+  `av2_make_default_subpel_ms_params()`. The libavm cap to `USE_2_TAPS` for
+  blocks with a 256-sample side is therefore not applied to the ME and PME
+  sub-pel searches; it still applies to the searches that keep the defaults.
+- TIP has its own frame-level filter (`tip_interp_filter`), which is not part
+  of these searches.
+
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
-description in this document represents an example showing how features would
-interact with the SVT architecture. For the most up-to-date settings, it's
-recommended to review the section of the code implementing this feature.
+v0.1.0 of the code and may not reflect the current status of the code. For the
+most up-to-date settings, review the code implementing this feature.
 
 ## References
 
-[1] Ching-Han Chiang, Jingning Han, Stan Vitvitskyy, Debargha Mukherjee, and Yaowu Xu, “Adaptive interpolation filter scheme in AV1,” International Conference on Image Processing, 2017.
+[1] AV2 Bitstream and Decoding Process Specification, v1.0.0,
+https://av2.aomedia.org/v1.0.0/index.html
 
-[2] Jingning Han, Bohan Li, Debargha Mukherjee, Ching-Han Chiang, Adrian Grange, Cheng Chen, Hui Su, Sarah Parker, Sai Deng, Urvang Joshi, Yue Chen, Yunqing Wang, Paul Wilkins, Yaowu Xu, James Bankoski, “A Technical Overview of AV1,” Proceedings of the IEEE, vol. 109, no. 9, pp. 1435-1462, Sept. 2021.
+[2] AVM (AV2 reference software), research-v15.0.0,
+https://gitlab.com/AOMediaCodec/avm
+
+[3] Ching-Han Chiang, Jingning Han, Stan Vitvitskyy, Debargha Mukherjee, and
+Yaowu Xu, "Adaptive interpolation filter scheme in AV1," International
+Conference on Image Processing, 2017.

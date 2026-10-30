@@ -1,275 +1,326 @@
 [Top level](../README.md)
 
-# Transform Type and Transform Size Search
+# Transform Partitioning and Transform Type Search
 
-## Transform Search
-AV1 provides multiple transform (Tx) type options to work with.
-Moreover, transform block size could be the same or smaller than the prediction block size.
-In the following Tx type search and Tx size search are discussed in detail.
+## 1. Description of the algorithm
 
-## Tx Type Search
+### Transform size and transform partitioning
 
-### Description of the algorithm
+The frame-level `tx_mode_select` ([read_tx_mode()](https://av2.aomedia.org/v1.0.0/index.html#tx_mode_syntax))
+selects `TX_MODE_SELECT` (the transform partition is coded per block) or
+`TX_MODE_LARGEST` (every block uses its largest transform size,
+`Max_Tx_Size_Rect`). Transform sizes go from 4x4 to 64x64 and include the 2:1,
+4:1 and 8:1 rectangular shapes.
 
-The AV1 specifications indicate that four transform options could be
-considered, namely DCT, Asymmetric Discrete Sine Transform (ADST),
-Flipped (reverse) ADST and the Identity transform. A total of 16
-transform combinations with independent horizontal & vertical 1D
-transform selection are available as shown in Table 1.
+With `TX_MODE_SELECT`, a block of at most 64x64 codes one transform partition
+per maximum transform unit ([read_tx_size()](https://av2.aomedia.org/v1.0.0/index.html#tx_size_syntax),
+[read_block_tx_size()](https://av2.aomedia.org/v1.0.0/index.html#block_tx_size_syntax),
+[read_tx_partition()](https://av2.aomedia.org/v1.0.0/index.html#read_tx_partition_syntax)).
+The partition is one level deep (the sub-blocks are not partitioned again).
+Blocks wider or taller than 64 are coded with 64x64 transform units and no
+partition.
 
-##### Table 1. List of the 16 transform combinations available in AV1.
+##### Table 1. AV2 transform partition types.
 
-| **Transform Type**     | **Vertical** | **Horizontal** |
-| ---------------------- | ------------ | -------------- |
-| DCT\_DCT               | DCT          | DCT            |
-| ADST\_DCT              | ADST         | DCT            |
-| DCT\_ADST              | DCT          | ADST           |
-| ADST\_ADST             | ADST         | ADST           |
-| FLIPADST\_DCT          | FLIPADST     | DCT            |
-| DCT\_FLIPADST          | DCT          | FLIPADST       |
-| FLIPADST\_FLIPADST     | FLIPADST     | FLIPADST       |
-| ADST\_FLIPADST         | ADST         | FLIPADST       |
-| FLIPADST\_ADST         | FLIPADST     | ADST           |
-| IDTX                   | IDTX         | IDTX           |
-| V\_DCT                 | DCT          | IDTX           |
-| H\_DCT                 | IDTX         | DCT            |
-| V\_ADST                | ADST         | IDTX           |
-| H\_ADST                | IDTX         | ADST           |
-| V\_FLIPADST            | FLIPADST     | IDTX           |
-| H\_FLIPADST            | IDTX         | FLIPADST       |
+| **Type**                | **Transform blocks**                                                                 |
+| ---                     | ---                                                                                  |
+| TX_PARTITION_NONE       | One transform block.                                                                 |
+| TX_PARTITION_SPLIT      | Four quadrants.                                                                      |
+| TX_PARTITION_HORZ/VERT  | Two halves.                                                                          |
+| TX_PARTITION_HORZ4/VERT4| Four strips of a quarter height (width).                                             |
+| TX_PARTITION_HORZ5      | Two blocks in the top quarter, one block over the middle half, two in the bottom quarter. |
+| TX_PARTITION_VERT5      | Transposed HORZ5.                                                                    |
 
-For best performance, all the applicable transform options would be
-evaluated for a given candidate prediction and the transform option that
-results in the best cost would be selected. Given that the exhaustive
-search option can be computationally expensive, it is desired to find
-approaches to evaluate the least number of transform options without
-incurrent a significant loss in compression performance. The options
-considered in the following are listed below:
+The partition is coded with `tx_do_partition`, then `tx_partition_type` when
+both a horizontal and a vertical split are possible, or `tx_2or3_partition_type`
+when only one direction is possible. With `reduced_tx_part_set` = 1 only NONE,
+SPLIT, HORZ and VERT can be coded (`tx_2or3_partition_type` is not read and a
+reduced CDF is used for `tx_partition_type`).
 
-  - To use a subset of the transform options.
+### Primary transforms
 
-  - To exploit already computed information (e.g. distortion, previous stage coeffs, etc.)
-    to decide whether to skip (or reduce) the Tx search for the current candidate.
+AV2 inverse transforms are separable matrix transforms
+([1D transforms](https://av2.aomedia.org/v1.0.0/index.html#1d_transforms),
+[2D inverse transform](https://av2.aomedia.org/v1.0.0/index.html#twod_matrix_transform_process)).
+The 1D types are DCT, IDT (identity), ADST and FDST (flipped ADST); ADST and FDST
+exist for lengths 4, 8 and 16. The 16 2D transform types keep the AV1 names
+(`DCT_DCT` ... `H_FLIPADST`); the `FLIPADST` positions use FDST.
 
-<!-- end list -->
+**DDT.** When `enable_inter_ddt` is 1, inter blocks (not IntraBC) replace the
+ADST and FDST kernels of length 8 and 16 with the data-dependent transform
+kernels DDTX and FDDT (`get_transform_1d_type()`). DDT is implicit: there is no
+block-level syntax ([ddt](https://av2.aomedia.org/v1.0.0/index.html#ddt)).
 
-### 2. Implementation of the algorithm
+**Transform sets.** `get_tx_set()` ([get transform set function](https://av2.aomedia.org/v1.0.0/index.html#get_transform_set_function))
+selects the allowed types:
 
-**Inputs**: Prediction candidate.
+- Square 64x64 and 32x64/64x32 transforms, and intra 32x32: DCT_DCT only.
+- 64xN, Nx64, 32xN and Nx32 rectangles: long-side sets (DCT or alternative on
+  the long side, signaled with `is_long_side_dct` for the 32 sets).
+- Inter 32x32: DCT_DCT and IDTX. Inter 16x16: 12 types. Other inter sizes: 16
+  types.
+- Intra, other sizes: a set whose types depend on the intra mode and the size
+  class (`Md_Idx_To_Type[size][mode][intra_tx_type]`).
 
-**Outputs**: Transform type to use.
+For intra luma blocks, `eob` = 1 implies DCT_DCT and `fsc_mode` = 1 implies IDTX
+([transform_type()](https://av2.aomedia.org/v1.0.0/index.html#transform_type_syntax),
+see [Appendix-Forward-Skip-Coding.md](Appendix-Forward-Skip-Coding.md)).
 
-**Control macros/flags**:
+**Chroma.** The chroma transform type is not coded
+([compute_tx_type()](https://av2.aomedia.org/v1.0.0/index.html#compute_transform_type_function)):
+it is DCT_DCT when `enable_chroma_dctonly` is 1; otherwise inter chroma uses the
+co-located luma type if it is in the chroma set, and intra chroma uses
+`Mode_To_Txfm[UVMode]`.
 
-##### Table 2. Tx type search control flags.
+### Intra/inter secondary transform (IST)
 
-| **Flag**          | **Level (sequence/Picture)** | **Description**                                                                                                        |
-| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| tx\_level         | Picture                      | Indicates whether Tx search is to be performed, and if so, what level of optimizations to use in the search.           |
+IST is a non-separable transform applied to the low-frequency primary
+coefficients of luma DCT_DCT or ADST_ADST blocks
+([secondary transform process](https://av2.aomedia.org/v1.0.0/index.html#secondary_transform_process),
+[ist](https://av2.aomedia.org/v1.0.0/index.html#ist)). `sec_tx_type` (0 = off,
+1 to 3 = kernel) is coded when:
 
-#### Details of the implementation
+- intra: `enable_intra_ist`, `eob` != 1, the luma mode is not PAETH, and `eob`
+  is below a size-dependent limit; `most_probable_stx_set` then selects the
+  kernel set;
+- inter: `enable_inter_ist`, `eob` > 3, DCT_DCT, and width and height of at
+  least 16.
 
-TX type search happens in the function tx_type_search(). The luma transform for
-each TX type (or a subset of TX types – see optimization section) is tested and
-the associated cost is computed. The TX type with the lowest cost is selected.
+### Cross-component transform (CCTX)
 
-For the looping, the transform types (see Table 1) are split into groups based
-on how likely each transform is to be selected (on average). This allows for
-only certain groups of transforms to be tested (see optimization section). All
-transforms in Group 0 will be tested, then all transforms in Group 1 will be
-tested, then all transforms in Group 2 will be tested, and so on. The groups
-area as follows:
-
-##### Table 3. Groupings of transform options.
-
-| **Group**              | **TX Types in Non-SC Encoder**                                                                   | **TX Types in the SC Encoder**                                                                   |
-| ---------------------- | ------------                                                                                     | --------------                                                                                   |
-| 0                      | DCT\_DCT                                                                                         | DCT\_DCT, IDTX                                                                                   |
-| 1                      | V_DCT, H_DCT                                                                                     | V_DCT, H_DCT                                                                                     |
-| 2                      | ADST_ADST                                                                                        | ADST_ADST                                                                                        |
-| 3                      | ADST_DCT, DCT_ADST                                                                               | ADST_DCT, DCT_ADST                                                                               |
-| 4                      | FLIPADST_FLIPADST, IDTX                                                                          | FLIPADST_FLIPADST                                                                                |
-| 5                      | FLIPADST_DCT, DCT_FLIPADST, ADST_FLIPADST, FLIPADST_ADST, V_ADST, H_ADST, V_FLIPADST, H_FLIPADST | FLIPADST_DCT, DCT_FLIPADST, ADST_FLIPADST, FLIPADST_ADST, V_ADST, H_ADST, V_FLIPADST, H_FLIPADST |
-
-
-### 3. Optimization of the algorithm
-
-#### Reducing Tested TX Types
-
-The search for the transform type is controlled by the **txt_level** signal.
-
-The txt_level signal controls the number of TX groups to test in the TX type
-search. The number of TX groups to be tested are reduced based on block size
-and block type. The search can exit early if the distortion and/or resulting
-number of coefficients is sufficiently low.
-
-##### Table 4. Groupings of transform options.
-
-| **Signal**     | **Description** |
-| -------------- | --------------- |
-| enabled | 1: TX type search enabled; 0: TX type search disabled (use DCT_DCT) |
-| txt_group_inter_lt_16x16 | Max group to use when inter and tx block < 16x16 |
-| txt_group_inter_gt_eq_16x16 | Max group to use when inter and tx block >= 16x16 |
-| txt_group_intra_lt_16x16 | Max group to use when intra and tx block < 16x16 |
-| txt_group_intra_gt_eq_16x16 | Max group to use when intra and tx block >= 16x16 |
-| early_exit_dist_th | Per unit distortion TH; if best TX distortion is below the TH, skip remaining TX types (0 OFF, higher = more aggressive) |
-| satd_early_exit_th_intra | If the deviation of SATD of the current TX type to the best is greater than the TH, exit exit early from testing the current TX type. This TH is for intra candidates. |
-| satd_early_exit_th_inter | If the deviation of SATD of the current TX type to the best is greater than the TH, exit exit early from testing the current TX type. This TH is for inter candidates. |
-| txt_rate_cost_th | Skip some TX types based on rate info. |
-| satd_th_q_weight | Use QP to modulate satd thresholds. |
-
-#### Tx Type Search Shortcuts Based on Block Characteristics
-
-This type of optimization is controlled by the **tx_shortcut_level** signal.
-Shortcuts to speedup the search can be used based on results from previous MD
-stages and neighbouring blocks.
-
-##### Table 5. Optimization signals for Tx type search controlled by the tx_shortcut_level.
-
-| **Signal**            | **Description**                                                                                                              |
-| --------------        | ---------------                                                                                                              |
-| bypass_tx_when_zcoeff | Skip TX at MD_Stage_3 if the MD_Stage_1 TX did not yield any non-zero coefficients                                           |
-| apply_pf_on_coeffs    | Apply partial frequency transform (PF) based on the number of coefficients                                                   |
-| use_mds3_shortcuts_th | if (best MD_Stage_0 distortion/QP < TH) use shortcuts for candidates at MD_Stage_3; 0: OFF, higher settings: More aggressive |
-| use_neighbour_info    | if true, use info from neighbouring blocks to use more aggressive Thresholds/actions                                         |
-
-#### Residual Subsampling
-
-The residuals can be subsampled before the transform is performed to reduce the
-computations spent in the transform loop. When enabled, only every 2nd line (or
-4th line, depending on settings) is used to compute the transform. Subsampling
-will change the size of the TX according to the table below; subsampling more
-than every 4th line is not permitted since there is no corresponding TX size
-(e.g. no 8x64).
-
-##### Table 6. Tx block size for different subsampling levels.
-
-| **TX size (width x height)**     | **2x subsampled TX size**    | **4x subsampled TX size**    |
-| -------------------------------- | -------------------------    | -------------------------    |
-| 128x128                          | Not supported                | Not supported                |
-| 64x64                            | 64x32                        | 64x16                        |
-| 32x32                            | 32x16                        | 32x8                         |
-| 16x16                            | 16x8                         | 16x4                         |
-| 8x8                              | 8x4                          | Not allowed (no 8x2 TX size) |
-| 4x4                              | Not allowed (no 4x2 TX size) | Not allowed (no 4x1 TX size) |
-
-When computing the reconstructed block from a subsampled TX, the rows that were
-skipped in the transform coefficient calculations will be filled with the copy
-of the previous line. Subsampling cannot be used when computing a conformant
-transform because the reconstructed block will not be the correct size.
-
-Subsampling the residual is controlled with the **subres_level** signal.
-
-#### Partial Frequency Transforms
-
-Instead of computing the transform for the entire block area, partial frequency
-transforms (PF) considers the computations necessary to generate only transform
-coefficients in an upper left area of the transform coefficient block. Table 7
-and Figure 1 below summarize the available PF sizes.
-
-##### Table 7. Description for PF shapes.
-
-| **PF Shape**        | **Block Size Used in TX**                     |
-| ----------------    | -------------------------                     |
-| ```DEFAULT_SHAPE``` | Full Block (regular TX)                       |
-| ```N2_SHAPE```      | Quarter block (half width x half height)      |
-| ```N4_SHAPE```      | Sixteenth block (quarter width x quarter height) |
-| ```ONLY_DC_SHAPE``` | DC position only – not recommended            |
-
-
-![tx_search_new_fig1](./img/tx_search_new_fig1.png)
-
-##### Figure 1. A Summary of the Tx search optimization approaches.
-
-PF is controlled through the **pf_level** signal.
-
-## Tx Size Search
-
-### Description of the Algorithm
-
-For a given block, Tx size (TxS) search is used to determine the transform
-block size that yields the best rate-distortion cost for the block under
-consideration. Block transform size can be either the same as, one depth or two
-depths below the current block size. The maximum allowable depth change for
-each block size is specified below, where a depth change of 2 means a TX size
-two depths more than the current block size, and 0 means the default TX size.
-
-##### Table 8. Maximum change in block depth in transform size search as a function of the block size.
-
-| **Block size**                                                                                    | **Max transform block depth change beyond current block depth** |
-| ------------------                                                                                | --------------------------------------------------------------- |
-| 64X64, 32X32, 16X16, 64X32, 32X64, 16X32, 32X16, 16X8, 8X16, 64X16, 16X64, 32X8, 8X32, 16X4, 4X16 | 2                                                               |
-| 8X8                                                                                               | 1                                                               |
-
-### Implementation of the Algorithm
+CCTX rotates the U and V transform coefficients jointly by one of six angles
+(±30, ±45, ±60 degrees) ([cctx](https://av2.aomedia.org/v1.0.0/index.html#cctx)).
+`cctx_type` is coded with the U block when the block is inter or the U `eob` is
+not 1, and `is_cctx_allowed()` holds (`enable_cctx`, not lossless, not a luma
+tree; for 4:2:0 all chroma sizes).
 
 ## 2. Implementation of the algorithm
 
-**Inputs**: Prediction candidate.
+### Where the search runs
 
-**Outputs**: Transform block size to use.
+The transform search runs inside mode decision, in `av2_full_loop_core()`
+(`tx_loop.c`), which calls the libavm coding functions in
+`Source/Lib/Codec/avm_compat/av2/encoder/`: `av2_encode_sb()` for inter blocks and
+`av2_encode_intra_block_plane()` for intra blocks (`encodemb.c`). Each MD stage
+enables a different part of the search ([Appendix-Mode-Decision.md](Appendix-Mode-Decision.md)):
 
-**Control macros/flags**:
+##### Table 2. Transform search per MD stage (PD_PASS_1).
 
-##### Table 9. Control flags associated with Tx size search.
+| **Stage** | **TX type search**                     | **Inter TX partition**                        | **Intra TX partition** | **Chroma / CCTX** |
+| ---       | ---                                    | ---                                           | ---                    | ---               |
+| MDS1      | DCT_DCT only, no IST                   | NONE                                          | NONE                   | No                |
+| MDS2      | DCT_DCT only, no IST                   | Rough search (fast settings, Table 5)         | NONE                   | No                |
+| MDS3      | Full search with IST                   | Full search (optionally reusing MDS2)         | Full search            | Yes               |
 
-| **Flag**               | **Level (sequence/Picture)** | **Description**                                                                    |
-| ---------------------- | ---------------------------- | ---------------------------------------------------------------------              |
-| frm_hdr->tx_mode       | Picture                      | Frame-based signal used to signal that TX size search is allowed in a given frame. Set based on txs_level. |
-| txs_level              | Picture                      | Indicates the level of optimization to use in the TX size search.                  |
+In PD_PASS_0 the TX type, TX partition and CCTX searches are off.
 
-#### Details of the implementation
+### TX type search
 
-The function tx_partitioning_path performs the TX size search in MD. The flow
-of the evaluation depends on whether the block is an inter-coded block or an
-intra-coded block, as outlined below.
+`search_tx_type()` (`avm_compat/av2/encoder/tx_search.c`) finds the best type for
+one transform block:
 
-1. In the case of an inter block (i.e. the candidate type is INTER or Intra
-   Block Copy), the residual block can be computed for the whole block based on
-   the already computed prediction (computed in MD_Stage_0 in the function
-   full_loop_core) through the call to the function residual_kernel.
-2. Loop over the depths to be evaluated (up to 2 depths, if block size allows – see
-   optimization section for signals limiting number of TX depths to search).
-    1. The function tx_reset_neighbor_arrays is used to reset the neighbor arrays. Initialize the neighbor arrays using tx_initialize_neighbor_arrays. The neighbour arrays are needed to store the data from all TX depths until a decision on the best depth can be made.
-    2. Loop over the Tx blocks in the depth being evaluated.
-       - If the block is an intra block, then:
-         - Perform luma intra prediction in av1_intra_luma_prediction.
-         - Compute the luma resulting residuals in residual_kernel.
-       - Perform Tx search for the current Tx block in tx_type_search
-       - Perform Tx, quantization, inverse quantization, and if spatial SSE is needed,
-         inverse transform. Compute the cost of the current transform type for
-         the transform block size under consideration.
-       - If the block is an intra block, update both the recon sample neighbor array
-         and the transform-related neighbor array tx_update_neighbor_array. Otherwise,
-         update only the transform-related neighbor array in the same function.
-    3. Estimate the rate associated with signaling the Tx size in get_tx_size_bits.
-    4. Update best_cost_search and best_tx_depth based on the depths evaluated so far.
+1. `get_tx_mask()` builds the allowed primary types from the transform set
+   (`av2_get_ext_tx_set_type()`) and, for intra, the mode-dependent mask
+   (`av2_md_trfm_used_flag`). IDTX is removed for intra blocks unless
+   `fsc_mode` is 1. When the MD stage does not search the type
+   (`svt_force_dct_luma`), only DCT_DCT is allowed.
+2. For each allowed primary type (in libavm order, with
+   `prune_rectangular_tx_type()` for 32-point rectangles),
+   `evaluate_tx_candidate()` runs the forward transform (`av2_xform()`),
+   quantization (`av2_quant()`), RDOQ or TCQ (`av2_optimize_b()`, see
+   [Appendix-Quantization.md](Appendix-Quantization.md)), the coefficient rate
+   (`av2_cost_coeffs_txb()`) and the distortion, and keeps the lowest RD cost.
+3. For DCT_DCT and ADST_ADST luma, the IST candidates are evaluated after the
+   primary trial: up to 4 kernel sets with 3 kernels each for intra (sets mapped
+   from the intra mode by `get_ist_set_id()`), one set for inter DCT_DCT blocks
+   of at least 16x16.
+4. EOB-based prunes (`prune_tx_search_by_eob()`): for intra luma, `eob` = 1
+   stops non-DCT and IST candidates; with `prune_ist_stx_zero_eob`, `eob` = 0
+   stops IST candidates; for inter, IST is skipped when `eob` <= 3.
+5. **Result cache.** Below `use_tx_result_cache_qidx_th`, the winner is stored in
+   a per-thread hash table (`tx_cache.c`) keyed on the residual, the contexts and
+   the search state. On a hit only the cached winner and DCT_DCT are evaluated.
+   The cache is reset at each superblock (`av2_tx_cache_new_scope()`) so the
+   output does not depend on threading.
 
-#### Optimization of the Algorithm
+DDT needs no search: `replace_adst_by_ddt()` selects the DDT kernels for inter
+blocks in the forward and inverse transforms.
 
-The optimization of the TX size search focuses on two areas:
-- Reducing the number of depths tested
-- Reducing the cost of testing each depth (by reducing the number of transforms searched for depths 1 and 2).
+### TX partition search
 
-##### Table 10. Optimization signals for Tx size search.
+- **Inter.** `av2_pick_recursive_tx_size_type_yrd()` calls
+  `select_tx_partition_type()` for each maximum transform unit. Each allowed
+  partition type (`use_tx_partition()`; NONE/SPLIT/HORZ/VERT only with
+  `reduced_tx_part_set`) is coded with `search_tx_type()` on each sub-block and
+  costed with the partition rate. `svt_av2_model_based_tx_search_prune()` and
+  the TXS controls (Table 5) prune the search.
+- **Intra.** `svt_av2_pick_intra_tx_partition()` calls
+  `choose_tx_size_type_from_rd()`, which predicts and codes each transform
+  block in order, since intra prediction uses the reconstruction of the
+  previous transform blocks. It runs when `intra_txs_allowed()` (TX_MODE_SELECT,
+  no palette) and the block is at most 64x64.
+- **Reuse.** With `tx_part_reuse_level`, MDS3 reuses the partition MDS2 chose
+  for an inter candidate: level 1 re-costs it and searches only the multiway
+  types, level 2 encodes with it.
 
-| **Signal**              | **Description**                                                                   |
-| --------------          | ---------------                                                                   |
-| enabled                 | 1: Ts size search enabled; 0: Tx size search disabled (use default TX size)       |
-| prev_depth_coeff_exit   | Skip current depth if previous depth has zero coeffs                              |
-| intra_class_max_depth_sq   | Max number of depth(s) for INTRA classes in square blocks                                          |
-| intra_class_max_depth_nsq   | Max number of depth(s) for INTRA classes in non-square blocks                                          |
-| inter_class_max_depth_sq   | Max number of depth(s) for INTER classes in square blocks                                          |
-| inter_class_max_depth_nsq   | Max number of depth(s) for INTER classes in non-square blocks                                          |
-| depth1_txt_group_offset | Offset to be subtracted from default txt-group to derive the txt-group of depth-1 |
-| depth2_txt_group_offset | Offset to be subtracted from default txt-group to derive the txt-group of depth-2 |
-| min_sq_size             | Min. square size to use Tx size for                                               |
-| quadrant_th_sf             | Skip depth if cost of processed sublocks of curent depth > th% of normalized parent cost.                                               |
+`av2_tx_partition_rate()` (`tx_loop.c`) adds the partition rate to the luma
+rate of the candidate.
+
+### Chroma and CCTX
+
+Chroma is coded in MDS3 only. Its transform type is derived as in the spec.
+When `cctx_ctrls.enabled` and `is_cctx_allowed()`, `search_cctx_type()`
+(`tx_search.c`) tests the six CCTX angles after the CCTX_NONE coding of U and V,
+skipping angles from the EOBs, and keeps the best. Inter blocks run it through
+`av2_txfm_uvrd()` (`av2_full_loop_core()`), intra blocks through
+`av2_encode_intra_block_joint_uv()` (`av2_encode_intra_planes()` in
+`tx_loop.c`).
+
+### Control tokens/flags
+
+There is no command line token for the TX search. `--max-tx-size` only
+changes `depth_removal_ctrls`, which the partition search does not read, so
+values other than 64 are rejected as not supported yet (tune IQ still sets 32
+internally, without effect).
+
+##### Table 3. Control flags.
+
+| **Flag**             | **Level (Sequence/Picture/Block)** | **Description**                                                                                         |
+| ---                  | ---                                | ---                                                                                                     |
+| enable_ist, enable_inter_ist | Sequence                   | 1 when `USE_FIXED_PTX_STX` is 1 (current value), else 0.                                                |
+| enable_inter_ddt     | Sequence                           | 1 (always, except single picture header).                                                               |
+| enable_cctx          | Sequence                           | 1 when the CCTX level is not 0 and the input is not monochrome.                                         |
+| enable_chroma_dctonly| Sequence                           | 0: chroma uses the derived transform type.                                                              |
+| reduced_tx_part_set  | Sequence                           | 1 when the sequence TXS level is 0.                                                                     |
+| tx_mode              | Picture                            | `TX_MODE_SELECT` when `txs_level` is not 0, else `TX_MODE_LARGEST`.                                     |
+| reduced_tx_set       | Picture                            | 0.                                                                                                      |
+| txt_level            | Picture                            | TX type search level (`svt_aom_set_txt_controls()`).                                                    |
+| txs_level            | Picture                            | TX partition search level (`set_txs_controls()`).                                                       |
+| cctx_level           | Picture                            | CCTX search level (`svt_aom_set_cctx_controls()`).                                                      |
+| USE_FIXED_PTX_STX    | Build                              | `svt_av2_debug_macros.h`, currently 1: enables IST in the sequence header and the forward IST.          |
+
+`svt_av2_debug_macros.h` also defines `USE_SET_IDX`, `USE_KERNEL_IDX`,
+`FTR_PRIMARY_TX_*`, `AV2_PRIMARY_TX_ENABLE_MASK` and `FTR_FORCE_PRIMARY_TX`;
+no code reads them.
+
+## 3. Optimization of the algorithm
+
+Only presets MR (-1) to M3 are supported; higher presets are mapped to M3. The
+values below are for the default random access path (low delay without
+`--rtc` uses the same functions). All intra (experimental) uses
+`svt_aom_get_txs_level_allintra()` (TXS level 1 at MR, 0 above) and CCTX level 0.
+
+##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
+
+| **Signal**                         | **Level 1** | **Level 2** | **Description**                                                                        |
+| ---                                | ---         | ---         | ---                                                                                    |
+| enabled                            | 1           | 1           | TX type search in MDS3.                                                                |
+| prune_ist_stx_zero_eob             | 0           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.              |
+| skip_tx_search_prev_no_coeff       | 0           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.               |
+| prune_tx_rd_eval_sec_tx_sse        | 0           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost. |
+| skip_pixel_dist_calc_using_tx_dist | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
+| use_tx_result_cache_qidx_th        | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).               |
+| intra_idtx_off                     | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                  |
+| skip_tx_search                     | 0           | 0           | Level 3 only (presets above M3).                                                       |
+
+##### Table 5. TX partition search levels (`set_txs_controls()`).
+
+| **Signal**                              | **1** | **2** | **3** | **4** | **5** | **6** |
+| ---                                     | ---   | ---   | ---   | ---   | ---   | ---   |
+| Intra TX partition search               | All frames | Base layer | Base layer | Base layer | Base layer | Off |
+| intra_prune_tx_part_rd_eval             | 0     | 4     | 2     | 1     | 1     | 0     |
+| restrict_tx_partition_type_search       | 0     | 0     | 0     | 1     | 2     | 2     |
+| txb_split_cap                           | 0     | 0     | 1     | 1     | 1     | 1     |
+| prune_inter_tx_part_rd_eval             | 0     | 0     | 1     | 1     | 1     | 1     |
+| prune_tx_part_stationarity              | 0     | 0     | 2     | 2     | 2     | 2     |
+| adaptive_tx_partition_type_search_idx   | 0     | 5     | 5     | 5     | 5     | 5     |
+| disable_multiway_tx_part_in_rough_mode  | 0     | 1     | 1     | 1     | 1     | 1     |
+| tx_part_reuse_level                     | 0     | 0     | 1     | 1     | 1     | 2     |
+| early_mds_inter_level                   | -1    | 3     | 3     | 3     | 3     | 3     |
+
+- `restrict_tx_partition_type_search`: skip the 4-way and 5-way types unless the
+  matching HORZ/VERT type is the best so far.
+- `txb_split_cap`: skip the other types when NONE has no coefficients.
+- `prune_*_tx_part_rd_eval`: search the other types only if the NONE cost is
+  among the N best NONE costs of the MD stage.
+- `prune_tx_part_stationarity`: skip types that split the residual along a
+  direction where it is flat.
+- `adaptive_tx_partition_type_search_idx`: stop when the NONE cost is above the
+  best cost of the MD stage.
+- `early_mds_inter_level` 3 applies to MDS2 only: it uses
+  `restrict_tx_partition_type_search` of at least 2,
+  `adaptive_tx_partition_type_search_idx` of at least 5,
+  `prune_inter_tx_part_rd_eval` 1 and stationarity 2 (or the stricter level
+  values), and turns `txb_split_cap` off. `early_mds_intra_level` is also set
+  to 3 but has no effect, since MDS2 never runs the intra search.
+- The inter RD prune is turned off when screen content tools are on.
+
+##### Table 6. Levels per preset.
+
+| **Level**           | **MR** | **M0** | **M1**                    | **M2** | **M3** |
+| ---                 | ---    | ---    | ---                       | ---    | ---    |
+| txt_level           | 1      | 2      | 2                         | 2      | 2      |
+| txs_level           | 1      | 2      | 2 (base), 3 (other layers)| 5      | 6      |
+| cctx_level          | 1      | 1      | 1                         | 1      | 1      |
+| IST in sequence     | On     | On     | On                        | On     | On     |
+
+QP banding in `svt_aom_get_txs_level_default()` (not at MR): when the sequence
+q-index is 120 or lower, `txs_level` is 0 for every frame, so `tx_mode` is
+`TX_MODE_LARGEST` and `reduced_tx_part_set` is 1. Otherwise, frames with base
+q-index of 113 or lower use at least level 4, and frames with base q-index of
+135 or lower use at least level 3. The thresholds are on the 8-bit scale (+48
+at 10-bit). 8-bit encodes run the transform and quantization path at 8 bits
+(`MACROBLOCKD::lbd_px`); 10-bit encodes run it at 10 bits.
+
+## 4. Signaling
+
+| **Syntax element**              | **Where**                                  | **Value / writer**                                                                 |
+| ---                             | ---                                        | ---                                                                                |
+| enable_intra_ist, enable_inter_ist | Sequence header                         | 1, 1 (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`) |
+| enable_chroma_dctonly           | Sequence header                            | 0                                                                                  |
+| enable_inter_ddt                | Sequence header                            | 1                                                                                  |
+| reduced_tx_part_set             | Sequence header                            | 0, or 1 when the sequence TXS level is 0                                           |
+| enable_cctx                     | Sequence header                            | 1 (random access, MR to M3); 0 for all intra                                       |
+| tx_mode_select                  | Frame header                               | 1 when `txs_level` is not 0                                                        |
+| reduced_tx_set                  | Frame header                               | 0                                                                                  |
+| tx_do_partition, tx_partition_type, tx_2or3_partition_type | Block           | `write_tx_partition()` (`entropy_coding.c`)                                        |
+| is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                             |
+| sec_tx_type, most_probable_stx_set | Luma transform block                    | `av2_write_sec_tx_type()` (`entropy_coding.c`)                                     |
+| cctx_type                       | U transform block                          | `av2_write_cctx_type()` (`avm_bitstream.c`)                                        |
+
+The per-transform-block elements are written from `av2_write_sig_txtype()`
+(`avm_compat/av2/encoder/encodetxb.c`).
+
+## 5. Code provenance
+
+| **SVT-AV2 code**                                                                                         | **Origin**                                                                                     |
+| ---                                                                                                      | ---                                                                                            |
+| `avm_compat/av2/encoder/tx_search.c` (`search_tx_type()`, `get_tx_mask()`, `select_tx_partition_type()`, `choose_tx_size_type_from_rd()`, `search_cctx_type()`, `av2_pick_recursive_tx_size_type_yrd()`) | libavm `av2/encoder/tx_search.c`; speed features read from `TxtControls`/`TxsControls` instead of `cpi->sf`. |
+| Stationarity prune, `tx_part_reuse_level`, `svt_av2_pick_intra_tx_partition()`, early-MDS TXS settings | SVT-AV2 additions in `tx_search.c` and `product_coding_loop.c`.                              |
+| `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after research-v15.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
+| `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm research-v15.0.0).                                             |
+| `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.              |
+| `avm_compat/av2/common/secondary_tx.h`, `av2_inv_txfm2d.c`, `idct.c`, `scan.c`                           | libavm `av2/common/` files of the same names.                                                  |
+| `av2_full_loop_core()`, `av2_encode_intra_planes()` (`tx_loop.c`)                                        | SVT-AV2 original.                                                                              |
+| Level tables (`enc_mode_config.c`)                                                                       | SVT-AV2.                                                                                       |
+| `av2_write_tx_type()`, `av2_write_cctx_type()` (`avm_bitstream.c`), `write_tx_partition()`, `av2_write_sec_tx_type()` (`entropy_coding.c`) | Ported from libavm `av2/encoder/bitstream.c`.                          |
+
+The SVT-AV1 TX search (TX type groups, partial frequency transforms, residual
+subsampling, `tx_shortcut_level`) is not used by the AV2 path. Its code remains
+in `full_loop.c` and is reached only by the independent chroma search, which
+`IND_UV_OFF` disables.
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
+
+## References
+
+- AV2 Bitstream and Decoding Process Specification v1.0.0,
+  https://av2.aomedia.org/v1.0.0/index.html
+- libavm (AV2 reference software), research-v15.0.0,
+  https://gitlab.com/AOMediaCodec/avm

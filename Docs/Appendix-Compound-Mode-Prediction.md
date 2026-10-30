@@ -1,470 +1,383 @@
 [Top level](../README.md)
 
-# Compound Mode Prediction Appendix
+# Compound Mode Prediction
 
 ## 1. Description of the algorithm
 
-The general idea behind compound prediction is to generate a weighted
-average of two different predictions of the same block to develop a
-final prediction. Let Prediction\_1 and Prediction\_2 denote two
-different predictions of the same block. Sample $`p(i,j)`$ in the compound
-prediction is then generated using sample $`p1(i,j)`$ from Prediction\_1,
-sample $`p2(i,j)`$ from Prediction\_2 and weight $`m(i,j)`$ as follows:
+A compound prediction blends two predictions P0 and P1 of the same block
+with a per-sample weight m:
 
-$`p(i,j) = m(i,j)p1(i,j) + (1-m(i,j))p2(i,j)`$
-
-Figure 1 illustrates the process of generating compound mode
-predictions.
+`P(i,j) = m(i,j) * P0(i,j) + (1 - m(i,j)) * P1(i,j)`
 
 ![comp_mode_pred_fig1](./img/comp_mode_pred_fig1.svg)
 
 ##### Figure 1. Compound mode prediction generation.
 
-Four different compound prediction types are supported:
+AV2 supports the following compound tools. The decoder-side refinements of
+compound blocks (optical flow and RefineMV) are described in
+[Appendix-Optical-Flow-and-MV-Refinement.md](Appendix-Optical-Flow-and-MV-Refinement.md),
+and TIP in [Appendix-TIP.md](Appendix-TIP.md).
 
-  - Inter-Intra prediction: The mask (i.e. weights) are based on sample
-    position relative to the block boundary.
+### Inter-inter compound
 
-  - Wedge prediction: The mask is based on a wedge codebook. Could be
-    inter-inter or inter-intra prediction.
+- **Average** (`COMPOUND_AVERAGE`). Equal weights by default. Two variants
+  change the weights:
+  - **Compound weighted prediction (CWP).** When `enable_cwp` = 1, a
+    `NEAR_NEARMV` block, or a `JOINT_NEWMV` block with `jmvd_scale_mode` = 0,
+    can signal `cwp_idx`. The index selects a weight `CwpIdx` (out of 16) for
+    P0 from `Cwp_Weighting_Factor`: {8, 12, 4, 10, 6} when the references are
+    on opposite sides, and {8, 12, 4, 20, -4} when they are on the same side.
+    CWP is not allowed with RefineMV, optical flow, masked compound or warped
+    motion. Skip-mode blocks take the weight of the selected MV stack entry
+    (section 5.20.7.6,
+    [Inter block mode info syntax](https://av2.aomedia.org/v1.0.0/index.html#inter_block_mode_info_syntax)).
+  - **Implicit mask blending.** When `enable_imp_msk_bld` = 1, an
+    equal-weight average block, outside `GLOBAL_GLOBALMV`, with unscaled
+    references and without compound warp, blends per sample with weights 2:0,
+    0:2 or 1:1. The weight is 2:0 when only P0 points inside the reference
+    frame, 0:2 when only P1 does, and 1:1 otherwise (the `get_mask()`
+    function of section 7.13.3.14,
+    [Predict subblock process](https://av2.aomedia.org/v1.0.0/index.html#predict_subblock_process)).
+    TIP blocks use the same rule. There is no syntax element at block level.
+- **Wedge** (`COMPOUND_WEDGE`). The mask is a soft split of the block along a
+  line. `WedgeIndex` (one of 68 wedges, coded as a quadrant, an angle and a
+  distance) selects the line and `wedge_sign` selects the side. Blocks up to
+  16x16 use a sharp boundary and larger blocks a smooth one. Wedge is
+  available for the block sizes from 8x8 to 64x64 with a nonzero
+  `Wedge_Bits` (section 7.13.3.27,
+  [Wedge mask process](https://av2.aomedia.org/v1.0.0/index.html#wedge_mask_process)).
+- **Difference weighted** (`COMPOUND_DIFFWTD`). The mask is
+  `m = Clip3(0, 64, 38 + |P0 - P1| / 16)`, or `64 - m` when
+  `mask_type` = 1. It is not allowed for 4xN and Nx4 blocks with N ≥ 16
+  (section 7.13.3.28,
+  [Difference weight mask process](https://av2.aomedia.org/v1.0.0/index.html#difference_weight_mask_process)).
+- **Same-reference compound.** `num_same_ref_compound` (0 to 3) sets how many
+  references can be paired with themselves in a compound block (two MVs
+  from the same frame).
 
-  - Distance-weighted compound prediction: The weights are based on the
-    distance between the current frame and the reference frame.
+Distance-weighted compound (`COMPOUND_DISTANCE` in AV1) does not exist in
+AV2.
 
-  - Difference-weighted compound prediction: The weights are based on
-    the difference between the two inter predictions.
+Masked blending (wedge, difference weighted and inter-intra) is specified in
+section 7.13.3.30,
+[Mask blend process](https://av2.aomedia.org/v1.0.0/index.html#mask_blend_process).
+Chroma uses the subsampled luma mask.
 
-**Compound Inter-Intra Prediction**
+### Inter-intra
 
-The compound inter-intra prediction mode is useful in blocks that
-contain previously occluded areas. Inter prediction is usually preferred
-for non-occluded content, whereas intra prediction is helpful in
-uncovered areas. A combined inter/intra prediction helps generate
-predictions for such cases that take advantage of the benefits of both
-inter prediction and intra prediction. Only $`H\_PRED`$, $`V\_PRED`$, $`DC\_PRED`$,
-and $`SMOOTH\_PRED`$ intra modes are supported. The mask for the intra
-prediction $`P1(i, j)`$ applies a smoothly decaying weight in the direction
-of intra prediction. The mask is inferred from a primitive 128-tap 1-D
-decaying function​ ```ii_weights1d(.)```.
+A single-reference inter prediction is blended with an intra prediction of
+the same block (section 5.20.7.15,
+[Read inter intra syntax](https://av2.aomedia.org/v1.0.0/index.html#read_inter_intra_syntax)):
 
-  - $`m_{DC}(i,j) = 0.5`$,
+- **Smooth inter-intra.** The intra mode is `II_DC_PRED`, `II_V_PRED`,
+  `II_H_PRED` or `II_SMOOTH_PRED`. The intra weight decays with the distance
+  to the top and/or left edge, following `Ii_Weights_1d` (constant 32/64 for
+  DC) (7.13.3.29,
+  [Intra mode variant mask process](https://av2.aomedia.org/v1.0.0/index.html#intra_mode_variant_mask_process)).
+- **Wedge inter-intra.** A wedge mask with `wedge_sign` = 0.
 
-  - $`m_{HORZ}(i,j) = ​ii\_weights1d​(a*j)`$,
-
-  - $`m_{VERT}(i,j) = ii\_weights1d ​(a*i)`$,
-
-  - $`m_{SMOOTH}(i,j)​ = ii\_weights1d​(a*min(i, j))`$.
-
-*where $`a = 128/size\_of\_long\_edge(block\_size)`$ and where
-$`m_{DC}, m_{HORZ}, m_{VERT}, m_{SMOOTH}`$ are the masks for the inter-intra
-smooth modes involving the DC, horizontal, vertical and smooth intra prediction modes, respectively. The array* ​ii\_weights1d is given below
-
-   ii_weights1d(.):\
-   60, 58, 56, 54, 52, 50, 48, 47, 45, 44, 42, 41, 39, 38,\
-   37, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23,\
-   22, 22, 21, 20, 19, 19, 18, 18, 17, 16, 16, 15, 15, 14,\
-   14, 13, 13, 12, 12, 12, 11, 11, 10, 10, 10, 9, 9, 9, 8,\
-   8, 8, 8, 7, 7, 7, 7, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4,\
-   4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2,\
-   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1,\
-   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-
-**Compound Wedge Prediction**
-
-The general idea in compound wedge prediction is to generate a better
-prediction of areas around edges by combining two different predictions
-of the block. The feature makes use of a wedge codebook where wedge
-orientations are either horizontal, vertical or oblique with slopes: 2,
--2, 0.5 and -0.5 for square and rectangular blocks, as shown in Figure 2.
-
-![Wedge_Codebook_2020_01_11](./img/Wedge_Codebook_2020_01_11.png)
-
-##### Figure 2. Wedge Codebook.
-
-Using two predictions Prediction\_1 and Prediction\_2 for the block, a
-final prediction $`p(i,j)`$ for sample $`(i,j)`$ in the block is generated by
-weighting the two predictions:
-
-$`p​(i, j) = m(i, j) p1​(i, j) + ( ​1 ​ - m(i, j)) p2​(i, j)`$
-
-where $`m(i,j)`$ is a function of the distance of the pixel to the wedge
-line. The two predictors could be both inter or one inter and one intra
-where intra modes are constrained to be either DC, V, H or Smooth.
-
-**Difference-based Compound Prediction**
-
-The difference-based compound prediction mode addresses cases where
-wedge prediction is not good enough due to for example, non-straight
-moving edge in a block. It considers two different predictions
-Prediction\_1 and Prediction\_2 of the same block, computes the
-pixel-wise differences between the two predictions, generates masks for
-each of the two predictions based on the computed pixel-wise
-differences, and applies the mask to the two predictions to generate the
-final prediction for the block.
-
-The mask for sample $`(i, j)`$ is given by $`m(i,j) = b + a * |p​1​(i, j) - p​2​(i, j)|`$, where $`b`$ controls the strength of the weight, $`a`$ is used to
-smooth the variation of the mask values around $`b`$.
-
-The prediction is generated using $`p​(i, j) = m(i, j) * p1​(i, j) + ( ​1
-​ - m(i, j)) * p​2​(i, j)`$. Both the mask $`m(i,j)`$ and $`(1-m(i,j))`$ are
-evaluated and the one that provides the best RD cost is selected.
-
-**Distance-based Compound Prediction**
-
-In distance-based prediction mode, the weighting applied to the two
-inter predictions is a function of the distance between the reference
-frames and the current frame. Let d0 and d1 denote the
-distances from the current frame to the forward and backward reference
-pictures. The weights depend on the ratio d1/d0, and on a set of the
-thresholds for the ratio. Let fwd\_offset and bck\_offset be the weights
-used in the distance-based compound prediction. Then we have the
-following:
-
-  - Case where d0\>d1: The fwd\_offset and bck\_offset weights
-    correspond to the largest Threshold value for which d1/d0\>Threshold
-    is true.
-
-  - Case where d0\<=d1: The fwd\_offset and bck\_offset weights
-    correspond to the smallest Threshold value for which
-    d1/d0\<Threshold is true.
-
-  - When d0=0 or d1=0, if d0\<=d1 then fwd\_offset = 13 and bck\_offset
-    = 3, else fwd\_offset = 3 and bck\_offset = 13
-
-Table 1 below provides the weights as a function of d1/d0.
-
-##### Table 1. fwd\_offset and back\_offset as a function of the ration d1/d0 for the case where d0\>0 and d1\>0.
-
-![comp_mode_pred_table1](./img/comp_mode_pred_table1.svg)
+Inter-intra is a motion mode (`INTERINTRA`). It is allowed for single
+references, blocks from 8x8 to 64x64, outside skip mode, BAWP and TIP. A
+`WARPMV` block of at most 64x64 can also use inter-intra
+(`warp_inter_intra`).
 
 ## 2. Implementation of the algorithm
 
-**Control tokens/flags**:
+All compound tools are searched in mode decision (MD). The candidates are
+generated in MD stage 0 (`generate_md_stage_0_cand()`, `mode_decision.c`) and
+go through the regular MD stages. Their predictions are built by
+`svt_aom_inter_pu_prediction_av2()` (`enc_inter_prediction.c`) with the AVM
+prediction code (`avm_compat/av2/common/reconinter.c`). None of the compound
+tools is evaluated in `PD_PASS_0` (all levels are forced to 0 there).
+
+### Inter-inter masked compound (wedge, difference weighted)
+
+`inj_comp_modes()` is called right after a compound-average candidate is
+injected, for the candidate types enabled in `inter_comp_ctrls`:
+
+| **Candidate type** | **Control** |
+| --- | --- |
+| `NEAR_NEARMV` | `do_near_near` |
+| `NEW_NEARMV`, `NEAR_NEWMV` | `do_nearest_near_new` |
+| ME `NEW_NEWMV` | `do_me` |
+| PME | `do_pme` |
+| bipred 3x3 | `do_3x3_bi` |
+| `GLOBAL_GLOBALMV` | `do_global` |
+
+`inj_comp_modes()` works as follows:
+
+1. `get_tot_comp_types_bsize()` limits the types to what the block size and
+   `enable_masked_compound` allow. Wedge is dropped when the block has no
+   wedge.
+2. The search is skipped when any of these holds:
+   - the reference pair is pruned for `INTER_COMP_GROUP`
+     (`is_valid_bipred_ref()`);
+   - `skip_on_ref_info` is set and the neighbors use other references
+     (`skip_compound_on_ref_types()`);
+   - an MV component exceeds `max_mv_length`.
+3. `svt_aom_calc_pred_masked_compound()` builds the two luma predictions,
+   cached per MV in `ctx->cmp_store`. It computes `residual1 = src - P1` and
+   `diff10 = P1 - P0`. The search stops when
+   `SAD(P0, P1) < width * height * pred0_to_pred1_mult`.
+4. `svt_aom_determine_best_compound_type()` compares the costs
+   `RDCOST(rdmult, type rate, SSE << 4)` of:
+   - average: the SSE of a 1/2 mask;
+   - difference weighted: `pick_interinter_seg()` tests both mask types;
+   - wedge: `pick_interinter_wedge()` tests every wedge. With
+     `fast_wedge_sign`, the sign of each wedge is derived from the residuals
+     (`svt_av2_wedge_sign_from_residuals()`) instead of testing both.
+
+   The SSE is computed from the residuals with
+   `svt_av2_wedge_sse_from_residuals()`. SVT-AV2 uses the SSE directly,
+   instead of the libavm model RD (`model_rd_sse_fn`), which did not improve
+   BD-rate and was slower.
+5. If a masked type wins, the average candidate is changed into that type
+   (`determine_compound_mode()`). Only one compound type per MV pair goes to
+   the next MD stages.
+
+With `use_8bit_search` and an 8-bit encode, the predictions and the mask
+search run at 8 bits (`calc_pred_masked_compound_8bit()`). This does not
+apply to blocks wider than 128. 10-bit encodes use the 16-bit path.
+
+### Compound weighted prediction
+
+`av2_inject_cwp_candidates()` runs after each `NEAR_NEARMV` candidate when
+`cwp_ctrls.enabled` and `enable_cwp` are set and `is_cwp_allowed()` holds.
+`is_cwp_allowed()` fails for a `NEAR_NEARMV` candidate that uses RefineMV.
+`NEAR_NEARMV` infers RefineMV whenever RefineMV is allowed for the block
+(references at equal and opposite distances, block size), so CWP is mostly
+tested on blocks with unequal reference distances.
+
+The search works as follows:
+
+1. `set_cwp_search_mask()` (`set_cwp_search_mask_lbd()` for 8-bit encodes)
+   builds the two luma predictions. It estimates the RD cost of each of the
+   four non-equal weights from the residual SSE (model RD plus the
+   `cwp_idx` rate), and keeps the two best.
+2. One candidate is injected per kept weight, with `cwp_idx` set.
+3. With `first_drl_only`, CWP is only searched for DRL indices (0, 0).
+
+`JOINT_NEWMV` CWP candidates are not injected.
+
+### Inter-intra
+
+`av2_inject_interintra_candidates()` runs after each single-reference
+candidate: `NEARMV`, `NEWMV` (ME, AMVD, unipred 3x3, PME, flexible MV
+precision), `GLOBALMV`, and `WARPMV`. It works as follows:
+
+1. The candidate is checked: the block size is allowed, the reference is not
+   pruned for `INTER_INTRA_GROUP`, `INTERINTRA` is allowed
+   (`motion_mode_allowed()`, or `allow_warp_inter_intra()` for `WARPMV`), and
+   the MVD is nonzero.
+2. The luma inter prediction is built and `ii_off_cost` (inter-intra off) is
+   computed. With `skip_ii_on_reg_th`, inter-intra is skipped when
+   `ii_off_cost` is below the cost of a per-sample SSE of that threshold plus
+   the inter-intra rate.
+3. The four intra predictors are built once per block
+   (`av2_build_intra_predictors_for_interintra()`), from the neighbors copied
+   by `svt_av2_copy_interintra_neighbors()`.
+4. `svt_av2_pick_interintra()` (`compound_type.c`) tests the smooth modes
+   `II_DC_PRED` to `max_ii_mode` by SSE plus rate. It then tests wedge
+   inter-intra (`pick_interintra_wedge()`), either for every mode or only for
+   the best smooth mode (`wedge_test_best_reg_ii_only`). The wedge search is
+   skipped when `ii_off_cost` is below `skip_wedge_search_th` percent of the
+   best smooth cost.
+5. The smooth and wedge winners are injected as candidates. With
+   `skip_ii_inj_level` 1, only the better of the two is injected. With 2,
+   nothing is injected when `ii_off_cost` is lower than both.
 
-The control tokens and flags for the feature are listed in Tables 2 and 3.
+8-bit encodes run this search at 8 bits (`svt_av2_pick_interintra_lbd()`).
 
-##### Table 2. Control flags related to inter-intra compound mode prediction.
+### Compound MV search
 
-| **Flag** | **Level (Sequence/picture)** | **Description** |
-| --- | --- | --- |
-| enable_interintra_compound | sequence | Sequence level ON/OFF flag |
-| inter_intra_level | picture | Enable/disable the feature at the picture level. |
+With `comp_mv_search_ctrls.enabled`, `svt2_compound_new_mv_search()`
+(`mode_decision.c`) refines the NEWMV part of compound candidates against the
+prediction of the other reference:
 
+- For `NEW_NEARMV`, `NEAR_NEWMV` and `NEAR_NEWMV_OPTFLOW`, one side is
+  searched with the libavm `av2_compound_single_motion_search_interinter()`.
+  This search is skipped with `reuse_single_newmv`.
+- For ME `NEW_NEWMV`, both MVs are searched with `av2_joint_motion_search()`.
 
-##### Table 3. Control flags related to inter-inter compound mode prediction.
+The candidate keeps its MVs if the refined ones cannot be signaled.
 
-| **Flag** | **Level (Sequence/picture)** | **Description** |
-| --- | --- | --- |
-| inter_compound_mode | picture | Enable/disable the feature at the picture level. |
+### Same-reference compound
 
-### Details of the implementation
+`av2_fill_sequence_header_defaults()` sets `num_same_ref_compound` = 0
+(enabling it did not improve BD-rate). The code supports values above 0:
 
-The main function calls associated with compound mode prediction in mode decision are indicated in Figure 3.
+- the compound reference pairs in `pd_process.c`;
+- the `NEAR_NEARMV` DRL ordering in `av2_inject_near_candidates()`;
+- the reference rates in `rd_cost.c` and `entropy_coding.c`.
 
-![comp_mode_pred_fig5](./img/comp_mode_pred_fig5.svg)
+### Implicit mask blending
 
-##### Figure 3. Function calls associated with compound mode prediction in mode decision.
+There is no encoder decision. `enable_imp_msk_bld` is set per preset, and the
+AVM prediction applies the rule to every eligible average block
+(`use_border_aware_compound()` in `reconinter.h`, the BACP path in
+`reconinter.c` and `tip.c`), in MD and in the final reconstruction.
 
-The generation of coded blocks using the compound mode involves three main steps, namely the injection of the compound mode
-candidates, the processing of those candidates in MD stages 0 to 3, and the final encoding of selected compound mode
-candidates in the encode pass.
+### Distance-weighted compound removed
 
-**Step 1: Injection of compound mode candidates.**
+`CONFIG_REMOVE_DIST_WTD_COMP` (`svt_av2_debug_macros.h`) is 1. It removes
+`MD_COMP_DIST` from the MD compound types and forces
+`order_hint_info.enable_jnt_comp` = 0. The `enable_jnt_comp`,
+`fwd_offset`/`bwd_offset` and `use_dist_wtd_comp_avg` fields remain in the
+code; the macro comment marks them for removal.
 
-The three main functions associated with compound mode prediction at
-the candidate injection stage are
-```precompute_intra_pred_for_inter_intra```, ```inter_intra_search``` and
-```determine_compound_mode```. The first two are related to the generation
-of inter-intra compound candidates. The third is related to the
-injection of inter-inter compound candidates.
+### Control tokens/flags
 
-1. ```Precompute_intra_pred_for_inter_intra```
+The compound tools have no command line token.
 
-The function generates for a given block DC, Vertical, Horizontal and
-Smooth intra predictions that would be used in subsequent stages in the
-compound mode candidate injection process.
+##### Table 1. Control flags.
 
-2. ```Inter_intra_search```
+| **Flag** | **Level** | **Values** | **Description** | **Where set** |
+| --- | --- | --- | --- | --- |
+| `enable_masked_compound` | Sequence | 0, 1 | 1 when the inter compound level is nonzero. | `av2_fill_sequence_header_defaults()`, `svt_aom_sig_deriv_pre_analysis_scs()` |
+| `seq_enabled_motion_modes[INTERINTRA]` | Sequence | 0, 1 | Set when the inter-intra level is nonzero (not in all intra or RTC). | `av2_fill_sequence_header_defaults()` |
+| `seq_header.enable_interintra_compound` | Sequence (SVT) | 0, 1 | Gates the per-picture inter-intra level. | `svt_aom_sig_deriv_pre_analysis_scs()` |
+| `enable_cwp` | Sequence | 0, 1 | 1 when the CWP level is nonzero. | `av2_fill_sequence_header_defaults()` |
+| `enable_imp_msk_bld` | Sequence | 0, 1 | `svt_aom_get_imp_msk_bld_level()`. | `av2_fill_sequence_header_defaults()` |
+| `num_same_ref_compound` | Sequence | 0 | Same-reference compound off. | `av2_fill_sequence_header_defaults()` |
+| `pcs->inter_compound_mode` | Picture | 0-4 | `inter_comp_ctrls` level. | `get_inter_compound_level()` |
+| `pcs->inter_intra_level` | Picture | 0-3 | `inter_intra_comp_ctrls` level, 0 on I slices. | `svt_aom_get_inter_intra_level()` |
+| `pcs->cwp_level` | Picture | 0-2 | `cwp_ctrls` level. | `svt_aom_get_cwp_level_default()` |
+| `pcs->comp_mv_search_level` | Picture | 0-2 | `comp_mv_search_ctrls` level. | `svt_aom_get_comp_mv_search_level_default()` |
+| `CONFIG_REMOVE_DIST_WTD_COMP` | Build | 1 | Removes distance-weighted compound. | `svt_av2_debug_macros.h` |
 
-For a given block, the generation of inter-intra wedge prediction and
-the smooth inter-intra prediction is performed using the function
-```inter_intra_search```. The function is invoked only for the case of
-single reference inter predictions. The steps involved in the
-inter-intra search are outlined below.
-
- - Perform inter prediction through the function call ```av1_inter_prediction```. Only luma prediction is computed.
-
- - Determine if wedge prediction could be used for the given block size
- using the function ```is_interintra_wedge_used```. Only 8x8, 8x16, 16x8,
- 16x16, 16x32, 32x16, 32x32, 8x32 and 32x8 block sizes are allowed.
-
- - Enable the flag ```enable_smooth_interintra```.
-
- - Loop over the intra prediction modes: II\_DC\_PRED, II\_V\_PRED,
- II\_H\_PRED, II\_SMOOTH\_PRED
-
-    - Perform smooth filtering of the inter prediction and the intra
- prediction through the function call combine\_interintra\_highbd or
- combine\_interintra based on the already computed inter predictions
- and intra predictions. The intra predictions are already generated in
- the function ```precompute_intra_pred_for_inter_intra```.
-
-    - Compute the associated RD cost and keep track of the best RD cost
- and the corresponding intra prediction mode.
-
-  - Perform inter-intra wedge prediction based on the best intra
- prediction mode from the smooth intra search step above using the
- function ```pick_interintra_wedge```. The details of the function are
- included below.
-
-```pick_interintra_wedge```: Determines the best wedge option in the
-inter-intra wedge prediction. Returns the wedge index and its associated
-cost.
-
-  - The search is allowed only for blocks sizes 8x8, 8x16, 16x8, 16x16,
- 16x32, 32x16, 32x32, 8x32 and 32x8. (```is_interintra_wedge_used```)
-
-  - Compute the residual for intra prediction and the difference between
- the inter prediction and the intra prediction.
- (```svt_aom_highbd_subtract_block / aom_subtract_block```)
-
-  - Determine the best wedge option to use based on the above computed
- residuals and difference. (```pick_wedge_fixed_sign```). The details of
- the function are included below.
-
-```pick_wedge_fixed_sign```: Determines the best wedge option for a fixed
-wedge sign (0).
-
-  - Check if ```inter_intra``` wedge is allowed, as described above.
-(```is_interintra_wedge_used```)
-
-  - Loop over the available edge prediction options
-
-    - Determine the mask associated with the current wedge option.
-(```av1_get_contiguous_soft_mask```)
-
-    - Compute the corresponding prediction residuals based on the intra
-prediction residual and the difference between the inter prediction
-residuals and the intra prediction residuals.
-(```av1_wedge_sse_from_residuals```)
-
-    - Compute the R-D cost and keep track of the best option.
-(```pick_wedge_fixed_sign``` and other computations.)
-
-3.  ```Determine_compound_mode```
-
-The main function calls starting at ```determine_compound_mode``` are outlined in Figure 4.
-
-![comp_mode_pred_fig6](./img/comp_mode_pred_fig6.svg)
-
-##### Figure 4. Continuation of Figure 3 showing the main function calls starting with determine\_compound\_mode.
-
-The generation of ```COMPOUND_WEDGE``` and ```COMPOUND_DIFFWTD``` predictions is performed using the function ```determine_compound_mode```,
-which calls the function ```search_compound_diff_wedge```. The rest of the details are outlined in the following.
-
-For a given block, the generation of the single reference inter
-predictions is performed in the function ```av1_inter_prediction /
-av1_inter_prediction_hbd```. Only luma predictions are generated.
-
-Generate the residuals associated with the prediction from List1
-reference picture, as well as the difference between the residuals
-corresponding to the predictions from List0 and List1 reference
-pictures, respectively.
-
-In the function ```pick_interinter_mask```, in the case of
-```COMPOUND_WEDGE```, the function ```pick_interinter_wedge``` is called. In
-the case of ```COMPOUND_DIFFWTD```, the function ```pick_interinter_seg``` is
-called.
-
-```pick_interinter_wedge``` generates the prediction for the case of
-inter-inter ```COMPOUND_WEDGE``` and updates the best ```COMPOUND_WEDGE```
-prediction mode and corresponding cost. This is allowed only for block
-sizes 8x8, 8x16, 16x8, 16x16, 16x32, 32x16, 32x32, 8x32 and 32x8. In
-this function, both the nominal mask and its inverse are evaluated, and
-the best mask is selected. The best mask also indicated the mask
-sign.
-
-```pick_interinter_seg``` generates the prediction for the case of
-inter-inter ```COMPOUND_DIFFWTD``` and updates the best ```COMPOUND_DIFFWTD```
-mask. Block size should be at least 8x8 for bipred to be allowed.
-
-As an example, consider the flow below for the function
-```inject_mvp_candidates_II```
-
-1. Check if compound reference mode is allowed, i.e. The candidate
-    should not be a single-reference candidate and the block size
-    should be at least 8x8 for bipred to be allowed.
-
-2. Determine the number of compound modes to try:
-
-     - If compound is enabled for this inter type (`inter_comp_ctrls.do_nearest_nearest` is true) `tot_comp_types` equal to `inter_comp_ctrls.tot_comp_types`
-       which is based on `inter_compound_mode` level
-     - else `tot_comp_types` equal to `MD_COMP_DIST`
-
-3. Single reference case
-
-    - Check if inter-intra is allowed: ```svt_is_interintra_allowed```
-
-      - enable\_inter\_intra flag should be set.
-
-      - Block size should at least 8x8 and at most
-        32x32.(```is_interintra_allowed_bsize```)
-
-      - Only NEARESTMV, NEARMV, GLOBALMV and NEWMV modes are allowed.
-        (```is_interintra_allowed_mode```)
-
-      - (rf\[0\] \> INTRA\_FRAME) && (rf\[1\] \<= INTRA\_FRAME).
-        (```is_interintra_allowed_ref```);
-
-      If inter\_intra is allowed, the total number of candidates to check is
-3 (Single-reference inter mode, inter-intra wedge,
-smooth\_inter-intra), else it set to 1 (only Single-reference inter
-mode).
-
-    - Loop over the NEARESTMV candidate and all the NEARMV candidates.
-
-      - Update the candidate parameters.
-
-      - Determine the intra prediction mode that yields the best smooth
-    inter-intra prediction, and determine the best inter-intra wedge
-    prediction option based on the best intra prediction mode from the
-    smooth inter-intra prediction search. (```inter_intra_search```)
-
-4. Compound reference case
-
-    For all ```NEARESTMV_NEARESTMV``` and ```NEAR_NEARMV``` candidates, loop over
-all selected compound prediction modes
-
-    - Update the candidate parameters
-
-    - Determine the best wedge option for the case of ```COMPOUND_WEDGE``` or
-    the best difference weighted prediction mask for the case of
-    ```COMPOUND_DIFFWTD```. (```pick_interinter_mask```)
-
-**Step 2: Generate compound mode candidates in MD stages 0, 1 and 2.**
-
-The two main functions involved in generating compound mode candidates
-in MD stages 0, 1 and 2 are warped\_motion\_prediction and
-av1\_inter\_prediction.
-
-![comp_mode_pred_fig7](./img/comp_mode_pred_fig7.svg)
-
-##### Figure 5. Continuation of Figure 3 showing the main function calls associated with compound modes in the case of warped motion prediction.
-
-- Step 2.1: warped\_motion\_prediction
-  - **plane\_warped\_motion\_prediction**: Generates the luma and chroma
-    warped luma predictions. The chroma predictions are generated for
-    blocks that are 16x16 or larger.
-    - **av1\_dist\_wtd\_comp\_weight\_assign**: Returns forward offset
-      and backward offset for the case of compound reference
-      candidates and where the inter-inter compound prediction mde
-      is COMPOUND\_DISTWTD. The forward offset and backward offset
-      are used as weights in the generation of the final prediction.
-    - **av1\_make\_masked\_warp\_inter\_predictor**: Called only in the case
-      of compound reference candidate where the inter-inter compound type
-      is COMPOUND\_WEDGE or COMPOUND\_DIFFWTD. Generates the predictions
-      for both of those two compound types. The first step is to build the
-      mask for the case of the COMPOUND\_DIFFWTD inter-inter compound type
-      using the function av1\_build\_compound\_diffwtd\_mask\_d16. The
-      next step is to generate the predictions using the function
-      build\_masked\_compound\_no\_round as follows:
-      - The function av1\_get\_compound\_type\_mask is called and
-        returns the mask for either the case of COMPOUND\_DIFFWTD or
-        for the case of COMPOUND\_WEDGE. The function
-        av1\_get\_contiguous\_soft\_mask returns the mask for the case
-        of COMPOUND\_WEDGE. For the case of COMPOUND\_DIFFWTD, the
-        mask is computed in the step above.
-      - The function aom\_highbd\_blend\_a64\_d16\_mask/
-        aom\_lowbd\_blend\_a64\_d16\_mask is the called to perform the
-        blending of the two inter predictions using the generated
-        mask.
-    - **svt\_av1\_warp\_plane** is invoked in the case of BIPRED where
-      inter-inter compound type is COMPOUND\_DISTWTD. In this case the
-      function highbd\_warp\_plane / warp\_plane is called and in turn
-      calls the function eb\_av1\_highbd\_warp\_affine /
-      eb\_av1\_warp\_affine. The latter applies the affine transform and
-      generates the warped motion prediction using the forward offset and
-      backward offset weights associated with the COMPOUND\_DISTWTD mode.
-  - **chroma\_plane\_warped\_motion\_prediction\_sub8x8**: Generates chroma
-    warped motion predictions for blocks that are smaller than 16x16.
-    The function av1\_dist\_wtd\_comp\_weight\_assign is first called to
-    generate the mask for the COMPOUND\_DISTWTD case. The appropriate
-    function in the function array convolve\[\]\[\]\[\] /
-    convolveHbd\[\]\[\]\[\] is then called to generate the prediction
-    using the forward offset and the backward offset weights.
-
-- Step 2.1: **av1\_inter\_prediction**
-
-![comp_mode_pred_fig8](./img/comp_mode_pred_fig8.svg)
-
-##### Figure 6. Continuation of Figure 3 showing the main function calls in av1_inter_prediction associated with the compound mode.
-
-In the case where inter prediction motion mode is different from
-```WARPED_CAUSAL```, then the function ```av1_inter_prediction``` is called to
-generate the inter prediction. The main function calls associated with
-compound mode prediction are ```av1_dist_wtd_comp_weight_assign```,
-```av1_make_masked_inter_predictor``` and ```combine_interintra```, which are
-described above.
-
-**Step 3**: Generate the final compound mode predictions in the encode
-pass. The two main relevant functions are ```warped_motion_prediction``` and
-```av1_inter_prediction```. The two functions are described above.
-
+The MD controls are set per partitioning pass in
+`svt_aom_sig_deriv_enc_dec_default()` (`enc_mode_config.c`).
 
 ## 3. Optimization of the algorithm
 
-**Inter-intra prediction**
+##### Table 2. Inter-inter compound levels (`set_inter_comp_controls()`).
 
-The flag ```md_inter_intra_level``` is used to control when the inter-intra modes are allowed as a function of the PD pass and encoder preset.
+| **Signal** | **0** | **1** | **2** | **3** | **4** |
+| --- | --- | --- | --- | --- | --- |
+| tot_comp_types | AVG only | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE |
+| do_near_near, do_me, do_global | 0 | 1 | 1 | 1 | 1 |
+| do_pme | 0 | 1 | 1 | 0 | 0 |
+| do_nearest_near_new, do_3x3_bi | 0 | 1 | 0 | 0 | 0 |
+| skip_on_ref_info | - | 0 | 0 | 1 | 1 |
+| pred0_to_pred1_mult | - | 0 | 1 | 1 | 4 |
+| max_mv_length | - | 0 (off) | 0 | 0 | 32 |
+| fast_wedge_sign | - | 1 | 1 | 1 | 1 |
+| use_8bit_search | - | 1 | 1 | 1 | 1 |
 
-### Optimization of inter-inter compound mode prediction
+`use_rate` and `do_nearest_nearest` are set but not read.
 
-The flag ```inter_compound_mode``` is used to define different levels of complexity-quality tradeoffs for the inter-inter compound prediction mode.
-The flag is set as a function of the encoder preset and controls a number of signals in the InterCompCtrls structure. The descriptions of those
-signals are given in Table 6.
+##### Table 3. Inter-intra levels (`set_inter_intra_ctrls()`).
 
+| **Signal** | **0** | **1** | **2** | **3** |
+| --- | --- | --- | --- | --- |
+| enabled | 0 | 1 | 1 | 1 |
+| max_ii_mode | - | `II_SMOOTH_PRED` | `II_H_PRED` | `II_H_PRED` |
+| enable_interintra_wedge | 0 | 1 | 1 | 1 |
+| wedge_test_best_reg_ii_only | 0 | 0 | 1 | 1 |
+| skip_ii_on_reg_th | 0 | 0 | 60 | 120 |
+| skip_ii_inj_level | 0 | 0 | 2 | 2 |
+| skip_wedge_search_th | 0 | 0 | 100 | 200 |
 
-##### Table 6. Optimization signals related to inter-inter compound mode prediction.
-| **Signal** | **Description** |
-| --- | --- |
-| tot_comp_types | Compound types to test; 0: OFF, 1: AVG, 2: AVG/DIST, 3: AVG/DIST/DIFF/WEDGE, 4: AVG/DIST/DIFF/WEDGE |
-| do_me | if true, test all compound types for me |
-| do_pme | if true, test all compound types for pme |
-| do_nearest_nearest | if true, test all compound types for nearest_nearest |
-| do_near_near | if true, test all compound types for near_near |
-| do_nearest_near_new | if true, test all compound types for nearest_near_new |
-| do_3x3_bi | if true, test all compound types for near_near |
-| do_nearest_near_new | if true, test all compound types for nearest_near_new |
-| do_3x3_bi | if true, test all compound types for 3x3_bipred |
-| skip_mvp_on_ref_info | Skip MVP compound based on ref frame type and neighbour ref frame types |
-| pred0_to_pred1_mult | Multiplier to the pred0_to_pred1_sad; 0: no pred0_to_pred1_sad-based pruning, >= 1: towards more inter-inter compound |
-| use_rate | if true, use rate @ compound params derivation |
-| mvp_no_cmp_low_cmplx |no compound for low complexity blocks (MVP only) |
-| mvp_no_diff_nsq | no diff for nsq (MVP only) |
-| mvp_no_wdg_var_th | no wedge if blk variance is less than mvp_no_wdg_var_th; 0: OFF (MVP only) |
-| no_sym_dist | no distance for symteric refs |
+##### Table 4. CWP and compound MV search levels.
+
+| **Level** | **CWP (`svt_aom_set_cwp_controls()`)** | **Compound MV search (`set_comp_mv_search_controls()`)** |
+| --- | --- | --- |
+| 0 | Off | Off |
+| 1 | On, all DRL indices | On: one-sided and joint searches |
+| 2 | On, DRL (0, 0) only | On: joint search only (`reuse_single_newmv`) |
+
+##### Table 5. Levels per supported preset (random access).
+
+| **Preset** | **Inter compound** | **Inter-intra** | **CWP** | **Compound MV search** | **`enable_imp_msk_bld`** |
+| --- | --- | --- | --- | --- | --- |
+| MR | 1 | 1 | 2 | 1 | 1 |
+| M0 | 1 | 2 | 0 | 2 | 1 |
+| M1 | 1 | 2 | 0 | 2 | 1 |
+| M2, M3 | 1 | 3 | 0 | 0 | 1 |
+
+The sequence header follows these levels:
+
+- `enable_cwp` = 1 at MR only;
+- `enable_masked_compound` = 1 at all supported presets;
+- inter-intra is enabled at all supported presets.
+
+The levels do not depend on the bit depth. 8-bit encodes run the masked
+compound, inter-intra and CWP searches at 8 bits.
+
+The candidate reference pairs are also pruned by the distance-based
+reference pruning (`svt_aom_set_dist_based_ref_pruning_controls()`):
+
+- MR: off.
+- M0 to M3, frames with more than two references: level 2 on the base layer,
+  where `INTER_COMP_GROUP` and `INTER_INTRA_GROUP` keep the references within
+  30% of the best distortion. Level 3 on the other layers, where they keep
+  only the best reference.
+- At both levels, the two closest references are always kept.
+
+Low delay uses the same levels. All intra uses no inter tools.
+
+## 4. Signaling
+
+Sequence header (5.4.6,
+[Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
+
+| **Syntax element** | **MR** | **M0-M3** |
+| --- | --- | --- |
+| `seq_enabled_motion_modes[INTERINTRA]` | 1 | 1 |
+| `enable_masked_compound` | 1 | 1 |
+| `num_same_ref_compound` (2 bits) | 0 | 0 |
+| `enable_cwp` | 1 | 0 |
+| `enable_imp_msk_bld` | 1 | 1 |
+
+At frame level, `frame_enabled_motion_modes` keeps `INTERINTRA` on every
+inter frame. When warped motion is off for the frame, it is reduced to
+simple translation plus `INTERINTRA` (`svt_aom_sig_deriv_mode_decision_config_default()`).
+
+Block level, written by `entropy_coding.c`:
+
+- `inter_intra`, `interintra_mode`, `wedge_interintra` and `read_wedge_mode()`
+  (5.20.7.15). For `WARPMV`, `warp_inter_intra` is used.
+- `comp_group_idx`, `compound_type`, then `read_wedge_mode()` and
+  `wedge_sign`, or `mask_type` (5.20.7.16,
+  [Read compound type syntax](https://av2.aomedia.org/v1.0.0/index.html#read_compound_type_syntax);
+  5.20.7.18,
+  [Read wedge mode syntax](https://av2.aomedia.org/v1.0.0/index.html#read_wedge_mode_syntax)).
+  They are not coded for skip mode, `use_optflow`, `JOINT_NEWMV` with AMVD,
+  or a switchable RefineMV block with `use_refinemv` = 1.
+- `cwp_idx` (5.20.7.6). It is coded for average `NEAR_NEARMV` and
+  `JOINT_NEWMV` (scale mode 0) blocks without RefineMV, optical flow or warp.
+
+## 5. Code provenance
+
+##### Table 6. Code provenance.
+
+| **SVT-AV2 file / function** | **Origin** | **Notes** |
+| --- | --- | --- |
+| `avm_compat/av2/common/reconinter.c`, `reconinter.h` (wedge masks, difference-weighted masks, masked blending, inter-intra blending, CWP blending, implicit mask blending) | libavm `av2/common/reconinter.c`, `reconinter.h` | Ported. The `_lbd()` 8-bit paths are SVT-AV2. |
+| `avm_compat/av2/common/blockd.h` (`is_cwp_allowed()`, `is_interintra_allowed_bsize()`) | libavm `av2/common/blockd.h` | Ported. |
+| `avm_compat/av2/encoder/compound_type.c`: `pick_wedge()`, `pick_interinter_wedge()`, `pick_interinter_seg()`, `pick_interintra_wedge()` | libavm `av2/encoder/compound_type.c` | Modified: SSE in place of model RD; residual-based wedge sign (`fast_wedge_sign`); 8-bit variants. |
+| `compound_type.c: svt_av2_pick_interintra()`, `svt_av2_pick_interintra_lbd()` | SVT-AV2 | Inter-intra mode and wedge search with the skip thresholds. |
+| `avm_compat/av2/encoder/rdopt.c: set_cwp_search_mask()` | libavm `av2/encoder/rdopt.c` | Ported. `set_cwp_search_mask_lbd()` is SVT-AV2. |
+| `avm_compat/av2/encoder/motion_search_facade.c: av2_joint_motion_search()`, `av2_compound_single_motion_search_interinter()` | libavm `av2/encoder/motion_search_facade.c` | Ported. |
+| `enc_inter_prediction.c: svt_av2_wedge_sign_from_residuals_c()`, `svt_av2_wedge_compute_delta_squares_c()`, `svt_av2_wedge_sse_from_residuals` (+ SSE2, AVX2, NEON, SVE) | SVT-AV1 (from libaom) | Wedge search kernels. |
+| `enc_inter_prediction.c: svt_aom_determine_best_compound_type()`, `svt_aom_calc_pred_masked_compound()` | SVT-AV2, structure from SVT-AV1 | Rewritten on the AVM predictions and masks. |
+| `mode_decision.c: inj_comp_modes()`, `determine_compound_mode()`, `av2_inject_cwp_candidates()`, `av2_inject_interintra_candidates()`, `svt2_compound_new_mv_search()` | SVT-AV2, structure from SVT-AV1 | |
+| `enc_mode_config.c: set_inter_comp_controls()`, `set_inter_intra_ctrls()` | SVT-AV1 | Adapted to the AV2 compound types. |
+| `enc_mode_config.c: svt_aom_get_cwp_level_*()`, `svt_aom_set_cwp_controls()`, `svt_aom_get_comp_mv_search_level_*()`, `svt_aom_get_imp_msk_bld_level()` | SVT-AV2 | |
+| `entropy_coding.c`, `avm_bitstream.c`, `rd_cost.c` (compound syntax and rates) | libavm `av2/encoder/bitstream.c`, `rdopt.c` | Ported. |
 
 ## Notes
 
-The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
-description in this document represents an example showing how features would
-interact with the SVT architecture. For the most up-to-date settings, it's
-recommended to review the section of the code implementing this feature.
+- Masked compound replaces the average candidate based on an SSE estimate.
+  The average and masked versions of the same MVs are never both fully
+  evaluated in the later MD stages.
+- CWP is searched at MR only, and only for `NEAR_NEARMV`.
+- Same-reference compound is off (`num_same_ref_compound` = 0).
 
 ## References
 
-\[1\] Cheng Chen, Jingning Han, and Yaowu Xu, “A Hybrid Weighted Compound
-Motion Compensated Prediction for Video Compression,” Picture Coding
-Symposium, pp. 223-227, 2018.
+[1] AV2 Bitstream and Decoding Process Specification v1.0.0,
+<https://av2.aomedia.org/v1.0.0/index.html>.
 
-\[2\] Yue Chen, Debargha Murherjee, Jingning Han, Adrian Grange, Yaowu Xu, Zoe
-Liu, Sarah Parker, Cheng Chen, Hui Su, Urvang Joshi, Ching-Han Chiang,
-Yunqing Wang, Paul Wilkins, Jim Bankoski, Luc Trudeau, Nathan Egge,
-Jean-Marc Valin, Thomas Davies, Steinar Midtskogen, Andrey Norkin and
-Peter de Rivaz, “An Overview of Core Coding Tools in the AV1 Video
-Codec,” Picture Coding Symposium, pp. 41-45, 2018.
-
-\[3\] Jingning Han, Bohan Li, Debargha Mukherjee, Ching-Han Chiang, Adrian Grange, Cheng Chen,
-Hui Su, Sarah Parker, Sai Deng, Urvang Joshi, Yue Chen, Yunqing Wang, Paul Wilkins, Yaowu Xu, James Bankoski,
-“A Technical Overview of AV1,” Proceedings of the IEEE, vol. 109, no. 9, pp. 1435-1462, Sept. 2021.
+[2] libavm (AV2 reference software), <https://gitlab.com/AOMediaCodec/avm>,
+tag research-v15.0.0.
