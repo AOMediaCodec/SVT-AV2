@@ -38,6 +38,9 @@ typedef struct EntropyTileInfo {
     Dctor         dctor;
     EntropyCoder* ec;
     bool          entropy_coding_tile_done;
+    // Tile size in bytes when coded from each candidate primary ref frame context (primary ref frame search);
+    // UINT32_MAX for the refs that are not candidates
+    uint32_t pri_ref_cand_size[INTER_REFS_PER_FRAME];
 } EntropyTileInfo;
 
 SvtErrorType svt_aom_entropy_tile_info_ctor(EntropyTileInfo* entropy_tile_info_ptr, uint32_t buf_size);
