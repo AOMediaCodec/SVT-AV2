@@ -14,6 +14,7 @@
 #define AVM_AV2_COMMON_CONVOLVE2_H_
 #include <string.h>
 #include "av2/common/filter.h"
+#include "avm_dsp/avm_dsp_common.h"
 
 #ifdef __cplusplus
 extern "C" {
