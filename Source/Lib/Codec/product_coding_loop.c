@@ -186,63 +186,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
             ctx->txfm_context_array, (uint8_t*)&bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     }
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
-            // copy HBD
-            if (has_luma) {
-                svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[0],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[0],
-                                                         org_x,
-                                                         org_y,
-                                                         bwidth,
-                                                         bheight);
-            }
-
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-                svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[1],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[1],
-                                                         blk_origin_x_uv,
-                                                         blk_origin_y_uv,
-                                                         bwidth_uv,
-                                                         bheight_uv);
-                svt_aom_update_recon_neighbor_array16bit(ctx->cr_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[2],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[2],
-                                                         blk_origin_x_uv,
-                                                         blk_origin_y_uv,
-                                                         bwidth_uv,
-                                                         bheight_uv);
-            }
-
-            // copy 8 bit
-            if (has_luma) {
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-            }
-
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
-                                                    ctx->blk_ptr->neigh_top_recon[1],
-                                                    ctx->blk_ptr->neigh_left_recon[1],
-                                                    blk_origin_x_uv,
-                                                    blk_origin_y_uv,
-                                                    bwidth_uv,
-                                                    bheight_uv);
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cr,
-                                                    ctx->blk_ptr->neigh_top_recon[2],
-                                                    ctx->blk_ptr->neigh_left_recon[2],
-                                                    blk_origin_x_uv,
-                                                    blk_origin_y_uv,
-                                                    bwidth_uv,
-                                                    bheight_uv);
-            }
-        } else if (!ctx->hbd_md) {
+        if (!ctx->hbd_md) {
             if (has_luma) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
                                                     ctx->blk_ptr->neigh_top_recon[0],
@@ -359,60 +303,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                   NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
 
-    // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
-        // Copy 10bit arrays
-        svt_aom_copy_neigh_arr(pcs->md_luma_recon_na_16bit[src_idx][tile_idx],
-                               pcs->md_luma_recon_na_16bit[dst_idx][tile_idx],
-                               blk_org_x,
-                               blk_org_y,
-                               bwidth,
-                               bheight,
-                               NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            svt_aom_copy_neigh_arr(pcs->md_cb_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_cb_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x_uv,
-                                   blk_org_y_uv,
-                                   bwidth_uv,
-                                   bheight_uv,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-
-            svt_aom_copy_neigh_arr(pcs->md_cr_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_cr_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x_uv,
-                                   blk_org_y_uv,
-                                   bwidth_uv,
-                                   bheight_uv,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
-
-        // Copy 8bit arrays
-        svt_aom_copy_neigh_arr(pcs->md_luma_recon_na[src_idx][tile_idx],
-                               pcs->md_luma_recon_na[dst_idx][tile_idx],
-                               blk_org_x,
-                               blk_org_y,
-                               bwidth,
-                               bheight,
-                               NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            svt_aom_copy_neigh_arr(pcs->md_cb_recon_na[src_idx][tile_idx],
-                                   pcs->md_cb_recon_na[dst_idx][tile_idx],
-                                   blk_org_x_uv,
-                                   blk_org_y_uv,
-                                   bwidth_uv,
-                                   bheight_uv,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-
-            svt_aom_copy_neigh_arr(pcs->md_cr_recon_na[src_idx][tile_idx],
-                                   pcs->md_cr_recon_na[dst_idx][tile_idx],
-                                   blk_org_x_uv,
-                                   blk_org_y_uv,
-                                   bwidth_uv,
-                                   bheight_uv,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
-    } else if (!ctx->hbd_md) {
+    if (!ctx->hbd_md) {
         svt_aom_copy_neigh_arr(pcs->md_luma_recon_na[src_idx][tile_idx],
                                pcs->md_luma_recon_na[dst_idx][tile_idx],
                                blk_org_x,
@@ -3280,85 +3171,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
             rec_luma_offset = rec_cb_offset = rec_cr_offset = 0;
         }
     }
-    // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
-        // copy 16bit recon
-        if (ctx->fixed_partition) {
-            svt_aom_get_recon_pic(pcs, &recon_ptr, 1);
-        } else {
-            recon_ptr = ctx->blk_ptr->recon_tmp;
-        }
-        uint16_t sz = sizeof(uint16_t);
-        // Copy bottom row (used for intra pred of the below block)
-        svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[0],
-                   recon_ptr->y_buffer + sz * (rec_luma_offset + (blk_geom->bheight - 1) * recon_ptr->y_stride),
-                   sz * blk_geom->bwidth);
-
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[1],
-                       recon_ptr->u_buffer + sz * (rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride),
-                       sz * uv_w);
-
-            svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[2],
-                       recon_ptr->v_buffer + sz * (rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride),
-                       sz * uv_w);
-        }
-
-        // Copy right column (used for intra pred of the right block)
-        for (uint32_t j = 0; j < blk_geom->bheight; ++j) {
-            ctx->blk_ptr->neigh_left_recon_16bit[0][j] =
-                ((uint16_t*)recon_ptr->y_buffer)[rec_luma_offset + blk_geom->bwidth - 1 + j * recon_ptr->y_stride];
-        }
-
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
-                ctx->blk_ptr->neigh_left_recon_16bit[1][j] =
-                    ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
-                ctx->blk_ptr->neigh_left_recon_16bit[2][j] =
-                    ((uint16_t*)recon_ptr->v_buffer)[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
-            }
-        }
-
-        // Copy 8bit recon
-        // 8bit recon must be stored in the pic buffers, because the blk_ptr->recon_tmp contains the 10bit recon
-        svt_aom_get_recon_pic(pcs, &recon_ptr, 0);
-        rec_luma_offset = (ctx->blk_org_y) * recon_ptr->y_stride + (ctx->blk_org_x);
-        // Use the chroma reference group's own origin (chroma_ref_info) rather than rounding this
-        // block's own origin - see comment above / in mode_decision.c's TEMP_NO_RECON commit block.
-        const CHROMA_REF_INFO* cri          = &cand_bf->cand->mbmi.chroma_ref_info;
-        uint32_t               chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
-        uint32_t               chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-        rec_cb_offset = rec_cr_offset = ((chroma_org_x + (chroma_org_y)*recon_ptr->u_stride) >> 1);
-
-        // Copy bottom row (used for intra pred of the below block)
-        svt_memcpy(ctx->blk_ptr->neigh_top_recon[0],
-                   recon_ptr->y_buffer + rec_luma_offset + (blk_geom->bheight - 1) * recon_ptr->y_stride,
-                   blk_geom->bwidth);
-
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            svt_memcpy(ctx->blk_ptr->neigh_top_recon[1],
-                       recon_ptr->u_buffer + rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride,
-                       uv_w);
-            svt_memcpy(ctx->blk_ptr->neigh_top_recon[2],
-                       recon_ptr->v_buffer + rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride,
-                       uv_w);
-        }
-
-        // Copy right column (used for intra pred of the right block)
-        for (uint32_t j = 0; j < blk_geom->bheight; ++j) {
-            ctx->blk_ptr->neigh_left_recon[0][j] =
-                recon_ptr->y_buffer[rec_luma_offset + blk_geom->bwidth - 1 + j * recon_ptr->y_stride];
-        }
-
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
-                ctx->blk_ptr->neigh_left_recon[1][j] =
-                    recon_ptr->u_buffer[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
-                ctx->blk_ptr->neigh_left_recon[2][j] =
-                    recon_ptr->v_buffer[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
-            }
-        }
-    } else if (!ctx->hbd_md) {
+    if (!ctx->hbd_md) {
         // Copy 8bit recon
         // Copy bottom row (used for intra pred of the below block)
         svt_memcpy(ctx->blk_ptr->neigh_top_recon[0],
@@ -3421,104 +3234,6 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
             }
         }
     } // END RECON COPIES
-}
-
-/*
- * Convert the recon picture from 16bit to 8bit when bypassing EncDec.
- */
-static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    PictureBufferDesc* recon_buffer_16bit;
-    PictureBufferDesc* recon_buffer_8bit;
-    uint32_t           pred_buf_x_offest_16bit;
-    uint32_t           pred_buf_y_offest_16bit;
-    uint32_t           pred_buf_x_offest_16bit_uv;
-    uint32_t           pred_buf_y_offest_16bit_uv;
-
-    const CHROMA_REF_INFO* cri            = &ctx->blk_ptr->mbmi.chroma_ref_info;
-    const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;
-    const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-    const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
-    const int              uv_w           = block_size_wide[plane_bsize_uv];
-    const int              uv_h           = block_size_high[plane_bsize_uv];
-
-    // 8bit recon must be stored under the pcs because the temp storage in the blk_ptr is used by the 16bit recon.
-    // The 8bit recon picture is only needed temporarily to copy the pixels for intra prediction.
-    svt_aom_get_recon_pic(pcs, &recon_buffer_8bit, 0);
-    uint32_t pred_buf_x_offest_8bit    = ctx->blk_org_x;
-    uint32_t pred_buf_y_offest_8bit    = ctx->blk_org_y;
-    uint32_t pred_buf_x_offest_8bit_uv = chroma_org_x >> 1;
-    uint32_t pred_buf_y_offest_8bit_uv = chroma_org_y >> 1;
-
-    if (ctx->fixed_partition) {
-        svt_aom_get_recon_pic(pcs, &recon_buffer_16bit, 1);
-        pred_buf_x_offest_16bit    = ctx->blk_org_x;
-        pred_buf_y_offest_16bit    = ctx->blk_org_y;
-        pred_buf_x_offest_16bit_uv = chroma_org_x >> 1;
-        pred_buf_y_offest_16bit_uv = chroma_org_y >> 1;
-    } else {
-        recon_buffer_16bit         = ctx->blk_ptr->recon_tmp;
-        pred_buf_x_offest_16bit    = 0;
-        pred_buf_y_offest_16bit    = 0;
-        pred_buf_x_offest_16bit_uv = 0;
-        pred_buf_y_offest_16bit_uv = 0;
-    }
-
-    // Y
-    uint16_t* dst_16bit = (uint16_t*)(recon_buffer_16bit->y_buffer) + pred_buf_x_offest_16bit +
-        (pred_buf_y_offest_16bit)*recon_buffer_16bit->y_stride;
-
-    int32_t dst_stride_16bit = recon_buffer_16bit->y_stride;
-
-    uint8_t* dst;
-    int32_t  dst_stride;
-
-    dst = recon_buffer_8bit->y_buffer + pred_buf_x_offest_8bit + (pred_buf_y_offest_8bit)*recon_buffer_8bit->y_stride;
-    dst_stride = recon_buffer_8bit->y_stride;
-
-    uint8_t* dst_nbit        = recon_buffer_8bit->y_buffer_bit_inc ? recon_buffer_8bit->y_buffer_bit_inc +
-            pred_buf_x_offest_8bit + (pred_buf_y_offest_8bit)*recon_buffer_8bit->y_stride
-                                                            : recon_buffer_8bit->y_buffer_bit_inc;
-    int32_t  dst_nbit_stride = recon_buffer_8bit->y_stride_bit_inc;
-
-    svt_aom_un_pack2d(dst_16bit,
-                      dst_stride_16bit,
-                      dst,
-                      dst_stride,
-                      dst_nbit,
-                      dst_nbit_stride,
-                      ctx->blk_geom->bwidth,
-                      ctx->blk_geom->bheight);
-    // CB
-    dst_16bit = (uint16_t*)(recon_buffer_16bit->u_buffer) + pred_buf_x_offest_16bit_uv +
-        (pred_buf_y_offest_16bit_uv)*recon_buffer_16bit->u_stride;
-    dst_stride_16bit = recon_buffer_16bit->u_stride;
-
-    dst = recon_buffer_8bit->u_buffer + pred_buf_x_offest_8bit_uv +
-        (pred_buf_y_offest_8bit_uv)*recon_buffer_8bit->u_stride;
-    dst_stride = recon_buffer_8bit->u_stride;
-
-    dst_nbit = recon_buffer_8bit->u_buffer_bit_inc ? recon_buffer_8bit->u_buffer_bit_inc + pred_buf_x_offest_8bit_uv +
-            (pred_buf_y_offest_8bit_uv)*recon_buffer_8bit->u_stride
-                                                   : recon_buffer_8bit->u_buffer_bit_inc;
-    dst_nbit_stride = recon_buffer_8bit->u_stride_bit_inc;
-
-    svt_aom_un_pack2d(dst_16bit, dst_stride_16bit, dst, dst_stride, dst_nbit, dst_nbit_stride, uv_w, uv_h);
-
-    // CR
-    dst_16bit = (uint16_t*)(recon_buffer_16bit->v_buffer) +
-        (pred_buf_x_offest_16bit_uv + (pred_buf_y_offest_16bit_uv)*recon_buffer_16bit->v_stride);
-    dst_stride_16bit = recon_buffer_16bit->v_stride;
-
-    dst = recon_buffer_8bit->v_buffer + pred_buf_x_offest_8bit_uv +
-        (pred_buf_y_offest_8bit_uv)*recon_buffer_8bit->v_stride;
-    dst_stride = recon_buffer_8bit->v_stride;
-
-    dst_nbit = recon_buffer_8bit->v_buffer_bit_inc ? recon_buffer_8bit->v_buffer_bit_inc + pred_buf_x_offest_8bit_uv +
-            (pred_buf_y_offest_8bit_uv)*recon_buffer_8bit->v_stride
-                                                   : recon_buffer_8bit->v_buffer_bit_inc;
-    dst_nbit_stride = recon_buffer_8bit->v_stride_bit_inc;
-
-    svt_aom_un_pack2d(dst_16bit, dst_stride_16bit, dst, dst_stride, dst_nbit, dst_nbit_stride, uv_w, uv_h);
 }
 
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
@@ -3872,26 +3587,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
     }
 
-    const uint8_t org_hbd          = ctx->hbd_md;
-    const uint8_t perform_md_recon = svt_aom_do_md_recon(pcs->ppcs, ctx);
-
-    // For 10bit content, when recon is not needed, hbd_md can stay =0,
-    // and the 8bit prediction is used to produce the residual (with 8bit source).
-    // When recon is needed, the prediction must be re-done in 10bit,
-    // and the residual will be generated with the 10bit pred and 10bit source
-
-    // Using the 8bit residual for the TX will cause different streams compared to using the 10bit residual.
-    // To generate the same streams, compute the 10bit prediction before computing the recon
-
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && perform_md_recon) {
-        ctx->hbd_md             = 2;
-        ctx->need_hbd_comp_mds3 = 1;
-        // Set the new input picture and offsets
-        input_pic                    = pcs->input_frame16bit;
-        loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride +
-            ((ctx->round_origin_x >> 1));
-        loc.input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    }
     // 3rd Full-Loop
     ctx->md_stage        = MD_STAGE_3;
     ctx->tune_ssim_level = ((pcs->scs->static_config.tune == TUNE_SSIM || pcs->scs->static_config.tune == TUNE_IQ) &&
@@ -3922,14 +3617,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     //    av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
     //}
 #endif
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !org_hbd && ctx->hbd_md) {
-        if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-            convert_md_recon_16bit_to_8bit(pcs, ctx);
-        }
-        ctx->hbd_md             = 0;
-        ctx->need_hbd_comp_mds3 = 0;
-    }
-
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         save_recon_to_blk_na(pcs, ctx, cand_bf);
     }
@@ -3950,7 +3637,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
-    ctx->need_hbd_comp_mds3      = 0;
     assert(pc_tree->tree_type == CHROMA_PART && ctx->has_uv);
 
     // Lambda of the block, as in md_encode_block()
@@ -4151,15 +3837,7 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
     ctx->av2x->e_mbd.left_partition_context[1]  = (PARTITION_CONTEXT*)ctx->leaf_partition_na_chroma->left_array +
         ((ctx->sb_origin_y >> MI_SIZE_LOG2) & ~MAX_MIB_MASK);
 
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
-        ctx->recon_neigh_y  = pcs->md_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-        ctx->recon_neigh_cb = pcs->md_cb_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-        ctx->recon_neigh_cr = pcs->md_cr_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-
-        ctx->luma_recon_na_16bit = pcs->md_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-        ctx->cb_recon_na_16bit   = pcs->md_cb_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-        ctx->cr_recon_na_16bit   = pcs->md_cr_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-    } else if (!ctx->hbd_md) {
+    if (!ctx->hbd_md) {
         ctx->recon_neigh_y  = pcs->md_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
         ctx->recon_neigh_cb = pcs->md_cb_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
         ctx->recon_neigh_cr = pcs->md_cr_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
@@ -4211,8 +3889,7 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     init_ctx_na_ptrs_from_pcs(pcs, ctx);
 
     // If high bit-depth, pad the input pic. Done once for SB.
-    // If using 8bit MD but bypassing EncDec, will need the 16bit pic for MDS3.
-    if (ctx->hbd_md || (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec)) {
+    if (ctx->hbd_md) {
         pad_hbd_pictures(scs, pcs, ctx, pcs->ppcs->enhanced_pic);
     }
 
@@ -5322,11 +4999,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             allowed_part_count = 1;
         }
     }
-    // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-    const bool      used_10bit_at_mds3        = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                                 svt_aom_do_md_recon(pcs->ppcs, ctx));
-    const uint32_t  full_lambda               = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
-                                                                                  : ctx->rdmult_sb[SVT_8_BIT_MD];
+    const uint32_t  full_lambda = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
     PARTITION_TYPE  best_partition            = PARTITION_INVALID;
     bool            first_shape_tested        = false;
     REF_MV_BANK     ref_mv_bank_before_shapes = ctx->av2x->e_mbd.ref_mv_bank;

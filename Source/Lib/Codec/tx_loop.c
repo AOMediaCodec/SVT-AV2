@@ -1751,22 +1751,20 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     const int32_t is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc) ? true : false;
     // 8-bit encodes code the luma of inter blocks at 8 bits (setup_lbd_luma()): the luma prediction stays in
     // cand_bf->pred, pred_buf16 is neither restored nor overwritten (nor by the 8-bit intra luma below)
-    const bool lbd_luma = is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
-        !ctx->need_hbd_comp_mds3;
+    const bool lbd_luma = is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
     // and their chroma (setup_lbd_chroma())
     const bool lbd_chroma = lbd_luma && ctx->mds_do_chroma && xd->is_chroma_ref;
     // and the chroma of intra blocks
     const bool lbd_intra_chroma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
-        !ctx->need_hbd_comp_mds3 && ctx->mds_do_chroma && xd->is_chroma_ref;
+        ctx->mds_do_chroma && xd->is_chroma_ref;
     // and the luma of intra blocks (av2_encode_intra_planes())
-    const bool lbd_intra_luma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
-        !ctx->need_hbd_comp_mds3;
+    const bool lbd_intra_luma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
     cand_bf->full_dist                            = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     // pred_buf16 is shared by the candidates: restore the luma prediction from cand_bf->pred
     cand_bf->valid_luma_pred = 0;
     if (is_inter_mode(cand->mbmi.mode)) {
-        if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3 || (cand_bf->pred_without_opfl && !ctx->mds_skip_opfl)) {
+        if (ctx->mds_do_ifs || (cand_bf->pred_without_opfl && !ctx->mds_skip_opfl)) {
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {
@@ -1779,24 +1777,17 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             }
         }
-    } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3 || cand_bf->valid_luma_pred == 0) {
-        if (ctx->need_hbd_comp_mds3) {
-            // Needs a full, precise re-prediction (including luma) for hbd compensation accuracy.
-            ctx->uv_intra_comp_only = false;
-            product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
+    } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {
+        // The luma of the intra blocks coded at 8 bits (lbd_intra_luma) stays in cand_bf->pred
+        if (!cand_bf->valid_luma_pred && !lbd_luma && !lbd_intra_luma) {
+            // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
+            copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
             cand_bf->valid_luma_pred = 1;
-        } else {
-            // The luma of the intra blocks coded at 8 bits (lbd_intra_luma) stays in cand_bf->pred
-            if (!cand_bf->valid_luma_pred && !lbd_luma && !lbd_intra_luma) {
-                // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
-                copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
-                cand_bf->valid_luma_pred = 1;
-            }
-            if (ctx->mds_do_chroma) {
-                ctx->uv_intra_comp_only = true;
-                // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
-                product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
-            }
+        }
+        if (ctx->mds_do_chroma) {
+            ctx->uv_intra_comp_only = true;
+            // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
+            product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
         }
     }
 

@@ -32,7 +32,6 @@ void    svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecision
                                             uint32_t rec_offset, uint32_t rec_stride, int32_t* rec_coeff_buffer,
                                             uint32_t coeff_offset, bool hbd, TxSize txsize, TxType transform_type,
                                             PlaneType component_type, uint32_t eob);
-uint8_t svt_aom_do_md_recon(PictureParentControlSet* pcs, ModeDecisionContext* ctx);
 
 extern const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL];
 #ifdef __cplusplus

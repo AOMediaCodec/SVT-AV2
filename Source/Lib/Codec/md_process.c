@@ -231,9 +231,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
 
     const uint16_t sb_size = ctx->sb_size;
     // Mirrors the "ctx->hbd_md > SVT_8_BIT_MD" condition used to bulk-allocate the 16bit neighbour
-    // buffers in the ctor, plus the case where hbd_md starts at 0 for the picture, but MDS3 may
-    // temporarily switch to a 10bit compensation pass (see "need_hbd_comp_mds3" in product_coding_loop.c),
-    // which also needs the 16bit buffers.
+    // buffers in the ctor, plus 10-bit encodes with EncDec bypassed.
     const bool need_16bit = ctx->hbd_md > SVT_8_BIT_MD ||
         (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec);
     // Mirrors the "ctx->hbd_md != SVT_10_BIT_MD" condition used to bulk-allocate the 8bit neighbour

@@ -1154,9 +1154,6 @@ typedef struct ModeDecisionContext {
     bool            fixed_partition;
     PdPass          pd_pass;
 
-    // set to true if MDS3 needs to perform a full 10bit compensation in MDS3 (to make MDS3
-    // conformant when using bypass_encdec)
-    uint8_t need_hbd_comp_mds3;
     // use approximate rate for inter cost (set at pic-level b/c some pic-level initializations will
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)

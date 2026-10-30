@@ -1918,9 +1918,6 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             rtime_alloc_palette_search_buffers(ed_ctx->md_ctx);
                         }
 
-                        // Signal initialized here; if needed, will be set in md_encode_block before MDS3
-                        md_ctx->need_hbd_comp_mds3 = 0;
-
                         // If there is only one depth and no NSQ search at PD1, then the partition structure
                         // is fixed.
                         md_ctx->fixed_partition = 0;

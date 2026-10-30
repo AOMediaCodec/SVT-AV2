@@ -1747,29 +1747,3 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     }
 }
 
-/*
-  check if we need to do inverse transform and recon
-*/
-uint8_t svt_aom_do_md_recon(PictureParentControlSet* pcs, ModeDecisionContext* ctx) {
-    const uint8_t encdec_bypass = ctx->bypass_encdec; // if enc dec is bypassed MD has to produce the final recon
-    const uint8_t need_md_rec_for_intra_pred = !ctx->skip_intra ||
-        ctx->inter_intra_comp_ctrls.enabled; // for intra prediction of current frame
-    const uint8_t need_md_rec_for_ref = (pcs->is_ref || pcs->scs->static_config.recon_enabled) &&
-        encdec_bypass; // for inter prediction of future frame or if recon is being output
-    const uint8_t need_md_rec_for_dlf_search  = pcs->dlf_ctrls.enabled; // for DLF levels
-    const uint8_t need_md_rec_for_cdef_search = pcs->cdef_search_ctrls.enabled &&
-        !pcs->cdef_search_ctrls.use_qp_strength &&
-        !pcs->cdef_search_ctrls.use_reference_cdef_fs; // CDEF search levels needing the recon samples
-    const uint8_t need_md_rec_for_restoration_search = pcs->enable_restoration; // any resoration search level
-    const uint8_t need_md_rec_for_quality = (pcs->compute_psnr ||
-                                             pcs->compute_ssim); // stat report needs recon samples for metrics
-    uint8_t do_recon;
-    if (need_md_rec_for_intra_pred || need_md_rec_for_ref || need_md_rec_for_dlf_search ||
-        need_md_rec_for_cdef_search || need_md_rec_for_restoration_search || need_md_rec_for_quality) {
-        do_recon = 1;
-    } else {
-        do_recon = 0;
-    }
-
-    return do_recon;
-}

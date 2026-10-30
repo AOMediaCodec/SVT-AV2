@@ -1969,7 +1969,7 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
     // recon. The interpolation filter search runs at 8 bits too.
     const int ifs_runs = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
-    const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3;
+    const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
     // The only chroma-only inter prediction (uv_inter_comp_only) is the BAWP chroma search, never an IntraBC block
     assert(!ibc_pred || plane_from == AVM_PLANE_Y);
 
