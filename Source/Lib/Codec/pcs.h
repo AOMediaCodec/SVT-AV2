@@ -396,6 +396,13 @@ typedef struct PictureControlSet {
     WARP_PARAM_BANK*                warp_param_bank_array;
     FRAME_CONTEXT                   md_frame_context;
     CdfControls                     cdf_ctrl;
+    // Primary ref frame search (libavm set_primary_ref_frame + the search in encode_frame_to_data_rate): 0 = use the
+    // derived primary ref frame; 1 = code the tile data once per valid inter ref frame context and signal the one
+    // giving the smallest frame (ties keep the derived one)
+    uint8_t pri_ref_search;
+    // True while the tiles are coded for the primary ref candidates; false for the single/final pass. The EC write
+    // path must not consume the per-block state (palette buffers, avg-QP accumulation, partition trees) until then
+    bool                            pri_ref_cand_pass;
     struct MdRateEstimationContext* md_rate_est_ctx;
     int8_t                          ref_frame_side[SV1_REF_FRAMES];
 

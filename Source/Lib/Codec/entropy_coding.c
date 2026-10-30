@@ -3760,7 +3760,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // be accurate for incomplete blocks
 
     // (with SDP, the chroma-tree pass writes the same block again)
-    if (blk_ptr && xd->tree_type != CHROMA_PART) {
+    // Skipped in the primary ref search candidate passes: the block is written again in the final pass
+    if (blk_ptr && xd->tree_type != CHROMA_PART && !pcs->pri_ref_cand_pass) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
         pcs->ppcs->valid_qindex_area += bw * bh;
