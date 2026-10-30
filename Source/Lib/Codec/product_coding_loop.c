@@ -535,8 +535,6 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     ctx->uv_intra_comp_only = false;
     product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
-    // 8-bit encodes predict the luma at 8 bits, only into cand_bf->pred: pred_buf16 holds it in 10-bit encodes only
-    cand_bf->valid_luma_pred = ctx->hbd_md != 0;
 
     //if (ctx->mds0_use_hadamard_blk) {
     //    uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);
@@ -3685,7 +3683,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
 
     ModeDecisionCandidateBuffer* const cand_bf = ctx->cand_bf_ptr_array[0];
     cand_bf->cand                              = cand;
-    cand_bf->valid_luma_pred                   = 0;
     cand_bf->valid_tx_part                     = false;
     cand_bf->prev_luma_no_coeff                = false;
     svt_av2_sdp_chroma_search(pcs, ctx, cand_bf, input_pic, &loc);

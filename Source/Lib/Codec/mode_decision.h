@@ -94,8 +94,6 @@ typedef struct ModeDecisionCandidateBuffer {
     bool     y_has_coeff;
     bool     u_has_coeff;
     bool     v_has_coeff;
-    // Tracks whether the stored SV1_SIMPLE_TRANSLATION luma prediction is valid for reuse.
-    bool valid_luma_pred;
     // The luma prediction was built without the optical-flow refinement (ctx->mds_skip_opfl): the first full
     // loop that uses the refinement re-predicts it
     bool pred_without_opfl;
