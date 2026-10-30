@@ -1084,8 +1084,8 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, PictureCo
     mv_cost_params->ref_mv        = ref_mv;
     mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
-    // Use the entropy-based mv cost or SV1_MV_COST_OPT, based on md_mv_cost_ctrls
-    mv_cost_params->mv_cost_type    = ctx->md_mv_cost_ctrls.entropy_cost ? SV1_MV_COST_ENTROPY : SV1_MV_COST_OPT;
+    // Use the entropy-based mv cost
+    mv_cost_params->mv_cost_type    = SV1_MV_COST_ENTROPY;
     mv_cost_params->mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
     mv_cost_params->pb_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
     mv_cost_params->error_per_bit   = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);

@@ -360,10 +360,6 @@ typedef struct NicPruningCtrls {
     bool enable_skipping_mds1;
 } NicPruningCtrls;
 
-typedef struct MdMvCostCtrls {
-    bool entropy_cost; // 0: SV1_MV_COST_OPT, 1: entropy-based mv cost in MD full-pel search
-} MdMvCostCtrls;
-
 typedef struct NicCtrls {
     NicPruningCtrls pruning_ctrls;
     NicScalingCtrls scaling_ctrls;
@@ -1106,7 +1102,6 @@ typedef struct ModeDecisionContext {
     int16_t         sprs_lev0_start_y;
     int16_t         sprs_lev0_end_y;
     NicCtrls        nic_ctrls;
-    MdMvCostCtrls   md_mv_cost_ctrls;
     Mv              ref_mv;
     uint16_t        sb_index;
     uint64_t        mds0_best_cost_per_class[CAND_CLASS_TOTAL];
