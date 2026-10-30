@@ -40,8 +40,9 @@ typedef struct svt_mv_cost_param {
     const Mv*    ref_mv;
     Mv           full_ref_mv;
     SV1_MV_COST_TYPE mv_cost_type;
-    const int*   mvjcost;
-    const int*   mvcost[2];
+    // MV cost tables and the mv precision used to compute the entropy-based mv cost
+    const MvCosts*    mv_costs;
+    MvSubpelPrecision pb_mv_precision;
     int          error_per_bit;
     int          early_exit_th;
     // A multiplier used to convert rate to sad cost
@@ -51,20 +52,13 @@ typedef struct svt_mv_cost_param {
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 
-// Returns the rate of encoding the current motion vector based on the
-// joint_cost and comp_cost. joint_costs covers the cost of transmitting
-// JOINT_MV, and comp_cost covers the cost of transmitting the actual motion
-// vector.
-static INLINE int svt_mv_cost(const Mv* mv, const int* joint_cost, const int* const comp_cost[2]) {
-    UNUSED(mv);
-    UNUSED(joint_cost);
-    UNUSED(comp_cost);
-    // TODO: Update MV cost estimation
-    // Set cost to 1 to avoid divide by 0 errors
-    return 1;
-    // The y-component (row component) of the MV is coded first, so the cost is in the 0th idx
-    //return joint_cost[svt_av2_get_mv_joint(mv)] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
-    //    comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];
+int av2_get_mvd_rate(const MV* mv, const MV* ref_mv, MvSubpelPrecision pb_mv_precision, const MvCosts* mv_costs);
+
+// Returns the rate of encoding mv against ref_mv using the entropy-based mv cost tables
+static INLINE int svt_mv_cost(const Mv* mv, const Mv* ref, const svt_mv_cost_param* mv_cost_params) {
+    const MV this_mv = {mv->y, mv->x};
+    const MV ref_mv  = {ref->y, ref->x};
+    return av2_get_mvd_rate(&this_mv, &ref_mv, mv_cost_params->pb_mv_precision, mv_cost_params->mv_costs);
 }
 
 #ifdef __cplusplus

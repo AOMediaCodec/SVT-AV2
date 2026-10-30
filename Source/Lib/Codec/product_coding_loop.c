@@ -1079,18 +1079,17 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     *(cand_bf_ptr_array_base[highest_cost_index]->fast_cost) = MAX_CU_COST;
 }
 
-static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx, const Mv* ref_mv,
-                                    uint16_t base_q_idx, uint32_t rdmult, uint8_t hbd_md) {
+static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                    const Mv* ref_mv, uint16_t base_q_idx, uint32_t rdmult, uint8_t hbd_md) {
     mv_cost_params->ref_mv        = ref_mv;
     mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
-    // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
-    mv_cost_params->mv_cost_type  = SV1_MV_COST_OPT;
-    mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
-    mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
-    mv_cost_params->mvjcost       = NULL;
-    mv_cost_params->mvcost[0]     = NULL;
-    mv_cost_params->mvcost[1]     = NULL;
+    // Use the entropy-based mv cost or SV1_MV_COST_OPT, based on md_mv_cost_ctrls
+    mv_cost_params->mv_cost_type    = ctx->md_mv_cost_ctrls.entropy_cost ? SV1_MV_COST_ENTROPY : SV1_MV_COST_OPT;
+    mv_cost_params->mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
+    mv_cost_params->pb_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+    mv_cost_params->error_per_bit   = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
+    mv_cost_params->sad_per_bit     = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
 }
 
 static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
@@ -1104,7 +1103,7 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
     uint32_t          rdmult  = ctx->rdmult[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     svt_init_mv_cost_params(
-        &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
+        &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
     uint64_t cost;
     // Search area adjustment
     if ((ctx->blk_org_x + (mvx >> 3) + search_position_start_x) < (-ref_pic->border + 1)) {
@@ -1550,7 +1549,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                 // Variance is computed for 8bit, so use 8bit lambda
                 uint32_t rdmult = ctx->rdmult[SVT_8_BIT_MD];
                 svt_init_mv_cost_params(
-                    &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
+                    &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
                 Mv best_mv;
                 best_mv.as_int = me_mv.as_int;
                 ctx->fp_me_dist[ref] += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);

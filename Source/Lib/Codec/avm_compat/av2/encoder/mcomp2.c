@@ -1030,6 +1030,19 @@ int av2_get_mv_err_cost(const MV *mv, const MV_COST_PARAMS *mv_cost_params) {
   return mv_err_cost(*mv, mv_cost_params);
 }
 
+// Returns the rate of the mvd (mv - ref_mv) at pb_mv_precision, with ref_mv
+// rounded to pb_mv_precision as in mv_err_cost()
+int av2_get_mvd_rate(const MV *mv, const MV *ref_mv,
+                     MvSubpelPrecision pb_mv_precision,
+                     const MvCosts *mv_costs) {
+  MV low_prec_ref_mv = *ref_mv;
+  if (pb_mv_precision < MV_PRECISION_HALF_PEL)
+    lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
+  const MV diff = { mv->row - low_prec_ref_mv.row,
+                    mv->col - low_prec_ref_mv.col };
+  return get_vq_mvd_cost(diff, pb_mv_precision, mv_costs, 0, 0, NULL);
+}
+
 static INLINE int get_mvpred_var_cost(
     const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV *this_mv) {
   const avm_variance_fn_ptr_t *vfp = ms_params->vfp;
