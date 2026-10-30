@@ -16,6 +16,7 @@
 #include "sum_neon.h"
 
 #include "intra_prediction.h"
+#include "common_dsp_rtcd.h"
 
 /* ---------------------P R E D I C T I O N   Z 1--------------------------- */
 static inline void dr_prediction_z1_WxH_internal_neon_small(int W, int H, uint8x8_t* dst, const uint8_t* above,
@@ -271,6 +272,11 @@ static inline void dr_prediction_z1_64xH_neon(int H, uint8_t* dst, ptrdiff_t str
 // Directional prediction, zone 1: 0 < angle < 90
 void svt_av2_dr_prediction_z1_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t dx, int32_t dy) {
+    // The Neon kernels cover the AV1 block shapes (aspect ratio up to 4:1); AV2 also has 8:1 and 16:1 shapes
+    if (bw > 4 * bh || bh > 4 * bw) {
+        svt_av2_dr_prediction_z1_c(dst, stride, bw, bh, above, left, upsample_above, dx, dy);
+        return;
+    }
     (void)left;
     (void)dy;
 
@@ -627,6 +633,11 @@ static inline void dr_prediction_z2_WxH_neon(int W, int H, uint8_t* dst, ptrdiff
 void svt_av2_dr_prediction_z2_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t upsample_left, int32_t dx,
                                    int32_t dy) {
+    // The Neon kernels cover the AV1 block shapes (aspect ratio up to 4:1); AV2 also has 8:1 and 16:1 shapes
+    if (bw > 4 * bh || bh > 4 * bw) {
+        svt_av2_dr_prediction_z2_c(dst, stride, bw, bh, above, left, upsample_above, upsample_left, dx, dy);
+        return;
+    }
     assert(dx > 0);
     assert(dy > 0);
 
@@ -1224,6 +1235,11 @@ static inline void dr_prediction_z3_64x16_neon(uint8_t* dst, ptrdiff_t stride, c
 
 void svt_av2_dr_prediction_z3_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_left, int32_t dx, int32_t dy) {
+    // The Neon kernels cover the AV1 block shapes (aspect ratio up to 4:1); AV2 also has 8:1 and 16:1 shapes
+    if (bw > 4 * bh || bh > 4 * bw) {
+        svt_av2_dr_prediction_z3_c(dst, stride, bw, bh, above, left, upsample_left, dx, dy);
+        return;
+    }
     (void)above;
     (void)dx;
     assert(dx == 1);

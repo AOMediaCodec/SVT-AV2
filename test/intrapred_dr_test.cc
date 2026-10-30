@@ -197,11 +197,21 @@ class DrPredTest {
         SVTRandom rnd(0, (1 << bd_) - 1);
         for (int cnt = 0; cnt < num_tests; ++cnt) {
             prepare_neighbor_pixel(rnd, cnt);
-            for (int tx = 0; tx < SV1_TX_SIZES_ALL; ++tx) {
+            // The AV1 transform sizes plus the AV2 8:1 and 16:1 shapes
+            static const int av2_extra_sizes[][2] = {
+                {4, 32}, {32, 4}, {8, 64}, {64, 8}, {4, 64}, {64, 4}};
+            const int num_av2_extra =
+                (int)(sizeof(av2_extra_sizes) / sizeof(av2_extra_sizes[0]));
+            for (int tx = 0; tx < SV1_TX_SIZES_ALL + num_av2_extra; ++tx) {
                 // clear the output for each tx
                 clear_output_pixel();
-                bw_ = tx_size_wide[tx];
-                bh_ = tx_size_high[tx];
+                if (tx < SV1_TX_SIZES_ALL) {
+                    bw_ = tx_size_wide[tx];
+                    bh_ = tx_size_high[tx];
+                } else {
+                    bw_ = av2_extra_sizes[tx - SV1_TX_SIZES_ALL][0];
+                    bh_ = av2_extra_sizes[tx - SV1_TX_SIZES_ALL][1];
+                }
 
                 if (enable_upsample_) {
                     upsample_above_ = svt_aom_use_intra_edge_upsample(
