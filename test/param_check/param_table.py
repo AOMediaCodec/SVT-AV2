@@ -195,16 +195,21 @@ bad("--aq-mode", [1, 3], CRF)
 bad("--aq-mode", [0], VBR)
 ok("--use-fixed-qindex-offsets", [0, 1, 2])
 bad("--use-fixed-qindex-offsets", [3])
-for flag in ("--key-frame-qindex-offset", "--key-frame-chroma-qindex-offset", "--luma-y-dc-qindex-offset",
-             "--chroma-u-dc-qindex-offset", "--chroma-u-ac-qindex-offset", "--chroma-v-dc-qindex-offset",
-             "--chroma-v-ac-qindex-offset"):
-    ok(flag, [-64, 0, 63])
-    bad(flag, [-65, 64])
+# The key frame offset applies with fixed q-index offsets only
+FIXED = ["--use-fixed-qindex-offsets", "1"]
+ok("--key-frame-qindex-offset", [-64, 0, 63], FIXED)
+bad("--key-frame-qindex-offset", [-65, 64], FIXED)
+bad("--key-frame-qindex-offset", [10])
+# DC/AC and chroma q-index offsets are not applied to the bitstream yet
+for flag in ("--key-frame-chroma-qindex-offset", "--luma-y-dc-qindex-offset", "--chroma-u-dc-qindex-offset",
+             "--chroma-u-ac-qindex-offset", "--chroma-v-dc-qindex-offset", "--chroma-v-ac-qindex-offset"):
+    ok(flag, [0])
+    bad(flag, [-65, -64, 63, 64])
 HL4 = ["--hierarchical-levels", "4", "--use-fixed-qindex-offsets", "1"]
 ok("--qindex-offsets", ["0,4,8,12,16", "-64,-32,0,32,63"], HL4)
 bad("--qindex-offsets", ["0,4,8,12,64"], HL4)
-ok("--chroma-qindex-offsets", ["0,-4,-8,-12,-16"], HL4)
-bad("--chroma-qindex-offsets", ["0,0,0,0,-65"], HL4)
+ok("--chroma-qindex-offsets", ["0,0,0,0,0"], HL4)
+bad("--chroma-qindex-offsets", ["0,-4,-8,-12,-16", "0,0,0,0,-65"], HL4)
 ok("--lambda-scale-factors", ["128,128,128,128,128,128,128", "64,128,256,128,128,128,512"])
 bad("--lambda-scale-factors", ["-1,128,128,128,128,128,128"])
 for flag in ("--undershoot-pct", "--overshoot-pct", "--mbr-overshoot-pct"):
@@ -225,14 +230,15 @@ case("passes=2_crf", ["--passes", "2", "--rc", "0"], "reject", presets=[3])
 bad("--passes", [3])
 case("use-q-file=1", ["--use-q-file", "1", "--qpfile", "{qp_txt}"], "conform",
      files={"qp.txt": "\n".join(str(100 + 5 * (i % 4)) for i in range(MAX_FRAMES)) + "\n"})
-ok("--enable-qm", [0, 1])
-ok("--qm-min", [0, 8, 15], ["--enable-qm", "1", "--qm-max", "15"])
-ok("--qm-max", [0, 15], ["--enable-qm", "1", "--qm-min", "0"])
-bad("--qm-max", [16], ["--enable-qm", "1"])
-bad("--qm-min", [16], ["--enable-qm", "1"])
-ok("--chroma-qm-min", [0, 15], ["--enable-qm", "1", "--chroma-qm-max", "15"])
-bad("--chroma-qm-max", [16], ["--enable-qm", "1"])
-case("qm-min_gt_qm-max", ["--enable-qm", "1", "--qm-min", "10", "--qm-max", "5"], "reject", presets=[3])
+# Quantization matrices are not applied to the bitstream yet; the level ranges are still validated
+ok("--enable-qm", [0])
+bad("--enable-qm", [1])
+ok("--qm-min", [0, 8, 15], ["--qm-max", "15"])
+ok("--qm-max", [0, 15], ["--qm-min", "0"])
+bad("--qm-max", [16])
+bad("--qm-min", [16])
+ok("--chroma-qm-min", [0, 15], ["--chroma-qm-max", "15"])
+bad("--chroma-qm-max", [16])
 
 # ---------------------------------------------------------------------------
 # GOP
@@ -261,6 +267,7 @@ bad("--enable-overlays", [1])
 ok("--fast-decode", [0, 1, 2])
 bad("--fast-decode", [3])
 ok("--tune", [0, 1, 2, 4, 5])
+ok("--tune", [3], ["--pred-struct", "0"], warn=EXPERIMENTAL)
 bad("--tune", [3, 6])
 bad("--gop-constraint-rc", [1], CRF)
 
@@ -274,7 +281,7 @@ bad("--tile-rows", [7])
 ok("--enable-dlf", [0, 1, 2])
 bad("--enable-dlf", [3])
 ok("--enable-cdef", [0, 1])
-bad("--enable-cdef", [5])
+bad("--enable-cdef", [2, 5])
 ok("--enable-restoration", [0, 1])
 bad("--enable-restoration", [2])
 ok("--enable-gdf", [0, 1])
@@ -312,8 +319,9 @@ ok("--luminance-qp-bias", [0, 100])
 bad("--luminance-qp-bias", [101])
 ok("--sharpness", [-7, 0, 7])
 bad("--sharpness", [-8, 8])
-ok("--max-tx-size", [32, 64])
-bad("--max-tx-size", [16, 128])
+# Limiting the transform size is not applied yet
+ok("--max-tx-size", [64])
+bad("--max-tx-size", [16, 32, 128])
 ok("--ac-bias", [0, 1.5, 8])
 bad("--ac-bias", [-1, 8.5])
 # Reference scaling is not supported yet

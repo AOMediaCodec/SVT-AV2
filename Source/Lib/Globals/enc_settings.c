@@ -480,8 +480,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     }
 
     // CDEF
-    if (config->cdef_level > 4 || config->cdef_level < -1) {
-        SVT_ERROR("Invalid CDEF level [0 - 4, -1 for auto], your input: %d\n", config->cdef_level);
+    if (config->cdef_level > 3 || config->cdef_level < -1) {
+        SVT_ERROR("Invalid CDEF level [0 - 3, -1 for auto], your input: %d\n", config->cdef_level);
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -594,11 +594,10 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             "encoding modes.\n");
         return_error = SVT_ErrorBadParameter;
     }
-    // Block the use of M5 or lower for resolutions higher than 4K, unless allintra coding is used (due to memory constraints)
+    // Resolutions above 4K are allowed at every supported preset, but need a lot of memory at the slow presets
     if (!scs->allintra && (uint64_t)(scs->max_input_luma_width * scs->max_input_luma_height) > INPUT_SIZE_4K_TH &&
         config->enc_mode <= ENC_M5) {
-        SVT_ERROR("8k+ resolution support is limited to M6 and faster presets.\n");
-        return_error = SVT_ErrorBadParameter;
+        SVT_WARN("Resolutions above 4K need a large amount of memory at preset M%d.\n", config->enc_mode);
     }
     if (config->pass > 0 && scs->static_config.enable_overlays) {
         SVT_ERROR(
@@ -937,6 +936,35 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     if (config->mastering_display.max_luma || config->content_light_level.max_cll ||
         config->content_light_level.max_fall) {
         SVT_ERROR("HDR metadata (mastering-display, content-light) is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    // The options below are read but not applied to the AV2 quantizer or the bitstream yet
+    if (config->luma_y_dc_qindex_offset || config->chroma_u_dc_qindex_offset || config->chroma_u_ac_qindex_offset ||
+        config->chroma_v_dc_qindex_offset || config->chroma_v_ac_qindex_offset) {
+        SVT_ERROR("DC/AC q-index offsets (luma-y-dc, chroma-u/v-dc/ac) are not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    bool chroma_qindex_offsets = config->key_frame_chroma_qindex_offset != 0;
+    for (int i = 0; i < SVT_MAX_TEMPORAL_LAYERS; i++) {
+        chroma_qindex_offsets |= config->chroma_qindex_offsets[i] != 0;
+    }
+    if (chroma_qindex_offsets) {
+        SVT_ERROR(
+            "Chroma q-index offsets (chroma-qindex-offsets, key-frame-chroma-qindex-offset) are not supported "
+            "yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->key_frame_qindex_offset && !config->use_fixed_qindex_offsets) {
+        SVT_ERROR("key-frame-qindex-offset only applies with use-fixed-qindex-offsets 1 or 2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    // Tune IQ and MS_SSIM set these themselves (copy_api_from_app()); only reject explicit user values
+    if (config->enable_qm && config->tune != TUNE_IQ && config->tune != TUNE_MS_SSIM) {
+        SVT_ERROR("Quantization matrices (enable-qm) are not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->max_tx_size != 64 && config->tune != TUNE_IQ) {
+        SVT_ERROR("Limiting the transform size (max-tx-size) is not supported yet in SVT-AV2\n");
         return_error = SVT_ErrorBadParameter;
     }
 
