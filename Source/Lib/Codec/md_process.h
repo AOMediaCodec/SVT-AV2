@@ -959,7 +959,6 @@ typedef struct ModeDecisionContext {
     uint32_t       intra_win_stride;
     uint16_t*      bawp_win[MAX_MB_PLANE];
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
-    uint16_t*      bawp_off_pred16[2];
     uint16_t*      bawp_off_pred[2];
     // FSC: the regular luma coding saved while the FSC luma is tried
     uint16_t* fsc_save_recon;

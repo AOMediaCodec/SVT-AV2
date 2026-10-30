@@ -65,8 +65,6 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[2]);
-    SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred16[0]);
-    SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred16[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_recon);
@@ -578,7 +576,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     for (int i = 0; i < 2; ++i) {
         const uint32_t dim = (uint32_t)ctx->sb_size >> 1;
-        SVT_MALLOC_ALIGNED(ctx->bawp_off_pred16[i], sizeof(uint16_t) * dim * dim);
         SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sizeof(uint16_t) * dim * dim);
     }
     {
