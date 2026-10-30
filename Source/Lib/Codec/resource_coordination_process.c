@@ -601,7 +601,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;
-    p->enable_short_refresh_frame_flags = 0;
+    p->enable_short_refresh_frame_flags = scs->static_config.pred_structure == RANDOM_ACCESS && !scs->use_flat_ipp &&
+        !scs->allintra && scs->static_config.intra_refresh_type == SVT_AV2_KF_REFRESH;
     p->enable_explicit_ref_frame_map    = 1;
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in

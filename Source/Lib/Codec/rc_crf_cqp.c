@@ -244,6 +244,17 @@ static int fixed_offsets_qindex(PictureParentControlSet* ppcs, int qp) {
     return qindex + tcq_shift;
 }
 
+int svt_av2_fixed_offsets_qindex(PictureParentControlSet* ppcs) {
+    SequenceControlSet* scs        = ppcs->scs;
+    const int           scs_qindex = ppcs->is_startup_gop
+        ? clamp_qindex(scs, scs->static_config.qp + scs->static_config.startup_qp_offset)
+        : clamp_qindex(scs, scs->static_config.qp);
+    int                 qindex     = fixed_offsets_qindex(ppcs, scs_qindex);
+    qindex += SV1_frame_is_intra_only(ppcs) ? scs->static_config.key_frame_qindex_offset
+                                            : scs->static_config.qindex_offsets[ppcs->temporal_layer_index];
+    return clamp_qindex(scs, qindex);
+}
+
 #if AVM_Q_QPS_CORE
 static int get_active_quality(int q, int gfu_boost, int low, int high, const int* low_motion_minq,
                               const int* high_motion_minq) {
@@ -737,10 +748,9 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             new_qindex = clamp_qindex(scs, new_qindex);
         }
 
-        if (scs->static_config.use_fixed_qindex_offsets) {
-            if (scs->static_config.use_fixed_qindex_offsets == 1) {
-                new_qindex = fixed_offsets_qindex(ppcs, scs_qindex);
-            }
+        if (scs->static_config.use_fixed_qindex_offsets == 1) {
+            new_qindex = svt_av2_fixed_offsets_qindex(ppcs);
+        } else if (scs->static_config.use_fixed_qindex_offsets) {
             if (!SV1_frame_is_intra_only(ppcs)) {
                 new_qindex += scs->static_config.qindex_offsets[pcs->temporal_layer_index];
             } else {
