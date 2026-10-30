@@ -43,6 +43,8 @@ stage 1.
   MD stage 1, and the resulting cost is used to rank the candidates for
   MD stage 3. In MD stage 3, `fsc_mode` is reset to 0, the flag rate is
   removed, and FSC is evaluated again.
+- **PD_PASS_0.** The FSC level is 0 in PD_PASS_0; FSC is only searched in
+  PD_PASS_1.
 - **Eligible candidates.** `fsc_search_allowed()` enables the search for
   regular and palette intra candidates whose block size allows `fsc_mode`.
   DIP, IntraBC and lossless segments are excluded.
@@ -109,7 +111,7 @@ The FSC level is set per preset by `svt_aom_get_fsc_level_default()`,
 | **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                 |
 | ---       | ---         | ---                   | ---                         |
 | 0         | 0           | 0                     | FSC off (`SHUT_FSC` = 1)    |
-| 1         | 1           | 1                     | All presets (RA, rtc, AI)   |
+| 1         | 1           | 1                     | MR to M3 (RA, LD, AI)       |
 | 2         | 1           | 0                     |                             |
 
 Level 1 gains more than level 2 because more candidates that benefit from FSC

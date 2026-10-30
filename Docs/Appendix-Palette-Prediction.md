@@ -4,149 +4,228 @@
 
 ## 1. Description of the algorithm
 
-A palette refers to a subset of the color space. Palette prediction is
-used to reduce the redundancy in coding pixel information within a given
-block. Palette prediction is suitable for applications where most colors
-come from a very small subset of the color space (e.g. PC screen
-content), there is little or no noise in the pictures, and where the
-picture may involve repetitive patterns.
+All section numbers refer to the [AV2 specification v1.0.0][spec].
 
-In AV1, a palette specifies the most likely colors present in a given
-block. Palette prediction makes use of separate color index maps with 2
-to 8 base colors for each of the Y, U and V planes, and is applicable
-only to block sizes that are at least the size of 8x8 blocks and have dimensions
-smaller than 128.
+Palette prediction represents a block with a small set of colors and a map
+that gives the color index of each sample. It suits screen content, where
+blocks often contain few distinct colors and sharp edges.
 
-The context associated with each pixel in the block is used to encode
-the palette index for that pixel. Wavefront processing of the pixels is
-considered to allow for parallel processing. The bitstream includes the
-number of base colors and the base colors used in encoding a given
-block.
+In AV2, palette is a luma-only tool. There is no chroma palette.
 
-To illustrate the idea behind palette prediction, consider the 4x4 block
-shown in the figure below. In this case the palette consists of three
-colors with index 0, 1 and 2. Based on the selected palette, the index
-map of the block can be generated as shown below. The encoding of the
-indices then proceeds in a wavefront manner as indicated below.
+### Palette mode info
 
-![palette_prediction_fig1](./img/palette_prediction_fig1.png)
+`palette_mode_info()`
+([section 5.20.8.1](https://av2.aomedia.org/v1.0.0/index.html#palette_mode_info_syntax))
+is present when `allow_screen_content_tools` is 1, the luma mode is
+`DC_PRED`, and the block is at least 8x8 and at most 64x64:
 
-##### Figure 1. Example of a 4x4 source block, corresponding palette, index map and wavefront processing pattern. The 4x4 block is considered here only for illustration purposes, as the block size needs to be at least 8x8 for palette prediction to be allowed.</p>
+- `has_palette_y` signals that the block uses a palette.
+- `palette_size_y_minus_2` gives the palette size, 2 to 8 colors.
+- **Color cache.** `get_palette_cache()` interleaves the palette colors of the
+  above block and the left block. The above palette is not used across a
+  64-sample row boundary. For each cache entry, `use_palette_color_cache_y`
+  signals whether the entry is reused.
+- **Remaining colors.** The first color not taken from the cache is coded
+  with `BitDepth` bits. The next ones are coded as increasing deltas with
+  `palette_num_extra_bits_y` and `palette_delta_y`. The palette is then
+  sorted.
 
+### Color index map
 
-The index for each pixel is encoded using the top and left encoded
-indices as context, as shown in the table below.
+`palette_tokens()`
+([section 5.20.8.4](https://av2.aomedia.org/v1.0.0/index.html#palette_tokens_syntax))
+codes the map line by line:
 
-##### Table 1. Context for the samples in the example in Figure 1.
+- `palette_direction` (1 bit, only when both block dimensions are below 64)
+  selects row by row (0) or column by column (1).
+- `identity_row_y`, coded per line:
+  - 0: each sample is coded.
+  - 1: the line has a single color: only its first sample is coded.
+  - 2: the line is a copy of the previous line.
+- The first sample of the block is coded with `color_index_map_y`. The other
+  coded samples use `palette_color_idx_y`, an index into a color order built
+  from the left, above and above-left neighbors in the map
+  (`get_palette_color_context()`,
+  [section 5.20.8.5](https://av2.aomedia.org/v1.0.0/index.html#palette_color_context_function)).
+- The map is extended to the samples outside the visible picture.
 
+The prediction is the palette color of each map entry
+([section 7.13.4](https://av2.aomedia.org/v1.0.0/index.html#palette_prediction_process)).
+Chroma is predicted with the chroma mode coded for the block
+(`read_intra_uv_mode()`), which is independent of the palette.
 
-| **Pixel** | **Context** |
-| --------- | ----------- |
-| 0         | -           |
-| 1         | 0           |
-| 2         | 0           |
-| 3         | 1           |
-| 4         | 1, 2        |
-| 5         | 2           |
-| 6         | 3           |
-| …         |             |
-| 15        | 13, 14      |
+Compared with AV1: no chroma palette, the row/column direction and the
+identity-row flags replace the AV1 wavefront scan, and the palette size range
+(2 to 8) is unchanged.
 
 ## 2. Implementation of the algorithm
 
-**Inputs**: Input source video
+### Screen content gating
 
-**Outputs**: Palette information (palette size, colors and map tokens)
+Palette is only searched in pictures classified as screen content
+(`sc_class1`). The classification depends on `--scm`:
 
-**Control tokens/flags**:
+| **--scm** | **Behavior** |
+| --- | --- |
+| 0 | `sc_class1` = 0 for all pictures. |
+| 1 | `sc_class1` = 1 for all pictures. |
+| 2 (default) | `svt_aom_is_screen_content_antialiasing_aware()` classifies each I picture (see the [anti-aliasing aware screen content detection appendix](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md)). |
 
-The feature is currently active only when screen content encoding is active, either through:
+The detection runs in the picture analysis process (in picture decision
+with `--lp 1`). Only the result of I pictures is used: other pictures take
+the class of the last I picture (`pd_process.c: perform_sc_detection()`). `--tune` IQ forces
+`--scm 2` (`enc_handle.c`).
 
-- Setting screen content encoding to Auto mode, where screen-content-type of pictures are flagged based on detector information, or
+Per picture, `svt_aom_sig_deriv_multi_processes_default()`
+(`enc_mode_config.c`) sets `palette_level` and the frame flag
+`allow_screen_content_tools = (palette_level != 0) || allow_intrabc`.
 
-- Setting the screen content encoding to Manual mode, where the input sequence is encoded as screen content (occurs when “```—scm 1```” is specified in the command line).
+### Candidate injection
 
+`generate_md_stage_0_cand()` (`mode_decision.c`) calls
+`inject_palette_candidates()` when:
 
-##### Table 2. Control tokens and flags for palette prediction.
+- MD runs at 8 bits (`ctx->hbd_md` = 0, i.e. 8-bit input),
+- `md_palette_level` is nonzero (it is 0 in PD pass 0), and
+- `av2_allow_palette()` accepts the block (8x8 to 64x64,
+  `allow_screen_content_tools` = 1).
 
-| **Flag**      | **Level (Sequence/Picture)** | **Description**                                                                                                                        |
-| ---           | ---                          | ---                                                                                                                                    |
-| --scm         | Sequence                     | Command line token. 0: None, 1: Block Copy + Palette, 2: Auto mode (anti-alias aware detector)                                          |
-| palette_level | Picture based                | Set based on the configuration palette mode.                                                                                           |
+`inject_palette_candidates()` takes the regular `DC_PRED` candidate of the
+block as the template (no palette candidate is injected if there is none) and
+calls `svt_av2_search_palette_luma()` (`avm_compat/av2/encoder/palette.c`) on
+the 8-bit source luma:
 
+1. Count the distinct colors of the visible part of the block
+   (`svt_av2_count_colors()`). Stop if there are fewer than 2 or more than 64.
+2. Get the color cache of the block (`av2_get_palette_cache()`).
+3. **Dominant colors.** Take the `max_n` = min(colors, 8) most frequent
+   colors. For each palette size n from `max_n` down to 2, in steps of
+   `dominant_color_step`, use the n most frequent colors as the palette.
+4. **K-means.** For each palette size n from `max_n` down to 2, in steps of
+   `kmean_color_step`, start from n centroids evenly spread between the
+   smallest and largest sample values and run `av2_k_means()` (at most 50
+   iterations). With exactly 2 colors, the centroids are the two values. Each
+   centroid within `4 << (bit_depth - 8)` of a cache color is replaced by that
+   color (`optimize_palette_colors()`).
+5. For each palette, remove duplicate colors (`av2_remove_duplicates()`),
+   drop it if fewer than 2 colors remain, compute the color map
+   (`av2_calc_indices()`) and extend it to the full block
+   (`extend_palette_color_map()`).
 
-**Details of the implementation**
+With `coarse_sweep`, both searches go up from a start size
+(`pal_coarse_start_n`) in steps of 3 instead of going down. Up to
+`MAX_PAL_CAND` = 14 candidates are produced (7 per search). Each candidate is
+a copy of the `DC_PRED` candidate with its `palette_mode_info` and an index
+into the per-block map array `ctx->palette_cand_map`. Palette candidates form
+`CAND_CLASS_3` and go through MDS0 to MDS3 like the other intra classes
+(see the [intra prediction appendix](Appendix-Intra-Prediction.md)).
 
-The main function calls associated with palette mode prediction are indicated in Figure 2 below.
+### Prediction, rate and coding
 
-![palette_prediction_fig2](./img/palette_prediction_fig2.png)
+- `svt_av2_intra_prediction()` (`enc_intra_prediction.c`) points
+  `xd->plane[0].color_index_map` at the map of the candidate. The palette
+  branch of `av2_predict_intra_block()` / `av2_predict_intra_block_lbd()`
+  (`recon_intra.c`) writes the palette colors.
+- `palette_y_rate()` (`rd_cost.c`) adds the `has_palette_y` rate, the palette
+  size rate, the first map index, the color rate with the cache
+  (`av2_palette_color_cost_y()`) and the map rate (`av2_cost_color_map()`,
+  the cheaper of the two directions).
+- FSC is also evaluated for palette candidates (see the
+  [FSC appendix](Appendix-Forward-Skip-Coding.md)). The chroma mode of a
+  palette candidate is the `UV_DC_PRED` of its template, and it goes through
+  the CfL/MHCCP search in MDS3.
+- When a palette candidate is selected,
+  `svt_aom_product_full_mode_decision()` (`mode_decision.c`) copies its map to
+  the block and tokenizes it with `av2_tokenize_color_map()`
+  (`avm_compat/av2/encoder/tokenize.c`), which picks the direction with the
+  lower cost.
+- `write_palette_mode_info()` and `pack_map_tokens()` (`entropy_coding.c`)
+  write the palette and the map tokens.
 
-##### Figure 2. Main function calls related to the injection of palette mode candidates.
+### Control tokens/flags
 
-The following steps are then considered in the generation of palette prediction candidates.
+##### Table 1. Control tokens and flags for palette prediction.
 
-1. In the function ```generate_md_stage_0_cand```, a candidate for palette prediction is
-   first evaluated to determine if the palette mode is allowed (svt_av2_allow_palette).
-   The use of palette prediction mode is allowed if (palette_level different from 0 AND block
-   width <= 64 AND block height <= 64 AND block size at least 8x8.)
-
-2. For blocks where palette prediction mode is allowed, the function ``` inject_palette_candidates``` is invoked to create and
-   inject palette candidates.The candidates are signaled using the Intra DC mode. This function
-   calls another function (```search_palette_luma```) in order to
-   determine all palette candidates for luma. The palette prediction candidates are determined by performing two
-   types of search, namely a search based on the most dominant colors and
-   a search based on the K-means clustering of the colors in the block.
-
-    1. **Most dominant colors search**: In this search, a histogram of the
-       colors in the source block is generated. The number of the most used
-       colors to select from the histogram depends on the number of colors it
-       is desired to include in the palette, which ranges from a minimum of 2
-       to a maximum of 8.
-
-    2. **The K-means clustering of the colors**: A K-means clustering algorithm is used to
-       cluster the set of input source block colors into a fixed number of colors.
-       The number of clusters to consider depends on the number of colors it
-       is desired to include in the palette. The algorithm goes through a
-       maximum of 50 iterations to converge on the best clustering for a
-       given number of clusters.
-
-Given that the number of colors should be in the range from 2 to 8, up to
-7 candidates can be generated from each of the two search methods described
-above. In total, up to 14 candidates are created for each source
-block.
-
-In mode decision, palette prediction candidates are assigned to a special
-MD candidate class.
+| **Signal** | **Level / values** | **Description** | **Where set** |
+| --- | --- | --- | --- |
+| `--scm` | Command line, 0 to 2 | Screen content mode (see above). Default 2. | `enc_settings.c`, `enc_handle.c` |
+| `sc_class1` | Picture, 0/1 | Screen content class of the picture. | `pic_analysis_process.c`, `pd_process.c` |
+| `palette_level` | Picture, 0 to 4 | Sets `PaletteCtrls`. 0 when `sc_class1` is 0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
+| `allow_screen_content_tools` | Frame, 0/1 | `palette_level != 0` or `allow_intrabc`. | same as above |
+| `md_palette_level` | Block (MD context) | `palette_level`, or 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()` |
+| `force_screen_content_tools` | Sequence, 2 | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
 
 ## 3. Optimization of the algorithm
 
-| **Signal**          | **Description**                                                                         |
-| -----------------   | --------------------------------------------------------------------------------------- |
-| enabled             |                                                                                         |
-| dominant_color_step | In the dominant color search, test a subset of the most dominant color combinations by testing every nth combo. For example, with step size of 2, if the block involves 7 colors, then only 3 candidates with palettes based on the most dominant 7, 5 and 3 colors are tested. Range: [1 (test all), 7 (test one)]           |
+##### Table 2. Palette levels (`set_palette_level()`).
 
+| **Level** | **dominant_color_step** | **kmean_color_step** | **coarse_sweep** | **Description** |
+| --- | --- | --- | --- | --- |
+| 0 | - | - | - | Off |
+| 1 | 1 | 1 | 0 | All sizes, both searches (up to 14 candidates) |
+| 2 | 2 | 1 | 0 | Every second size for the dominant colors |
+| 3 | 1 | 1 | 1 | Coarse sweep (steps of 3) for both searches |
+| 4 | off | 1 | 1 | K-means only, coarse sweep |
 
-## 4. **Signaling**
+##### Table 3. Palette level per supported preset (screen content pictures).
 
-The most important signals/parameters which are sent in the bitstream
-regarding palette prediction:
-- Size of the palette: The number of colors used for the current
-  block.
-- The palette colors:
-  - Special techniques are used to code the colors in the
-    bitstream;
-  - The encoder and decoder maintain a cache of colors computed
-    based on the neighboring colors. Information on whether some
-    colors could be re-used from the cache is sent in the bit-stream
-    using fewer bits as compared to signaling the colors directly.
-  - Moreover, in the search, some colors are changed to use one of
-    the cache elements if they are close to each-others.
- - The palette indices map
+| **Mode** | **MR** | **M0** | **M1** | **M2** | **M3** |
+| --- | --- | --- | --- | --- | --- |
+| Random access / low delay | 1 | 1 | 1 | 1 | 1 |
+| All intra (experimental) | 1 | 1 | 1 | 1 | 1 |
+
+The level is the same for all picture types. Pictures with `sc_class1` = 0
+use level 0.
+
+### Bit depth
+
+Palette is only searched in 8-bit encodes. 10-bit encodes run MD at high bit
+depth (`hbd_md` = 1), and `inject_palette_candidates()` is not called. The
+search (`svt_av2_search_palette_luma()`) also reads 8-bit samples only. In
+10-bit screen content pictures, `allow_screen_content_tools` is still 1, so
+`has_palette_y` = 0 is coded for every eligible `DC_PRED` block.
+
+## 4. Signaling
+
+| **Syntax element** | **Level** | **Value written by SVT-AV2** |
+| --- | --- | --- |
+| `seq_choose_screen_content_tools` | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax)) | 1 |
+| `seq_choose_integer_mv` | Sequence | 1 |
+| `allow_screen_content_tools` | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0` or `allow_intrabc` |
+| `force_integer_mv` | Frame | 0 when `allow_screen_content_tools` is 1 |
+| `has_palette_y`, `palette_size_y_minus_2`, `use_palette_color_cache_y`, `palette_colors_y`, `palette_num_extra_bits_y`, `palette_delta_y` | Block ([5.20.8.1](https://av2.aomedia.org/v1.0.0/index.html#palette_mode_info_syntax)) | From the selected candidate |
+| `palette_direction`, `identity_row_y`, `color_index_map_y`, `palette_color_idx_y` | Block ([5.20.8.4](https://av2.aomedia.org/v1.0.0/index.html#palette_tokens_syntax)) | From `av2_tokenize_color_map()` |
+
+`allow_screen_content_tools` and `force_integer_mv` are written by
+`write_screen_content_params()` (`avm_bitstream.c`).
+
+## 5. Code provenance
+
+| **SVT-AV2 file / function** | **Origin** |
+| --- | --- |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `av2_remove_duplicates()`, `av2_index_color_cache()`, `av2_palette_color_cost_y()`, `extend_palette_color_map()`, `optimize_palette_colors()` | libavm `av2/encoder/palette.c` |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `svt_av2_search_palette_luma()`, `palette_rd_y()` | SVT-AV2 original. It replaces libavm's `av2_rd_pick_palette_intra_sby()` (kept commented out) and produces MD candidates instead of running RD inside the search, like SVT-AV1's palette search. |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.h`, `k_means_template.h` | libavm `av2/encoder/palette.h`, `k_means_template.h` |
+| `Source/Lib/Codec/avm_compat/av2/encoder/tokenize.c` (`av2_tokenize_color_map()`, `av2_cost_color_map()`) | libavm `av2/encoder/tokenize.c`; SVT-AV2 skips the direction-1 cost when the direction is not allowed |
+| `Source/Lib/Codec/avm_compat/av2/common/pred_common.c` (`av2_get_palette_cache()`), `avm_compat/av2/common/entropymode.c` (`av2_get_palette_color_index_context()`) | libavm `av2/common/pred_common.c`, `av2/common/entropymode.c` |
+| `Source/Lib/Codec/recon_intra.c` (palette branch of `av2_predict_intra_block()`) | libavm `av2/common/reconintra.c`; the 8-bit branch is an SVT-AV2 addition |
+| `Source/Lib/Codec/entropy_coding.c` (`write_palette_mode_info()`, `write_palette_colors_y()`, `pack_map_tokens()`) | SVT-AV1 file; these writers are ported from libavm `av2/encoder/bitstream.c` |
+| `Source/Lib/Codec/rd_cost.c: palette_y_rate()` | SVT-AV2 code after the palette terms of libavm `av2/encoder/intra_mode_search_utils.h: intra_mode_info_cost_y()` |
+| `Source/Lib/Codec/pic_analysis_process.c: svt_av2_count_colors()` | SVT-AV1 color counting, also used by screen content detection |
+| `Source/Lib/Codec/mode_decision.c: inject_palette_candidates()`, `enc_mode_config.c: set_palette_level()` | SVT-AV1 framework adapted to AV2. `dominant_color_step` and `kmean_color_step` come from SVT-AV1; `coarse_sweep` is SVT-AV2. |
 
 ## Notes
 
-The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
-description in this document represents an example showing how features would
-interact with the SVT architecture. For the most up-to-date settings, it's
-recommended to review the section of the code implementing this feature.
+- 10-bit encodes never use palette (section 3).
+- The palette search uses the source samples and does not run RD inside the
+  search. The RD decision is made by MD.
+- The figures of the AV1-era version of this appendix (wavefront scan) do not
+  apply to AV2 and were removed.
+
+## References
+
+- [AV2 specification v1.0.0][spec]
+- libavm (AV2 reference software): https://gitlab.com/AOMediaCodec/avm,
+  tag research-v15.0.0
+
+[spec]: https://av2.aomedia.org/v1.0.0/index.html

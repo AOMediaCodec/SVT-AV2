@@ -1,143 +1,286 @@
 [Top level](../README.md)
 
-# Chroma from Luma Prediction
+# Chroma from Luma (CfL) and Multi-Hypothesis Cross-Component Prediction (MHCCP)
 
 ## 1. Description of the algorithm
 
-The general idea behind the chroma from luma (CfL) prediction feature is to
-exploit the correlation between luma and chroma to express the Intra prediction
-of chroma sample values as an affine function of the corresponding
-reconstructed luma sample values, where the reconstructed luma samples are
-sub-sampled to match the chroma sub-sampling. The chroma prediction is given by
+All section numbers refer to the [AV2 specification v1.0.0][spec].
 
-$`Chroma_{pred}=\alpha*Luma_{recon}+\beta`$
+AV2 predicts chroma from the reconstructed luma of the same block in three
+ways. They share the chroma mode `UV_CFL_PRED` and are selected by
+`cfl_index`:
 
-where $`Chroma_{pred}`$ and
-$`Luma_{recon}`$ are predicted chroma
-and reconstructed luma samples, respectively. The parameters
-$`\alpha`$ and
-$`\beta`$ can be determined (at least
-theoretically) using least squares regression. The feature provides gains in
-screen sharing applications.
+| **cfl_index**       | **Prediction** |
+| ---                 | ---            |
+| `CFL_EXPLICIT`      | CfL with signaled scaling factors (as in AV1) |
+| `CFL_DERIVED_ALPHA` | CfL with a scaling factor derived from the neighbors |
+| `CFL_MULTI`         | MHCCP |
 
-In practice, the CfL prediction is performed as illustrated in Figure 1 below.
+### Luma downsampling
 
-![cfl_appendix_fig1](./img/cfl_appendix_fig1.svg)
+For 4:2:0, the co-located luma samples are downsampled with one of three
+filters selected for the whole sequence by `cfl_ds_filter_index`
+(`Cfl_Filters_420`,
+[section 7.13.5](https://av2.aomedia.org/v1.0.0/index.html#predict_chroma_from_luma_process)):
 
-##### Figure 1. Block diagram of the chroma from luma prediction process.
+| **cfl_ds_filter_index** | **Filter** |
+| --- | --- |
+| 0 | 2x2 average of the co-located samples |
+| 1 | 6-tap [1 2 1; 1 2 1] |
+| 2 | 5-tap cross centered on the co-located sample (1, 1, 4, 1, 1) |
+| 3 | Same as 0 |
 
-The steps illustrated in the diagram above can be summarized as follows:
+The specification also uses this index for the luma downsampling of the
+loop restoration filtering process.
 
-  - Consider the reconstructed luma sample values.
+### CfL (explicit and derived scaling factor)
 
-  - Reconstructed luma samples are sub-sampled to match the chroma
-    sub-sampling.
+The decoder ([section 7.13.5](https://av2.aomedia.org/v1.0.0/index.html#predict_chroma_from_luma_process)):
 
-  - Calculate the $`DC_{Luma\_recon}`$ (i.e. average) of the
-    reconstructed luma sample values.
+1. Predicts the chroma block with `DC_PRED`.
+2. Computes the downsampled luma `L` of the block and the average luma
+   `lumaAvg` of the downsampled above and left luma neighbors (not of the
+   block itself, unlike AV1).
+3. Gets the scaling factor:
+   - `CFL_EXPLICIT`: `CflAlphaU` / `CflAlphaV`, coded with
+     `cfl_alpha_signs` and `cfl_alpha_u` / `cfl_alpha_v` (magnitudes 1 to 8,
+     in steps of 1/8).
+   - `CFL_DERIVED_ALPHA`: a least squares fit between up to
+     `NUM_REF_SAM_CFL` = 8 downsampled luma neighbors and the co-located
+     reconstructed chroma neighbors. No scaling factor is coded.
+4. Adds `alpha * (L - lumaAvg)` to the DC prediction.
 
-  - Subtract the $`DC_{Luma\_recon}`$ from the reconstructed luma sample values to generate the AC reconstructed luma sample values, $`Luma_{recon\_AC}`$, which has a zero average.
+### MHCCP
 
-  - Compute $`\alpha_{AC}`$ using the AC reconstructed luma sample values.
+MHCCP ([sections 7.13.6](https://av2.aomedia.org/v1.0.0/index.html#mhccp_process)
+and [7.13.7](https://av2.aomedia.org/v1.0.0/index.html#derive_multi_param_process))
+predicts each chroma sample with a 3-parameter model: a downsampled luma
+sample, its square (scaled by the bit depth) and a constant. `cfl_mh_dir`
+(0, 1 or 2) selects whether the first term is the co-located luma sample or
+the one above or to the left of it. The decoder derives the parameters by
+least squares on the reconstructed luma and chroma samples of a 2-sample band
+above and to the left of the block. No parameter is coded.
 
-  - Compute the intra DC mode chroma prediction, $`DC_{chroma}`$. The final chroma
-    from luma prediction is then given by:
+### Allowed block sizes
 
-$`Chroma_{pred} = \alpha_{AC} * Luma_{recon,AC} + DC_{Chroma}`$
+- CfL (`cflAllowed`): `enable_cfl_intra` is 1 and the chroma block is at most
+  64x64. In lossless, only 4x4 chroma blocks.
+- MHCCP (`is_mhccp_allowed()`): `enable_mhccp` is 1 and the chroma block is
+  at most 32x32 and larger than 4x4.
+- Both depend on `CflAllowedInSdp` for chroma tree blocks in intra frames
+  ([section 5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax)).
 
 ## 2. Implementation of the algorithm
 
-**Inputs**: luma inverse quantized residuals
+### Where the search runs
 
-**Outputs**: Best $`\alpha`$ and chroma residuals
+CfL and MHCCP are evaluated against the chroma mode already chosen for an
+intra candidate:
 
-**Control macros/flags**:
+- **Shared tree** (inter frames, and intra frames without SDP): in MD stage 3
+  (MDS3), `av2_encode_intra_planes()` (`tx_loop.c`) calls
+  `av2_cfl_prediction()` after the luma of the candidate is coded. The conditions are: `cfl_ctrls`
+  enabled, `enable_cfl_intra` or `enable_mhccp` set in the sequence header,
+  the block has chroma, the block passes the complexity check below, and its
+  largest dimension is at most `CFL_BUF_LINE` (128). The chroma mode it
+  competes with is the luma mode of the candidate (see the
+  [intra prediction appendix](Appendix-Intra-Prediction.md#chroma-mode)).
+- **SDP chroma tree** (intra frames with `enable_sdp` = 1):
+  `svt_av2_sdp_chroma_search()` (`tx_loop.c`) first picks the best chroma mode
+  of the mode list, then calls `av2_cfl_prediction()`. The co-located luma is
+  the final luma tree reconstruction from the recon picture.
 
-##### Table 1. Control flags related to the CfL prediction.
-| **Flag**          | **Level**     | **Description**                                                                      |
-| ----------------- | ------------- | ------------------------------------------------------------------------------------ |
-| cfl_level         | Picture       | Describes the CfL level of the encoder.                                              |
+### Complexity check
 
-**Details of the implementation**
+When `cfl_ctrls.cplx_th` is nonzero, `chroma_complexity_check_pred()`
+(`product_coding_loop.c`) computes the variance of the U and V source blocks
+and the search runs only if one exceeds `cplx_th`. All supported presets use
+`cplx_th` = 0 (no check).
 
-CfL prediction takes place in MD through the ```cfl_prediction``` function
-and in the encode pass through the ```Av1EncodeLoop/Av1EncodeLoop16bit``` function. The details of CfL processing in ```cfl_prediction``` are presented below.
+### `av2_cfl_prediction()` (`tx_loop.c`)
 
-For an intra coded block, the function ```cfl_prediction``` is called in MD stage 3 (the final stage) when CfL prediction is allowed and enabled for the block. There are four steps in the function:
+1. **Stage the reference samples.** `av2_cfl_stage_neighbor_luma()` (or the
+   8-bit `av2_cfl_stage_neighbor_luma_lbd()`) copies the luma neighbors from
+   the recon picture and the luma reconstruction of the candidate into a
+   scratch window. For MHCCP it also copies the above-right and below-left
+   neighbors (up to twice the block size).
+2. **Non-CfL cost.** The chroma of the current mode is coded with
+   `uv_txfm_rd()` and its cost is the starting best cost.
+3. **DC base and AC term.** The chroma `DC_PRED` prediction is built and
+   cached (`av2_cfl_store_dc_pred()`). `av2_compute_cfl_ac_components()` then
+   downsamples the luma (`cfl_store()` with the sequence
+   `cfl_ds_filter_index`), fetches the luma neighbors
+   (`cfl_implicit_fetch_neighbor_luma()`) and computes `lumaAvg` and the AC
+   buffer once for both planes.
+4. **Explicit scaling factors.** `av2_cfl_rd_pick_alpha()` searches the joint
+   sign and the magnitudes with the transform RD of each plane
+   (`cfl_predict_and_txfm_rd()` adds the cached DC and alpha times the cached
+   AC, then runs `av2_txfm_rd_in_plane()`). It follows libavm's
+   `cfl_rd_pick_alpha()`:
+   - U with alpha 0, for the joint signs whose U sign is zero.
+   - U with each nonzero magnitude, for each U sign. The magnitude loop stops
+     early (after magnitude 2) when the cost stops improving.
+   - V for each joint sign, with the best U magnitude of that sign. The joint
+     sign with the lowest U + V cost (including the `is_cfl` flag rate) wins.
 
-**Step 1**: Generate the non-CfL cost (i.e. the cost of using a non-CfL chroma prediction mode).  If a chroma cost is already available from a previous chroma search, this step can be skipped.  The non-CfL cost is needed for deciding if CfL or non-CfL chroma prediction mode should be selected.
+   The winner is then coded with both planes (`uv_txfm_rd()`) and replaces
+   the non-CfL mode if its cost is lower or equal.
+5. **Derived scaling factor.** The `CFL_DERIVED_ALPHA` prediction is built
+   (`av2_compute_cfl_derived()`) and coded. It wins if its cost is lower than
+   the best so far (or equal, when the best so far is the non-CfL mode).
+6. **MHCCP.** If `mhccp_ctrls.enabled` and `is_mhccp_allowed()`, each of the
+   3 directions is predicted (`av2_compute_cfl_mhccp()`) and coded, and each
+   competes with the best so far in the same way.
+7. **Commit.** The winning chroma mode and CfL parameters are written to the
+   candidate, its CCTX type is set, the chroma prediction is rebuilt and
+   the coefficients of the winner are restored (`cfl_win_restore()`) for the
+   final chroma coding.
 
-**Step 2**: If not already available, generate the DC chroma prediction (needed for CfL prediction).
+Every cost in steps 2 to 6 is the full chroma RD cost: coefficient rate and
+distortion from `uv_txfm_rd()` (with CCTX when enabled) plus the chroma mode
+rate from `intra_uv_mode_rate()` (`rd_cost.c`), which includes `is_cfl`,
+`cfl_mhccp`, `cfl_index`, `cfl_mh_dir` and the alpha rates.
 
-**Step 3**: Compute the AC component of the luma intra prediction (compute_cfl_ac_components)
+### Choice of `cfl_ds_filter_index`
 
-Reconstruct the Luma samples (av1_perform_inverse_transform_recon_luma)
+`resource_coordination_process.c: av2_set_downsample_filter_options()` is a
+port of the libavm function of the same name (`av2/encoder/encoder.c`). On
+the source picture:
 
-The first step is to reconstruct the luma samples, since the latter would be used to generate the chroma prediction. At this stage in the encoder pipeline, the luma residuals are transformed, quantized and inverse quantized. In this step, the inverse transform is applied, and the reconstructed luma residuals are added to the prediction to build the reconstructed samples.
+1. For each 16x16 luma block (2-sample margin from the picture edges), for
+   each of the 3 filters and each chroma plane, the luma is downsampled and a
+   scaling factor is derived from the co-located source chroma
+   (`cfl_derive_block_implicit_scaling_factor()`).
+2. The chroma is predicted as the average of the source chroma row above and
+   column to the left plus alpha times the luma AC, and the SAD against the
+   source chroma is accumulated.
+3. The filter with the lowest total SAD is selected.
 
-Compute the AC component of the luma intra prediction
+10-bit sources are unpacked to 16 bits first. Pictures smaller than 20x20 and
+pictures without chroma use filter 0.
 
-In this step, the luma reconstructed samples are down sampled to match
-the size of chroma samples using the ``` cfl_luma_subsampling_420 ```
-function. Then the AC luma values are calculated by subtracting the DC luma
-value using the ```svt_subtract_average``` function. The resulting AC values are stored
-in the ```pred_buf_q3 buffer```.
+Differences from libavm: libavm runs the analysis on every closed-loop key
+frame. SVT-AV2 runs it once, on the first picture that reaches resource
+coordination, and stores the result in `scs->cfl_ds_filter_index_auto`, so
+every copy of the sequence header carries the same value.
+`SELECT_CFL_DS_FILTER` (in the same file) forces filter 0, 1 or 2; the
+default (3) is the automatic choice.
 
-**Step 4**: Find the best $`\alpha`$ (md_cfl_rd_pick_alpha)
+### Prediction and SIMD
 
-The best $`\alpha`$ values for the chroma components are calculated by
-minimizing the overall full cost. The algorithm performs a search over the 16 possible
-values of $`\alpha`$ and finds the best value that minimizes the joint prediction cost.
-The search is performed in the context of a joint sign between the two chroma components.
-After the best value for $`\alpha`$ is calculated, the joint cost is compared with the cost of DC prediction and the winner is selected.
+- `avm_compat/av2/common/cfl.c` holds the CfL and MHCCP prediction: luma
+  downsampling (`cfl_luma_subsampling_420_*`), neighbor fetch,
+  `cfl_derive_implicit_scaling_factor()`, `av2_mhccp_derive_multi_param_hv_c()`,
+  `mhccp_predict_hv_hbd_c()` and their 8-bit (`_lbd`) versions.
+- `recon_intra.c` holds the MHCCP neighbor fetch
+  (`mhccp_implicit_fetch_neighbor_luma()`,
+  `av2_mhccp_implicit_fetch_neighbor_chroma_c()`) and calls the CfL path from
+  `av2_predict_intra_block_facade()`.
+- SIMD kernels are in `Source/Lib/ASM_AVX2/cfl_avx2.c` (CfL and MHCCP),
+  `Source/Lib/ASM_SSSE3/cfl_ssse3.c` and `Source/Lib/ASM_NEON/cfl_neon.c`
+  (high bit depth CfL downsampling and prediction).
 
+### Control tokens/flags
 
-**Step 5**: Generate the chroma prediction
+There is no command line option for CfL or MHCCP.
 
-After selecting the best  $`\alpha`$ and generating the associated cost, set the chroma mode to be used for the block (either CfL or the best non-CfL mode, whichever has a lower cost). Generate the chroma prediction to be used later in the transform path.
+##### Table 1. Control flags for CfL and MHCCP.
+
+| **Signal** | **Level / values** | **Description** | **Where set** |
+| --- | --- | --- | --- |
+| `enable_cfl_intra` | Sequence, 0/1 | 1 when `svt_aom_get_cfl_level_default()` is nonzero. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
+| `enable_mhccp` | Sequence, 0/1 | 1 when `svt_aom_get_mhccp_level_default()` is nonzero and the input is 8-bit. | `av2_fill_sequence_header_defaults()` |
+| `cfl_ds_filter_index` | Sequence, 0 to 2 | Luma downsampling filter, chosen once per sequence. | `av2_set_downsample_filter_options()` |
+| `SELECT_CFL_DS_FILTER` | Build, 0 to 3 | 0 to 2 force a filter, 3 (default) selects it automatically. | `resource_coordination_process.c` |
+| `cfl_level` | Picture, 0 to 5 | Sets `CflCtrls` (`enabled`, `cplx_th`). | `enc_mode_config.c: svt_aom_get_cfl_level_default()`, `set_cfl_ctrls()` |
+| `mhccp_level` | Picture, 0/1 | Sets `MhccpCtrls.enabled`. | `svt_aom_get_mhccp_level_default()`, `set_mhccp_ctrls()` |
+
+In PD pass 0 (the first partitioning pass), `cfl_level` and `mhccp_level` are
+0 (`svt_aom_sig_deriv_enc_dec_default()`).
 
 ## 3. Optimization of the algorithm
 
-Finding the best $`\alpha`$ requires searching different
-values in the set of allowed $`\alpha`$ values and calculating the cost
-associated with each value. Performing this $`\alpha`$ search
-process in MD for every luma mode and block size
-at MD would be very costly. In order to find the best quality-speed
-trade offs for the feature, CfL and UV (i.e. chroma) control signals are defined with multiple levels.
-Table 2 shows the CfL control signals and their descriptions.
-The CfL control signals are set in the function ```set_cfl_ctrls``` based on the ```cfl_level``` value.
+##### Table 2. CfL levels (`set_cfl_ctrls()`).
 
-##### Table 2. CfL control signals description.
+| **cfl_level** | **enabled** | **cplx_th** |
+| --- | --- | --- |
+| 0 | 0 | - |
+| 1 | 1 | 0 (no complexity check) |
+| 2 | 1 | 0 |
+| 3 | 1 | 5 |
+| 4 | 1 | 10 |
+| 5 | 1 | 55 |
 
-| **Signal**        | **Description**                                                                                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| enabled           | 0/1: Disable/Enable CfL candidate injection                                                                                                                                                               |
-| itr_th            | Threshold to indicate the minimum number of α values to try. However if a large enough number of α values are evaluated without improvements in the overall rate-distortion cost, the search would stop.  |
+MHCCP has two levels: 0 (off) and 1 (all 3 directions evaluated).
 
-Table 3 shows the CfL-related UV control signal and its description. The signal is set in the function ```set_chroma_controls``` based on the chroma level ```uv_level```.
+##### Table 3. Levels per supported preset.
 
-The CfL levels are set according to the encoder preset, PD_PASS, temporal layer index, slice type and screen content class.
+| **Signal** | **MR** | **M0** | **M1** | **M2** | **M3** |
+| --- | --- | --- | --- | --- | --- |
+| `cfl_level` | 1 | 1 | 1 | 1 | 1 |
+| `mhccp_level` | 1 | 1 | 1 | 1 | 1 |
+| `enable_cfl_intra` | 1 | 1 | 1 | 1 | 1 |
+| `enable_mhccp`, 8-bit | 1 | 1 | 1 | 1 | 1 |
+| `enable_mhccp`, 10-bit | 0 | 0 | 0 | 0 | 0 |
+
+Random access, low delay and all intra (experimental) all use the default
+level functions for CfL and MHCCP. In 10-bit encodes, `mhccp_level` is still
+1 but `is_mhccp_allowed()` returns 0 because `enable_mhccp` is 0, so MHCCP is
+never searched.
+
+8-bit encodes run the search at 8 bits (`_lbd` staging and prediction, 8-bit
+transform RD). 10-bit encodes run it on 16-bit samples.
 
 ## 4. Signaling
 
-CfL is an Intra chroma mode that is allowed only for blocks with height and width of 32 or smaller.
-The entropy encoder signals the chroma mode per block and if the mode is CfL,
-extra parameters are included in the bit stream:
+| **Syntax element** | **Level** | **Value written by SVT-AV2** |
+| --- | --- | --- |
+| `enable_cfl_intra` | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M3 |
+| `cfl_ds_filter_index` | Sequence (2 bits, not for monochrome) | Result of `av2_set_downsample_filter_options()` |
+| `enable_mhccp` | Sequence | 1 for 8-bit, 0 for 10-bit |
+| `is_cfl` | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax)) | When CfL or MHCCP is allowed for the block |
+| `cfl_mhccp` | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax)) | When both CfL and MHCCP are allowed |
+| `cfl_index` | Block | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |
+| `cfl_mh_dir` | Block | MHCCP direction (0 to 2) |
+| `cfl_alpha_signs`, `cfl_alpha_u`, `cfl_alpha_v` | Block | Explicit CfL only |
 
-  - ```cfl_alpha_signs``` contains the sign of the alpha values for U and
-    V packed together into a single syntax element with 8 possible
-    values. (The combination of two zero signs is prohibited as it is
-    redundant with DC Intra prediction.)
+The block syntax is written by `write_intra_uv_mode()`,
+`write_cfl_mhccp_switch()`, `write_cfl_index()`, `write_mh_dir()` and
+`write_cfl_alphas()` (`entropy_coding.c`). The sequence flags are written by
+`write_sequence_intra_group_tool_flags()` (`avm_bitstream.c`).
+
+## 5. Code provenance
+
+| **SVT-AV2 file / function** | **Origin** |
+| --- | --- |
+| `Source/Lib/Codec/avm_compat/av2/common/cfl.c`, `cfl.h`, `cfl_simd.h` | Ported from libavm `av2/common/cfl.c`, `cfl.h`, `x86/cfl_simd.h`. The 8-bit (`_lbd`) functions and the neighbor staging changes are SVT-AV2 additions. Unused libavm code is kept commented out. |
+| `Source/Lib/Codec/recon_intra.c` (`mhccp_implicit_fetch_neighbor_luma()`, `av2_mhccp_implicit_fetch_neighbor_*()`, CfL DC subsampled predictor) | Ported from libavm `av2/common/reconintra.c`; `_lbd` versions are SVT-AV2 additions |
+| `Source/Lib/ASM_AVX2/cfl_avx2.c` | High bit depth CfL and MHCCP kernels ported from libavm `av2/common/x86/cfl_avx2.c`; the 8-bit kernels are SVT-AV2 additions |
+| `Source/Lib/Codec/tx_loop.c: av2_cfl_rd_pick_alpha()` | SVT-AV2 code that follows libavm `av2/encoder/intra_mode_search.c: cfl_rd_pick_alpha()` (same search order and early termination) |
+| `Source/Lib/Codec/tx_loop.c: av2_cfl_prediction()`, `svt_av2_sdp_chroma_search()` | SVT-AV2 original. libavm evaluates CfL, derived CfL and the 3 MHCCP directions as extra entries of the chroma mode loop in `av2_rd_pick_intra_sbuv_mode()`. |
+| `Source/Lib/Codec/resource_coordination_process.c: av2_set_downsample_filter_options()` and helpers | Ported from libavm `av2/encoder/encoder.c` (same names). Called once per sequence instead of per key frame. |
+| `Source/Lib/Codec/rd_cost.c: intra_uv_mode_rate()` | SVT-AV2 code after libavm `get_uv_mode_cost()` and the CfL rate terms of `av2_rd_pick_intra_sbuv_mode()` |
+| `Source/Lib/Codec/entropy_coding.c` CfL writers | Ported from libavm `av2/encoder/bitstream.c` |
+| `Source/Lib/Codec/enc_mode_config.c` (`set_cfl_ctrls()`, `set_mhccp_ctrls()`) | `CflCtrls` comes from SVT-AV1; `MhccpCtrls` is SVT-AV2 original |
 
 ## Notes
 
-The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
-description in this document represents an example showing how features would
-interact with the SVT architecture. For the most up-to-date settings, it's
-recommended to review the section of the code implementing this feature.
+- MHCCP is disabled in the sequence header for 10-bit input
+  (`mhccp_bd_allowed` in `av2_fill_sequence_header_defaults()`). CfL is
+  enabled for both bit depths.
+  <!-- REVIEW: the code gives no reason for keeping MHCCP 8-bit only after CfL was enabled for 10-bit (commit a2d993e2b). Is the 10-bit MHCCP path untested, or known to mismatch? -->
+- In the shared tree, CfL and MHCCP only compete with the chroma mode equal
+  to the luma mode, because the independent chroma search is disabled
+  (`IND_UV_OFF`).
+- `cfl_ds_filter_index` is chosen from the first picture only. A scene change
+  does not trigger a new choice.
 
 ## References
 
-[1] Luc N. Trudeau, Nathan E. Egge and David Barr,
-“Predicting Chroma from Luma in AV1”, Data Compression Conference, 2017.
+- [AV2 specification v1.0.0][spec]
+- libavm (AV2 reference software): https://gitlab.com/AOMediaCodec/avm,
+  tag research-v15.0.0
+- L. N. Trudeau, N. E. Egge and D. Barr, "Predicting Chroma from Luma in
+  AV1", Data Compression Conference, 2017.
+
+[spec]: https://av2.aomedia.org/v1.0.0/index.html

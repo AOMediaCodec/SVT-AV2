@@ -63,32 +63,11 @@ for details.
 
 **Design Documents**
 - [Encoder Design](Docs/svt-av2-encoder-design.md)
+- [AV2 Feature Support](Docs/AV2-Feature-Support.md)
+- [Parameters](Docs/Parameters.md)
 
 **Technical Appendices**
-- [Adaptive Prediction Structure Appendix](Docs/Appendix-Adaptive-Prediction-Structure.md)
-- [Altref and Overlay Pictures Appendix](Docs/Appendix-Alt-Refs.md)
-- [CDEF Appendix](Docs/Appendix-CDEF.md)
-- [CfL Appendix](Docs/Appendix-CfL.md)
-- [Compliant Subpel Interpolation Filter Search Appendix](Docs/Appendix-Compliant-Subpel-Interpolation-Filter-Search.md)
-- [Compound Mode Prediction Appendix](Docs/Appendix-Compound-Mode-Prediction.md)
-- [Deblocking Loop Filter (LF) Appendix](Docs/Appendix-DLF.md)
-- [Film Grain Synthesis](Docs/Appendix-Film-Grain-Synthesis.md)
-- [Global Motion Appendix](Docs/Appendix-Global-Motion.md)
-- [Intra Block Copy Appendix](Docs/Appendix-Intra-Block-Copy.md)
-- [Local Warped Motion appendix](Docs/Appendix-Local-Warped-Motion.md)
-- [Mode Decision Appendix](Docs/Appendix-Mode-Decision.md)
-- [Motion Estimation Appendix](Docs/Appendix-Open-Loop-Motion-Estimation.md)
-- [Palette Prediction Appendix](Docs/Appendix-Palette-Prediction.md)
-- [Rate Control Appendix](Docs/Appendix-Rate-Control.md)
-- [Recursive Intra Appendix](Docs/Appendix-Recursive-Intra.md)
-- [Restoration Filter Appendix](Docs/Appendix-Restoration-Filter.md)
-- [SQ Weight Appendix](Docs/Appendix-SQ-Weight.md)
-- [Super-resolution Appendix](Docs/Appendix-Super-Resolution.md)
-- [Temporal Dependency Model](Docs/Appendix-TPL.md)
-- [Transform Search Appendix](Docs/Appendix-TX-Search.md)
-- [Reference Scaling Appendix](Docs/Appendix-Reference-Scaling.md)
-- [Variance Boost Appendix](Docs/Appendix-Variance-Boost.md)
-- [Anti-Aliasing Aware Screen Content Detection Mode Appendix](Docs/Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md)
+- See the [documentation index](Docs/README.md#technical-appendices) for the appendix on each coding tool.
 
 **How Can I Contribute?**
 - [SVT-AV2 Contribution Guide](Docs/Contribute.md)

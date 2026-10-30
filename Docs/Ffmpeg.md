@@ -24,7 +24,7 @@ The parameters that are most frequently changed from one encode to another are
   presets will result in an output with better quality for a given file size, but
   will take longer to encode. Higher presets can result in a very fast encode,
   but will make some compromises on visual quality for a given crf value.
-* `-g` (in ffmpeg) or `keyint` (in svtav2). These parameters govern how
+* `-g` (in ffmpeg) or `keyint` (in SvtAv2EncApp). These parameters govern how
   many frames will pass before the encoder will add a key frame. Key frames include
   all information about a single image. Other (delta) frames store only
   differences between one frame and another. Key frames are necessary for seeking
@@ -33,14 +33,7 @@ The parameters that are most frequently changed from one encode to another are
   file size. For VOD, a setting a key frame once per second or so is a common
   choice. In other contexts, less frequent key frames (such as 5 or 10 seconds)
   are preferred.
-* `film-grain`. Because of its random nature, film grain and CCD noise are
-  very difficult to compress. The AV1 specification has the
-  capability to produce synthetic noise of varying intensity. It is therefore
-  possible for SVT-AV2 to delete film grain and CCD noise and replace it with
-  [synthetic grain](Appendix-Film-Grain-Synthesis.md) of the same character, resulting in good bitrate savings while
-  retaining subjective visual quality and character. The `film-grain` parameter enables this
-  behavior. Setting it to a higher level does so more aggressively. Very high
-  levels of denoising can result in the loss of some high-frequency detail, however.
+* `film-grain`. Film grain synthesis is not supported yet in SVT-AV2.
 * `pix_fmt`. This parameter can be used to force encoding to 10 or 8 bit color depth. By default
   SVT-AV2 will encode 10-bit sources to 10-bit outputs and 8-bit to 8-bit.
 * `tune`. This parameter changes some encoder settings to produce a result
@@ -65,7 +58,7 @@ best performed on machines with a sufficient number of threads.
 When encoding for personal use, such as a media server or HTPC, higher efficiency
 and *reasonable* encoding times are desirable.
 
-    ffmpeg -i infile.mkv -c:v libsvtav2 -preset 5 -crf 32 -g 240 -pix_fmt yuv420p10le -svtav2-params tune=0:film-grain=8 -c:a copy outfile.mkv
+    ffmpeg -i infile.mkv -c:v libsvtav2 -preset 3 -crf 32 -g 240 -pix_fmt yuv420p10le -svtav2-params tune=0 -c:a copy outfile.mkv
 
 Presets between 4 and 6 offer what many people consider a reasonable trade-off
 between quality and encoding time. Encoding with 10-bit depth results in more
@@ -84,12 +77,7 @@ albeit at the cost of some fidelity.
 The `tune=0` parameter optimizes the encode for subjective visual quality (with higher sharpness),
 instead of objective quality (PSNR).
 
-The `film-grain` parameter allows SVT-AV2 to detect and delete film grain from the original video,
-and replace it with synthetic grain of the same character, resulting in significant bitrate savings. A
-value of 8 is a reasonable starting point for live-action video with a normal amount of grain. Higher
-values in the range of 10-15 enable more aggressive use of this technique for video with lots of natural
-grain. For 2D animation, lower values in the range of 4-6 are often appropriate. If the original
-video does not have natural grain, this parameter can be omitted.
+Film grain synthesis (`film-grain`) is not supported yet in SVT-AV2.
 
 Note that the `crf` range for SVT-AV2 is 1-70, which is a wider range than is found on some popular
 open-source encoders. As a result, `crf` values that approximate the visual quality in those encoders
@@ -109,7 +97,7 @@ A short GOP size (the `g` parameter) results in better seeking performance and f
 
 An example use of a single-scene video:
 
-    ffmpeg -i infile.mkv -c:v libsvtav2 -preset 2 -crf 25 -g 24 -pix_fmt yuv420p10le -svtav2-params tune=0:film-grain=8 -c:a copy outfile.mkv
+    ffmpeg -i infile.mkv -c:v libsvtav2 -preset 2 -crf 25 -g 24 -pix_fmt yuv420p10le -svtav2-params tune=0 -c:a copy outfile.mkv
 
 Note that using 8-bit instead may increase decode performance and compatibility.
 
@@ -120,6 +108,6 @@ to SVT-AV2 (or if you want to use a specific version of SVT-AV2 rather than the 
 of ffmpeg), you can use ffmpeg to decode the video and pipe the result to the standalone app
 for encoding. Then you can add the audio and video into a final file.
 
-    ffmpeg -i infile.mkv -map 0:v:0 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | svtav2 -i stdin --preset 5 --keyint 240 --input-depth 10 --crf 32 --film-grain 8 --tune 0 -b outfile.ivf
+    ffmpeg -i infile.mkv -map 0:v:0 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | SvtAv2EncApp -i stdin --preset 3 --keyint 240 --input-depth 10 --crf 32 --tune 0 -b outfile.ivf
     ffmpeg -i outfile.ivf -i infile.mkv -map 0:v -map 1:a:0 -c:v copy -c:a copy outfile.mkv
 

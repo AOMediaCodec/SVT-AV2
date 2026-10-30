@@ -2,592 +2,272 @@
 
 # SVT-AV2 Parameters
 
+This page lists every option of the sample application `SvtAv2EncApp`, which
+maps one to one onto the library configuration (`SvtAv2EncConfiguration` in
+`Source/API/svt_av2_enc.h`). The defaults, ranges and messages below come from
+the code: `Source/App/app_config.c` (command line), `Source/Lib/Globals/enc_settings.c`
+(`svt_av2_set_default_params()`, `svt_av2_verify_settings()`,
+`svt_av2_enc_parse_parameter()`), and `Source/Lib/Globals/enc_handle.c`
+(`copy_api_from_app()`, which applies forced settings).
 
-## Configuration File Parameters
+Every value in these tables is exercised by [test/param_check](../test/param_check/README.md):
+valid values must encode a stream that the AV2 reference decoder decodes to the
+encoder reconstruction, and invalid values must be rejected. Keep the tables,
+the code and `test/param_check/param_table.py` in sync.
 
-The encoder parameters are listed in this table below along with their
- status of support, command line parameter and the range of values that
- the parameters can take. Any of the parameters below that have a non-empty
- `Configuration file parameter` field, can be set by adding them to the
- `Sample.cfg` file.
-
-### Options
-
-| **Configuration file parameter**   | **Command line**     | **Range**    | **Default**   | **Description**                                                                                                   |
-| ---------------------------------- | -------------------- | ------------ | ------------- | ----------------------------------------------------------------------------------------------------------------- |
-|                                    | --help               |              |               | Shows the command line options currently available                                                                |
-|                                    | --color-help         |              |               | Reproduces Appendix A.2 of the SVT-AV2 User Guide for AV1 metadata                                                |
-|                                    | --version            |              |               | Shows the version of the library that's linked to the library                                                     |
-| **InputFile**                      | -i                   | any string   | None          | Input raw video (y4m and yuv) file path, use `stdin` or `-` to read from pipe                                     |
-| **StreamFile**                     | -b                   | any string   | None          | Output compressed file path, use `stdout` or `-` to write to pipe. Format is auto-detected from extension (`.ivf` or `.obu`), default is IVF |
-|                                    | --ivf                |              |               | Output bitstream in IVF container format (default)                                                                |
-|                                    | --obu                |              |               | Output bitstream as raw OBU (Open Bitstream Units) without IVF container                                          |
-|                                    | -c                   | any string   | None          | Configuration file path                                                                                           |
-| **ErrorFile**                      | --errlog             | any string   | `stderr`      | Error file path                                                                                                   |
-| **ReconFile**                      | -o                   | any string   | None          | Reconstructed yuv file path                                                                                       |
-| **StatFile**                       | --stat-file          | any string   | None          | PSNR / SSIM per picture stat output file path, requires `--enable-stat-report 1`                                  |
-| **Progress**                       | --progress           | [0-2]        | 1             | Verbosity of the output [0: no progress is printed, 1: default output, 2: detailed output]                        |
-| **NoProgress**                     | --no-progress        | [0-1]        | 0             | Do not print out progress [1: `--progress 0`, 0: `--progress 1`]                                                  |
-| **EncoderMode**                    | --preset             | [-1-13]      | 8             | Encoder preset, presets < 0 are for debugging. Higher presets means faster encodes, but with a quality tradeoff   |
-| **SvtAv2Params**                   | --svtav2-params      | any string   | None          | Colon-separated list of `key=value` pairs of parameters with keys based on command line options without `--`      |
-
-#### Usage of **SvtAv2Params**
-
-To use the `--svtav2-params` option, the syntax is `--svtav2-params option1=value1:option2=value2...`.
-
-An example is:
+## Usage
 
 ```bash
-svtav2 \
-  -i input.y4m \
-  -b output.ivf \
-  --svtav2-params \
-  "preset=10:crf=30:irefresh-type=kf:matrix-coefficients=bt709:mastering-display=G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)"
+SvtAv2EncApp -i input.y4m -b output.ivf --preset 3 --crf 140
 ```
 
-This will set `--preset` to 10 and `--crf` to 30 inside the API along with some other parameters.
+Options can be given in three ways:
 
-Do note however, that there is no error checking for duplicate keys and only for invalid keys or values.
+- On the command line, as listed below.
+- In a configuration file passed with `-c`, one `Key : value` per line, using
+  the "Config file key" column (see `Config/Sample.cfg`).
+- With `--svtav2-params key=value:key=value`, or through the library call
+  `svt_av2_enc_parse_parameter()`, where the key is the long option name without
+  the leading dashes, for example `--svtav2-params preset=2:crf=120`.
 
-For more information on valid values for specific keys, refer to the [EbEncSettings](../Source/Lib/Encoder/Globals/EbEncSettings.c) file.
+## Scope
 
-## Encoder Global Options
+- **Presets:** MR (-1), M0, M1, M2, M3. Presets above 3 are mapped to 3 with a
+  warning. The default is 3.
+- **Prediction structures:** random access (default) is supported. Low delay
+  (`--pred-struct 1`) and all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`)
+  are experimental and print a warning. Real-time mode (`--rtc 1`) is rejected.
+- **Input:** 8-bit or 10-bit 4:2:0, any size up to 16384x8704.
+- **Rate control:** CRF/CQP (default), capped CRF (`--mbr`), VBR (1-pass and
+  2-pass). CBR is only available with low delay.
 
-| **Configuration file parameter** | **Command line**            | **Range**                      | **Default** | **Description**                                                                                               |
-|----------------------------------|-----------------------------|--------------------------------|-------------|---------------------------------------------------------------------------------------------------------------|
-| **SourceWidth**                  | -w                          | [4-16384]                     | None        | Frame width in pixels, inferred if y4m.                                                                       |
-| **SourceHeight**                 | -h                          | [4-8704]                      | None        | Frame height in pixels, inferred if y4m.                                                                      |
-| **ForcedMaximumFrameWidth**      | --forced-max-frame-width    | [4-16384]                     | None        | Maximum frame width value to force.                                                                           |
-| **ForcedMaximumFrameheight**     | --forced-max-frame-height   | [4-8704]                      | None        | Maximum frame height value to force.                                                                          |
-| **FrameToBeEncoded**             | -n                          | [0-`(2^63)-1`]                 | 0           | Number of frames to encode. If `n` is larger than the input, the encoder will loop back and continue encoding |
-| **FrameToBeSkipped**             | --skip                      | [0-`(2^63)-1`]                 | 0           | Number of frames to skip. |
-| **BufferedInput**                | --nb                        | [-1, 1-`(2^31)-1`]             | -1          | Buffer `n` input frames into memory and use them to encode. Only buffered frames will be encoded.             |
-| **EncoderColorFormat**           | --color-format              | [0-3]                          | 1           | Color format, only yuv420 is supported at this time [0: yuv400, 1: yuv420, 2: yuv422, 3: yuv444]              |
-| **Profile**                      | --profile                   | [0-2]                          | 0           | Bitstream profile [0: main, 1: high, 2: professional]                                                         |
-| **Level**                        | --level                     | [0,2.0-7.3]                    | 0           | Bitstream level, defined in A.3 of the av1 spec [0: auto]                                                     |
-| **FrameRateNumerator**           | --fps-num                   | [0-2^32-1]                     | 60000       | Input video frame rate numerator                                                                              |
-| **FrameRateDenominator**         | --fps-denom                 | [0-2^32-1]                     | 1000        | Input video frame rate denominator                                                                            |
-| **EncoderBitDepth**              | --input-depth               | [8, 10]                        | 8           | Input video file and output bitstream bit-depth                                                               |
-| **Injector**                     | --inj                       | [0-1]                          | 0           | Inject pictures to the library at defined frame rate                                                          |
-| **InjectorFrameRate**            | --inj-frm-rt                | [0-240]                        | 60          | Set injector frame rate, only applicable with `--inj 1`                                                       |
-| **StatReport**                   | --enable-stat-report        | [0-1]                          | 0           | Calculates and outputs PSNR SSIM metrics at the end of encoding                                               |
-| **Asm**                          | --asm                       | [0-11, c-max]                  | max         | Limit assembly instruction set [c, mmx, sse, sse2, sse3, ssse3, sse4_1, sse4_2, avx, avx2, avx512, avx512icl, max] for x86 platforms, [c, neon, crc32, neon_dotprod, neon_i8mm, sve, sve2] for Arm platforms. |
-| **LevelOfParallelism**           | --lp                        | [0, 6]                         | 0           | Controls the number of threads to create and the number of picture buffers to allocate (higher level means more parallelism). 0 means choose level based on machine core count. Refer to Appendix A.1 |
-| **FastDecode**                   | --fast-decode               | [0,2]                          | 0           | Tune settings to output bitstreams that can be decoded faster, [0 = OFF, 1,2 = levels for decode-targeted optimization (2 yields faster decoder speed)]. Defaults to 5 temporal layers structure but may override with --hierarchical-levels|
-| **Tune**                         | --tune                      | [0-5]                          | 1           | Optimize the encoding process for different desired outcomes [0 = VQ, 1 = PSNR, 2 = SSIM, 3 = IQ (Image Quality), 4 = MS_SSIM, 5 = VMAF (random access, CRF only)]  |
-| **AdaptiveFilmGrain**            | --adaptive-film-grain       | [0,1]                          | 1           | Allows film grain synthesis to be sourced from different block sizes depending on resolution                  |
-| **MaxTxSize**                    | --max-tx-size               | [32,64]                        | 64          | Restricts use of block transform sizes to the specified value                                                 |
+## Rules between options
 
-## Rate Control Options
+The encoder rejects these combinations (`svt_av2_verify_settings()`):
 
-| **Configuration file parameter** | **Command line**                 | **Range**  | **Default** | **Description**                                                                                                                                      |
-|----------------------------------|----------------------------------|------------|-------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **RateControlMode**              | --rc                             | [0-2]      | 0           | Rate control mode [0: CQP (fixed q-index), 1: VBR, 2: CBR]                                                                    |
-| **QP**                           | --qp                             | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 128 | Initial QP level value (converted to q-index internally with bit-depth offset) |
-| **TargetBitRate**                | --tbr                            | [1-100000] | 2000        | Target Bitrate (kbps), only applicable for VBR and CBR encoding, also accepts `b`, `k`, and `m` suffixes                                             |
-| **MaxBitRate**                   | --mbr                            | [1-100000] | 0           | Maximum Bitrate (kbps) only applicable for CRF encoding, also accepts `b`, `k`, and `m` suffixes                                                     |
-| **UseQpFile**                    | --use-q-file                     | [0-1]      | 0           | Overwrite the encoder default picture based QP assignments and use QP values from `--qp-file`                                                        |
-| **QpFile**                       | --qpfile                         | any string | Null        | Path to a file containing per picture QP value; supports negative values for 10/12-bit encoding                                                     |
-| **MaxQpAllowed**                 | --max-qp                         | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 255 | Maximum q-index (lowest quality); clamps the q-index within valid bit-depth range |
-| **MinQpAllowed**                 | --min-qp                         | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 0   | Minimum q-index (highest quality); clamps the q-index within valid bit-depth range |
-| **EnableVarianceBoost**          | --enable-variance-boost          | [0-1]      | 0           | Enable Variance Boost                                                                                                                                |
-| **VarianceBoostStrength**        | --variance-boost-strength        | [1-4]      | 2           | Set variance curve strength for Variance Boost feature [1: mild, 2: gentle [Default], 3: medium, 4: aggressive]                                      |
-| **VarianceOctile**               | --variance-octile                | [1-8]      | 5           | Set variance algorithm 8x8 block selectivity level [1: 1st octile, 4: median, 5: 5th octile [Default], 8: maximum]                                   |
-| **AdaptiveQuantization**         | --aq-mode                        | [0-2]      | 2           | Set adaptive QP level [0: off, 1: variance base using AV1 segments, 2: deltaq pred efficiency]                                                       |
-| **QpScaleCompressStrength**      | --qp-scale-compress-strength     | [0-3]      | 0           | Sets the strength the QP scale algorithm compresses values across all temporal layers, which results in more consistent video quality (less quality variation across frames in a mini-gop) |
-| **AcBias**                       | --ac-bias                        | [0.0-8.0]  | 0.0         | Sets the strength of the internal RD metric to bias toward high-frequency error (helps with texture preservation and film grain retention)           |
-| **UseFixedQIndexOffsets**        | --use-fixed-qindex-offsets       | [0-2]      | 0           | Overwrite the encoder default hierarchical layer based QP assignment and use fixed Q index offsets                                                   |
-| **KeyFrameQIndexOffset**         | --key-frame-qindex-offset        | [-64-63]   | 0           | Overwrite the encoder default keyframe Q index assignment                                                                                            |
-| **KeyFrameChromaQIndexOffset**   | --key-frame-chroma-qindex-offset | [-64-63]   | 0           | Overwrite the encoder default chroma keyframe Q index assignment                                                                                     |
-| **LumaYDCQindexOffset**          | --luma-y-dc-qindex-offset        | [-64-63]   | 0           | Overwrite the encoder default dc Q index offset for luma plane                                                                                       |
-| **ChromaUDCQindexOffset**        | --chroma-u-dc-qindex-offset      | [-64-63]   | 0           | Overwrite the encoder default dc Q index offset for chroma Cb plane                                                                                  |
-| **ChromaUACQindexOffset**        | --chroma-u-ac-qindex-offset      | [-64-63]   | 0           | Overwrite the encoder default ac Q index offset for chroma Cb plane                                                                                  |
-| **ChromaVDCQindexOffset**        | --chroma-v-dc-qindex-offset      | [-64-63]   | 0           | Overwrite the encoder default dc Q index offset for chroma Cr plane                                                                                  |
-| **ChromaVACQindexOffset**        | --chroma-v-ac-qindex-offset      | [-64-63]   | 0           | Overwrite the encoder default ac Q index offset for chroma Cr plane                                                                                  |
-| **QIndexOffsets**                | --qindex-offsets                 | any string | `0,0,..,0`  | list of luma Q index offsets per hierarchical layer, separated by `,` with each offset in the range of [-64-63]                                      |
-| **ChromaQIndexOffsets**          | --chroma-qindex-offsets          | any string | `0,0,..,0`  | list of chroma Q index offsets per hierarchical layer, separated by `,` with each offset in the range of [-64-63]                                    |
-| **StartupGopQpOffset**           | --startup-qp-offset              | [-63-63]   | 0           | Start-up GOP QP offset; will be added to the sequence-QP before deriving the picture-QP                                                              |
-| **UnderShootPct**                | --undershoot-pct                 | [0-100]    | 25, 50      | Allowable datarate undershoot (min) target (%), default depends on the rate control mode (25 for CBR, 50 for VBR)                                    |
-| **OverShootPct**                 | --overshoot-pct                  | [0-100]    | 25          | Allowable datarate overshoot (max) target (%), default depends on the rate control mode                                                              |
-| **MbrOverShootPct**              | --mbr-overshoot-pct              | [0-100]    | 50          | Allowable datarate overshoot (max) target (%), Only applicable for Capped CRF                                                                        |
-| **BufSz**                        | --buf-sz                         | [20-10000] | 1000        | Client maximum buffer size (ms), only applicable for CBR                                                                                             |
-| **BufInitialSz**                 | --buf-initial-sz                 | [20-10000] | 600         | Client initial buffer size (ms), only applicable for CBR                                                                                             |
-| **BufOptimalSz**                 | --buf-optimal-sz                 | [20-10000] | 600         | Client optimal buffer size (ms), only applicable for CBR                                                                                             |
-| **RecodeLoop**                   | --recode-loop                    | [0-4]      | 4           | Recode loop level, look at the "Recode loop level table" in the user's guide for more info [0: off, 4: preset based]                                 |
-| **MinSectionPct**                | --minsection-pct                 | [0-100]    | 0           | GOP min bitrate (expressed as a percentage of the target rate)                                                                                       |
-| **MaxSectionPct**                | --maxsection-pct                 | [0-10000]  | 2000        | GOP max bitrate (expressed as a percentage of the target rate)                                                                                       |
-| **GopConstraintRc**              | --gop-constraint-rc              | [0-1]      | 0           | Constrains the rate control to match the target rate for each GoP [0 = OFF, 1 = ON]                                                                  |
-| **EnableQM**                     | --enable-qm                      | [0-1]      | 0           | Enable quantisation matrices                                                                                                                         |
-| **MinQmLevel**                   | --qm-min                         | [0-15]     | 8           | Min quant matrix flatness                                                                                                                            |
-| **MaxQmLevel**                   | --qm-max                         | [0-15]     | 15          | Max quant matrix flatness                                                                                                                            |
-| **MinChromaQmLevel**             | --chroma-qm-min                  | [0-15]     | 8           | Min chroma quant matrix flatness                                                                                                                     |
-| **MaxChromaQmLevel**             | --chroma-qm-max                  | [0-15]     | 15          | Max chroma quant matrix flatness                                                                                                                     |
-| **LambdaScaleFactors**           | --lambda-scale-factors           | [0- ]      | '128,.,128' | list of scale factors for lambda values used for different SvtAv2FrameUpdateType, separated by `,` divide by 128 is the actual scale factor in float |
-| **RoiMapFile**                   | --roi-map-file                   | any string | Null        | Path to a file containing picture based QP offset map                                                                                                |
-| **TemporalFilteringStrength**    | --tf-strength                    | [0-4]      | 3           | Manually adjust temporal filtering strength. Higher values = stronger temporal filtering                                                             |
-| **LuminanceQpBias**              | --luminance-qp-bias              | [0-100]    | 0           | Adjusts a frame's QP based on its average luma value                                                                                                 |
-| **Sharpness**                    | --sharpness                      | [-7-7]     | 0           | Bias towards decreased/increased sharpness                                                                                                           |
+| Rule | Message prefix |
+|------|----------------|
+| `--tbr` needs `--rc 1` or `--rc 2`. | Target Bitrate only supported when --rc is 1/2 |
+| `--mbr` needs `--rc 0` (capped CRF). | Max Bitrate only supported with CRF mode |
+| `--rc 2` (CBR) needs `--pred-struct 1`; `--rc 1` (VBR) does not allow it. | CBR / VBR Rate control is currently not supported for ... |
+| `--aq-mode 0` needs `--rc 0`. | Adaptive quantization can not be turned OFF when RC ON |
+| `--passes 2` and `--pass` need VBR, closed GOP (`--irefresh-type 2`) and random access. | CRF does not support multi-pass / Multi-pass encode only supports closed-gop |
+| `--keyint -1` is CRF only. | keyint = -1 is not supported for modes other than CRF |
+| `--startup-mg-size`, `--startup-qp-offset` are CRF only; the startup mini-GOP must not be deeper than `--hierarchical-levels`. | Startup MG size / q-index offset only supports CRF/CQP |
+| `--gop-constraint-rc` needs VBR and a GOP longer than 119 frames. | Gop constraint rc is only supported with VBR mode |
+| `--tune 2` (SSIM), `3` (IQ), `4` (MS-SSIM), `5` (VMAF) need CRF. SSIM and MS-SSIM do not allow low delay; VMAF needs random access; IQ needs all intra or low delay. | Tune ... only supports ... |
+| `--key-frame-qindex-offset` needs `--use-fixed-qindex-offsets 1` or `2`. | key-frame-qindex-offset only applies with use-fixed-qindex-offsets |
+| `--min-qp` must not exceed `--max-qp`; `--qm-min` must not exceed `--qm-max`. | MinQIndexAllowed must be smaller than or equal to MaxQIndexAllowed |
 
-### **QP and Q-index Ranges** and more information
+## Values the encoder sets for you
 
-The SVT-AV2 encoder uses quantization parameters (QP) which are converted internally to q-index values. The valid q-index range depends on the encoder bit depth:
+Some options are changed by the encoder before encoding. Where this happens it
+prints a warning.
 
-| **Bit Depth** | **Q-index Range** | **Default QP** | **Effective Default Q-index** |
-|---------------|-------------------|----------------|--------------------------|
-| 8-bit         | 0-255             | 128            | 128                      |
-| 10-bit        | -48-255           | 128            | 176 (128 + 48)           |
-| 12-bit        | -96-255           | 128            | 224 (128 + 96)           |
+| Situation | What happens |
+|-----------|--------------|
+| `--preset` above 3 | Mapped to 3. |
+| All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -1` | Mapped to preset 0. |
+| `--tune 3` (IQ) or `--tune 4` (MS-SSIM) | Sharpness, variance boost strength and curve, quantization matrix levels (and for IQ the transform size and screen content mode) are set by the tune. |
+| Low delay with `--tune 0` | Tune is set to 1. |
+| Sources smaller than 64x64 | `--aq-mode` is set to 0 and loop restoration is turned off. |
+| `--enable-dg 1` with VBR/CBR, 4K and above, low delay or all intra, or multi-pass | Dynamic mini-GOP is turned off. |
+| `--enable-tf 0` | `--enable-kf-tf` is turned off. All intra turns temporal filtering off. |
+| `--hierarchical-levels` with all intra | Set to 2 (it has no effect). |
 
+## Not supported yet
 
-### **UseFixedQIndexOffsets** and more information
+These options are kept for API stability but every value other than the default
+is rejected with an "is not supported yet in SVT-AV2" error. Each of them either
+crashed, produced streams that the AV2 reference decoder rejects or decodes
+differently from the encoder, or had no effect on the output.
 
-`UseFixedQIndexOffsets` and its associated arguments (`HierarchicalLevels`,
-`QIndexOffsets`, `ChromaQIndexOffsets`, `KeyFrameQIndexOffset`,
-`KeyFrameChromaQIndexOffset`) are used together to specify the qindex offsets
-based on frame type and temporal layer when rc is set to 0.
+| Option | Reason |
+|--------|--------|
+| `--rtc 1` | Real-time mode forces presets above M3. |
+| `--aq-mode 1` | Segmentation is not implemented for AV2. |
+| `--lossless 1` | Lossless coding is not implemented for AV2. |
+| `--film-grain`, `--fgs-table` | Film grain synthesis is not implemented for AV2. |
+| `--enable-overlays 1` | Overlay frames produce non-conformant streams. |
+| `--recode-loop 3` | Recoding all frames produces non-conformant streams. |
+| `--resize-mode`, `--frame-resz-events`, `--frame-resz-*denoms` | Reference scaling crashes. |
+| `--sframe-dist`, `--sframe-posi` | Switch frames crash. |
+| `--forced-max-frame-width/height` different from the source size | Crashes. |
+| `--mastering-display`, `--content-light` | The AV2 metadata OBUs are not implemented. Metadata attached to pictures through the API is dropped with a warning. |
+| `--luma-y-dc-qindex-offset`, `--chroma-u/v-dc/ac-qindex-offset`, `--chroma-qindex-offsets`, `--key-frame-chroma-qindex-offset` | Not applied to the bitstream. |
+| `--enable-qm 1` | Not applied to the bitstream. |
+| `--max-tx-size 32` | Not applied. |
+| `--scd 1` | Scene changes are handled in mode decision; no key frame is inserted. |
+| `--color-primaries`, `--transfer-characteristics`, `--matrix-coefficients`, `--color-range`, `--chroma-sample-position` | Accepted, but ignored with a warning: the AV2 content interpretation OBU is not implemented. |
 
-With `--use-fixed-qindex-offsets 1`, the qindex value specified by the `--qp`
-argument is assigned to the pictures at the highest temporal layer, and the
-other pictures get fixed offsets that do not depend on the content, the same
-as the AVM reference encoder with `--use-fixed-qp-offsets=1`. The quantizer
-step of `--qp` is lowered by 76% for key frames and by 61%, 38%, 20%, 10% and
-4% for temporal layers 0 to 4 (78%, 60%, 32%, 15%, 8% and 4% in low delay).
-Key frames then get a qindex bump of 2 and temporal layer 0 frames a bump of 1
-(2 in low delay), doubled above 8-bit, to account for trellis coded
-quantization. The `--qindex-offsets` and `--key-frame-qindex-offset` values
-are added on top based on the frame types (Key/Inter) and temporal layer id.
+## Options
 
-With `--use-fixed-qindex-offsets 2`, the same offsets are added on top of the
-qindex picked by the default QP assignment.
+### Encoder Global Options
 
-Qindex offset can be negative. The final qindex value will be clamped within
-the valid min/max qindex range.
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--width`, `-w` | `SourceWidth` | Frame width in pixels, inferred if y4m, default is 0 [1-16384] |
+| `--height`, `-h` | `SourceHeight` | Frame height in pixels, inferred if y4m, default is 0 [1-8704] |
+| `--forced-max-frame-width` | `ForcedMaximumFrameWidth` | Maximum frame width value to force, only the source width is supported, default is 0 [0: source width] |
+| `--forced-max-frame-height` | `ForcedMaximumFrameHeight` | Maximum frame height value to force, only the source height is supported, default is 0 [0: source height] |
+| `--frames`, `-n` | `FrameToBeEncoded` | Number of frames to encode. If `n` is larger than the input, the encoder will loop back and continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`] |
+| `--skip` | `FrameToBeSkipped` | Number of frames to skip. Default is 0 [0: don`t skip, 1-`(2^63)-1`] |
+| `--nb` | `BufferedInput` | Buffer `n` input frames into memory and use them to encode, default is -1 [-1: no frames buffered, 1-`(2^31)-1`] |
+| `--color-format` | `EncoderColorFormat` | Color format, only yuv420 is supported at this time, default is 1 [1: yuv420] |
+| `--profile` | `Profile` | Bitstream profile, only profile 0 is supported at this time, default is 0 [0: main] |
+| `--level` | `Level` | Bitstream level, defined in Annex A of the AV2 spec, default is 0 [0: autodetect from input, 2.0-7.3] |
+| `--fps-num` | `FrameRateNumerator` | Input video frame rate numerator, inferred if y4m, default is 60000 [1-2^32-1], frame rate up to 240 fps |
+| `--fps-denom` | `FrameRateDenominator` | Input video frame rate denominator, inferred if y4m, default is 1000 [1-2^32-1] |
+| `--input-depth` | `EncoderBitDepth` | Input video file and output bitstream bit-depth, default is 8 [8, 10] |
+| `--inj` | `Injector` | Inject pictures to the library at defined frame rate, default is 0 [0-1] |
+| `--inj-frm-rt` | `InjectorFrameRate` | Set injector frame rate, only applicable with `--inj 1`, default is 60 [0-240] |
+| `--enable-stat-report` | `StatReport` | Calculates and outputs PSNR SSIM metrics at the end of encoding, default is 0 [0-1] |
+| `--asm` | `Asm` | Limit assembly instruction set, default is max [c, neon, crc32, neon_dotprod, neon_i8mm, sve, sve2, max] |
+| `--lp` | `LevelOfParallelism` | Amount of parallelism to use. 0 means choose the level based on machine core count. Refer to Appendix A.1 of the user guide, default is 0 [0, 6] |
 
-For chroma plane, after deciding the qindex for the luma plane, the
-corresponding chroma qindex offsets are added on top of the luma plane qindex
-based on frame types and temporal layer id.
+### Rate Control Options
 
-`--qindex-offsets` and `--chroma-qindex-offsets` have to be used after the
-`--hierarchical-levels` parameter. The number of qindex offsets should be
-`HierarchicalLevels` plus 1, and they can be enclosed in `[]` to separate the
-list.
-
-An example command line is:
-
-```bash
-svtav2 -i in.y4m -b out.ivf --rc 0 -q 160 --hierarchical-levels 4 --use-fixed-qindex-offsets 1 --key-frame-qindex-offset -5 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24,0]
-```
-
-For this command line on an 8-bit input, corresponding qindex values are:
-
-| **Frame Type**   | **Luma qindex** | **Chroma qindex** |
-|------------------|-----------------|-------------------|
-| **Key Frame**    | 108 (113 - 5)   | 102 (108 - 6)     |
-| **Layer0 Frame** | 129             | 123 (129 - 6)     |
-| **Layer1 Frame** | 144             | 144 (144 + 0)     |
-| **Layer2 Frame** | 153             | 165 (153 + 12)    |
-| **Layer3 Frame** | 157             | 181 (157 + 24)    |
-| **Layer4 Frame** | 160             | 160 (160 + 0)     |
-
-### **EnableQM** and more information
-
-With `EnableQM`, `MinQmLevel` and `MaxQmLevel`, user can customize the quantization
-matrix used in luma quantization procedure (`MinChromaQmLevel` & `MaxChromaQmLevel` for chroma control)
-instead of using the default one. With the default quantization matrix, all coefficients share the
-same weight, whereas with non-default ones, coefficients can have different weight throughMore actions
-the settings made by users. The deviation of weight (or flatness, equivalently)
-is controlled by arguments `MinQmLevel` and `MaxQmLevel`. There are sixteen quantization matrix levels,
-ranging from level 0 to level 15. The lower the level is the larger deviation of weight the
-quantization matrix will provide. Level 15 is fully flat in weight and is set as the default
-quantization matrix. A lower level quantization matrix typically results in bitstreams with
-lower bitrate and slightly worse quality in CRF rate control mode. The reduction in bitrate is more
-obvious with low CRF than high CRF.
-
-The quantization matrices feature signals at frame level. When the feature is enabled,
-the encoder decides each frame’s quantization matrix level by normalizing its qindex to
-user specified quantization matrix level range (from `MinQmLevel` to `MaxQmLevel`).
-
-An example command line is:
-
-```bash
-svtav2 -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15
-```
-
-Another example with chroma QM min/max specified:
-
-```bash
-svtav2 -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15 --chroma-qm-min 4 --chroma-qm-max 8
-```
-
-### Recode loop level table
-
-| level | description                                                                     |
-|-------|---------------------------------------------------------------------------------|
-| 0     | Off                                                                             |
-| 1     | Allow recode for KF and exceeding maximum frame bandwidth                       |
-| 2     | Allow recode only for key frames, alternate reference frames, and Golden frames |
-| 3     | Allow recode for all frame types based on bitrate constraints                   |
-| 4     | Preset based decision                                                           |
-
-### **RoiMapFile** and QP Offset Map file format
-In some applications such as AR / VR, identifying the ROI (Region Of Interest) helps the encoder focus the bit
-usage where it's needed. This is realized by allowing applications to pass a picture based ROI map to the encoder.
-
-The QP Offset Map file contains one or more picture based QP offset maps. Every line consists of a frame number and
-the QP offsets for each 64x64 block set in a row-by-row order. Below is an example ROI map file for a 352x288 content:
-```bash
-0 12 -32 -32 -32 -32 -32 12 -32 -32 -32 -32 -32 16 16 16 16 16 16 16 16 16 16 16 16 16 16 16 16 16 16
-```
-
-The encoder uses alternate quantizer segment feature to set block level qindex and uses alternate loop filter segment feature to set loop filter strength level.
-When both AQ mode 1 (variance base adaptive QP) and ROI are enabled, segment QP is decided by ROI map instead of by variance.
-
-An example command line is:
-
-```bash
-svtav2 -i in.y4m -b out.ivf --roi-map-file roi_map.txt
-```
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--rc` | `RateControlMode` | Rate control mode, default is 0 [0: CRF or CQP (if `--aq-mode` is 0), 1: VBR, 2: CBR] |
+| `-q` | `QP` | Initial q-index value, default is 140 (effective: 8-bit 140, 10-bit 188), range depends on bit-depth [8-bit: 0-255, 10-bit: -48-255] |
+| `--tbr` | `TargetBitRate` | Target Bitrate (kbps), only applicable for VBR encoding, default is 2000 [1-100000] |
+| `--mbr` | `MaxBitRate` | Maximum Bitrate (kbps) only applicable for CRF encoding, default is 0 [1-100000] |
+| `--use-q-file` | `UseQpFile` | Overwrite the encoder default picture based QP assignments and use QP values from `--qpfile`, default is 0 [0-1] |
+| `--qpfile` | `QpFile` | Path to a file containing per picture QP value separated by newlines |
+| `--max-qp` | `MaxQpAllowed` | Maximum (highest) q-index, only applicable for VBR, default is 255, range depends on bit-depth [8-bit: 0-255, 10-bit: -48-255] |
+| `--min-qp` | `MinQpAllowed` | Minimum (lowest) q-index, only applicable for VBR, default is 1 (10-bit: -47), range depends on bit-depth [8-bit: 0-255, 10-bit: -48-255] |
+| `--aq-mode` | `AdaptiveQuantization` | Set adaptive QP level, default is 2 [0: off, 2: deltaq pred efficiency], 1 (segmentation based) is not supported yet |
+| `--use-fixed-qindex-offsets` | `UseFixedQIndexOffsets` | Overwrite the encoder default hierarchical layer based QP assignment and use fixed Q index offsets, default is 0 [0-2] |
+| `--key-frame-qindex-offset` | `KeyFrameQIndexOffset` | Overwrite the encoder default keyframe Q index assignment, only with --use-fixed-qindex-offsets, default is 0 [-64-63] |
+| `--key-frame-chroma-qindex-offset` | `KeyFrameChromaQIndexOffset` | Chroma keyframe Q index offset, not supported yet, default is 0 [0] |
+| `--qindex-offsets` | `QIndexOffsets` | list of luma Q index offsets per hierarchical layer, separated by `,` with each offset in the range of [-64-63], only applicable with --use-fixed-qindex-offsets, default is `0,0,..,0` |
+| `--chroma-qindex-offsets` | `ChromaQIndexOffsets` | list of chroma Q index offsets per hierarchical layer, separated by `,` with each offset in the range of [-64-63], not supported yet, default is `0,0,..,0` |
+| `--luma-y-dc-qindex-offset` | `LumaYDCQindexOffset` | Luma Y DC Qindex Offset, not supported yet, default is 0 [0] |
+| `--chroma-u-dc-qindex-offset` | `ChromaUDCQindexOffset` | Chroma U DC Qindex Offset, not supported yet, default is 0 [0] |
+| `--chroma-u-ac-qindex-offset` | `ChromaUACQindexOffset` | Chroma U AC Qindex Offset, not supported yet, default is 0 [0] |
+| `--chroma-v-dc-qindex-offset` | `ChromaVDCQindexOffset` | Chroma V DC Qindex Offset, not supported yet, default is 0 [0] |
+| `--chroma-v-ac-qindex-offset` | `ChromaVACQindexOffset` | Chroma V AC Qindex Offset, not supported yet, default is 0 [0] |
+| `--lambda-scale-factors` | `LambdaScaleFactors` | list of scale factor for lambda values used for different frame types defined by SvtAv2FrameUpdateType, separated by `,` with each scale factor as integer. value divided by 128 is the actual scale factor in float, must be non-negative, default is `128,128,..,128` |
+| `--undershoot-pct` | `UnderShootPct` | Only for VBR, allowable datarate undershoot (min) target (percentage), default is 25, but can change based on rate control [0-100] |
+| `--overshoot-pct` | `OverShootPct` | Only for VBR, allowable datarate overshoot (max) target (percentage), default is 25, but can change based on rate control [0-100] |
+| `--mbr-overshoot-pct` | `MbrOverShootPct` | Only for Capped CRF, allowable datarate overshoot (max) target (percentage), default is 50, but can change based on rate control [0-100] |
+| `--max-intra-bitrate-pct` | `MaxIntraBitratePct` | Max bitrate for intra frames as a percentage of the target bitrate, 0 to disable, default is 300 |
+| `--max-inter-bitrate-pct` | `MaxInterBitratePct` | Max bitrate for inter frames as a percentage of the target bitrate, 0 to disable, default is 0 |
+| `--gop-constraint-rc` | `GopConstraintRc` | Enable GoP constraint rc. When enabled, the rate control matches the target rate for each GoP, default is 0 [0-1] |
+| `--buf-sz` | `BufSz` | Client buffer size (ms), only applicable for CBR, default is 1000 [20-10000] |
+| `--buf-initial-sz` | `BufInitialSz` | Client initial buffer size (ms), only applicable for CBR, default is 600 [20-10000] |
+| `--buf-optimal-sz` | `BufOptimalSz` | Client optimal buffer size (ms), only applicable for CBR, default is 600 [20-10000] |
+| `--recode-loop` | `RecodeLoop` | Recode loop level, default is 4 [0: off, 1: key frames and frames over the maximum bandwidth, 2: key and ARF frames, 4: preset based], 3 (all frames) is not supported yet |
+| `--minsection-pct` | `MinSectionPct` | GOP min bitrate (expressed as a percentage of the target rate), default is 0 [0-100] |
+| `--maxsection-pct` | `MaxSectionPct` | GOP max bitrate (expressed as a percentage of the target rate), default is 2000 [0-10000] |
+| `--enable-qm` | `EnableQM` | Quantisation matrices, not supported yet, default is 0 [0] |
+| `--qm-min` | `MinQmLevel` | Min quant matrix flatness, default is 8 [0-15] |
+| `--qm-max` | `MaxQmLevel` | Max quant matrix flatness, default is 15 [0-15] |
+| `--chroma-qm-min` | `MinChromaQmLevel` | Min chroma quant matrix flatness, default is 8 [0-15] |
+| `--chroma-qm-max` | `MaxChromaQmLevel` | Max chroma quant matrix flatness, default is 15 [0-15] |
+| `--roi-map-file` | `RoiMapFile` | Enable Region Of Interest and specify a picture based QP Offset map file, default is off |
+| `--tf-strength` | `TemporalFilteringStrength` | Adjust temporal filtering strength, default is 3 [0-4] |
+| `--luminance-qp-bias` | `LuminanceQpBias` | Adjusts a frame's QP based on its average luma value, default is 0 [0-100] |
+| `--sharpness` | `Sharpness` | Bias towards decreased/increased sharpness, default is 0 [-7 to 7] |
 
 ### Multi-pass Options
 
-| **Configuration file parameter** | **Command line** | **Range**      | **Default**        | **Description**                                                                                   |
-|----------------------------------|------------------|----------------|--------------------|---------------------------------------------------------------------------------------------------|
-| **Pass**                         | --pass           | [0-2]          | 0                  | Multi-pass selection [0: single pass encode, 1: first pass, 2: second pass]                       |
-| **Stats**                        | --stats          | any string     | "svtav2_2pass.log" | Filename for multi-pass encoding                                                                  |
-| **Passes**                       | --passes         | [1-2]          | 1                  | Number of encoding passes, default is preset dependent [1: one pass encode, 2: multi-pass encode] |
-
-#### **Pass** information
-
-| **Pass** | **Stats** io            |
-|----------|-------------------------|
-| 0        | ""                      |
-| 1        | "w"                     |
-| 2        | "r"                     |
-
-`--pass 2` is only available for non-crf modes and all passes except single-pass requires the `--stats` parameter to point to a valid path
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--pass` | `Pass` | Multi-pass selection, pass 2 is only available for VBR, default is 0 [0: single pass encode, 1: first pass, 2: second pass] |
+| `--stats` | `Stats` | Filename for multi-pass encoding, default is "svtav2_2pass.log" |
+| `--passes` | `Passes` | Number of encoding passes, default is 1 [1: one pass encode, 2: multi-pass encode, VBR only] |
 
 ### GOP size and type Options
 
-| **Configuration file parameter** | **Command line**      | **Range**       | **Default**       | **Description**                                                                                                                                              |
-|----------------------------------|-----------------------|-----------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Keyint**                       | --keyint              | [-2-`(2^31)-1`] | -2                | GOP size (frames), use `s` suffix for seconds (svtav2 only) [-2: ~5 seconds, -1: "infinite" only for CRF, 0: == -1]                                          |
-| **IntraRefreshType**             | --irefresh-type       | [1-2]           | 2                 | Intra refresh type [1: FWD Frame (Open GOP), 2: KEY Frame (Closed GOP)]                                                                                      |
-| **SceneChangeDetection**         | --scd                 | [0-1]           | 0                 | Scene change detection control                                                                                                                               |
-| **Lookahead**                    | --lookahead           | [-1,0-120]      | -1                | Number of frames in the future to look ahead, beyond minigop, temporal filtering, and rate control [-1: auto]                                                |
-| **HierarchicalLevels**           | --hierarchical-levels | [2-5]           | <=M12:5 , else: 4 | Set hierarchical levels beyond the base layer [2: 3 temporal layers, 3: 4 temporal layers, 5: 6 temporal layers]                                             |
-| **PredStructure**                | --pred-struct         | [0-2]           | 2                 | Set prediction structure [0: all intra, 1: low delay, 2: random access]                                                                                      |
-| **ForceKeyFrames**               | --force-key-frames    | any string      | None              | Force key frames at the comma separated specifiers. `#f` for frames, `#.#s` for seconds                                                                      |
-| **EnableDg**                     | --enable-dg           | [0-1]           | 1                 | Enable Dynamic GoP. The algorithm changes the hierarchical structure based on the content                                                                    |
-| **StartupMgSize**                | --startup-mg-size     | [0, 2, 3, 4]    | 0                 | Specify another mini-gop configuration for the first mini-gop after the key-frame [0: OFF, 2: 3 temporal layers, 3: 4 temporal layers, 4: 5 temporal layers] |
-| **RealTime**                     | --rtc                 | [0-1]           | 0                 | Enables fast settings for real-time communication when using low-delay mode. Forces low-delay pred struct to be used.                                        |
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--keyint` | `Keyint` | GOP size (frames), default is -2 [-2: ~5 seconds, -1: "infinite" and only applicable for CRF, 0: same as -1] |
+| `--irefresh-type` | `IntraRefreshType` | Intra refresh type, default is 2 [1: FWD Frame (Open GOP), 2: KEY Frame (Closed GOP)] |
+| `--scd` | `SceneChangeDetection` | Scene change detection is not supported, default is 0 [0] |
+| `--lookahead` | `Lookahead` | Number of frames in the future to look ahead, not including minigop, temporal filtering, and rate control, default is -1 [-1: auto, 0-120] |
+| `--hierarchical-levels` | `HierarchicalLevels` | Set hierarchical levels beyond the base layer, default is chosen by the encoder [0: flat, 1: 2 temporal layers, 2: 3 temporal layers, 3: 4 temporal layers, 4: 5 layers, 5: 6 layers] |
+| `--pred-struct` | `PredStructure` | Set prediction structure, default is 2 [0: all intra (experimental), 1: low delay (experimental), 2: random access] |
+| `--rtc` | `RealTime` | Real-time mode, not supported yet, default is 0 [0] |
+| `--force-key-frames` | `ForceKeyFrames` | Force key frames at the comma separated specifiers. `#f` for frames, `#.#s` for seconds |
+| `--startup-mg-size` | `StartupMgSize` | Specify another mini-gop configuration for the first mini-gop after the key-frame, CRF only, default is 0 [0: OFF, 2: 3 temporal layers, 3: 4 temporal layers, 4: 5 temporal layers] |
+| `--startup-qp-offset` | `StartupGopQpOffset` | Specify an offset to the input-qp of the startup GOP prior to the picture-qp derivation, CRF only, default is 0 [-63,63] |
 
-### AV1 Specific Options
+### AV2 Specific Options
 
-| **Configuration file parameter** | **Command line**       | **Range**      | **Default** | **Description**                                                                                                                                                       |
-|----------------------------------|------------------------|----------------|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **TileRow**                      | --tile-rows            | [0-6]          | 0           | Number of tile rows to use, `TileRow == log2(x)`, default changes per resolution                                                                                      |
-| **TileCol**                      | --tile-columns         | [0-4]          | 0           | Number of tile columns to use, `TileCol == log2(x)`, default changes per resolution                                                                                   |
-| **LoopFilterEnable**             | --enable-dlf           | [0-2]          | 1           | Deblocking loop filter control (1: enabled, 2: slower, more accurate filtering)                                                                                                                                       |
-| **CDEFLevel**                    | --enable-cdef          | [0-1]          | 1           | Enable Constrained Directional Enhancement Filter                                                                                                                     |
-| **EnableRestoration**            | --enable-restoration   | [0-1]          | 1           | Enable loop restoration filter                                                                                                                                        |
-| **Mfmv**                         | --enable-mfmv          | [-1-1]         | -1          | Motion Field Motion Vector control [-1: auto]                                                                                                                         |
-| **EnableTF**                     | --enable-tf            | [0-2]          | 1           | Enable ALT-REF (temporally filtered) frames [0: off, 1: on, 2: adaptive]                                                                                              |
-| **EnableTfKey**                  | --enable-kf-tf         | [0-1]          | 1           | Enable MCTF for key frames [0: off, 1: on]                                                                                                                            |
-| **EnableOverlays**               | --enable-overlays      | [0-1]          | 0           | Enable the insertion of overlayer pictures which will be used as an additional reference frame for the base layer picture                                             |
-| **ScreenContentMode**            | --scm                  | [0-2]          | 2           | Set screen content detection level [0: None, 1: Block Copy + Palette, 2: content adaptive (anti-alias aware)]                                                         |
-| **FilmGrain**                    | --film-grain           | [0-50]         | 0           | Enable film grain [0: off, 1-50: level of denoising for film grain]                                                                                                   |
-| **FilmGrainDenoise**             | --film-grain-denoise   | [0-1]          | 0           | Apply denoising when film grain is ON, default is 0 [0: no denoising, film grain data sent in frame header, 1: level of denoising is set by the film-grain parameter] |
-| **FGSTable**                     | --fgs-table            | any string     | None        | Path to a file containing a pre-generated film grain table for grain synthesis, only available through svtav2 interface                                               |
-| **SuperresMode**                 | --superres-mode        | [0-4]          | 0           | Enable super-resolution mode, refer to the super-resolution section below for more info                                                                               |
-| **SuperresDenom**                | --superres-denom       | [8-16]         | 8           | Super-resolution denominator, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                                         |
-| **SuperresKfDenom**              | --superres-kf-denom    | [8-16]         | 8           | Super-resolution denominator for key frames, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                          |
-| **SuperresQthres**               | --superres-qthres      | [0-63]         | 43          | Super-resolution q-threshold, only applicable for mode == 3                                                                                                           |
-| **SuperresKfQthres**             | --superres-kf-qthres   | [0-63]         | 43          | Super-resolution q-threshold for key frames, only applicable for mode == 3                                                                                            |
-| **SframeInterval**               | --sframe-dist          | [0-`(2^31)-1`] | 0           | S-Frame interval (frames) [0: OFF, > 0: ON]                                                                                                                           |
-| **SframeMode**                   | --sframe-mode          | [1-4]          | 2           | S-Frame insertion mode [1: the considered frame will be made into an S-Frame only if it is an altref frame, 2: the next altref frame will be made into an S-Frame， 3: adjust minigop size to make an S-Frame at specific position, 4. adjust minigop size to make an S-Frame inserting at specific position in decode order]  |
-| **SframePositions**              | --sframe-posi          | any string     | None        | S-Frame insertion positions, a list separated by ',', S-Frame process inserts by the specified frame numbers (0 based), only applicable for mode 3 and mode 4  |
-| **SframeQPs**                    | --sframe-qp            | any string     | None        | S-Frame setup QP, a list separated by ',', QP value(s) set with S-Frame insertion, with each QP in the range of [1-63]. If only one QP value is set, this QP is applied to all S-Frames             |
-| **SframeQPOffsets**              | --sframe-qp-offset     | any string     | None        | S-Frame setup QP offset, a list separated by ',', QP offset value(s) set with S-Frame insertion, with each QP offset value in the range of [-63-63]. If only one QP offset value is set, this QP offset is applied to all S-Frames             |
-| **ResizeMode**                   | --resize-mode          | [0-4]          | 0           | Enable reference scaling mode                                                                                                                                         |
-| **ResizeDenom**                  | --resize-denom         | [8-16]         | 8           | Reference scaling denominator, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                                        |
-| **ResizeKfDenom**                | --resize-kf-denom      | [8-16]         | 8           | Reference scaling denominator for key frames, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                         |
-| **ResizeFrameEvents**            | --frame-resz-events    | any string     | None        | Frame scale events, in a list separated by ',', scaling process starts from the given frame number (0 based) with new denominators, only applicable for mode == 4     |
-| **ResizeFrameKfDenoms**          | --frame-resz-kf-denoms | [8-16]         | 8           | Frame scale denominator for key frames in event, in a list separated by ',', only applicable for mode == 4                                                            |
-| **ResizeFrameDenoms**            | --frame-resz-denoms    | [8-16]         | 8           | Frame scale denominator in event, in a list separated by ',', only applicable for mode == 4                                                                           |
-| **Avif**                         | --avif                 | [0-1]          | 0           | Enable still-picture coding optimizations for improved coding efficiency and reduced memory usage                                                                     |
-
-
-#### **Super-Resolution**
-
-Super resolution is better described in [the Super-Resolution documentation](./Appendix-Super-Resolution.md),
-but this basically allows the input to be encoded at a lower resolution,
-horizontally, but then later upscaled back to the original resolution by the
-decoder.
-
-| **SuperresMode** | **Value**                                                                                                                   |
-|------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| 0                | None, no frame super-resolution allowed                                                                                     |
-| 1                | All frames are encoded at the specified scale of 8/`denom`, thus a `denom` of 8 means no scaling, and 16 means half-scaling |
-| 2                | All frames are coded at a random scale                                                                                      |
-| 3                | Super-resolution scale for a frame is determined based on the q_index, a qthreshold of 63 means no scaling                  |
-| 4                | Automatically select the super-resolution mode for appropriate frames                                                       |
-
-The performance of the encoder will be affected for all modes other than mode
-0. And for mode 4, it should be noted that the encoder will run at least twice,
-one for down scaling, and another with no scaling, and then it will choose the
-best one for each of the appropriate frames.
-
-For more information on the decision-making process,
-please look at [section 2.2 of the super-resolution doc](./Appendix-Super-Resolution.md#22-determination-of-the-downscaling-factor)
-
-#### **Reference Scaling**
-
-Reference Scaling is better described in [the reference scaling documentation](./Appendix-Reference-Scaling.md),
-but this basically allows the input to be encoded and the output at a lower
-resolution, scaling ratio applys on both horizontally and vertically.
-
-| **ResizeMode** | **Value**                                                                                                                   |
-|------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| 0                | None, no frame resize allowed                                                                                            |
-| 1                | Fixed mode, all frames are encoded at the specified scale of 8/`denom`, thus a `denom` of 8 means no scaling, and 16 means half-scaling |
-| 2                | Random mode, all frames are coded at a random scale, the scaling `denom` can be picked from 8 to 16                        |
-| 3                | Dynamic mode, scale for a frame is determined based on buffer level and average qp in rate control, scaling ratio can be 3/4 or 1/2. This mode can only work in 1-pass CBR low-delay mode                  |
-| 4                | Random access mode, scaling is controlled by scale events, which determine scaling in a specified scaling `denom` or recover to original resolution                                                       |
-
-Example CLI of reference scaling dynamic mode:
-> -i input.yuv -b output.ivf --resize-mode 3 --rc 2 --pred-struct 1 --tbr 1000
-
-Example CLI of reference scaling random access mode:
-> -i input.yuv -b output.ivf --resize-mode 4 --frame-resz-events 5,10,15,20,25,30 --frame-resz-kf-denoms 8,9,10,11,12,13 --frame-resz-denoms 16,15,14,13,12,11
-`--frame-resz-events`, `--frame-resz-kf-denoms` and `--frame-resz-denoms` shall be all set in same amount of parameters in list
-
-## **Updating Encoding Parameters During the Encoding Sessions**
-
-The `--force-key-frames` option is meant to allow the non-uniform placement of key frames within the stream. While this option is currently supported only for the CRF mode via the commandline, using it within the CBR mode
- can be achieved by passing the command of inserting a keyframe through the API field `EbAv1PictureType pic_type;` in the `EbBufferHeaderType` structure. A sample programming usage of this option can be found in the sample application file EbAppProcessCmd.c
- tracking the FTR_KF_ON_FLY_SAMPLE macro defined in EbDebugMacros.h. Similarly by setting the field `uint32_t qp;` in the `EbBufferHeaderType` structure at a key frame placement, the encoder will update the sequence
- QP or CRF level according to the newly defined level (only applicable to CRF mode).
-
-Other options such as updating the Bitrate and resolution during the encoding sessions have been added to the API (starting v1.8.0) by using the abstract structure `EbPrivDataNode` and a programming sample showing its
- usage can be found by tracking the marcos FTR_RATE_ON_FLY_SAMPLE and FTR_RES_ON_FLY_SAMPLE respectively. In the case of a resolution update request, please note that the encoder library will assume
- the upscaling and downscaling to have been performed prior to passing the frames.
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--tile-rows` | `TileRow` | Number of tile rows to use, `TileRow == log2(x)`, default is 0 [0-6] |
+| `--tile-columns` | `TileCol` | Number of tile columns to use, `TileCol == log2(x)`, default is 0 [0-4] |
+| `--enable-dlf` | `LoopFilterEnable` | Deblocking loop filter control, default is 1 [0-2] |
+| `--enable-cdef` | `CDEFLevel` | Enable Constrained Directional Enhancement Filter, default is preset based [0: off, 1: preset based] |
+| `--enable-restoration` | `EnableRestoration` | Enable loop restoration filter, default is -1 [-1: preset based, 0-1] |
+| `--enable-gdf` | `EnableGdf` | Enable Guided Detail Filter, default is -1 [-1: preset based, 0-1] |
+| `--enable-mfmv` | `Mfmv` | Motion Field Motion Vector control, default is -1 [-1: auto, 0-1] |
+| `--enable-dg` | `EnableDg` | Dynamic GoP control, default is 1 [0-1] |
+| `--fast-decode` | `FastDecode` | Fast Decoder levels, default is 0 [0-2] |
+| `--enable-tf` | `EnableTf` | Enable ALT-REF (temporally filtered) frames, default is 1 [0-2] |
+| `--enable-kf-tf` | `EnableTfKey` | Enable MCTF for key frames, default is 1 [0-1] |
+| `--enable-overlays` | `EnableOverlays` | Overlay pictures, not supported yet, default is 0 [0] |
+| `--tune` | `Tune` | Optimize the encoding process for different desired outcomes [0 = VQ, 1 = PSNR, 2 = SSIM, 3 = IQ (Image Quality), all intra only], 4 = MS_SSIM (MS_SSIM and SSIMULACRA2 optimized mode), 5 = VMAF, default is 1 [0-5] |
+| `--scm` | `ScreenContentMode` | Set screen content detection level, default is 2 [0: off, 1: on, 2: content adaptive (anti-alias aware)] |
+| `--film-grain` | `FilmGrain` | Film grain synthesis, not supported yet, default is 0 [0] |
+| `--film-grain-denoise` | `FilmGrainDenoise` | Apply denoising when film grain is ON, default is 0 [0: no denoising, film grain data is still in frame header, 1: level of denoising is set by the film-grain parameter] |
+| `--fgs-table` | `FilmGrainTable` | Film grain model table path, not supported yet |
+| `--sframe-dist` | `SframeInterval` | S-Frame interval (frames), switch frames are not supported yet, default is 0 [0] |
+| `--sframe-mode` | `SframeMode` | S-Frame insertion mode ([1-3], 1: the considered frame will be made into an S-Frame only if it is an altref frame, 2: the next altref frame will be made into an S-Frame[default], 3: adjust minigop size to make an S-Frame at specific position, 4: adjust minigop size to make an S-Frame inserting at specific position in decode order) |
+| `--sframe-posi` | `SframePositions` | S-Frame insertion positions, a list separated by ',', S-Frame process inserts by the specified frame numbers (0 based), only applicable for mode 3 |
+| `--sframe-qp` | `SframeQPs` | S-Frame setup qp, a list separated by ',', QP value(s) set with S-Frame insertion |
+| `--sframe-qp-offset` | `SframeQPOffsets` | S-Frame setup qp offset, a list separated by ',', QP offset value(s) set with S-Frame insertion |
+| `--resize-mode` | `ResizeMode` | Resize mode, reference scaling is not supported yet, default is 0 [0: none] |
+| `--resize-denom` | `ResizeDenom` | Resize denominator, only applicable for mode == 1 [8-16] |
+| `--resize-kf-denom` | `ResizeKfDenom` | Resize denominator for key frames, only applicable for mode == 1 [8-16] |
+| `--frame-resz-events` | `ResizeFrameEvts` | Resize frame events, in a list separated by ',', a reference scaling process starts from the given frame number with new denominators, only applicable for mode == 4 |
+| `--frame-resz-kf-denoms` | `ResizeFrameKFDenoms` | Resize denominator for key frames in event, in a list separated by ',', only applicable for mode == 4 |
+| `--frame-resz-denoms` | `ResizeFrameDenoms` | Resize denominator in event, in a list separated by ',', only applicable for mode == 4 |
+| `--lossless` | `Lossless` | Lossless coding, not supported yet, default is 0 [0] |
+| `--avif` | `Avif` | Enable still-picture coding (experimental), default is 0 [0-1] |
 
 ### Color Description Options
 
-| **Configuration file parameter**   | **Command line**             | **Range**    | **Default**   | **Description**                                                                                                                            |
-| ---------------------------------- | ---------------------------- | ------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **ColorPrimaries**                 | --color-primaries            | [0-12, 22]   | 2             | Color primaries, refer to the user guide Appendix A.2 for full details                                                                     |
-| **TransferCharacteristics**        | --transfer-characteristics   | [0-22]       | 2             | Transfer characteristics, refer to the user guide Appendix A.2 for full details                                                            |
-| **MatrixCoefficients**             | --matrix-coefficients        | [0-14]       | 2             | Matrix coefficients, refer to the user guide Appendix A.2 for full details                                                                 |
-| **ColorRange**                     | --color-range                | [0-1]        | 0             | Color range [0: Studio, 1: Full]                                                                                                           |
-| **ChromaSamplePosition**           | --chroma-sample-position     | any string   | unknown       | Chroma sample position ['unknown', 'vertical'/'left', 'colocated'/'topleft']                                                               |
-| **MasteringDisplay**               | --mastering-display          | any string   | none          | Mastering display metadata in the format of "G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)", refer to the user guide Appendix A.2 for full details   |
-| **ContentLightLevel**              | --content-light              | any string   | none          | Set content light level in the format of "max_cll,max_fall", refer to the user guide Appendix A.2 for full details                         |
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--color-help` | - | Metadata help from user guide Appendix A.2 |
+| `--color-primaries` | `ColorPrimaries` | Color primaries, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-12, 22] |
+| `--transfer-characteristics` | `TransferCharacteristics` | Transfer characteristics, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-22] |
+| `--matrix-coefficients` | `MatrixCoefficients` | Matrix coefficients, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-14] |
+| `--color-range` | `ColorRange` | Color range, not signaled in the bitstream yet, default is 0 [0: Studio, 1: Full] |
+| `--chroma-sample-position` | `ChromaSamplePosition` | Chroma sample position, default is 'unknown' ['unknown', 'vertical'/'left', 'colocated'/'topleft'] |
+| `--mastering-display` | `MasteringDisplay` | Mastering display metadata in the format of "G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)", HDR metadata is not supported yet |
+| `--content-light` | `ContentLightLevel` | Set content light level in the format of "max_cll,max_fall", HDR metadata is not supported yet |
 
-## Appendix A Encoder Parameters
+### Psychovisual Options
 
-### 1. Thread management parameters
+| Option | Config file key | Description |
+|--------|-----------------|-------------|
+| `--enable-variance-boost` | `EnableVarianceBoost` | Enable Variance Boost, default is 0 [0-1] |
+| `--variance-boost-strength` | `VarianceBoostStrength` | Variance Boost strength, default is 2 [1-4] |
+| `--variance-octile` | `VarianceOctile` | Octile for Variance Boost, default is 5 [1-8] |
+| `--variance-boost-curve` | `VarianceBoostCurve` | Curve for Variance Boost, default is 0 [0-2] |
+| `--qp-scale-compress-strength` | `QpScaleCompressStrength` | QP scale compress strength, default is 0 [0-3] |
+| `--adaptive-film-grain` | `AdaptiveFilmGrain` | Adapts film grain blocksize based on video resolution (film grain is not supported yet), default is 1 [0-1] |
+| `--max-tx-size` | `MaxTxSize` | Limits the allowed transform sizes, not supported yet, default is 64 [64] |
+| `--ac-bias` | `AcBias` | Strength of AC bias in rate distortion, default is 0.0 [0.0-8.0] |
 
-`LevelOfParallelism` (previously `LogicalProcessors`, which was deprecated in v3.0
-and replaced with `LevelOfParallelism`) is used to specify how much parallelism is
-desired; higher levels will create more threads and process more pictures in
-parallel, leading to greater fps but larger memory use. If `LevelOfParallelism` is not
-set, the amount of parallelism (threads/memory) will be decided by the encoder based
-on the machine's core count.
+## Level of parallelism
 
-`svtav2.exe -i in.yuv -w 3840 -h 2160 --lp 4`
+`--lp` does not set a number of threads. It selects one of six thread
+configurations, described in the [encoder design](svt-av2-encoder-design.md#5-parallelism).
+0 picks a level from the number of cores.
 
-The --lp level does not indicate the number of threads targeted, nor does it
-constrain the encoder to run on a certain number of logical processors. The
-number of threads created and memory used is determined by settings in the
-code (see `load_default_buffer_configuration_settings`).
+## Library-only fields
 
-Parallelism is achieved in two ways:
-1. By creating new threads to process pictures and sub-picture blocks (e.g. superblocks)
-in parallel.
-2. By increasing the number of pictures in the pipeline, which can then be processed concurrently.
+These configuration fields have no command line option:
 
-Higher `LevelOfParallelism` will increase both the threads and pictures in a way that optimizes speed
-and memory at each level. In CRF mode, levels 4 and higher will process extra mini-gops in parallel
-as well, leading to higher speed, but much higher memory.  In low-delay mode, only one picture can be
-processed at once, so no extra pictures will be allocated.
-
-
-The `--pin` option allows the user to pin the execution to a specific number of cores, specifically,
-the first N cores, where N is the value passed with `--pin`. If '--lp' is not specified, the default
-parallelism will be based on the N cores available for the process to run, rather than all the cores
-on the machine. If '--lp' is specified, that level of parallelism will be used, regardless of N.
-
-To set cpu affinity a cpu affinity utility such as `taskset` or `numactl` to control could be used
-to pin execution to desired threads.
-
-Example:
-
-`taskset --cpu-list 0-3  ./svtav2 --preset 4 -q 32  --keyint  200  -i input1.y4m -b svt_1.bin  --lp 3`
-`taskset --cpu-list 4-7  ./svtav2 --preset 4 -q 32  --keyint  200  -i input2.y4m -b svt_2.bin  --lp 3`
-
-This example will ensure that the first encode will run on the first 4 cores and the second encode will run on the second 4 cores.
-In this example, if CPU utilization is not saturated for `--lp 3` for these cores, higher levels of `--lp` could be employed for more
-parallelism with a memory usage increase.
-
-### 2. AV1 metadata
-
-Please see the subsection 6.4.2, 6.7.3, and 6.7.4 of the [AV1 Bitstream & Decoding Process Specification](https://aomediacodec.github.io/av1-spec/av1-spec.pdf) for more details on some expected values.
-
-The available options for `ColorPrimaries` (`--color-primaries`) are:
-
-- 1: `bt709`, BT.709
-- 2: unspecified, default
-- 4: `bt470m`, BT.470 System M (historical)
-- 5: `bt470bg`, BT.470 System B, G (historical)
-- 6: `bt601`, BT.601
-- 7: `smpte240`, SMPTE 240
-- 8: `film`, Generic film (color filters using illuminant C)
-- 9: `bt2020`, BT.2020, BT.2100
-- 10: `xyz`, SMPTE 428 (CIE 1921 XYZ)
-- 11: `smpte431`, SMPTE RP 431-2
-- 12: `smpte432`, SMPTE EG 432-1
-- 22: `ebu3213`, EBU Tech. 3213-E
-
-The available options for `TransferCharacteristics` (`--transfer-characteristics`) are:
-
-- 1: `bt709`, BT.709
-- 2: unspecified, default
-- 4: `bt470m`, BT.470 System M (historical)
-- 5: `bt470bg`, BT.470 System B, G (historical)
-- 6: `bt601`, BT.601
-- 7: `smpte240`, SMPTE 240 M
-- 8: `linear`, Linear
-- 9: `log100`, Logarithmic (100 : 1 range)
-- 10: `log100-sqrt10`, Logarithmic (100 * Sqrt(10) : 1 range)
-- 11: `iec61966`, IEC 61966-2-4
-- 12: `bt1361`, BT.1361
-- 13: `srgb`, sRGB or sYCC
-- 14: `bt2020-10`, BT.2020 10-bit systems
-- 15: `bt2020-12`, BT.2020 12-bit systems
-- 16: `smpte2084`, SMPTE ST 2084, ITU BT.2100 PQ
-- 17: `smpte428`, SMPTE ST 428
-- 18: `hlg`, BT.2100 HLG, ARIB STD-B67
-
-The available options for `MatrixCoefficients` (`--matrix-coefficients`) are:
-
-- 0: `identity`, Identity matrix
-- 1: `bt709`, BT.709
-- 2: unspecified, default
-- 4: `fcc`, US FCC 73.628
-- 5: `bt470bg`, BT.470 System B, G (historical)
-- 6: `bt601`, BT.601
-- 7: `smpte240`, SMPTE 240 M
-- 8: `ycgco`, YCgCo
-- 9: `bt2020-ncl`, BT.2020 non-constant luminance, BT.2100 YCbCr
-- 10: `bt2020-cl`, BT.2020 constant luminance
-- 11: `smpte2085`, SMPTE ST 2085 YDzDx
-- 12: `chroma-ncl`, Chromaticity-derived non-constant luminance
-- 13: `chroma-cl`, Chromaticity-derived constant luminance
-- 14: `ictcp`, BT.2100 ICtCp
-
-The available options for `ColorRange` (`--color-range`) are:
-
-- 0: `studio`, default
-- 1: `full`
-
-The available options for `ChromaSamplePosition` (`--chroma-sample-position`) are:
-
-- 0: `unknown`, default
-- 1: `vertical`/`left`, horizontally co-located with luma samples, vertical position in
-the middle between two luma samples
-- 2: `colocated`/`topleft`, co-located with luma samples
-
-`MasteringDisplay` (`--mastering-display`) and `ContentLightLevel` (`--content-light`) parameters are used to set the mastering display and content light level in the AV1 bitstream.
-
-`MasteringDisplay` takes the format of `G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)` where
-
-- `G(x,y)` is the green channel of the mastering display
-- `B(x,y)` is the blue channel of the mastering display
-- `R(x,y)` is the red channel of the mastering display
-- `WP(x,y)` is the white point of the mastering display
-- `L(max,min)` is the light level of the mastering display
-
-The `x` and `y` values can be coordinates from 0.0 to 1.0, as specified in CIE 1931 while the min,max values can be floating point values representing candelas per square meter, or nits.
-For the `max,min` values, they are generally specified in the range of 0.0 to 1.0, but there are no constraints on the provided values.
-Invalid values will be clipped accordingly.
-
-`ContentLightLevel` takes the format of `max_cll,max_fall` where both values are integers clipped into a range of 0 to 65535.
-
-Examples:
-
-```bash
-svtav2 -i in.y4m -b out.ivf \
-    --mastering-display "G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)" \
-    --content-light 100,50 \
-    --color-primaries bt2020 \
-    --transfer-characteristics smpte2084 \
-    --matrix-coefficients bt2020-ncl \
-    --chroma-sample-position topleft
-    # Color primary is BT.2020, BT.2100
-    # Transfer characteristic is SMPTE ST 2084, ITU BT.2100 PQ
-    # matrix coefficients is BT.2020 non-constant luminance, BT.2100 YCbCr
-
-# or
-
-ffmpeg -y -i in.mp4 \
-  -strict -2 \
-  -c:a opus \
-  -c:v libsvtav2 \
-  -color_primaries:v bt2020 \
-  -color_trc:v smpte2084 \
-  -color_range:v pc \
-  -chroma_sample_location:v topleft \
-  -svtav2-params \
-    "mastering-display=G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1):\
-    content-light=100,50:\
-    matrix-coefficients=bt2020-ncl:\
-    chroma-sample-position=topleft" \
-  out.mp4
-# chroma-sample-position needs to be repeated because it currently isn't set ffmpeg's side
-```
-
-## Appendix B Psychovisual Parameters
-
-### `--max-tx-size [32,64]`
-`--max-tx-size` allows the encoder to restrict selection of blocks transform sizes up to a maximum size. Valid values are 32 and 64.
-In the AV1 standard, 64-pt transforms have the last 32 highest-frequency coefficients zeroed out during encoding, which means coded blocks can look visually blurry, especially when encoding fine noise-like textures.
-PSNR and SSIM-based RDO metrics don't seem to detect this blurriness, so this setting combats this issue by not allowing 64-pt transforms to be considered in the first place. The result is an overall increase in output quality consistency, especially for still images in the medium to high quality range.
-
-### `--qp-scale-compress-strength [0-3]`
-`--qp-scale-compress-strength` is meant to improve spatio-temporal quality and by design, overall quality consistency. Of course, you trade off mean (average quality) to stddev (consistency).
-The stronger the algorithm strength, the more consistent quality is from keyframe to reference/bidirectional reference frames and other frame types.
-In exchange however, the fewer the opportunities frames can be used as references because they're relatively lower quality than the child frames. Thus, it brings down average performance in most cases (except for one case described further below).
-This parameter allows advanced users to switch between four levels of quantizer compression, compressing quantizer values across all hierarchical/temporal layers inside of a mini GOP.
-
-- **0** disables the feature, the default value.
-
-- **1** is `--qp-scale-compress-strength`, conservatively reducing the QP range used by the encoder. Useful for increasing visual consistency at almost all quality levels with next to no cost.
-
-- **2** is `--qp-scale-compress-strength`, reducing the QP range used by the encoder further. This is useful at higher quality levels where restricting the QP range across layers is more important.
-
-- **3** is `--qp-scale-compress-strength`, is the upper limit that was found useful for general-purpose (not Target Quality) encoding. This is useful at maximum fidelity expectations or when the set CRF/QP is very low. In the latter scenario, the feature can actually improve fidelity.
-
-### `--adaptive-film-grain [0,1]`
-When enabled, the `--adaptive-film-grain` parameter adaptively varies the film grain blocksize based on the resolution of the input video. This often greatly improves the consistency of film grain in the output video, reducing grain patterns.
-Adaptive film grain is enabled by default.
-
-### `--tf-strength [0-4]`
-`--tf-strength` is a parameter that allows users to configure the strength of temporal filtering on alternate reference frames, with an offset for keyframes if using Tune 0 (VQ). Based on the material, this can be perceptually salient.
-
-### `--enable-tf 2`
-`--enable-tf 2` enables experimental adaptive TF strength modulation based on 64x64 block error. This is not always perceptually or metrically salient, but it should provide feature parity with aomenc.
-
-### `--ac-bias [0.0-8.0]`
-`--ac-bias` is an energy-preserving psycho-visual metric that helps increase subjective quality of video. This metric is based on the difference of the "energy" (SATD - SAD) of the source and reconstituted encoded blocks, similar to x264 and x265's implementation. Alternatively, a more lightweight rate adjustment mechanism based on total block "energy" (sum of transformed AC block coefficients) used by the Fast-PD0 and Fast-PD1 code paths is provided.
-
-- **Moderate values** (1.0-1.5) help retain sharpness and acuity of textures and scenes with complex motion.
-
-- **High values** (4.0-6.0, together with disabling temporal filtering and CDEF) can dramatically improve film grain and noise retention.
-
-### `--luminance-qp-bias [0-100]`
-When enabled, the `--luminance-qp-bias` parameter enables frame-level luma bias to improve quality in dark scenes by adjusting frame-level QP based on average luminance across each frame.
-
-### `--sharpness [-7-7]`
-The `--sharpness` parameter allows users to manually configure deblocking loop filter sharpness, and it also affects rate control. It is used in Tune 3 (IQ) and Tune 4 (MS_SSIM), which is designed for still image compression; that being said, it still may be useful for perceptual fidelity in video.
-By default, sharpness is set to 0.
+| Field | Description |
+|-------|-------------|
+| `rc_stats_buffer` | First-pass statistics for the second pass of a 2-pass encode (the app fills it from `--stats`). |
+| `recon_enabled` | Output reconstructed pictures through `svt_av2_get_recon()` (the app sets it with `--recon`). |
+| `enable_roi_map` | Region of interest maps are attached to input pictures (the app sets it with `--roi-map-file`). |
+| `multiply_keyint` | `--keyint` is in seconds (the app sets it when the value ends with `s`). |

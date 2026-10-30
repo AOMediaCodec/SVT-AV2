@@ -2,96 +2,130 @@
 
 # Variance Boost
 
-## Overview
+## 1. Description of the algorithm
 
-Variance Boost is a Variance-based Adaptive Quantization (VAQ) implementation for SVT-AV2 that addresses inadequate quantization in low-contrast areas. It accomplishes this by "boosting" the quality (decreasing the qindex) of superblocks (64x64 pixel regions) that have lower variance, which helps increase the consistency of:
+Variance Boost is a variance-based adaptive quantization (VAQ). It lowers the
+q-index of 64x64 superblocks with low variance, which a fixed quantization
+tends to code poorly:
 
-- **Low-contrast areas**: clouds, skin, and delicate textures
-- **Low-contrast scenes**: night, foggy, and overexposed shots
+- Low-contrast areas: clouds, skin, delicate textures.
+- Low-contrast scenes: night, fog, overexposed shots.
 
-## High-level Idea
+The eye sees detail in low-contrast areas about as well as in high-contrast
+areas. With a fixed q-index, low-contrast superblocks lose their high
+frequencies first, show transform-basis patterns, and can collapse into flat
+blocks. Variance Boost moves bits from high-contrast to low-contrast
+superblocks to keep the quality even.
 
-The human eye is able to perceive detail in low-contrast areas as well as it can in high-contrast areas. A fixed-quantization encoding strategy tends to introduce noticeable artifacts into low-contrast areas such as blurring, loss of high-frequency detail, and transform-basis patterns. In the most extreme cases, superblocks may be collapsed into single colors.
+## 2. Implementation of the algorithm
 
-All of the aforementioned artifacts are shown in the example below, which displays two filesize-matched encodes of a rock. The rock's texture progressively fades out to solid white, beige, and black:
+### 2.1 Algorithm
 
-| Without Variance Boost (QP 50)           | With Variance Boost (QP 53)       |
-|------------------------------------------|-----------------------------------|
-| ![novb](./img/vb_rock_novb_qp50.png)     | ![vb](./img/vb_rock_vb_qp53.png)  |
-| 22,848 bytes                             | 22,352 bytes                      |
+| **Step** | **Illustration** |
+| --- | --- |
+| 1. `rc_aq.c: svt_av2_variance_adjust_qp()` loops over the 64x64 superblocks of the frame. | ![orig](./img/vb_rock_sb_orig.png) |
+| 2. Each superblock is split into 64 8x8 blocks. Their variances are computed in Picture Analysis (`ppcs->variance`). | ![grid](./img/vb_rock_sb_grid.png) |
+| 3. A low variance means low contrast. The boost starts below a variance of 256 (curves 0 and 1) or 1024 (curve 2). | ![var](./img/vb_rock_sb_var.png) |
+| 4. `av1_get_deltaq_sb_variance_boost()` sorts the 64 variances and takes three of them: the last value of the octile set by `--variance-octile`, and the last values of the previous and next octiles. They are averaged with 1:2:1 weights. A variance of 0 is treated as 1. | ![ord](./img/vb_rock_sb_var_ord.png) |
+| 5. The variance gives a q step ratio through the curve selected by `--variance-boost-curve` and the strength set by `--variance-boost-strength` (section 2.2). The ratio is converted to a q-index boost between 0 and 80. | |
+| 6. The boost is subtracted from the superblock q-index. | ![enc](./img/vb_rock_sb_enc.png) |
 
-Through this example, we can observe that the quality appears uneven without Variance Boost. The high-contrast left side of the image retains detail with minimal artifacting, but as the image moves across the low-contrast right side, visual quality progressively worsens until there are no recognizable features left. The texture is distorted into low-frequency basis patterns and solid blocks on the right side.
+The octile sets how much of the superblock must be low-contrast for a boost:
+with octile 1, the lowest eighth of the 8x8 variances decides (a small
+low-contrast area is enough); with octile 8, the highest variances decide (the
+whole superblock must be low-contrast). Low octiles boost more superblocks and
+cost more bits; high octiles can leave low-quality holes inside partly
+low-contrast superblocks.
 
-The image encoded with Variance Boost has significantly more balanced visual energy. Rock features remain consistent throughout the image, independent of contrast. Variance Boost allows for a smarter allocation of bits. The image size is also a bit smaller (97.8% of the size of the fixed QP image).
+### 2.2 Curves and strength
 
-**Note:** The example images were transcoded to lossy (dithered) PNG format from their original AVIFs for markdown viewer compatibility and file size reasons. This process has not compromised the positive effects of Variance Boost in any way.
+With `v` the averaged variance and `s` the strength (1 to 4),
+`av1_get_deltaq_sb_variance_boost()` computes the q step ratio:
 
-## Parameters
+| **Curve** | **q step ratio** | **Intended use** |
+| --- | --- | --- |
+| 0 (default) | `1.018 ^ (k[s] * (80 - 10 * log2(v)))`, `k` = {0.65, 1.1, 1.6, 2.5} | General purpose. |
+| 1 | `0.25 * s * (8 - log2(v)) + 1` | Low-medium contrast boosting. |
+| 2 | `0.15 * s * (10 - log2(v)) + 1` | Still pictures (tuned for SSIMULACRA2 on CID22). |
 
-### `--enable-variance-boost [0-1]`
+The ratio is clipped to [1, 8]. The target q step is the q step of the frame
+q-index divided by the ratio, and the boost is the q-index difference to the
+target, weighted towards high q-index:
 
-Enables Variance Boost, the feature described in this document.
+- Curves 0 and 1: `boost = (base_q_idx + 40) * qdelta / (255 + 40)`.
+- Curve 2: `boost = (base_q_idx + 544) * qdelta / (255 + 1024)`.
 
-### `--variance-boost-strength [1-4]`
+The boost is capped at 80 (`VAR_BOOST_MAX_DELTAQ_RANGE`).
 
-Controls how much low-contrast superblocks are boosted. Higher strength allows for proportionally greater bit allocation into preserving low-contrast areas. Raising strength excessively can cause unnecessary bitrate inflation and inconsistent film grain preservation.
+Strength guidance (inherited from SVT-AV1): 1 suits simple or smooth
+animation, 2 most live action and textured animation, 3 still images and
+content mixing very high and very low contrast, 4 is aggressive and triggers a
+warning in `set_param_based_on_input()`.
 
-The default value is 2.
+### 2.3 Frame-level normalization
 
-- **Strength 1** tends to be best for simple, untextured, or smooth animation.
-- **Strength 2** is a highly compatible curve, great for most live-action content and animation with detailed textures.
-- **Strength 3** is best for still images or videos with a balanced mix of very high-contrast and low-contrast scenes (like traditional horror or thriller movies).
-- **Strength 4** is very aggressive and only useful under very specific circumstances where low-contrast detail retention is an extremely high priority.
+After all superblocks are boosted, `svt_av2_variance_adjust_qp()` limits the
+spread of the superblock q-index values: it takes the midpoint between the
+lowest and highest superblock q-index and clamps every superblock to +/-40
+around it (an 80-wide window). The frame `base_q_idx` is not changed. The
+superblock q-index stays in [1, `MAXQ`]: q-index 0 (lossless) is never used.
 
-#### Example of varying strength at QP 55
+`delta_q_present_flag` is set for the frame, and `delta_q_res` is chosen from
+the input q-index (`resource_coordination_process.c: get_delta_q_res()`): 8 for
+q-index >= 160, 4 for >= 120, 2 for >= 80, otherwise 1. The coarser resolution
+at high q-index reduces the delta q signaling cost.
+`svt_av2_normalize_sb_delta_q()` then aligns the superblock q-index values on
+that resolution.
 
-|    Strength 1    |    Strength 2    |
-| ---------------- | ---------------- |
-| ![s1](./img/vb_rock_strength_s1.png) |![s2](./img/vb_rock_strength_s2.png) |
-| 14,767 bytes     | 16,403 bytes     |
+### 2.4 Interaction with other features
 
-|    Strength 3    |    Strength 4    |
-| ---------------- | ---------------- |
- ![s3](./img/vb_rock_strength_s3.png) |![s4](./img/vb_rock_strength_s4.png) |
-16,826 bytes     | 21,351 bytes     |
+- Variance Boost runs first in `svt_av2_rc_init_sb_qindex()`; TPL QP
+  modulation (with `--aq-mode 2`) is added on top.
+- Variance Boost forces 64x64 superblocks (`set_param_based_on_input()`),
+  instead of the 128x128 or 256x256 superblocks that MR to M3 use otherwise.
+  It also enables the 8x8 variance computation (`calculate_variance`).
+- It is disabled with CBR (warning). `--aq-mode 1` is rejected in SVT-AV2.
+- `--tune 3` (IQ) and `--tune 4` (MS-SSIM) force Variance Boost on with
+  strength 3 and curve 2 (`copy_api_from_app()`).
+- It works with CRF, CQP and VBR.
 
-### `--variance-octile [1-8]`
+### Control tokens/flags
 
-This option controls how many superblocks are boosted. It determines this based on the internal low-contrast/high-contrast ratio in each superblock. A value of 1 means only 1/8 of the superblock needs to be low-contrast to boost it, while a value of 8 requires the entire superblock to be low-contrast for a boost to be applied.
+##### Table 1. Options (ranges as validated by `svt_av2_verify_settings()`).
 
-Lower octile values are less efficient (more high contrast areas are boosted alongside low contrast areas, which inflates bitrate), while higher values are less visually consistent (fewer low contrast areas are boosted, which can create low quality area "holes" within superblocks).
+| **Option** | **Range** | **Default** | **Description** |
+| --- | --- | --- | --- |
+| `--enable-variance-boost` | 0-1 | 0 | Enable Variance Boost. |
+| `--variance-boost-strength` | 1-4 | 2 | Boost strength. 4 triggers a warning. |
+| `--variance-octile` | 1-8 | 5 | Octile of the sorted 8x8 variances used for the superblock. Unused when Variance Boost is off, but still validated. |
+| `--variance-boost-curve` | 0-2 | 0 | Boost curve: 0 default, 1 low-medium contrast, 2 still picture. |
 
-The default value is 5. Recommended values are between 4 and 7.
+## 3. Optimization of the algorithm
 
-#### Example of varying the octile at QP 50
+Variance Boost has no preset levels; it behaves the same at MR and M0 to M3.
 
-|    Octile 1    |    Octile 2    |    Octile 4    |    Octile 6    |    Octile 8    |
-| -------------- | -------------- | -------------- | -------------- | -------------- |
-| ![o1](./img/vb_rock_octile_o1.png) |![o2](./img/vb_rock_octile_o2.png) | ![o4](./img/vb_rock_octile_o4.png) |![o6](./img/vb_rock_octile_o6.png) | ![o8](./img/vb_rock_octile_o8.png)|
-| 4,810 bytes    | 4,186 bytes    | 2,507 bytes    | 1,878 bytes    | 1,584 bytes    |
+## 4. Signaling
 
-## Description of the Algorithm
+- `delta_q_present_flag` = 1 and `delta_q_res` in the frame header.
+- A delta q-index per superblock in the tile data.
 
-|Image|Description|
-|-|-|
-|![orig](./img/vb_rock_sb_orig.png)  | 1. Variance Boost (`svt_av2_variance_adjust_qp()`) loops over all 64x64 superblocks; first horizontally, then vertically. |
-|![grid](./img/vb_rock_sb_grid.png)  | 2. The algorithm then splits each superblock into 8x8 subblocks and calculates the variance of each one of them, receiving 64 values in total. |
-|![var](./img/vb_rock_sb_var.png)    | 3. Each subblock's variance correlates to how much contrast there is for that area. Lower values equate to less contrast, and any value below 256 (for curves 0 and 1), or 1024 (for curve 2) is considered *low variance*. In the superblock pictured, more than half of its subblocks are considered low variance when using curve 0.  |
-|![ord](./img/vb_rock_sb_var_ord.png)| 4. In `av1_get_deltaq_sb_variance_boost()`, these values are then ranked from lowest to highest variance. Then, three of these values are picked and averaged in a 1:2:1 ratio; in this case, octiles 3, 4, and 5 (i.e. the values at the end of the 3rd, 4th, and 5th row highlighted in magenta). |
-|![strength](./img/vb_strength.png)  | 5. This value is plugged into one of the four boost formulas, which then outputs a delta-q offset. More aggressive curves result in bigger offsets and thus bigger resulting adjustments. Quantization index boosts can range from 0 (for high variance areas) to 80 (for very low variance areas). |
-|![enc](./img/vb_rock_sb_enc.png)    | 6. Finally, the offset is applied to the superblock's qindex and the same process is repeated for the remaining superblocks. Once complete, other parts of the encoding process can run. |
+## 5. Code provenance
+
+Variance Boost, including the three curves and `--variance-boost-curve`, is
+SVT-AV1 heritage. In SVT-AV2, the q-index to q step conversions use the AV2
+quantizer tables (`svt_av2_convert_qindex_to_q_fp8()`,
+`svt_av2_compute_qdelta_fp()`). Nothing is ported from libavm.
 
 ## References
 
 - \[1\] https://en.wikipedia.org/wiki/Variance_Adaptive_Quantization
 - \[2\] https://people.xiph.org/~xiphmont/demo/theora/demo9.html
 - \[3\] https://x264-devel.videolan.narkive.com/eFxZMbt1/variance-based-adaptive-quantization
-- \[4\] https://gitlab.com/AOMediaCodec/SVT-AV2/-/issues/2105
 
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v4.1.0 of the code and may not reflect the current status of the code. The
+v0.1.0 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
