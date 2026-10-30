@@ -168,6 +168,13 @@ typedef struct SdpCtrls {
     // Extended SDP: the luma tree of an intra region follows the partition of the node's normal tree (only the intra
     // modes are searched) instead of a full partition search
     uint8_t region_follow_tree;
+    // Extended SDP: stop the luma search of an intra region once its cost reaches this percentage of the cost of the
+    // normal tree (0: off, 100: exact); used only with region_follow_tree
+    uint8_t region_cost_bound;
+    // Extended SDP: skip the intra region try of a node when the estimated luma of the region (the luma of the intra
+    // blocks of the normal tree, the best intra luma of its inter blocks) reaches this percentage of the cost of the
+    // normal tree (0: off); used only with region_follow_tree
+    uint8_t region_luma_est_th;
 } SdpCtrls;
 
 typedef struct TfControls {
