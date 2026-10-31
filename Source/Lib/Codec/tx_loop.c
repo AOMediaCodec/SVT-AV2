@@ -401,11 +401,9 @@ static void uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisionCan
     const int         skip_trellis     = !ctx->mds_do_rdoq;
     RD_STATS          rd_stats_u, rd_stats_v;
     aim_xd_dst_to(ctx, &x->e_mbd, cand_bf->pred, AVM_PLANE_U, AVM_PLANE_V);
-    x->e_mbd.lbd_px = !ctx->hbd_md;
     if (ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, &x->e_mbd)) {
         RD_STATS rd_stats_uv;
         av2_txfm_rd_joint_uv(x, cm, &rd_stats_uv, INT64_MAX, 0, uv_bsize, FTXS_NONE, skip_trellis);
-        x->e_mbd.lbd_px     = 0;
         x->e_mbd.enable_ist = saved_enable_ist;
         *out_dist           = (uint64_t)rd_stats_uv.dist;
         *out_rate           = rd_stats_uv.rate;
@@ -416,7 +414,6 @@ static void uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisionCan
     }
     av2_txfm_rd_in_plane(x, cm, &rd_stats_u, INT64_MAX, 0, AVM_PLANE_U, uv_bsize, FTXS_NONE, skip_trellis);
     av2_txfm_rd_in_plane(x, cm, &rd_stats_v, INT64_MAX, 0, AVM_PLANE_V, uv_bsize, FTXS_NONE, skip_trellis);
-    x->e_mbd.lbd_px     = 0;
     x->e_mbd.enable_ist = saved_enable_ist;
     *out_dist           = (uint64_t)(rd_stats_u.dist + rd_stats_v.dist);
     *out_rate           = rd_stats_u.rate + rd_stats_v.rate;
@@ -456,10 +453,8 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
         dst8->buf8 = ctx->cfl_temp_chroma_recon8 + CFL_NBR_CHROMA_MARGIN * dst8->stride8 + CFL_NBR_CHROMA_MARGIN;
         av2_cfl_load_dc_pred_lbd(xd, dst8->buf8, dst8->stride8, cfl_tx, cfl_plane);
         av2_cfl_predict_lbd(cfl->ac_buf_q3, dst8->buf8, dst8->stride8, alpha_q3, uv_w, uv_h);
-        xd->lbd_px = 1;
         av2_txfm_rd_in_plane(
             x, cm, &txfm_rd_stats, ref_best_rd, 0, cfl_plane + 1, uv_bsize, FTXS_NONE, !ctx->mds_do_rdoq);
-        xd->lbd_px = 0;
     } else {
         uint16_t* const dst    = xd->plane[cfl_plane + 1].dst.buf;
         const int       stride = xd->plane[cfl_plane + 1].dst.stride;
@@ -1373,12 +1368,10 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     }
     copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_Y, AVM_PLANE_Y);
     aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_Y, AVM_PLANE_Y);
-    xd->lbd_px = !ctx->hbd_md;
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
     if (fsc_search_allowed(pcs, ctx, xd->mi[0])) {
         fsc_search(pcs, ctx, cand_bf, y_optimize_b);
     }
-    xd->lbd_px = 0;
 
     ctx->chroma_complexity = COMPONENT_LUMA;
     ctx->cfl_complexity    = COMPONENT_LUMA;
@@ -1414,7 +1407,6 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     if (ctx->mds_do_chroma && xd->is_chroma_ref) {
         copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_U, AVM_PLANE_V);
         aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_U, AVM_PLANE_V);
-        xd->lbd_px = !ctx->hbd_md;
     }
     for (int plane = start_plane + 1; plane < end_plane; ++plane) {
 #if USE_AV2_RDOQ
@@ -1443,8 +1435,6 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             ctx->cfl_win_valid = false;
         }
     }
-    xd->lbd_px = 0;
-
 }
 
 // Save / restore the chroma prediction in cand_bf->pred, the one the chroma RD and encode read
@@ -1670,7 +1660,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         if (is_inter) {
             copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_Y, AVM_PLANE_Y);
             aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_Y, AVM_PLANE_Y);
-            xd->lbd_px = !ctx->hbd_md;
             // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
             const bool skip_txs_search = ctx->mds_txs_ctrls.enabled &&
                 (reuse_tx_part ||
@@ -1685,7 +1674,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             ctx->cand_tx_part_reuse = 0;
-            xd->lbd_px              = 0;
             if (skip_txs_search) {
                 ctx->mds_txs_ctrls.enabled = 1;
             }
@@ -1703,15 +1691,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                     set_cctx_coeff_buffers(ctx, x, cand_bf);
                     assert(ctx->mds_do_rdoq);
                     aim_xd_dst_to(ctx, xd, cand_bf->pred, AVM_PLANE_U, AVM_PLANE_V);
-                    xd->lbd_px = !ctx->hbd_md;
                     av2_txfm_uvrd(pcs->ppcs->av2_cm, x, &rd_stats_uv, INT64_MAX);
-                    xd->lbd_px     = 0;
                     xd->enable_ist = saved_enable_ist;
                 }
                 if (xd->is_chroma_ref) {
                     copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_U, AVM_PLANE_V);
                     aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_U, AVM_PLANE_V);
-                    xd->lbd_px = !ctx->hbd_md;
                 }
                 av2_encode_sb(ctx,
                               pcs->ppcs->av2_cm,
@@ -1720,7 +1705,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                               OUTPUT_ENABLED,
                               AVM_PLANE_U,
                               MAX_MB_PLANE);
-                xd->lbd_px              = 0;
                 x->svt_cctx_reuse_valid = 0;
             }
         } else {
@@ -1988,7 +1972,6 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const TRELLIS_OPT_TYPE uv_optimize_b = ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT;
     copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_U, AVM_PLANE_V);
     aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_U, AVM_PLANE_V);
-    xd->lbd_px = !ctx->hbd_md;
     for (int plane = AVM_PLANE_U; plane < MAX_MB_PLANE; ++plane) {
 #if USE_AV2_RDOQ
         // V's RDOQ reads U's coefficient signs
@@ -2011,7 +1994,6 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
             ctx->cfl_win_valid = false;
         }
     }
-    xd->lbd_px = 0;
 
     copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
     cand_bf->valid_tx_part = false;

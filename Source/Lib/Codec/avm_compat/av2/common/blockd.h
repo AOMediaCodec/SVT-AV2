@@ -2241,7 +2241,8 @@ typedef struct macroblockd {
 
   /*!
    * The TX path reads and writes the 8-bit views (buf_2d::buf8) of the plane
-   * source and destination (8-bit encodes, bd = 8).
+   * source and destination (8-bit encodes, bd = 8). Set for each block of the
+   * 8-bit MD; the searches still at 16 bits in 8-bit encodes clear it.
    */
   int lbd_px;
 
