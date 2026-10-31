@@ -163,6 +163,10 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
 
     ImplicitRefSlot slots[REF_FRAMES] = {0};
     for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
+        // The decoder does not rank the slots emptied by a key frame or S-frame
+        if (!ppcs->dpb_ref_valid[slot]) {
+            continue;
+        }
         const uint64_t poc = ppcs->dpb_picture_number[slot];
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
         const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, poc);
@@ -290,6 +294,10 @@ static bool implicit_ref_frame_map_matches(EncodeContext* enc_ctx, PictureParent
     }
     ImplicitRefSlot slots[REF_FRAMES] = {0};
     for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
+        // The decoder does not rank the slots emptied by a key frame or S-frame
+        if (!ppcs->dpb_ref_valid[slot]) {
+            continue;
+        }
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
         const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, ppcs->dpb_picture_number[slot]);
         const bool available = ref_entry && ref_entry->reference_available && ref_entry->reference_object_ptr;
