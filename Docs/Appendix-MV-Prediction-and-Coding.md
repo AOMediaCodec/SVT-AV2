@@ -175,6 +175,17 @@ The reference structure is set in the picture decision process
   the references are reordered to the decoder's order and the ME results,
   global motion parameters and order hints are permuted accordingly. The
   frame then uses the implicit mapping.
+  The ranking may contain one frame that is not in the encoder's list. That
+  frame then takes the place of the encoder reference that the ranking left
+  out: it has no ME results (its ME candidates are marked invalid) and
+  default global motion parameters. With two or more such frames, the
+  explicit map is kept.
+- With fixed q-index offsets (`--use-fixed-qindex-offsets 1`), the
+  `base_q_idx` of every frame is known in picture decision
+  (`svt_av2_fixed_offsets_qindex()`, `rc_crf_cqp.c`), so `set_ranked_refs()`
+  (`pd_process.c`) replaces the reference list of each inter B-frame with the
+  decoder's ranking of the picture decision DPB, as long as it has between 1
+  and the MRP maximum number of references.
 - For frames that were not reordered, `implicit_ref_frame_map_matches()`
   checks whether the decoder's ranking happens to give the encoder's list.
   If it does, the implicit mapping is used.
@@ -182,6 +193,11 @@ The reference structure is set in the picture decision process
   single-layer `INTER_FRAME`s at the full frame size, outside bridge frames.
   When `cm->implicit_ref_frame_map` is 0, the frame header sends the explicit
   map.
+- Short refresh frame flags (`enable_short_refresh_frame_flags`) are on for
+  random access with closed GOPs (`--irefresh-type 2`), except flat IPP and
+  all intra (`av2_fill_sequence_header_defaults()`). Each frame then refreshes
+  at most one DPB slot and the frame header signals its index instead of the
+  8-bit refresh mask.
 - `av2_set_all_ref_frame_type()` (`pd_process.c`) lists the reference types
   searched by MD: every single reference, and the compound pairs with
   `ref0 < RANKED_REF0_TO_PRUNE` (3) and `ref1 > ref0`. Same-reference compound
@@ -293,6 +309,13 @@ and a block size that allows compound.
 
 Notes on the search:
 
+- **MV rate.** The MD motion searches (full-pel refinement, sub-pel search,
+  PME) cost the MV with the entropy-based model: `svt_mv_cost()` (`mcomp.h`)
+  calls `av2_get_mvd_rate()` (`mcomp2.c`), which rounds the predictor to the
+  frame MV precision (`fr_mv_precision`) and reads the MVD rate from the MD
+  MV cost tables (`md_rate_est_ctx->mv_costs`, `get_vq_mvd_cost()` from AVM).
+  The full-pel SAD cost (`svt_aom_fp_mvsad_err_cost()`) uses the full-pel
+  predictor, as AVM `mvsad_err_cost()` does.
 - **DRL index of a NEWMV component.** `av2_choose_best_mvref()` picks the DRL
   index with the lowest DRL rate plus MVD rate. At half-pel and quarter-pel,
   each DRL entry is costed with the MV moved to the phase of that predictor.
@@ -495,6 +518,7 @@ path:
 | `enable_refmvbank`                                        | Sequence    | 1 at MR to M1, 0 at M2 and M3                                                                   |
 | `disable_drl_reorder`, `constrain_drl_reorder`            | Sequence    | 0, 0 (`DRL_REORDER_ALWAYS`)                                                                     |
 | `explicit_ref_frame_map`                                  | Sequence    | 1                                                                                               |
+| `enable_short_refresh_frame_flags`                        | Sequence    | 1 for random access with closed GOPs (not flat IPP or all intra), 0 otherwise                   |
 | `explicit_num_ref_frames`                                 | Sequence    | 0 (8 DPB slots)                                                                                 |
 | `seq_max_drl_bits_minus_1`, `allow_frame_max_drl_bits`    | Sequence    | 2, 0                                                                                            |
 | `num_same_ref_compound`                                   | Sequence    | 0                                                                                               |

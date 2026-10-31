@@ -189,7 +189,7 @@ There is no command line option for CfL or MHCCP.
 | **Signal** | **Level / values** | **Description** | **Where set** |
 | --- | --- | --- | --- |
 | `enable_cfl_intra` | Sequence, 0/1 | 1 when `svt_aom_get_cfl_level_default()` is nonzero. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
-| `enable_mhccp` | Sequence, 0/1 | 1 when `svt_aom_get_mhccp_level_default()` is nonzero and the input is 8-bit. | `av2_fill_sequence_header_defaults()` |
+| `enable_mhccp` | Sequence, 0/1 | 1 when `svt_aom_get_mhccp_level_default()` is nonzero (8-bit and 10-bit). | `av2_fill_sequence_header_defaults()` |
 | `cfl_ds_filter_index` | Sequence, 0 to 2 | Luma downsampling filter, chosen once per sequence. | `av2_set_downsample_filter_options()` |
 | `SELECT_CFL_DS_FILTER` | Build, 0 to 3 | 0 to 2 force a filter, 3 (default) selects it automatically. | `resource_coordination_process.c` |
 | `cfl_level` | Picture, 0 to 5 | Sets `CflCtrls` (`enabled`, `cplx_th`). | `enc_mode_config.c: svt_aom_get_cfl_level_default()`, `set_cfl_ctrls()` |
@@ -220,13 +220,10 @@ MHCCP has two levels: 0 (off) and 1 (all 3 directions evaluated).
 | `cfl_level` | 1 | 1 | 1 | 1 | 1 |
 | `mhccp_level` | 1 | 1 | 1 | 1 | 1 |
 | `enable_cfl_intra` | 1 | 1 | 1 | 1 | 1 |
-| `enable_mhccp`, 8-bit | 1 | 1 | 1 | 1 | 1 |
-| `enable_mhccp`, 10-bit | 0 | 0 | 0 | 0 | 0 |
+| `enable_mhccp` | 1 | 1 | 1 | 1 | 1 |
 
 Random access, low delay and all intra (experimental) all use the default
-level functions for CfL and MHCCP. In 10-bit encodes, `mhccp_level` is still
-1 but `is_mhccp_allowed()` returns 0 because `enable_mhccp` is 0, so MHCCP is
-never searched.
+level functions for CfL and MHCCP, for 8-bit and 10-bit input.
 
 8-bit encodes run the search at 8 bits (`_lbd` staging and prediction, 8-bit
 transform RD). 10-bit encodes run it on 16-bit samples.
@@ -237,7 +234,7 @@ transform RD). 10-bit encodes run it on 16-bit samples.
 | --- | --- | --- |
 | `enable_cfl_intra` | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M3 |
 | `cfl_ds_filter_index` | Sequence (2 bits, not for monochrome) | Result of `av2_set_downsample_filter_options()` |
-| `enable_mhccp` | Sequence | 1 for 8-bit, 0 for 10-bit |
+| `enable_mhccp` | Sequence | 1 at MR to M3 |
 | `is_cfl` | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax)) | When CfL or MHCCP is allowed for the block |
 | `cfl_mhccp` | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax)) | When both CfL and MHCCP are allowed |
 | `cfl_index` | Block | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |
@@ -254,7 +251,7 @@ The block syntax is written by `write_intra_uv_mode()`,
 | **SVT-AV2 file / function** | **Origin** |
 | --- | --- |
 | `Source/Lib/Codec/avm_compat/av2/common/cfl.c`, `cfl.h`, `cfl_simd.h` | Ported from libavm `av2/common/cfl.c`, `cfl.h`, `x86/cfl_simd.h`. The 8-bit (`_lbd`) functions and the neighbor staging changes are SVT-AV2 additions. Unused libavm code is kept commented out. |
-| `Source/Lib/Codec/recon_intra.c` (`mhccp_implicit_fetch_neighbor_luma()`, `av2_mhccp_implicit_fetch_neighbor_*()`, CfL DC subsampled predictor) | Ported from libavm `av2/common/reconintra.c`; `_lbd` versions are SVT-AV2 additions |
+| `Source/Lib/Codec/recon_intra.c` (`mhccp_implicit_fetch_neighbor_luma()`, `av2_mhccp_implicit_fetch_neighbor_*()`, CfL DC subsampled predictor) | Ported from libavm `av2/common/reconintra.c`; `_lbd` versions and the edge repetition in `mhccp_implicit_fetch_neighbor_luma*()` are SVT-AV2 additions |
 | `Source/Lib/ASM_AVX2/cfl_avx2.c` | High bit depth CfL and MHCCP kernels ported from libavm `av2/common/x86/cfl_avx2.c`; the 8-bit kernels are SVT-AV2 additions |
 | `Source/Lib/Codec/tx_loop.c: av2_cfl_rd_pick_alpha()` | SVT-AV2 code that follows libavm `av2/encoder/intra_mode_search.c: cfl_rd_pick_alpha()` (same search order and early termination) |
 | `Source/Lib/Codec/tx_loop.c: av2_cfl_prediction()`, `svt_av2_sdp_chroma_search()` | SVT-AV2 original. libavm evaluates CfL, derived CfL and the 3 MHCCP directions as extra entries of the chroma mode loop in `av2_rd_pick_intra_sbuv_mode()`. |
@@ -265,10 +262,13 @@ The block syntax is written by `write_intra_uv_mode()`,
 
 ## Notes
 
-- MHCCP is disabled in the sequence header for 10-bit input
-  (`mhccp_bd_allowed` in `av2_fill_sequence_header_defaults()`). CfL is
-  enabled for both bit depths.
-  <!-- REVIEW: the code gives no reason for keeping MHCCP 8-bit only after CfL was enabled for 10-bit (commit a2d993e2b). Is the 10-bit MHCCP path untested, or known to mismatch? -->
+- For a block that crosses the picture (tile) edge, the luma rows and columns
+  past the edge are not fetched, but the MHCCP prediction covers the whole
+  transform block. `mhccp_implicit_fetch_neighbor_luma()` and its `_lbd`
+  version repeat the last fetched row and column there, so the prediction of
+  those invisible samples, and with it the encoder decisions, do not depend
+  on stale buffer contents. Without it, encodes were not reproducible from
+  run to run.
 - In the shared tree, CfL and MHCCP only compete with the chroma mode equal
   to the luma mode, because the independent chroma search is disabled
   (`IND_UV_OFF`).

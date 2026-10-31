@@ -56,7 +56,7 @@ The per-preset search levels are in each tool's appendix.
 | Intra bi-prediction (IBP) | 7.13.2.9 | `enable_ibp` | Yes | MR-M3 | Implicit. | [Intra](Appendix-Intra-Prediction.md) |
 | Data-driven intra prediction (DIP) | 5.20.7.9 | `enable_dip` | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
 | Chroma from luma (CfL), explicit and derived alpha | 5.20.7.32 | `enable_cfl_intra`, `cfl_ds_filter_index` | Yes | MR-M3 | The downsampling filter is chosen once per sequence. | [CfL](Appendix-CfL.md) |
-| Multi-hypothesis cross-component prediction (MHCCP) | 7.13.6 | `enable_mhccp` | Partial | MR-M3, 8-bit only | Off for 10-bit input. | [CfL](Appendix-CfL.md) |
+| Multi-hypothesis cross-component prediction (MHCCP) | 7.13.6 | `enable_mhccp` | Yes | MR-M3 | 8-bit and 10-bit. | [CfL](Appendix-CfL.md) |
 | Palette (luma) | 5.20.8.1 | `allow_screen_content_tools` | Partial | MR-M3 | 8-bit screen content only (`--scm`); not searched for 10-bit input. | [Palette](Appendix-Palette-Prediction.md) |
 | DPCM for lossless blocks | 5.20.5.5 | lossless segment | No | - | Lossless coding is not supported. | |
 
@@ -64,7 +64,7 @@ The per-preset search levels are in each tool's appendix.
 
 | Tool | Spec | Enable flag | Status | Presets | Notes | Doc |
 |------|------|-------------|--------|---------|-------|-----|
-| Up to 7 active references out of 8 slots, single and compound | 5.20.7.10 | `explicit_ref_frame_map`, `num_total_refs` | Yes | MR-M3 | SVT uses explicit reference maps. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
+| Up to 7 active references out of 8 slots, single and compound | 5.20.7.10 | `explicit_ref_frame_map`, `num_total_refs` | Yes | MR-M3 | Implicit (decoder-ranked) map when the ranking matches the encoder's list, explicit otherwise. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Dynamic reference list (DRL) and DRL reordering | 5.20.7.8 | `disable_drl_reorder`, `constrain_drl_reorder` | Yes | MR-M3 | Reordering always on. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Reference MV bank | 5.20.4.1 | `enable_refmvbank` | Yes | MR-M1 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Temporal MV projection (TMVP) | 7.9 | `enable_ref_frame_mvs` | Yes | MR-M3 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
@@ -174,9 +174,10 @@ searched but were not selected on the test clips. No other OBU type is emitted.
 
 | Feature | Spec | Status | Notes |
 |---------|------|--------|-------|
-| 8 reference slots, up to 7 active references | 5.4.6, 5.18.2 | Yes | `explicit_ref_frame_map` is set, so reference indices are signaled for inter frames. |
-| Implicit reference selection by the decoder | 7.7 | No | Explicit maps are always used. |
-| Short refresh frame flags | 5.18.2 | No | |
+| 8 reference slots, up to 7 active references | 5.4.6, 5.18.2 | Yes | `explicit_ref_frame_map` is set, so each frame can choose the explicit or the implicit map. |
+| Implicit reference selection by the decoder | 7.7 | Yes | Frames whose references can be put in the decoder's ranked order use the implicit map; with `--use-fixed-qindex-offsets 1`, inter frames take the decoder's ranking directly. See the [MV prediction appendix](Appendix-MV-Prediction-and-Coding.md). |
+| Short refresh frame flags | 5.18.2 | Yes | Random access with closed GOPs (not flat IPP or all intra). |
+| Primary reference frame signaling | 5.18.2 | Yes | The encoder codes the tiles once per candidate primary reference and signals the smallest when it differs from the derived one. See the [entropy coding appendix](Appendix-Entropy-Coding.md). |
 | Long-term references | 7.3.9 | No | |
 | Closed GOP key frames (`--keyint`) | 7.4.3 | Yes | |
 | Open GOP (OLK and leading frames) | 7.4.4 | No | See 2.1. |
@@ -237,7 +238,6 @@ completeness; see [Parameters](Parameters.md) for the options.
 
 Core coding tools:
 - Intra edge filter (disabled pending a fix)
-- MHCCP for 10-bit input
 - BRU (backwards reference update)
 - Same-reference compound
 - TIP explicit QP
