@@ -445,7 +445,7 @@ SvtErrorType init_encoder(Config* app_cfg) {
     // Set the Parameters
     SvtErrorType return_error = svt_av2_enc_set_parameter(app_cfg->svt_encoder_handle, &app_cfg->config);
 
-    if (return_error != SVT_ErrorNone) {
+    if (return_error != SVT_ErrorNone || app_cfg->check_config) {
         return return_error;
     }
     // STEP 5: Init Encoder

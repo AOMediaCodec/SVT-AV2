@@ -205,6 +205,8 @@ typedef struct Config {
 
     OutputFormat output_format;
 
+    bool check_config; // --check-config: stop after the parameters are validated, do not encode
+
     struct forced_key_frames forced_keyframes;
 
     /****************************************

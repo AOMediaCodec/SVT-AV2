@@ -483,13 +483,18 @@ int main(int argc, char* argv[]) {
     }
     for (uint8_t pass_idx = 0; pass_idx < passes; pass_idx++) {
         return_error = enc_context_ctor(&enc_app, &enc_context, argc, argv, enc_pass[pass_idx], passes);
+        // --check-config stops after the first pass's parameters are validated: later passes need its stats
+        const bool check_only = enc_context.channel.app_cfg && enc_context.channel.app_cfg->check_config;
 
-        if (return_error == SVT_ErrorNone) {
+        if (return_error == SVT_ErrorNone && check_only) {
+            print_warnnings(&enc_context);
+            fprintf(stderr, "Configuration accepted\n");
+        } else if (return_error == SVT_ErrorNone) {
             return_error = encode(&enc_app, &enc_context);
         }
 
         enc_context_dctor(&enc_context);
-        if (return_error != SVT_ErrorNone) {
+        if (return_error != SVT_ErrorNone || check_only) {
             break;
         }
 

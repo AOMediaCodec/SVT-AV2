@@ -21,6 +21,11 @@ Every case in param_table.py is one encoder invocation with an expected outcome:
 
 Cases can also require a warning to be printed (expected clamps).
 
+The default mode, check, runs the encoder with --check-config: the parameters
+are validated and the encoder exits without encoding, so reject cases must be
+refused and every other case must be accepted. It takes seconds. The quick and
+full modes encode every case and decode the output with the reference decoders.
+
 Only the Python 3 standard library is used. See README.md for usage.
 """
 
@@ -48,9 +53,10 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # ---------------------------------------------------------------------------
 
 
-def write_y4m(path, width, height, frames, bit_depth, fps=30):
+def write_y4m(path, width, height, frames, bit_depth, fps=30, flat=False):
     """Write a deterministic clip with texture, global motion and a moving
-    object so that intra, inter, and in-loop filter tools all get exercised."""
+    object so that intra, inter, and in-loop filter tools all get exercised.
+    A flat clip is enough when only the parameters are checked."""
     max_val = (1 << bit_depth) - 1
     shift = bit_depth - 8
     seed = 0x1234567
@@ -64,6 +70,10 @@ def write_y4m(path, width, height, frames, bit_depth, fps=30):
     cw, ch = (width + 1) // 2, (height + 1) // 2
     with open(path, "wb") as f:
         f.write(("YUV4MPEG2 W%d H%d F%d:1 Ip A1:1 %s\n" % (width, height, fps, tag)).encode())
+        if flat:
+            frame = (128 << shift).to_bytes(1 if bit_depth == 8 else 2, "little") * (width * height + 2 * cw * ch)
+            f.write((b"FRAME\n" + frame) * frames)
+            return
         for n in range(frames):
             f.write(b"FRAME\n")
             ox, oy = 2 * n, n  # global pan
@@ -116,7 +126,7 @@ def y4m_to_yuv(src, dst):
 class Result:
     case: param_table.Case
     preset: int
-    outcome: str  # rejected | crash | timeout | encoded | conform | mismatch | decode_error | no_output
+    outcome: str  # rejected | accepted | crash | timeout | encoded | conform | mismatch | decode_error | no_output
     passed: bool
     seconds: float
     detail: str = ""
@@ -170,7 +180,9 @@ def execute(case, preset, opts, inputs):
     recon = os.path.join(work, "recon.yuv")
     cmd = [opts.encoder, "-i", clip, "-b", bitstream, "-n", str(frames), "--progress", "0"]
     cmd += [a for i, a in enumerate(raw_args) if raw_args[i - i % 2] not in args]
-    if case.expect == "conform":
+    if opts.check:
+        cmd += ["--check-config"]
+    elif case.expect == "conform":
         cmd += ["-o", recon]
     cmd += args
 
@@ -187,6 +199,8 @@ def execute(case, preset, opts, inputs):
         res.outcome = "rejected"
         errs = [l.strip() for l in log.splitlines() if "rror" in l]
         res.detail = errs[0] if errs else "exit %d" % rc
+    elif opts.check:
+        res.outcome = "accepted"
     elif not os.path.exists(bitstream) or os.path.getsize(bitstream) == 0:
         res.outcome = "no_output"
     elif case.expect != "conform":
@@ -210,7 +224,10 @@ def execute(case, preset, opts, inputs):
         res.detail = ", ".join("%s=%s" % kv for kv in res.decoders.items() if kv[1] != "ok")
     res.seconds = time.time() - start
 
-    expected = {"reject": ("rejected",), "conform": ("conform",), "encode": ("encoded",)}[case.expect]
+    if opts.check:
+        expected = ("rejected",) if case.expect == "reject" else ("accepted",)
+    else:
+        expected = {"reject": ("rejected",), "conform": ("conform",), "encode": ("encoded",)}[case.expect]
     res.passed = res.outcome in expected
     if res.passed and case.warn and not re.search(case.warn, log, re.IGNORECASE):
         res.passed = False
@@ -245,8 +262,10 @@ def main():
     ap.add_argument("--strict", action="store_true",
                     help="every decoder gates the result; by default only avmdec (the reference) does and other "
                          "decoder mismatches are reported as advisory")
-    ap.add_argument("--mode", choices=["quick", "full"], default="quick",
-                    help="quick: preset M3 only; full: every supported preset")
+    ap.add_argument("--mode", choices=["check", "quick", "full"], default="check",
+                    help="check: validate the parameters of every case at every supported preset without "
+                         "encoding (seconds); quick: encode and decode at preset M3 (minutes); full: encode and "
+                         "decode at every supported preset (hours)")
     ap.add_argument("--presets", help="comma-separated preset list, overrides --mode")
     ap.add_argument("--table", help="alternative case table (Python file with the same layout as param_table.py)")
     ap.add_argument("--filter", help="regex on case id")
@@ -255,9 +274,9 @@ def main():
     ap.add_argument("--width", type=int, default=176)
     ap.add_argument("--height", type=int, default=144)
     ap.add_argument("-j", "--jobs", type=int,
-                    help="parallel encodes (default: half the CPUs, a quarter in full mode since MR and M0 use "
-                         "more than 1 GB each)")
-    ap.add_argument("--timeout", type=int, default=900, help="per-process timeout in seconds")
+                    help="parallel runs (default: every CPU in check mode, half the CPUs in quick mode, a quarter "
+                         "in full mode since MR and M0 use more than 1 GB each)")
+    ap.add_argument("--timeout", type=int, help="per-process timeout in seconds (default: 30 in check mode, 900)")
     ap.add_argument("--out-dir", default=os.path.join(os.getcwd(), "param_check_out"))
     ap.add_argument("--keep", action="store_true", help="keep work dirs of passing cases")
     opts = ap.parse_args()
@@ -271,8 +290,12 @@ def main():
     if opts.filter:
         cases = [c for c in cases if re.search(opts.filter, c.ident)]
     presets = parse_presets(opts.presets) or param_table.PRESETS[opts.mode]
+    opts.check = opts.mode == "check"
     if not opts.jobs:
-        opts.jobs = max(1, (os.cpu_count() or 2) // (2 if presets == param_table.PRESETS["quick"] else 4))
+        cpus = os.cpu_count() or 2
+        opts.jobs = cpus if opts.check else max(1, cpus // (2 if presets == param_table.PRESETS["quick"] else 4))
+    if not opts.timeout:
+        opts.timeout = 30 if opts.check else 900
 
     jobs = []
     for c in cases:
@@ -289,7 +312,7 @@ def main():
     if not os.access(opts.encoder, os.X_OK):
         sys.exit("encoder not found: %s (build first or pass --encoder)" % opts.encoder)
     opts.decoders = {}
-    if not opts.no_decode:
+    if not opts.no_decode and not opts.check:
         for name, explicit, env in (("avmdec", opts.avmdec, "AVMDEC"), ("dav2d", opts.dav2d, "DAV2D")):
             path = find_tool(explicit, env, [name])
             if path:
@@ -297,7 +320,7 @@ def main():
         if not opts.decoders:
             sys.exit("no reference decoder found; pass --avmdec/--dav2d (see build_decoders.sh) or --no-decode")
     opts.gate = set(opts.decoders) if opts.strict or "avmdec" not in opts.decoders else {"avmdec"}
-    if opts.no_decode:
+    if opts.no_decode and not opts.check:
         for c, _ in jobs:
             if c.expect == "conform":
                 c.expect = "encode"
@@ -308,7 +331,7 @@ def main():
     sources.update(param_table.EXTRA_INPUTS)
     for name, (w, h, d) in sources.items():
         path = os.path.join(opts.out_dir, "clip_%s_%dx%d_%dbit.y4m" % (name, w, h, d))
-        write_y4m(path, w, h, max(opts.frames, param_table.MAX_FRAMES), d)
+        write_y4m(path, w, h, max(opts.frames, param_table.MAX_FRAMES), d, flat=opts.check)
         inputs[name] = (path, [])
         # Raw planar variant: frame size, bit depth and rate come from the command line, not a header
         raw = path[:-4] + ".yuv"
@@ -318,6 +341,7 @@ def main():
     print("encoder : %s" % opts.encoder)
     for name, path in opts.decoders.items():
         print("decoder : %s (%s)" % (name, path))
+    print("mode    : %s%s" % (opts.mode, " (parameters only, no encode)" if opts.check else ""))
     print("runs    : %d  (presets %s, %d jobs)\n" % (len(jobs), presets, opts.jobs))
 
     results = []
@@ -351,6 +375,7 @@ def write_reports(opts, results, elapsed):
         failed = [r for r in results if not r.passed]
         f.write("# SVT-AV2 parameter check report\n\n")
         f.write("- Encoder: `%s`\n" % opts.encoder)
+        f.write("- Mode: %s\n" % opts.mode)
         for name, path in opts.decoders.items():
             f.write("- Decoder: %s `%s`\n" % (name, path))
         f.write("- Runs: %d, failed: %d, time: %.0fs\n\n" % (len(results), len(failed), elapsed))
