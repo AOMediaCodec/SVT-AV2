@@ -3026,8 +3026,6 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t
         txs_level = is_base ? 2 : 3;
     } else if (enc_mode <= ENC_M2) {
         txs_level = 5;
-    } else if (enc_mode <= ENC_M3) {
-        txs_level = 6;
     } else {
         txs_level = 0;
     }
@@ -3329,7 +3327,7 @@ void set_implicit_ref_ctrls(ImplicitRefCtrls* ctrls, uint8_t implicit_ref_level)
 uint8_t svt_aom_get_opfl_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
     uint8_t opfl_level;
     if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M2) {
             opfl_level = 1;
         } else {
             opfl_level = 2;
@@ -4165,7 +4163,7 @@ uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 5 : 8;
     } else {
-        nic_level = is_base ? 5 : 9;
+        nic_level = is_base ? 6 : 9;
     }
 
     return nic_level;
@@ -6419,7 +6417,7 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         comp_level = 1;
     } else {
         comp_level = 0;
@@ -6434,7 +6432,7 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode) {
         ii_level = 1;
     } else if (enc_mode <= ENC_M1) {
         ii_level = 2;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         ii_level = 3;
     } else {
         ii_level = 0;
@@ -6515,10 +6513,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
             if (enc_mode <= ENC_MR) {
                 mfmv_level = 1;
-            } else if (enc_mode <= ENC_M8) {
+            } else if (enc_mode <= ENC_M2) {
                 mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 2;
             } else {
-                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
+                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 5;
             }
         } else { // fast-decode 1 && fast-decode 2
             mfmv_level = 5;
