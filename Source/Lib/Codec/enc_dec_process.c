@@ -1954,7 +1954,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                    md_ctx->sb_origin_y >> 2,
                                                    md_ctx->sb_origin_x >> 2,
                                                    0,
-                                                   INT_MAX);
+                                                   INT_MAX,
+                                                   INT64_MAX);
 
                             // Record PD_PASS_0 decision info for PD_PASS_1.
                             svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
@@ -1990,7 +1991,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2,
                                                0,
-                                               INT_MAX);
+                                               INT_MAX,
+                                               INT64_MAX);
                         // Check that the first partition isn't invalid. A valid first partition doesn't guarantee
                         // the whole tree is valid, but will catch an obviously wrong tree.
                         assert(md_ctx->pc_tree->partition != PARTITION_INVALID);
@@ -2055,7 +2057,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                    md_ctx->sb_origin_y >> 2,
                                                    md_ctx->sb_origin_x >> 2,
                                                    0,
-                                                   INT_MAX);
+                                                   INT_MAX,
+                                                   INT64_MAX);
                             assert(md_ctx->pc_tree_chroma->partition != PARTITION_INVALID);
                             sb_ptr->ptree_root[1]         = av2_alloc_ptree_node(NULL, 0);
                             md_ctx->av2x->e_mbd.tree_type = CHROMA_PART;
