@@ -135,6 +135,10 @@ Notes:
    transform blocks (`write_tokens_b()`, `av2_write_coeffs_txb_facade()`).
 4. Stop the coder (`avm_stop_encode()`).
 
+With the primary reference frame search (section 2.3), steps 1-4 run once per
+candidate primary reference for each tile (`pri_ref_search_code_tile()`), and
+once more for every tile after the selection (`pri_ref_search_finalize()`).
+
 When all tiles are done, the TIP output decision is finalized
 (`svt_av2_finalize_tip_mode()`), the CDF symbol counters are reset
 (`svt_av2_reset_cdf_symbol_counters()`), and the CDFs of the last tile are
@@ -147,9 +151,26 @@ this frame as primary reference.
 
 - `md_config_process.c: set_primary_ref_frame()` runs in the Mode Decision
   Configuration process, after rate control, because the derivation depends on
-  the frame q-index. It calls `choose_primary_secondary_ref_frame()` (AVM) and
-  uses the derived primary reference: `signal_primary_ref_frame` is 0, so
-  the decoder derives the same reference.
+  the frame q-index. It calls `choose_primary_secondary_ref_frame()` (AVM).
+  Mode decision builds its rate tables from this derived primary reference
+  (section 2.5).
+- **Primary reference frame search** (`pri_ref_search`, on for random access
+  and low delay, off for all intra and rtc; `ec_process.c`). For each inter
+  frame that has a primary reference and cross-frame contexts, every tile is
+  coded once from the frame context of each candidate reference (without the
+  secondary-reference blend, as in libavm). The candidates are the active
+  references that are inter frames, not restricted, and not the BRU update
+  reference (`is_pri_ref_cand()`). `pri_ref_search_finalize()` picks the
+  candidate with the fewest bits over all tiles, counting `PRIMARY_REF_BITS`
+  for a candidate other than the derived one; ties keep the derived
+  reference. When the pick differs from the derived reference,
+  `signal_primary_ref_frame` is 1 and the index is signaled. The tiles are
+  then coded a final time from the selected context, blended with the
+  secondary reference. Bridge frames skip the search. The per-block side
+  effects of coding (average q-index, palette buffers, partition trees) are
+  applied only in the final pass (`pri_ref_cand_pass`). The search is ported
+  from libavm `encode_frame_to_data_rate()`; it codes each tile up to
+  `num_total_refs` + 1 times.
 - `cross_frame_context` is `CROSS_FRAME_CONTEXT_FORWARD`
   (`resource_coordination_process.c`). Since the primary reference is only
   known after rate control, the Picture Manager waits until the frame contexts
@@ -235,7 +256,8 @@ No command line option controls entropy coding.
 | avg_cdf_type | Sequence | 0: blend primary and secondary reference CDFs. 1: average the tile CDFs (used only with `single_picture_header_flag`). |
 | cross_frame_context | Frame | Always `CROSS_FRAME_CONTEXT_FORWARD`. |
 | disable_cdf_update | Frame | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2). |
-| primary_ref_frame | Frame | Derived (`set_primary_ref_frame()`), not signaled. |
+| primary_ref_frame | Frame | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference. |
+| pri_ref_search | Picture | 1: code the tiles once per candidate primary reference and keep the smallest (random access, low delay). 0: use the derived primary reference (all intra, rtc). |
 | cdf_ctrl.update_se | Picture | Update the mode decision CDFs and the mode/MV cost tables per superblock. |
 | cdf_ctrl.update_coef | Picture | Update the coefficient CDFs and cost tables per superblock. |
 | USE_AV2_COEFF_COST | Build | 1: AVM coefficient cost model in mode decision (default). |
@@ -263,8 +285,9 @@ both (`set_cdf_controls()`).
 
 - Sequence header: `enable_avg_cdf`, and `avg_cdf_type` when
   `enable_avg_cdf` is 1 (not written with `single_picture_header_flag`).
-- Frame header (inter frames): `signal_primary_ref_frame` = 0, the
-  cross-frame context flag (`cross_frame_context` disabled = 0), and
+- Frame header (inter frames): `signal_primary_ref_frame` (1 when the primary
+  reference frame search picked a reference other than the derived one,
+  followed by its index), the cross-frame context flag (`cross_frame_context` disabled = 0), and
   `disable_cdf_update` = 0.
 - Tile info: `context_update_tile_id` (written as 0) for multi-tile frames
   when tile CDF averaging (`avg_cdf_type` 1) is not used.
@@ -277,7 +300,9 @@ both (`set_cdf_controls()`).
     (`av2/common/entropy_inits_*.h`), and the CDF averaging
     (`svt_av2_avg_cdf_symbols()`, `avg_primary_secondary_references()`).
   - The primary/secondary reference derivation
-    (`choose_primary_secondary_ref_frame()`, `pred_common.c`).
+    (`choose_primary_secondary_ref_frame()`, `pred_common.c`), and the
+    primary reference frame search (libavm `encode_frame_to_data_rate()`,
+    adapted to the per-tile SVT entropy coding in `ec_process.c`).
   - The coefficient writers and the coefficient cost model (`encodetxb.c`),
     the CDF update functions (`cdf_update.c`, from AVM
     `encodeframe_utils.c`), and the cost table builders (`rd.c`).

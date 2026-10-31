@@ -10,9 +10,11 @@ the code: `Source/App/app_config.c` (command line), `Source/Lib/Globals/enc_sett
 `svt_av2_enc_parse_parameter()`), and `Source/Lib/Globals/enc_handle.c`
 (`copy_api_from_app()`, which applies forced settings).
 
-Every value in these tables is exercised by [test/param_check](../test/param_check/README.md):
-valid values must encode a stream that the AV2 reference decoder decodes to the
-encoder reconstruction, and invalid values must be rejected. Keep the tables,
+Every value in these tables is exercised by [test/param_check](../test/param_check/README.md).
+By default it checks in a few seconds, without encoding, that valid values are
+accepted and invalid values rejected. Its `quick` and `full` modes also encode
+every valid value and require the AV2 reference decoder to reproduce the
+encoder reconstruction. Keep the tables,
 the code and `test/param_check/param_table.py` in sync.
 
 ## Usage
@@ -29,6 +31,12 @@ Options can be given in three ways:
 - With `--svtav2-params key=value:key=value`, or through the library call
   `svt_av2_enc_parse_parameter()`, where the key is the long option name without
   the leading dashes, for example `--svtav2-params preset=2:crf=120`.
+
+To check a configuration without encoding, add `--check-config`. The encoder
+validates the options and prints its warnings and errors, then exits: exit code
+0 means the configuration is accepted. With `--passes 2`, only the first pass
+is checked. `test/param_check/param_check.py` uses it to check every case of
+its parameter table in a few seconds.
 
 ## Scope
 
