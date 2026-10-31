@@ -989,6 +989,9 @@ typedef struct PictureParentControlSet {
     // Decode order and picture number of each DPB slot before the refresh
     uint64_t dpb_decode_order[REF_FRAMES];
     uint64_t dpb_picture_number[REF_FRAMES];
+    // Whether each DPB slot holds a frame before the refresh: a key frame or S-frame that refreshes several slots is
+    // stored in the first one only and empties the others (as the decoder does)
+    bool dpb_ref_valid[REF_FRAMES];
     // Ref index before (index) and after (value) the implicit ref reordering
     uint8_t    ref_order_remap[INTER_REFS_PER_FRAME];
     bool       has_show_existing;

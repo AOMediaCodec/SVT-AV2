@@ -5147,6 +5147,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                         for (int i = 0; i < REF_FRAMES; i++) {
                             pcs->dpb_decode_order[i]   = ctx->dpb[i].decode_order;
                             pcs->dpb_picture_number[i] = ctx->dpb[i].picture_number;
+                            pcs->dpb_ref_valid[i]      = ctx->dpb[i].ref_valid;
                         }
                         for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
                             pcs->ref_order_remap[i] = (uint8_t)i;
