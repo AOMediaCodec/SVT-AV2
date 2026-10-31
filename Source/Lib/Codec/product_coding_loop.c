@@ -4179,6 +4179,9 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     if (ctx->part_ctrls.reuse_prev_partition) {
         memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
     }
+    if (ctx->part_ctrls.skip_revisit_by_rd_bound) {
+        memset(ctx->prev_rd_bound_state, 0, sizeof(ctx->prev_rd_bound_state));
+    }
 }
 
 /*
@@ -4958,12 +4961,46 @@ static bool dlk_rd_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         cm->lf.apply_deblocking_filter[0] && pc_tree->blk_data && pc_tree->blk_data->recon_tmp;
 }
 
-// avm av2_get_sms_data_entry() counterpart for prev_partition: the entry of pc_tree's bsize and position in the SB
-static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+// Index of pc_tree's 4x4 position in the SB, for the per bsize/position arrays (prev_partition, prev_rd_bound)
+static int sb_mi_idx(const ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
     const int mi_row_in_sb = pc_tree->mi_row - (int)(ctx->sb_origin_y >> MI_SIZE_LOG2);
     const int mi_col_in_sb = pc_tree->mi_col - (int)(ctx->sb_origin_x >> MI_SIZE_LOG2);
     assert(mi_row_in_sb >= 0 && mi_row_in_sb < MAX_MIB_SIZE && mi_col_in_sb >= 0 && mi_col_in_sb < MAX_MIB_SIZE);
-    return &ctx->prev_partition[pc_tree->bsize][mi_row_in_sb * MAX_MIB_SIZE + mi_col_in_sb];
+    return mi_row_in_sb * MAX_MIB_SIZE + mi_col_in_sb;
+}
+
+// avm av2_get_sms_data_entry() counterpart for prev_partition: the entry of pc_tree's bsize and position in the SB
+static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    return &ctx->prev_partition[pc_tree->bsize][sb_mi_idx(ctx, pc_tree)];
+}
+
+// skip_revisit_by_rd_bound applies to inter frames, PD_PASS_1, shared-tree blocks of mixed inter-intra regions
+// that are not the SB and lie fully inside the picture (avm use_revisit_check)
+static bool use_revisit_check(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    return ctx->part_ctrls.skip_revisit_by_rd_bound && ctx->pd_pass == PD_PASS_1 && !frame_is_intra_only(cm) &&
+        pc_tree->parent && !pc_tree->is_region_root && pc_tree->tree_type == SHARED_PART &&
+        pc_tree->region_type == MIXED_INTER_INTRA_REGION &&
+        pc_tree->mi_row + mi_size_high[pc_tree->bsize] <= cm->mi_params.mi_rows &&
+        pc_tree->mi_col + mi_size_wide[pc_tree->bsize] <= cm->mi_params.mi_cols;
+}
+
+// Update the rd bound of the block after its search (avm update_prev_rd_bound): the best rd cost across the searches
+// that found a valid partition, else the largest budget under which none was found
+static void update_prev_rd_bound(ModeDecisionContext* ctx, const PC_TREE* pc_tree, bool found, int64_t best_rd,
+                                 int64_t rd_budget) {
+    const int idx   = sb_mi_idx(ctx, pc_tree);
+    int64_t*  bound = &ctx->prev_rd_bound[pc_tree->bsize][idx];
+    uint8_t*  state = &ctx->prev_rd_bound_state[pc_tree->bsize][idx];
+    if (found) {
+        *bound = *state == 2 ? AVMMIN(best_rd, *bound) : best_rd;
+        *state = 2;
+    } else if (*state == 0) {
+        *bound = rd_budget;
+        *state = 1;
+    } else if (*state == 1) {
+        *bound = AVMMAX(*bound, rd_budget);
+    }
 }
 
 // Extended SDP: The number of coded blocks, and of inter-coded blocks, in the chosen tree of a node
@@ -5056,7 +5093,7 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     PC_TREE* const luma   = pc_tree->region_luma;
     luma->region_ref      = pc_tree;
     const bool luma_valid = svt_av2_pick_partition(
-        pcs, ctx, luma, NULL, mi_row, mi_col, parent_partition_rate, max_recursion_depth);
+        pcs, ctx, luma, NULL, mi_row, mi_col, parent_partition_rate, max_recursion_depth, INT64_MAX);
     if (luma_valid && luma->rdc.rd_cost < pc_tree->rdc.rd_cost) {
         svt_av2_sdp_copy_luma_mi_per_4x4(cm, mi_row, mi_col, mi_size_high[bsize], mi_size_wide[bsize]);
         if (!pc_tree->region_chroma) {
@@ -5088,7 +5125,7 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
 
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                             const PARTITION_TREE* ptree_luma, int mi_row, int mi_col, int parent_partition_rate,
-                            int max_recursion_depth) {
+                            int max_recursion_depth, int64_t rd_budget) {
     AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
     MACROBLOCKD* xd      = &ctx->av2x->e_mbd;
     const int    mi_rows = cm->mi_params.mi_rows;
@@ -5097,6 +5134,15 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // safeguard, in case we try testing a block that is completely outside the picture boundaries.
     if (mi_row >= mi_rows || mi_col >= mi_cols) {
         return false;
+    }
+    // Skip the search of a block already searched in this pass if the earlier search shows that the block cannot
+    // fit in the rd budget
+    const bool check_revisit = rd_budget != INT64_MAX && use_revisit_check(pcs, ctx, pc_tree);
+    if (check_revisit) {
+        const int idx = sb_mi_idx(ctx, pc_tree);
+        if (ctx->prev_rd_bound_state[pc_tree->bsize][idx] && ctx->prev_rd_bound[pc_tree->bsize][idx] >= rd_budget) {
+            return false;
+        }
     }
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
@@ -5380,14 +5426,18 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 pc_tree->split[partition][i]->region_ref = region_ref && region_ref->partition == partition
                     ? region_ref->split[partition][i]
                     : NULL;
-                const bool valid_subblock = svt_av2_pick_partition(pcs,
-                                                                   ctx,
-                                                                   pc_tree->split[partition][i],
-                                                                   track_ptree_luma ? ptree_luma->sub_tree[i] : NULL,
-                                                                   mi_row + mi_row_offset,
-                                                                   mi_col + mi_col_offset,
-                                                                   partition_rate,
-                                                                   sub_recursion_depth);
+                // rd budget of the sub-block: what is left of the best cost of this node
+                const int64_t sub_rd_budget  = pc_tree->rdc.valid ? (int64_t)pc_tree->rdc.rd_cost - partition_cost
+                                                                  : INT64_MAX;
+                const bool    valid_subblock = svt_av2_pick_partition(pcs,
+                                                                      ctx,
+                                                                      pc_tree->split[partition][i],
+                                                                      track_ptree_luma ? ptree_luma->sub_tree[i] : NULL,
+                                                                      mi_row + mi_row_offset,
+                                                                      mi_col + mi_col_offset,
+                                                                      partition_rate,
+                                                                      sub_recursion_depth,
+                                                                      sub_rd_budget);
 
                 if (!valid_subblock) {
                     // If subblock is invalid, then suit processing this partition (all subblocks must
@@ -5472,6 +5522,9 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             svt_aom_free_blk_struct(&pc_tree->blk_data);
             pc_tree->tested_blk = false;
         }
+    }
+    if (check_revisit) {
+        update_prev_rd_bound(ctx, pc_tree, pc_tree->rdc.valid, pc_tree->rdc.rd_cost, rd_budget);
     }
     return pc_tree->rdc.valid;
 }

@@ -418,6 +418,9 @@ typedef struct PartitionCtrls {
     bool prune_4way_with_boundary;
     // a block searched again in the same pass reuses the partition it chose before
     bool reuse_prev_partition;
+    // Skip searching a block again in the same pass when its earlier search shows it cannot fit in the rd budget
+    // left by its parent partition (avm skip_revisit_by_rd_bound)
+    bool skip_revisit_by_rd_bound;
     // Next to much smaller neighbours, search NONE after HORZ/VERT and skip it if a sub-block of the best one splits
     bool adaptive_partition_search_order;
     // Recursion left below an H3/V3. 0: unrestricted, 1: 2 levels when the block area > 1024, 2: 1 level
@@ -808,6 +811,10 @@ typedef struct ModeDecisionContext {
     PC_TREE* pc_tree_chroma;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    // skip_revisit_by_rd_bound: rd bound per bsize and 4x4 position in the SB, valid when prev_rd_bound_state != 0
+    // (1: no valid partition found, the bound is the largest failing budget; 2: the bound is the best rd cost)
+    int64_t prev_rd_bound[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    uint8_t prev_rd_bound_state[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
     uint8_t*           part_boundaries;
     // Extended SDP: partitions allowed for the luma root of the intra region being searched, and their rates (as

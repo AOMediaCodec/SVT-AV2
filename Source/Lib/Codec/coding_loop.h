@@ -26,9 +26,10 @@ extern "C" {
      *******************************************/
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
 // max_recursion_depth: partition levels still allowed below pc_tree (INT_MAX at the superblock)
+// rd_budget: rd cost left for pc_tree by its parent partition (INT64_MAX when none)
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                             const struct PARTITION_TREE* ptree_luma, int mi_row, int mi_col, int parent_partition_rate,
-                            int max_recursion_depth);
+                            int max_recursion_depth, int64_t rd_budget);
 
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, const PARTITION_TREE* ptree_luma, int mi_row,
