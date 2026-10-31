@@ -159,9 +159,9 @@ typedef struct BlkStruct {
     uint64_t           cost;
     uint64_t           total_rate;
     uint64_t           full_dist;
-    // Extended SDP: luma part of cost, and the luma cost of the best intra candidate of MDS3 (UINT64_MAX: none)
-    uint64_t           luma_cost;
-    uint64_t           intra_luma_cost;
+    // Extended SDP: lowest MDS0 luma prediction distortion of the intra / inter candidates (UINT64_MAX: none)
+    uint64_t           mds0_intra_dist;
+    uint64_t           mds0_inter_dist;
     EntropyCtxData     ent_ctx;
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     // 4x4-granular tx type map of the block; the only transform-type record the encode pass and

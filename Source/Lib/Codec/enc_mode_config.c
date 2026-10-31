@@ -3394,8 +3394,10 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
     if (enc_mode <= ENC_MR) {
         sdp_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        sdp_level = 4;
     } else if (enc_mode <= ENC_M3) {
-        sdp_level = 3;
+        sdp_level = 1;
     } else {
         sdp_level = 0;
     }
@@ -3405,36 +3407,58 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
 void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
     switch (sdp_level) {
     case 0:
-        ctrls->intra_sdp          = 0;
-        ctrls->ext_sdp            = 0;
-        ctrls->max_region_size    = 0;
-        ctrls->region_follow_tree = 0;
-        ctrls->region_cost_bound  = 0;
-        ctrls->region_luma_est_th = 0;
+        ctrls->intra_sdp           = 0;
+        ctrls->ext_sdp             = 0;
+        ctrls->max_region_size     = 0;
+        ctrls->region_follow_tree  = 0;
+        ctrls->region_cost_bound   = 0;
+        ctrls->region_intra_margin = 0;
+        ctrls->base_layer_only     = 0;
         break;
     case 1: // intra SDP with chroma-tree search
-        ctrls->intra_sdp          = 1;
-        ctrls->ext_sdp            = 0;
-        ctrls->max_region_size    = 0;
-        ctrls->region_follow_tree = 0;
-        ctrls->region_cost_bound  = 0;
-        ctrls->region_luma_est_th = 0;
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 0;
+        ctrls->max_region_size     = 0;
+        ctrls->region_follow_tree  = 0;
+        ctrls->region_cost_bound   = 0;
+        ctrls->region_intra_margin = 0;
+        ctrls->base_layer_only     = 0;
         break;
     case 2: // intra SDP with chroma-tree search and extended SDP for inter
-        ctrls->intra_sdp          = 1;
-        ctrls->ext_sdp            = 1;
-        ctrls->max_region_size    = 64;
-        ctrls->region_follow_tree = 1;
-        ctrls->region_cost_bound  = 100;
-        ctrls->region_luma_est_th = 0;
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 1;
+        ctrls->max_region_size     = 64;
+        ctrls->region_follow_tree  = 1;
+        ctrls->region_cost_bound   = 100;
+        ctrls->region_intra_margin = 0;
+        ctrls->base_layer_only     = 0;
         break;
     case 3: // level 2 with the intra region luma search bounded by the cost of the normal tree
-        ctrls->intra_sdp          = 1;
-        ctrls->ext_sdp            = 1;
-        ctrls->max_region_size    = 64;
-        ctrls->region_follow_tree = 1;
-        ctrls->region_cost_bound  = 75;
-        ctrls->region_luma_est_th = 75;
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 1;
+        ctrls->max_region_size     = 64;
+        ctrls->region_follow_tree  = 1;
+        ctrls->region_cost_bound   = 90;
+        ctrls->region_intra_margin = 0;
+        ctrls->base_layer_only     = 0;
+        break;
+    case 4: // level 3 skipping the intra region try where inter predicts the intra blocks about as well as intra
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 1;
+        ctrls->max_region_size     = 64;
+        ctrls->region_follow_tree  = 1;
+        ctrls->region_cost_bound   = 90;
+        ctrls->region_intra_margin = 50;
+        ctrls->base_layer_only     = 0;
+        break;
+    case 5: // level 4 with the extended SDP search on base-layer frames only
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 1;
+        ctrls->max_region_size     = 64;
+        ctrls->region_follow_tree  = 1;
+        ctrls->region_cost_bound   = 90;
+        ctrls->region_intra_margin = 50;
+        ctrls->base_layer_only     = 1;
         break;
     default:
         assert(0);

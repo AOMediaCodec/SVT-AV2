@@ -675,6 +675,12 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         // shift is applied to sse in the full loop)
         luma_fast_dist = cand_bf->luma_fast_dist << 4;
     }
+    // Extended SDP: the best luma prediction of the intra and of the inter candidates
+    if (is_inter_mode(cand->mbmi.mode)) {
+        ctx->mds0_best_inter_dist = MIN(ctx->mds0_best_inter_dist, cand_bf->luma_fast_dist);
+    } else if (!cand->block_mi.use_intrabc) {
+        ctx->mds0_best_intra_dist = MIN(ctx->mds0_best_intra_dist, cand_bf->luma_fast_dist);
+    }
     if (ctx->mds0_ctrls.pruning_method_th) {
         if (ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&
             (MIN(ctx->md_me_dist, ctx->md_pme_dist) / (ctx->blk_geom->bwidth * ctx->blk_geom->bheight)) >
@@ -2332,9 +2338,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     const int16_t mrl_exit_th = ctx->mrls_ctrls.mds3_exit_th;
     bool          mrl_exit    = false;
     uint64_t      best_cost   = MAX_CU_COST;
-    // the lambda of the block cost (svt_aom_product_full_mode_decision())
-    const uint32_t full_lambda     = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
-    ctx->mds3_best_intra_luma_cost = UINT64_MAX;
     for (uint32_t cand_cnt = 0; cand_cnt < cand_total_cnt; cand_cnt++) {
         uint32_t                     cand_bf_index = ctx->best_candidate_index_array[cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
@@ -2356,11 +2359,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
         update_txs_best_full_cost(ctx, cand_bf);
-        // Extended SDP: the luma cost of the best intra candidate, an estimate of the block in an intra region
-        if (!is_inter_mode(cand->mbmi.mode)) {
-            ctx->mds3_best_intra_luma_cost = MIN(ctx->mds3_best_intra_luma_cost,
-                                                 RDCOST(full_lambda, cand_bf->luma_rate, cand_bf->luma_dist));
-        }
         if (mrl_exit_th >= 0) {
             if (cand->cand_class == CAND_CLASS_5 &&
                 cost_dev_exceeds_th(*(cand_bf->full_cost), best_cost, mrl_exit_th)) {
@@ -3668,6 +3666,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         ctx->mds0_best_cost_per_class[cand_class_it] = (uint64_t)~0;
     }
     ctx->mds0_best_cost        = (uint64_t)~0;
+    ctx->mds0_best_intra_dist  = UINT64_MAX;
+    ctx->mds0_best_inter_dist  = UINT64_MAX;
     ctx->mds0_best_class       = 0;
     ctx->mds0_best_class0_cost = (uint64_t)~0;
     ctx->mds0_reg_intra_cutoff = (uint64_t)~0;
@@ -3887,10 +3887,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     uint32_t candidate_index = svt_aom_product_full_mode_decision(
         pcs, ctx, cand_bf_ptr_array, ctx->md_stage_3_total_count, ctx->best_candidate_index_array);
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
-    // Extended SDP: the luma part of the block cost, and the luma cost of its best intra candidate
-    const uint32_t blk_lambda     = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
-    ctx->blk_ptr->luma_cost       = RDCOST(blk_lambda, cand_bf->luma_rate, cand_bf->luma_dist);
-    ctx->blk_ptr->intra_luma_cost = ctx->mds3_best_intra_luma_cost;
+    blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
+    blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
 #if !TEMP_NO_RECON
     //perform inverse transform recon when needed
     //if (perform_md_recon) {
@@ -5056,42 +5054,24 @@ static void sdp_count_inter_blocks(const PC_TREE* pc_tree, uint32_t* total, uint
     }
 }
 
-// Extended SDP: estimated luma cost for a node coded as an intra region.
-// Includes the luma cost of intra blocks in the selected tree and the best
-// intra luma cost of inter blocks, along with the cost of the same blocks.
-// Set to false when an inter block has no intra estimate.
-
-static bool sdp_region_luma_estimate(const PC_TREE* pc_tree, uint64_t* est, uint64_t* cost) {
-    if (!pc_tree || pc_tree->partition == PARTITION_INVALID) {
-        return true;
-    }
-    if (pc_tree->intra_region) {
-        *est += pc_tree->region_luma->rdc.rd_cost;
-        *cost += pc_tree->rdc.rd_cost;
-        return true;
+// Extended SDP: the MDS0 luma prediction distortions of the best intra and of the best inter candidates, summed over the
+// intra blocks of the chosen tree of a node that have both
+static void sdp_intra_inter_dist(const PC_TREE* pc_tree, uint64_t* intra, uint64_t* inter) {
+    if (!pc_tree || pc_tree->partition == PARTITION_INVALID || pc_tree->intra_region) {
+        return;
     }
     if (pc_tree->partition == PARTITION_NONE) {
         const BlkStruct* blk = pc_tree->blk_data;
-        if (!blk) {
-            return true;
+        if (blk && !is_inter_mode(blk->mbmi.mode) && blk->mds0_intra_dist != UINT64_MAX &&
+            blk->mds0_inter_dist != UINT64_MAX) {
+            *intra += blk->mds0_intra_dist;
+            *inter += blk->mds0_inter_dist;
         }
-        if (is_inter_mode(blk->mbmi.mode)) {
-            if (blk->intra_luma_cost == UINT64_MAX) {
-                return false;
-            }
-            *est += blk->intra_luma_cost;
-        } else {
-            *est += blk->luma_cost;
-        }
-        *cost += blk->cost;
-        return true;
+        return;
     }
     for (int i = 0; i < svt_aom_num_av2_partition_subblocks(pc_tree->partition); i++) {
-        if (!sdp_region_luma_estimate(pc_tree->split[pc_tree->partition][i], est, cost)) {
-            return false;
-        }
+        sdp_intra_inter_dist(pc_tree->split[pc_tree->partition][i], intra, inter);
     }
-    return true;
 }
 
 /*
@@ -5112,7 +5092,8 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     const int          mi_col = pc_tree->mi_col;
     pc_tree->intra_region     = false;
     if (frame_is_intra_only(cm) || !cm->seq_params.enable_extended_sdp || cm->seq_params.monochrome ||
-        !pcs->scs->sdp_ctrls.ext_sdp || ctx->pd_pass != PD_PASS_1 || pc_tree->tree_type != SHARED_PART ||
+        !pcs->scs->sdp_ctrls.ext_sdp || (pcs->scs->sdp_ctrls.base_layer_only && pcs->temporal_layer_index > 0) ||
+        ctx->pd_pass != PD_PASS_1 || pc_tree->tree_type != SHARED_PART ||
         pc_tree->region_type != MIXED_INTER_INTRA_REGION || !pc_tree->parent || !pc_tree->extended_sdp_allowed_flag ||
         !pc_tree->rdc.valid || !ctx->intra_ctrls.enable_intra || ctx->skip_intra ||
         !is_bsize_allowed_for_extended_sdp(bsize, PARTITION_HORZ) || max_recursion_depth == 0 ||
@@ -5144,11 +5125,11 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     if (!total || inter * 2 > total) {
         return;
     }
-    // and when the estimated luma of the region already costs too much against the normal tree
-    if (pcs->scs->sdp_ctrls.region_luma_est_th && pcs->scs->sdp_ctrls.region_follow_tree) {
-        uint64_t est = 0, cost = 0;
-        if (sdp_region_luma_estimate(pc_tree, &est, &cost) &&
-            est * 100 >= cost * pcs->scs->sdp_ctrls.region_luma_est_th) {
+    // and when intra does not beat inter by far in the intra blocks (ratio of their luma prediction distortions)
+    if (pcs->scs->sdp_ctrls.region_intra_margin) {
+        uint64_t intra_dist = 0, inter_dist = 0;
+        sdp_intra_inter_dist(pc_tree, &intra_dist, &inter_dist);
+        if (intra_dist && inter_dist * 100 <= intra_dist * pcs->scs->sdp_ctrls.region_intra_margin) {
             return;
         }
     }
@@ -5172,7 +5153,7 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     luma->region_ref      = pc_tree;
     // the luma budget, a percentage of the normal tree cost (at 100 exact: chroma costs are not negative); only when
     // the luma follows the normal tree, so that both have the same blocks
-    luma->region_budget = pcs->scs->sdp_ctrls.region_cost_bound && pcs->scs->sdp_ctrls.region_follow_tree
+    luma->region_budget   = pcs->scs->sdp_ctrls.region_cost_bound && pcs->scs->sdp_ctrls.region_follow_tree
         ? pc_tree->rdc.rd_cost * pcs->scs->sdp_ctrls.region_cost_bound / 100
         : INT64_MAX;
     const bool luma_valid = svt_av2_pick_partition(
@@ -5495,10 +5476,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                         BlkStruct* const blk      = pc_tree->blk_data;
                         const int64_t    new_dist = AVMMAX((int64_t)blk->full_dist + offset, 0);
                         blk->cost += (uint64_t)((new_dist - (int64_t)blk->full_dist) * (1 << RDDIV_BITS));
-                        // the offset spans the neighbours' side of the edges: it may exceed the luma of the block
-                        blk->luma_cost = (uint64_t)AVMMAX((int64_t)blk->luma_cost +
-                                                              (new_dist - (int64_t)blk->full_dist) * (1 << RDDIV_BITS),
-                                                          0);
                         blk->full_dist = (uint64_t)new_dist;
                     }
                 }
