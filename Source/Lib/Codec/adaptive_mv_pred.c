@@ -151,6 +151,18 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
         x->plane[plane].src.crop_width  = width;
         x->plane[plane].src.crop_height = height;
     }
+
+    // The 8-bit views of the source, for the TX path of the 8-bit MD
+    if (!ctx->hbd_md) {
+        const PictureBufferDesc* const input_pic = pcs->ppcs->enhanced_pic;
+        const uint32_t y_origin_index8  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic->y_stride;
+        const uint32_t uv_origin_index8 = ((uint32_t)ctx->round_origin_x >> 1) +
+            ((uint32_t)ctx->round_origin_y >> 1) * input_pic->u_stride;
+        for (int32_t plane = 0; plane < 3; ++plane) {
+            x->plane[plane].src.buf8    = input_pic->buffer[plane] + (plane == 0 ? y_origin_index8 : uv_origin_index8);
+            x->plane[plane].src.stride8 = input_pic->stride[plane];
+        }
+    }
 }
 
 void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
