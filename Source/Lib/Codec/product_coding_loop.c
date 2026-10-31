@@ -3588,8 +3588,21 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->md_rate_est_ctx->mv_costs.sadperbit =
         (int)(0.0836 * av2_convert_qindex_to_q(ctx->qp_index, (avm_bit_depth_t)ctx->encoder_bit_depth) + 2.4107);
 
+    // Extended SDP: a block of an intra region has no inter candidates, so no use for the MV references, ME and PME
+    // (but IntraBC reads the MV references of INTRA_FRAME)
+    const bool intra_region_blk = !frame_is_intra_only(pcs->ppcs->av2_cm) && pc_tree->region_type == INTRA_REGION &&
+        !ctx->md_allow_intrabc;
     if (!ctx->shut_fast_rate) {
-        svt2_generate_mvp_table(ctx, pcs);
+        if (intra_region_blk) {
+            // the MV bank snapshot and mode info of svt2_generate_mvp_table(), without the MV references
+            MACROBLOCKD* const blk_xd        = &ctx->av2x->e_mbd;
+            blk_ptr->initial_ref_mv_bank     = blk_xd->ref_mv_bank;
+            blk_ptr->initial_warp_param_bank = blk_xd->warp_param_bank;
+            blk_xd->mi[0]->mode              = NEWMV;
+            blk_xd->mi[0]->skip_mode         = 0;
+        } else {
+            svt2_generate_mvp_table(ctx, pcs);
+        }
     }
     product_coding_loop_init_fast_loop(pcs, ctx);
 
@@ -3602,7 +3615,14 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         search_best_independent_uv_mode(
             pcs, input_pic, loc.input_cb_origin_in_index, loc.input_cb_origin_in_index, 0, ctx);
     }
-    if (pcs->slice_type != I_SLICE) {
+    // the ME / PME distortions are only read by the MDS0 pruning method (and the IntraBC gate)
+    const bool skip_me = intra_region_blk &&
+        (ctx->mds0_ctrls.pruning_method_th == 0 || ctx->mds0_ctrls.pruning_method_th == (uint8_t)~0);
+    if (skip_me) {
+        ctx->md_me_dist  = (uint32_t)~0;
+        ctx->md_pme_dist = (uint32_t)~0;
+    }
+    if (pcs->slice_type != I_SLICE && !skip_me) {
         ctx->updated_enable_pme = ctx->md_pme_ctrls.enabled;
 
         // Read MVPs (rounded-up to the closest integer) for use in predictive_me_search() and/or perform_md_reference_pruning()
