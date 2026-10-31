@@ -796,7 +796,11 @@ static int64_t svt2_mvd_sign_model_rd(PictureControlSet* pcs, ModeDecisionContex
     av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
     int     rate_sum = 0;
     int64_t dist_sum = 0;
+    // The search predicts at 16 bits, also in 8-bit encodes: the model RD reads the 16-bit views
+    const int lbd_px = xd->lbd_px;
+    xd->lbd_px       = 0;
     model_rd_for_sb_with_curvfit(cm, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, NULL, NULL, NULL, NULL, NULL);
+    xd->lbd_px = lbd_px;
     return RDCOST(x->rdmult, mv_rate + rate_sum, dist_sum);
 }
 

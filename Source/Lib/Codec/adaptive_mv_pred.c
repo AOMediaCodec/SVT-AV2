@@ -152,6 +152,8 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
         x->plane[plane].src.crop_height = height;
     }
 
+    // The TX path of the 8-bit MD codes through the 8-bit views
+    x->e_mbd.lbd_px = !ctx->hbd_md;
     // The 8-bit views of the source, for the TX path of the 8-bit MD
     if (!ctx->hbd_md) {
         const PictureBufferDesc* const input_pic = pcs->ppcs->enhanced_pic;
