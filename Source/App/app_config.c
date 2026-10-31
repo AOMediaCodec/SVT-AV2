@@ -154,6 +154,7 @@
 #define OUTPUT_RECON_LONG_TOKEN "--recon"
 #define OUTPUT_FORMAT_IVF_TOKEN "--ivf"
 #define OUTPUT_FORMAT_OBU_TOKEN "--obu"
+#define CHECK_CONFIG_TOKEN "--check-config"
 #define WIDTH_LONG_TOKEN "--width"
 #define HEIGHT_LONG_TOKEN "--height"
 #define NUMBER_OF_PICTURES_LONG_TOKEN "--frames"
@@ -902,6 +903,9 @@ ConfigDescription config_entry_options[] = {
 
     {OUTPUT_FORMAT_IVF_TOKEN, "Output bitstream in IVF container format (default)"},
     {OUTPUT_FORMAT_OBU_TOKEN, "Output bitstream as raw OBU (Open Bitstream Units) without IVF container"},
+    {CHECK_CONFIG_TOKEN,
+     "Validate the parameters and exit without encoding (exit code 0 when the configuration is accepted, "
+     "only the first pass is checked)"},
 
     {CONFIG_FILE_TOKEN, "Configuration file path"},
     {CONFIG_FILE_LONG_TOKEN, "Configuration file path"},
@@ -2724,7 +2728,8 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
                 return SVT_ErrorBadParameter;
             }
             // argumentless flags don't consume the next value
-            if (!strcmp(*indx, OUTPUT_FORMAT_IVF_TOKEN) || !strcmp(*indx, OUTPUT_FORMAT_OBU_TOKEN)) {
+            if (!strcmp(*indx, OUTPUT_FORMAT_IVF_TOKEN) || !strcmp(*indx, OUTPUT_FORMAT_OBU_TOKEN) ||
+                !strcmp(*indx, CHECK_CONFIG_TOKEN)) {
                 continue;
             }
             next_is_value = true;
@@ -2771,7 +2776,7 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
         return_error          = (SvtErrorType)(return_error & channel->return_error);
     }
 
-    // Handle --ivf and --obu flags (argumentless, override auto-detection from extension)
+    // Handle the argumentless flags: --ivf and --obu (override auto-detection from extension), --check-config
     for (int32_t i = 0; i < argc; ++i) {
         if (cmd_copy[i] && !strcmp(argv[i], OUTPUT_FORMAT_IVF_TOKEN)) {
             channel->app_cfg->output_format = OUTPUT_FORMAT_IVF;
@@ -2779,6 +2784,9 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
         } else if (cmd_copy[i] && !strcmp(argv[i], OUTPUT_FORMAT_OBU_TOKEN)) {
             channel->app_cfg->output_format = OUTPUT_FORMAT_OBU;
             cmd_copy[i]                     = TOKEN_READ_MARKER;
+        } else if (cmd_copy[i] && !strcmp(argv[i], CHECK_CONFIG_TOKEN)) {
+            channel->app_cfg->check_config = true;
+            cmd_copy[i]                    = TOKEN_READ_MARKER;
         }
     }
 

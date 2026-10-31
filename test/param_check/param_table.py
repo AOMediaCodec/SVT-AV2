@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 # Presets that are supported and therefore swept. MR (-1) is the research preset.
 SUPPORTED_PRESETS = [-1, 0, 1, 2, 3]
-PRESETS = {"quick": [3], "full": SUPPORTED_PRESETS}
+PRESETS = {"check": SUPPORTED_PRESETS, "quick": [3], "full": SUPPORTED_PRESETS}
 
 # Extra synthetic inputs: name -> (width, height, bit depth).
 EXTRA_INPUTS = {

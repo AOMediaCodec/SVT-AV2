@@ -16,6 +16,12 @@ Each case expects one of three outcomes:
 A case can also require a warning, for example when a preset above the supported
 range is mapped down to the fastest supported preset.
 
+By default the script only checks the parameters. It passes `--check-config` to
+the encoder, which validates the configuration and exits without encoding: `reject`
+cases must be refused, and every other case must be accepted with its expected
+warnings. This takes a few seconds and needs no decoder. The `quick` and `full`
+modes encode every case and decode the output, which takes minutes to hours.
+
 The script needs only the Python 3 standard library. It writes its own synthetic
 clips, which have texture, global motion, and a moving object, so no test vectors
 are needed.
@@ -26,11 +32,18 @@ are needed.
 # 1. Build the encoder
 cmake -B Build -DCMAKE_BUILD_TYPE=Release && cmake --build Build -j
 
-# 2. Build the decoders (libavm reference decoder + dav2d), about 5 minutes
+# 2. Check every case at every supported preset without encoding (a few seconds)
+test/param_check/param_check.py
+```
+
+To also check conformance, build the decoders and encode:
+
+```bash
+# libavm reference decoder + dav2d, about 5 minutes
 test/param_check/build_decoders.sh /tmp/svtav2-decoders
 
-# 3. Run the quick sweep (preset 3, a few minutes on a laptop)
-test/param_check/param_check.py \
+# preset 3 only, a few minutes on a laptop with every core busy
+test/param_check/param_check.py --mode quick \
     --avmdec /tmp/svtav2-decoders/avmdec --dav2d /tmp/svtav2-decoders/dav2d
 ```
 
@@ -45,8 +58,9 @@ The script exits with a non-zero status if any case fails. Results go to
 
 | Option | Description |
 |--------|-------------|
-| `--mode quick` | Sweep preset 3 only (default). |
-| `--mode full` | Sweep every supported preset (MR, M0-M3). MR and M0 are slow. |
+| `--mode check` | Validate the parameters of every case at every supported preset without encoding (default). About 2 seconds. |
+| `--mode quick` | Encode and decode every case at preset 3. About 3 minutes. |
+| `--mode full` | Encode and decode every case at every supported preset (MR, M0-M3). About 3 hours: MR and M0 are slow. |
 | `--presets -1,0,3` | Sweep an explicit list of presets. |
 | `--filter REGEX` | Run only the cases whose id matches, for example `--filter 'qindex\|qm'`. |
 | `--list` | Print the cases and their command lines without running them. |
@@ -55,8 +69,9 @@ The script exits with a non-zero status if any case fails. Results go to
 | `--encoder PATH` | Encoder binary. Default: `Bin/Release/svtav2`. |
 | `--avmdec PATH`, `--dav2d PATH` | Decoder binaries. The `AVMDEC` and `DAV2D` environment variables also work. |
 | `--table FILE` | Use another case table with the same layout, for experiments. |
-| `-j N` | Parallel encodes. Default: half the CPU count, a quarter in full mode. MR and M0 use more than 1 GB of memory per encode, so too many parallel MR encodes can exhaust memory and show up as crashes. |
+| `-j N` | Parallel runs. Default: the CPU count in check mode, half of it in quick mode, a quarter in full mode. MR and M0 use more than 1 GB of memory per encode, so too many parallel MR encodes can exhaust memory and show up as crashes. |
 | `--frames N`, `--width W`, `--height H` | Size of the synthetic clip. Default: 10 frames of 176x144. |
+| `--timeout S` | Per-process timeout. Default: 30 seconds in check mode, 900 otherwise. |
 | `--keep` | Keep the work directories of passing cases. |
 
 ## Adding or changing a parameter
