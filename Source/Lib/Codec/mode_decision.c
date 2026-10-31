@@ -748,6 +748,8 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         return false;
     }
     const uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    // The 16-bit source of the search; the 8-bit views of the block are kept
+    *src_struct                       = ctx->av2x->plane[0].src;
     src_struct->buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
     src_struct->buf0                  = (uint16_t*)input_pic->y_buffer;
     src_struct->width                 = input_pic->width;

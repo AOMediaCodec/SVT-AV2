@@ -2040,15 +2040,14 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
         const BufferSetLbd* pred_lbd_dst = ibc_pred ? &ibc_lbd_dst : bawp_stage ? &bawp_lbd_dst : &lbd_dst;
         // Interpolation filter search (AVM), as below on the 16-bit path
         if (ifs_runs) {
-            MACROBLOCK*        x         = ctx->av2x;
-            PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
-            const uint32_t     y_origin  = (uint32_t)ctx->blk_org_y * input_pic->y_stride + (uint32_t)ctx->blk_org_x;
-            const uint32_t     uv_origin = ((uint32_t)ctx->round_origin_y >> 1) * input_pic->u_stride +
-                ((uint32_t)ctx->round_origin_x >> 1);
+            MACROBLOCK* x = ctx->av2x;
+            // The 8-bit source views of the block
             InterpSearchLbd ifs = {
                 pred_lbd_dst,
-                {{input_pic->y_buffer + y_origin, input_pic->u_buffer + uv_origin, input_pic->v_buffer + uv_origin},
-                 {input_pic->y_stride, input_pic->u_stride, input_pic->v_stride}},
+                {{x->plane[AVM_PLANE_Y].src.buf8, x->plane[AVM_PLANE_U].src.buf8, x->plane[AVM_PLANE_V].src.buf8},
+                 {x->plane[AVM_PLANE_Y].src.stride8,
+                  x->plane[AVM_PLANE_U].src.stride8,
+                  x->plane[AVM_PLANE_V].src.stride8}},
                 pre_lbd,
             };
             HandleInterModeArgs ifs_args;
