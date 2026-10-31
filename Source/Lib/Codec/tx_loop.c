@@ -1762,7 +1762,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     const bool lbd_intra_luma = !is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
         !ctx->need_hbd_comp_mds3;
     cand_bf->full_dist                            = 0;
-    cand_bf->luma_dist                            = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (is_inter_mode(cand->mbmi.mode)) {
         if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
@@ -2015,7 +2014,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                  cand_bf->recon->y_stride,
                                                                  y_w,
                                                                  y_h);
-            cand_bf->luma_dist      = cand_bf->full_dist;
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
                 const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
@@ -2054,9 +2052,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         assert(rdmult == x->rdmult);
         svt_aom_full_cost(ctx, cand_bf, rdmult, pred_sse);
 #endif
-        // the luma part of the cost, at the scale of full_dist (meaningful for intra candidates)
-        cand_bf->luma_rate = cand_bf->fast_luma_rate + x->svt_rdoq_rate[AVM_PLANE_Y];
-        cand_bf->luma_dist = svt_aom_sse_to_8bit(cand_bf->luma_dist << 4, ctx->hbd_md);
 
         return;
     }
