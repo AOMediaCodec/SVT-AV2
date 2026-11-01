@@ -1291,9 +1291,9 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->inter_skip_dist_th            = 0;
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){128, 1};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){128, 1};
+        intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
+        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
+        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){64, 1};
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         pcs->av2_cm->features.allow_global_intrabc   = 1;
