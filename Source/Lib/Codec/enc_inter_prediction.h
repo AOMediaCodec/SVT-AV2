@@ -66,6 +66,9 @@ PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MvReferen
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 
 void svt_aom_ibc_update_recon16_sb(PictureControlSet* pcs, int sb_origin_x, int sb_origin_y);
+// Copies one committed MD block of the 8-bit recon into recon_pic_16bit
+void svt_aom_ibc_update_recon16_blk(PictureControlSet* pcs, int x, int y, int w, int h, int x_uv, int y_uv, int w_uv,
+                                    int h_uv, bool has_luma, bool has_chroma);
 void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, struct ModeDecisionContext* ctx, uint16_t** mirror_y,
                                  uint16_t** mirror_u, uint16_t** mirror_v, int* y_stride, int* u_stride, int* v_stride,
                                  int* width, int* height);

@@ -102,6 +102,34 @@ void svt_aom_ibc_update_recon16_sb(PictureControlSet* pcs, int sb_origin_x, int 
     }
 }
 
+// 8-bit only: copies one committed MD block of the recon into recon_pic_16bit, for local IBC in the current SB
+void svt_aom_ibc_update_recon16_blk(PictureControlSet* pcs, int x, int y, int w, int h, int x_uv, int y_uv, int w_uv,
+                                    int h_uv, bool has_luma, bool has_chroma) {
+    if (pcs->scs->is_16bit_pipeline) {
+        return;
+    }
+    PictureBufferDesc *recon8 = NULL, *recon16 = NULL;
+    svt_aom_get_recon_pic(pcs, &recon16, true);
+    svt_aom_get_recon_pic(pcs, &recon8, false);
+    if (!recon16 || !recon8) {
+        return;
+    }
+    for (int plane = has_luma ? 0 : 1; plane < (has_chroma ? 3 : 1); plane++) {
+        const int border = recon8->border >> (plane ? 1 : 0);
+        const int max_x  = (plane ? (recon8->width + 1) >> 1 : recon8->width) + border;
+        const int max_y  = (plane ? (recon8->height + 1) >> 1 : recon8->height) + border;
+        const int x0     = plane ? x_uv : x;
+        const int y0     = plane ? y_uv : y;
+        ibc_recon16_copy(recon8,
+                         recon16,
+                         plane,
+                         x0,
+                         y0,
+                         AOMMIN(x0 + (plane ? w_uv : w), max_x),
+                         AOMMIN(y0 + (plane ? h_uv : h), max_y));
+    }
+}
+
 // Returns a frame-origin, 16-bit view of the current picture's in-progress reconstruction (recon_pic_16bit), the
 // reference for IBC prediction and the sub-pel BV search. 10/12-bit: written by the encode pass. 8-bit: each
 // super-block is copied in once finalized (svt_aom_ibc_update_recon16_sb()); IBC only reads finalized super-blocks
