@@ -503,6 +503,10 @@ void release_references_eos(SequenceControlSet* scs) {
             if (scs->ref_buffer_available_semaphore) {
                 svt_post_semaphore(scs->ref_buffer_available_semaphore);
             }
+        } else if (ref_entry->is_valid) {
+            // The picture manager has not received this reference yet: no picture uses it any more, so let the
+            // release loop of the picture manager free it as soon as it arrives
+            ref_entry->dec_order_of_last_ref = 0;
         }
     }
     svt_release_mutex(enc_ctx->ref_pic_list_mutex);
