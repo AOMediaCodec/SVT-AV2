@@ -3717,19 +3717,6 @@ static void set_bawp_pic_controls(PictureControlSet* pcs, uint8_t bawp_level) {
     }
 }
 
-uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
-    uint8_t mrls_level;
-
-    if (enc_mode <= ENC_MR) {
-        mrls_level = 2;
-    } else if (enc_mode <= ENC_M3) {
-        mrls_level = 3;
-    } else {
-        mrls_level = 4;
-    }
-    return mrls_level;
-}
-
 uint8_t svt_aom_get_intra_max_size_level(EncMode enc_mode, const SequenceControlSet* scs) {
     uint8_t intra_max_size_level;
 
@@ -3743,6 +3730,20 @@ uint8_t svt_aom_get_intra_max_size_level(EncMode enc_mode, const SequenceControl
     return intra_max_size_level;
 }
 
+
+uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
+    uint8_t mrls_level;
+
+    if (enc_mode <= ENC_MR) {
+        mrls_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        mrls_level = 2;
+    } else {
+        mrls_level = 3;
+    }
+    return mrls_level;
+}
+
 uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t mrls_level = 0;
@@ -3753,7 +3754,7 @@ uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode) {
     uint8_t mrls_level;
 
     if (enc_mode <= ENC_M0) {
-        mrls_level = 3;
+        mrls_level = 1;
     } else {
         mrls_level = 0;
     }
@@ -3768,67 +3769,41 @@ void svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level) {
         mrls_ctrls->enabled               = 0;
         mrls_ctrls->max_mrls_idx          = 0;
         mrls_ctrls->allow_multi_line_mrls = 0;
-        mrls_ctrls->first_list_modes      = 0;
-        mrls_ctrls->mds0_prune_th         = -1;
-        mrls_ctrls->rank_prune            = 0;
-        mrls_ctrls->skip_if_reg_pruned    = 0;
-        mrls_ctrls->mode_survived         = 0;
-        mrls_ctrls->parent_survived       = 0;
-        mrls_ctrls->mds3_exit_th          = -1;
+        mrls_ctrls->mds3_refine           = 0;
+        mrls_ctrls->mds3_refine_nbr       = 0;
+        mrls_ctrls->mds3_add_inter_th     = -1;
         break;
     case 1:
         mrls_ctrls->enabled               = 1;
         mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
         mrls_ctrls->allow_multi_line_mrls = 1;
-        mrls_ctrls->first_list_modes      = 1;
-        mrls_ctrls->mds0_prune_th         = -1;
-        mrls_ctrls->rank_prune            = 0;
-        mrls_ctrls->skip_if_reg_pruned    = 0;
-        mrls_ctrls->mode_survived         = 0;
-        mrls_ctrls->parent_survived       = 0;
-        mrls_ctrls->mds3_exit_th          = -1;
+        mrls_ctrls->mds3_refine           = 2;
+        mrls_ctrls->mds3_refine_nbr       = 6;
+        mrls_ctrls->mds3_add_inter_th     = -1;
         break;
     case 2:
         mrls_ctrls->enabled               = 1;
         mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
         mrls_ctrls->allow_multi_line_mrls = 1;
-        mrls_ctrls->first_list_modes      = 1;
-        mrls_ctrls->mds0_prune_th         = -1;
-        mrls_ctrls->rank_prune            = 1;
-        mrls_ctrls->skip_if_reg_pruned    = 0;
-        mrls_ctrls->mode_survived         = 1;
-        mrls_ctrls->parent_survived       = 0;
-        mrls_ctrls->mds3_exit_th          = 10;
+        mrls_ctrls->mds3_refine           = 2;
+        mrls_ctrls->mds3_refine_nbr       = 6;
+        mrls_ctrls->mds3_add_inter_th     = 10;
         break;
     case 3:
         mrls_ctrls->enabled               = 1;
         mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
-        mrls_ctrls->allow_multi_line_mrls = 1;
-        mrls_ctrls->first_list_modes      = 1;
-        mrls_ctrls->mds0_prune_th         = 0;
-        mrls_ctrls->rank_prune            = 1;
-        mrls_ctrls->skip_if_reg_pruned    = 1;
-        mrls_ctrls->mode_survived         = 1;
-        mrls_ctrls->parent_survived       = 1;
-        mrls_ctrls->mds3_exit_th          = 10;
-        break;
-    case 4:
-        mrls_ctrls->enabled               = 1;
-        mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
         mrls_ctrls->allow_multi_line_mrls = 0;
-        mrls_ctrls->first_list_modes      = 0;
-        mrls_ctrls->mds0_prune_th         = 0;
-        mrls_ctrls->rank_prune            = 1;
-        mrls_ctrls->skip_if_reg_pruned    = 1;
-        mrls_ctrls->mode_survived         = 1;
-        mrls_ctrls->parent_survived       = 1;
-        mrls_ctrls->mds3_exit_th          = 10;
+        mrls_ctrls->mds3_refine           = 2;
+        mrls_ctrls->mds3_refine_nbr       = 3;
+        mrls_ctrls->mds3_add_inter_th     = 0;
         break;
     default:
         assert(0);
         break;
     }
 }
+
+
 
 uint8_t svt_aom_get_intra_dip_level_default(EncMode enc_mode) {
     uint8_t dip_level;
@@ -5610,7 +5585,6 @@ static void set_mds0_controls(ModeDecisionContext* ctx, uint8_t mds0_level) {
         ctrls->per_class_dist_to_cost_th[CAND_CLASS_1] = 10;
         ctrls->per_class_dist_to_cost_th[CAND_CLASS_2] = 10;
         ctrls->per_class_dist_to_cost_th[CAND_CLASS_3] = 50;
-        ctrls->per_class_dist_to_cost_th[CAND_CLASS_5] = 50;
         break;
     case 2:
         ctrls->pruning_method_th = (uint8_t)~0;

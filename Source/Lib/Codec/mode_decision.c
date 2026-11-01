@@ -6020,24 +6020,16 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     }
 }
 
-// Inject the MRLS candidates (mrl_index != 0) of the default-reference-line candidate at base_idx
-void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t base_idx,
-                                   uint32_t* cand_total_cnt) {
-    ModeDecisionCandidate* cand_array            = ctx->fast_cand_array;
-    const bool             is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
-    const int              mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
-    const bool             allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
-    uint32_t               cand_cnt              = *cand_total_cnt;
-    for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
-        const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
-        for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
-            cand_array[cand_cnt]                     = cand_array[base_idx];
-            cand_array[cand_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
-            cand_array[cand_cnt].mbmi.multi_line_mrl = multi_line_mrl;
-            INC_MD_CAND_CNT(cand_cnt, pcs->ppcs->max_can_count);
+// The luma mode list index of (mode, delta) in the saved list; -1 when not listed
+int svt_av2_mrls_find_mode_idx(const ModeDecisionContext* ctx, PREDICTION_MODE mode, int delta) {
+    MB_MODE_INFO mbmi;
+    for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; mode_idx++) {
+        av2_set_y_mode_and_delta_angle(ctx->mrls_y_mode_list[mode_idx], &mbmi);
+        if (mbmi.mode == mode && mbmi.angle_delta[PLANE_TYPE_Y] == delta) {
+            return mode_idx;
         }
     }
-    *cand_total_cnt = cand_cnt;
+    return -1;
 }
 
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt) {
@@ -6076,6 +6068,11 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     uint8_t uv_intra_mode_list[UV_INTRA_MODES];
     get_y_intra_mode_set(&mbmi, xd, y_intra_mode_list);
     get_uv_intra_mode_set(&mbmi, uv_intra_mode_list);
+    if (ctx->mrls_ctrls.mds3_refine_nbr) {
+        // The MDS3 MRLS refinement reads the luma mode list, long after the injection
+        memcpy(ctx->mrls_y_mode_list, y_intra_mode_list, sizeof(y_intra_mode_list));
+        ctx->mrls_tmpl_avail = true;
+    }
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
@@ -6126,12 +6123,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 }
             }
-        }
-
-        // Inject MRLS candidates if enabled and valid for the current mode
-        if (ctx->mrls_ctrls.enabled && av2_is_directional_mode(mbmi.mode) &&
-            mrl_injected_with_mode(&ctx->mrls_ctrls, mbmi.y_mode_idx)) {
-            svt_av2_inject_mrl_candidates(pcs, ctx, cand_total_cnt - 1, &cand_total_cnt);
         }
     }
 
@@ -6312,9 +6303,8 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             // Intra prediction
             if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
                 cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
-                const CandClass cand_class = cand->mbmi.mrl_index ? CAND_CLASS_5 : CAND_CLASS_0;
-                cand->cand_class           = cand_class;
-                ctx->md_stage_0_count[cand_class]++;
+                cand->cand_class = CAND_CLASS_0;
+                ctx->md_stage_0_count[CAND_CLASS_0]++;
             } else if (cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
                 // Palette Prediction
                 cand->cand_class = CAND_CLASS_3;
