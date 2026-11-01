@@ -2102,6 +2102,8 @@ typedef struct macroblockd {
    * Stride of the is_mi_coded array.
    */
   int is_mi_coded_stride;
+  // Encoder-only: 1 when local IBC may reference the coded blocks of the current SB
+  uint8_t ibc_cur_sb;
 
   /*!
    * Scale factors for reference frames of the current block.

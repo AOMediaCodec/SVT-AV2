@@ -87,7 +87,7 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
         return;
     }
     if (!(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
-          pcs->ppcs->av2_cm->seq_params.enable_mrls || svt_av2_md_dlk_rd_recon(pcs, ctx))) {
+          pcs->ppcs->av2_cm->seq_params.enable_mrls || svt_av2_md_dlk_rd_recon(pcs, ctx) || ctx->ibc_cur_sb)) {
         return;
     }
     PictureBufferDesc* recon_pic = NULL;
@@ -114,6 +114,11 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
                        rt->v_buffer + (size_t)r * rt->v_stride * bps,
                        (size_t)bwidth_uv * bps);
         }
+    }
+    // 8-bit MD: mirror the committed block into the 16-bit IBC reference
+    if (ctx->ibc_cur_sb && !ctx->hbd_md) {
+        svt_aom_ibc_update_recon16_blk(
+            pcs, org_x, org_y, bwidth, bheight, org_x_uv, org_y_uv, bwidth_uv, bheight_uv, has_luma, has_chroma);
     }
 }
 
@@ -263,6 +268,20 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                          bheight_uv);
             }
         }
+    } else if (ctx->ibc_cur_sb) {
+        // Local IBC in the current SB reads the committed recon
+        copy_blk_recon_to_recon_pic(pcs,
+                                    ctx,
+                                    org_x,
+                                    org_y,
+                                    bwidth,
+                                    bheight,
+                                    blk_origin_x_uv,
+                                    blk_origin_y_uv,
+                                    bwidth_uv,
+                                    bheight_uv,
+                                    has_luma,
+                                    has_chroma);
     }
 }
 
@@ -3881,6 +3900,17 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
     xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
     xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
+    // Local IBC in the current SB requires the MD recon to be final: EncDec bypassed, PD_PASS_1,
+    // no fixed partition and MD at the recon bit depth
+    {
+        PictureBufferDesc* recon16 = NULL;
+        svt_aom_get_recon_pic(pcs, &recon16, true);
+        ctx->ibc_cur_sb = pcs->ppcs->av2_cm->features.allow_intrabc &&
+            pcs->ppcs->av2_cm->features.allow_local_intrabc && ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1 &&
+            !ctx->fixed_partition && recon16 != NULL && recon16->y_buffer != NULL &&
+            (ctx->encoder_bit_depth == SVT_EIGHT_BIT ? ctx->hbd_md == 0 : ctx->hbd_md == 1);
+        xd->ibc_cur_sb = ctx->ibc_cur_sb;
+    }
 
     // Update neighbour arrays for the SB
     init_ctx_na_ptrs_from_pcs(pcs, ctx);

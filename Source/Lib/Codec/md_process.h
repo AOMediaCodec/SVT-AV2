@@ -1173,6 +1173,8 @@ typedef struct ModeDecisionContext {
 
     uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
     int     is_mi_coded_stride;
+    // Local IBC may reference the coded blocks of the current SB
+    uint8_t ibc_cur_sb;
 
     PictureControlSet* pcs;
 
