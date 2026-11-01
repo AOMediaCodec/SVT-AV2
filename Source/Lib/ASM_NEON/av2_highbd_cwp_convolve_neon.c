@@ -13,11 +13,11 @@
 #include <arm_neon.h>
 #include <assert.h>
 
+#include "definitions.h"
 #include "av2/common/convolve2.h"
 #include "av2_highbd_cwp_convolve_neon.h"
 #include "common_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
-#include "definitions.h"
 #include "mem_neon.h"
 
 static inline void highbd_cwp_wtd_avg_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr, int dst_stride,
