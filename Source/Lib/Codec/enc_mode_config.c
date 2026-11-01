@@ -1494,11 +1494,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     uint8_t intrabc_level = 0;
     if (sc_class1) {
         if (enc_mode <= ENC_M0) {
-            intrabc_level = is_islice ? 1 : (is_base ? 3 : 0);
-        } else if (enc_mode <= ENC_M2) {
-            intrabc_level = is_islice ? 2 : (is_base ? 3 : 0);
-        } else if (enc_mode <= ENC_M3) {
-            intrabc_level = is_islice ? 2 : (is_base ? 4 : 0);
+            intrabc_level = is_islice ? 1 : 0;
         } else {
             intrabc_level = is_islice ? 2 : 0;
         }
