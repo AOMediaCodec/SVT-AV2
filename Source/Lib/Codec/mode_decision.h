@@ -51,6 +51,8 @@ typedef struct ModeDecisionCandidate {
     uint8_t   palette_map_idx;
 } ModeDecisionCandidate;
 
+#define CAND_TX_TYPE_MAP_SIZE (MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN))
+
 /**************************************
     * Mode Decision Candidate Buffer
     **************************************/
@@ -60,7 +62,8 @@ typedef struct ModeDecisionCandidateBuffer {
     ModeDecisionCandidate* cand;
 
     // Video Buffers
-    DECLARE_ALIGNED(16, uint16_t, pred_buf16[3][MAX_SB_SQUARE]);
+    // MAX_SB_SQUARE per plane, shared by all the candidates (ctx->cand_pred_buf16)
+    uint16_t*          pred_buf16[3];
     int                pred_stride16;
     PictureBufferDesc* pred;
     PictureBufferDesc* rec_coeff;
@@ -85,7 +88,8 @@ typedef struct ModeDecisionCandidateBuffer {
     // Per-transform-block results of this candidate's encode: eobs in entropy coder order and the
     // 4x4-granular tx type map
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
-    TX_TYPE  tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    // CAND_TX_TYPE_MAP_SIZE entries, part of the TX output set (ctx->cand_tx_type_maps)
+    TX_TYPE* tx_type_map;
     bool     block_has_coeff;
     bool     y_has_coeff;
     bool     u_has_coeff;

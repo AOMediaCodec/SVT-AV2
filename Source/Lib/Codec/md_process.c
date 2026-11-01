@@ -45,6 +45,8 @@ static void mode_decision_context_dctor(Ptr p) {
     }
 
     SVT_FREE_ALIGNED_ARRAY(obj->cand_bf_pool);
+    SVT_FREE_ALIGNED_ARRAY(obj->cand_pred_buf16);
+    SVT_FREE_ARRAY(obj->cand_tx_type_maps);
     SVT_FREE_ARRAY(obj->cand_bf_ptr_array);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_pred_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_rec_coeff_pool);
@@ -713,6 +715,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Candidate Buffers
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
     SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics_uv);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->cand_pred_buf16, 3 * MAX_SB_SQUARE);
     PictureBufferDescInitData* cand_pred_init_data;
     PictureBufferDescInitData* cand_coeff_init_data;
     SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
@@ -743,18 +746,29 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         };
     }
 
+    // Shared TX output sets: a scratch and the MDS3 best, both full mask (buffer_index < max_nics)
+    ctx->share_cand_tx_sets  = scs->static_config.tune != TUNE_SSIM && scs->static_config.tune != TUNE_IQ;
+    ctx->cand_tx_scratch_set = 0;
+    const uint32_t tx_set_cnt = ctx->share_cand_tx_sets ? 2 : ctx->max_nics_uv;
+    assert(!ctx->share_cand_tx_sets || ctx->max_nics >= tx_set_cnt);
+    SVT_MALLOC_ARRAY_NO_CHECK(ctx->cand_tx_type_maps, (size_t)tx_set_cnt * CAND_TX_TYPE_MAP_SIZE);
+    if (!ctx->cand_tx_type_maps) {
+        SVT_FREE_ARRAY(cand_coeff_init_data);
+        SVT_FREE_ARRAY(cand_pred_init_data);
+        return SVT_ErrorInsufficientResources;
+    }
+
     SvtErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
         &ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
     if (pool_err == SVT_ErrorNone) {
-        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
-            &ctx->cand_rec_coeff_pool, cand_coeff_init_data, ctx->max_nics_uv);
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, cand_coeff_init_data, tx_set_cnt);
     }
     if (pool_err == SVT_ErrorNone) {
-        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, cand_coeff_init_data, ctx->max_nics_uv);
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, cand_coeff_init_data, tx_set_cnt);
     }
 #if TEMP_NO_RECON
     if (pool_err == SVT_ErrorNone) {
-        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_recon_pool, cand_pred_init_data, ctx->max_nics_uv);
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_recon_pool, cand_pred_init_data, tx_set_cnt);
     }
 #endif
     SVT_FREE_ARRAY(cand_coeff_init_data);
@@ -764,8 +778,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
+        const uint32_t tx_set = ctx->share_cand_tx_sets ? ctx->cand_tx_scratch_set : buffer_index;
 #if TEMP_NO_RECON
-        PictureBufferDesc* recon = &ctx->cand_recon_pool.descs[buffer_index];
+        PictureBufferDesc* recon = &ctx->cand_recon_pool.descs[tx_set];
 #else
         PictureBufferDesc* recon = ctx->temp_recon_ptr;
 #endif
@@ -774,8 +789,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SvtErrorType cand_err;
         cand_err = svt_aom_mode_decision_cand_bf_ctor(ctx->cand_bf_ptr_array[buffer_index],
                                                       &ctx->cand_pred_pool.descs[buffer_index],
-                                                      &ctx->cand_rec_coeff_pool.descs[buffer_index],
-                                                      &ctx->cand_quant_pool.descs[buffer_index],
+                                                      &ctx->cand_rec_coeff_pool.descs[tx_set],
+                                                      &ctx->cand_quant_pool.descs[tx_set],
                                                       ctx->temp_residual,
                                                       recon,
                                                       &ctx->fast_cost_array[buffer_index],
@@ -784,6 +799,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         if (cand_err != SVT_ErrorNone) {
             return cand_err;
         }
+        for (int plane = 0; plane < 3; ++plane) {
+            ctx->cand_bf_pool[buffer_index].pred_buf16[plane] = ctx->cand_pred_buf16 + plane * MAX_SB_SQUARE;
+        }
+        ctx->cand_bf_pool[buffer_index].tx_type_map = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
     }
 
     return SVT_ErrorNone;

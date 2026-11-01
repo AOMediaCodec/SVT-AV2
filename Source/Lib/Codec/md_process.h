@@ -798,6 +798,14 @@ typedef struct ModeDecisionContext {
 #if TEMP_NO_RECON
     SvtPicBufDescPool cand_recon_pool;
 #endif
+    // TX output sets (rec_coeff, quant, recon) shared by the candidates: a scratch and the MDS3 best.
+    // Off for the SSIM tunes, whose final decision needs the outputs of all the MDS3 candidates.
+    bool                         share_cand_tx_sets;
+    uint32_t                     cand_tx_scratch_set;
+    // tx_type_map of the TX output sets, CAND_TX_TYPE_MAP_SIZE entries each
+    TX_TYPE*                     cand_tx_type_maps;
+    // pred_buf16 of all the candidates
+    uint16_t*                    cand_pred_buf16;
     MdRateEstimationContext*     md_rate_est_ctx;
     MdRateEstimationContext*     rate_est_table;
     struct macroblock*           av2x;

@@ -2312,6 +2312,16 @@ static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext
     }
 }
 
+// Point the candidate at a shared TX output set
+static void set_cand_tx_set(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint32_t tx_set) {
+    cand_bf->rec_coeff   = &ctx->cand_rec_coeff_pool.descs[tx_set];
+    cand_bf->quant       = &ctx->cand_quant_pool.descs[tx_set];
+    cand_bf->tx_type_map = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
+#if TEMP_NO_RECON
+    cand_bf->recon = &ctx->cand_recon_pool.descs[tx_set];
+#endif
+}
+
 static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc, uint32_t cand_total_cnt) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
@@ -2338,6 +2348,8 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     const int16_t mrl_exit_th = ctx->mrls_ctrls.mds3_exit_th;
     bool          mrl_exit    = false;
     uint64_t      best_cost   = MAX_CU_COST;
+    // Same ranking as svt_aom_product_full_mode_decision(): the first lowest full cost
+    uint64_t tx_set_best_cost = UINT64_MAX;
     for (uint32_t cand_cnt = 0; cand_cnt < cand_total_cnt; cand_cnt++) {
         uint32_t                     cand_bf_index = ctx->best_candidate_index_array[cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
@@ -2357,7 +2369,15 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             update_intra_chroma_mode(pcs, ctx, cand_bf);
         }
 
+        if (ctx->share_cand_tx_sets) {
+            set_cand_tx_set(ctx, cand_bf, ctx->cand_tx_scratch_set);
+        }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        // The new best keeps its TX outputs; the previous best's set becomes the scratch
+        if (ctx->share_cand_tx_sets && *(cand_bf->full_cost) < tx_set_best_cost) {
+            tx_set_best_cost         = *(cand_bf->full_cost);
+            ctx->cand_tx_scratch_set = 1 - ctx->cand_tx_scratch_set;
+        }
         update_txs_best_full_cost(ctx, cand_bf);
         if (mrl_exit_th >= 0) {
             if (cand->cand_class == CAND_CLASS_5 &&
@@ -3889,6 +3909,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
+    // The winner holds the best TX output set
+    assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
     //perform inverse transform recon when needed
     //if (perform_md_recon) {
