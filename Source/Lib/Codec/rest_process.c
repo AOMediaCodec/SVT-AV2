@@ -460,9 +460,10 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
             if (run_lr) {
                 svt_av2_lr_search(scs, pcs);
 
-                // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled
+                // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled, or the GDF search
+                // reads it
                 if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
-                    allow_tip_direct_output(ppcs->av2_cm)) {
+                    allow_tip_direct_output(ppcs->av2_cm) || run_gdf) {
                     svt_av2_lr_frame(scs, pcs);
                 }
             } else {
