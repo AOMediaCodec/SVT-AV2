@@ -104,6 +104,27 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     PictureParentControlSet* ppcs     = pcs->ppcs;
     const uint16_t           tile_cnt = ppcs->av1_cm->tiles_info.tile_rows * ppcs->av1_cm->tiles_info.tile_cols;
     ctx->is_16bit                     = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    // Drop allow_intrabc when no block of the frame used IntraBC, so the intra blocks of the
+    // frame do not signal use_intrabc (Single-tile only).
+    AV2_COMMON* av2cm = ppcs->av2_cm;
+    if (tile_cnt == 1 && av2cm->features.allow_intrabc) {
+        const CommonModeInfoParams* const mip  = &av2cm->mi_params;
+        int                               used = 0;
+        for (int r = 0; r < mip->mi_rows && !used; ++r) {
+            for (int c = 0; c < mip->mi_cols; ++c) {
+                const MB_MODE_INFO* const m = mip->mi_grid_base[r * mip->mi_stride + c];
+                if (m && (m->use_intrabc[0] || m->use_intrabc[1])) {
+                    used = 1;
+                    break;
+                }
+            }
+        }
+        if (!used) {
+            av2cm->features.allow_intrabc        = 0;
+            av2cm->features.allow_global_intrabc = 0;
+            av2cm->features.allow_local_intrabc  = 0;
+        }
+    }
 
     // pass the ent
     for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
