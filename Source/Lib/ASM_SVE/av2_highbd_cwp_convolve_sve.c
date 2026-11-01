@@ -13,11 +13,11 @@
 #include <arm_neon.h>
 #include <assert.h>
 
+#include "definitions.h"
 #include "av2/common/convolve2.h"
 #include "av2_highbd_cwp_convolve_neon.h"
 #include "av2_highbd_cwp_convolve_sve.h"
 #include "config/av2_rtcd.h"
-#include "definitions.h"
 #include "highbd_convolve_sve.h"
 #include "mem_neon.h"
 #include "neon_sve_bridge.h"
