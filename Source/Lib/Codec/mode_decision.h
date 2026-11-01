@@ -62,9 +62,6 @@ typedef struct ModeDecisionCandidateBuffer {
     ModeDecisionCandidate* cand;
 
     // Video Buffers
-    // sb_size x sb_size per plane, shared by all the candidates (ctx->cand_pred_buf16); stride sb_size
-    uint16_t*          pred_buf16[3];
-    int                pred_stride16;
     PictureBufferDesc* pred;
     PictureBufferDesc* rec_coeff;
     PictureBufferDesc* residual;

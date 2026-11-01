@@ -804,8 +804,6 @@ typedef struct ModeDecisionContext {
     uint32_t cand_tx_scratch_set;
     // tx_type_map of the TX output sets, CAND_TX_TYPE_MAP_SIZE entries each
     TX_TYPE* cand_tx_type_maps;
-    // pred_buf16 of all the candidates
-    uint16_t*                    cand_pred_buf16;
     MdRateEstimationContext*     md_rate_est_ctx;
     MdRateEstimationContext*     rate_est_table;
     struct macroblock*           av2x;
@@ -1185,6 +1183,19 @@ typedef struct ModeDecisionContext {
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
+
+// Aim the 16-bit destination of plane at the candidate prediction: the 10-bit MD predicts straight into cand_bf->pred.
+// The 8-bit MD predicts through the 8-bit views, so it has no 16-bit destination.
+static INLINE void aim_xd_dst16_to_cand_pred(const ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                             const ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    if (ctx->hbd_md) {
+        xd->plane[plane].dst.buf    = (uint16_t*)cand_bf->pred->buffer[plane];
+        xd->plane[plane].dst.stride = cand_bf->pred->stride[plane];
+    } else {
+        xd->plane[plane].dst.buf    = NULL;
+        xd->plane[plane].dst.stride = 0;
+    }
+}
 
 // True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).
 bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionContext* ctx);
