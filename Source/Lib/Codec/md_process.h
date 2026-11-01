@@ -894,8 +894,6 @@ typedef struct ModeDecisionContext {
     uint16_t            injected_mv_count;
     uint32_t            me_block_offset;
     uint32_t            me_cand_offset;
-    // Pointer to a scratch buffer used by CFL & IFS
-    PictureBufferDesc* scratch_prediction_ptr;
     uint32_t           me_sb_addr;
     uint32_t           geom_offset_x;
     uint32_t           geom_offset_y;
@@ -1075,12 +1073,6 @@ typedef struct ModeDecisionContext {
     // Copied on to the candidate, then to
     // BlkStruct, and finally into the MD dc_sign_level_coeff NAs by update_ctx_na_from_blk().
     EntropyCtxData     avm_ent_ctx;
-    SvtPicBufDescPool  tx_recon_coeff_pool;
-    SvtPicBufDescPool  tx_recon_pool;
-    SvtPicBufDescPool  tx_quant_coeff_pool;
-    PictureBufferDesc* recon_coeff_ptr[TX_TYPES];
-    PictureBufferDesc* recon_ptr[TX_TYPES];
-    PictureBufferDesc* quant_coeff_ptr[TX_TYPES];
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
     PictureBufferDesc* tx_coeffs;

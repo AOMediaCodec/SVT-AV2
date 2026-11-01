@@ -133,13 +133,9 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE(obj->diffwtd_seg_mask);
     }
 
-    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_coeff_pool);
-    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_pool);
-    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_quant_coeff_pool);
     SVT_DELETE(obj->tx_coeffs);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_win_coeff);
     SVT_FREE_ALIGNED_ARRAY(obj->cctx_scratch_qcoeff);
-    SVT_DELETE(obj->scratch_prediction_ptr);
     SVT_DELETE(obj->temp_residual);
 #if !TEMP_NO_RECON
     SVT_DELETE(obj->temp_recon_ptr);
@@ -658,13 +654,15 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
     PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data = {0};
-    PictureBufferDescInitData picture_buffer_desc_init_data                  = {0};
+#if !TEMP_NO_RECON
+    PictureBufferDescInitData picture_buffer_desc_init_data = {0};
 
     picture_buffer_desc_init_data.max_width          = sb_size;
     picture_buffer_desc_init_data.max_height         = sb_size;
     picture_buffer_desc_init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
     picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
+#endif
 
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
@@ -672,25 +670,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
 
-    SvtErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(
-        &ctx->tx_recon_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
-    if (pool_err != SVT_ErrorNone) {
-        return pool_err;
-    }
-    pool_err = svt_aom_pic_buf_desc_pool_ctor(&ctx->tx_recon_pool, &picture_buffer_desc_init_data, TX_TYPES);
-    if (pool_err != SVT_ErrorNone) {
-        return pool_err;
-    }
-    pool_err = svt_aom_pic_buf_desc_pool_ctor(
-        &ctx->tx_quant_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
-    if (pool_err != SVT_ErrorNone) {
-        return pool_err;
-    }
-    for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
-        ctx->recon_coeff_ptr[txt_itr] = &ctx->tx_recon_coeff_pool.descs[txt_itr];
-        ctx->recon_ptr[txt_itr]       = &ctx->tx_recon_pool.descs[txt_itr];
-        ctx->quant_coeff_ptr[txt_itr] = &ctx->tx_quant_coeff_pool.descs[txt_itr];
-    }
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * CCTX_SCRATCH_COEFF_PER_PLANE);
@@ -712,7 +691,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             SVT_CALLOC_ARRAY(ctx->av2x->e_mbd.interintra_left_neigh[plane], (64 * 2 + 1) * 2);
         }
     }
-    SVT_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     PictureBufferDescInitData double_width_picture_buffer_desc_init_data;
     double_width_picture_buffer_desc_init_data.max_width          = sb_size;
     double_width_picture_buffer_desc_init_data.max_height         = sb_size;
@@ -765,7 +743,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         };
     }
 
-    pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
+    SvtErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
+        &ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
     if (pool_err == SVT_ErrorNone) {
         pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
             &ctx->cand_rec_coeff_pool, cand_coeff_init_data, ctx->max_nics_uv);
