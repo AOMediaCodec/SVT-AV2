@@ -1580,24 +1580,24 @@ void av2_enc_build_inter_predictor(const AV2_COMMON* cm, MACROBLOCKD* xd, int mi
                                    BLOCK_SIZE bsize, int plane_from, int plane_to);
 void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
 
-// Applies IBC morph/BAWP to the built luma prediction (cand_bf->pred_buf16[0]).
+// Applies IBC morph/BAWP to the built luma prediction (cand_bf->pred, 10-bit encodes).
 // av2_build_morph_pred operates on a single 16-bit full-frame buffer, so the block's prediction
 // and its committed top/left recon neighbours are staged into the IBC recon
-// mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
+// mirror, morphed in place, copied back to cand_bf->pred, and the mirror is then restored.
 static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                  MACROBLOCKD* xd, BLOCK_SIZE bsize, uint16_t* ibc_mirror_y, int ibc_mirror_ys,
                                  int ibc_mirror_w, int ibc_mirror_h) {
     const int          blk_w       = block_size_wide[bsize];
     const int          blk_h       = block_size_high[bsize];
     const int          mir_stride  = ibc_mirror_ys;
-    const int          pred_stride = (int)cand_bf->pred_stride16;
+    const int          pred_stride = (int)cand_bf->pred->stride[AVM_PLANE_Y];
     const int          blk_x = (int)ctx->blk_org_x, blk_y = (int)ctx->blk_org_y;
     const int          has_top     = (xd->mi_row > xd->tile.mi_row_start);
     const int          has_left    = (xd->mi_col > xd->tile.mi_col_start);
     const int          valid_w     = (blk_x + blk_w > ibc_mirror_w) ? (ibc_mirror_w - blk_x) : blk_w;
     const int          valid_h     = (blk_y + blk_h > ibc_mirror_h) ? (ibc_mirror_h - blk_y) : blk_h;
     uint16_t*          mir_blk     = ibc_mirror_y + (size_t)blk_y * mir_stride + blk_x;
-    uint16_t*          pred        = cand_bf->pred_buf16[0];
+    uint16_t*          pred        = (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y];
     const int          is_16bit    = !!ctx->hbd_md;
     NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
     // 1) Copy the block prediction into the mirror (save the overwritten region).
@@ -1644,7 +1644,7 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     av2_build_morph_pred(pcs->ppcs->av2_cm, xd, bsize, xd->mi_row, xd->mi_col);
     xd->up_available   = orig_up;
     xd->left_available = orig_left;
-    // 4) Copy the morphed block to pred_buf16 and restore the mirror region.
+    // 4) Copy the morphed block to cand_bf->pred and restore the mirror region.
     for (int r = 0; r < blk_h; ++r) {
         memcpy(pred + (size_t)r * pred_stride, mir_blk + (size_t)r * mir_stride, (size_t)blk_w * sizeof(uint16_t));
         memcpy(mir_blk + (size_t)r * mir_stride, saved_blk + (size_t)r * blk_w, (size_t)blk_w * sizeof(uint16_t));
@@ -1851,10 +1851,16 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
                        xd->mi[0]->bawp_flag[0] == cand->mbmi.bawp_flag[0]));
 
     BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
-    const BUFFER_SET dst   = {
-        {cand_bf->pred_buf16[0], cand_bf->pred_buf16[1], cand_bf->pred_buf16[2]},
-        {cand_bf->pred_stride16, cand_bf->pred_stride16, cand_bf->pred_stride16},
-    };
+    // The 16-bit prediction (10-bit encodes) goes straight into cand_bf->pred
+    const BUFFER_SET dst = hbd_md ? (BUFFER_SET){
+                                        {(uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y],
+                                         (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_U],
+                                         (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_V]},
+                                        {cand_bf->pred->stride[AVM_PLANE_Y],
+                                         cand_bf->pred->stride[AVM_PLANE_U],
+                                         cand_bf->pred->stride[AVM_PLANE_V]},
+                                    }
+                                  : (BUFFER_SET){{NULL, NULL, NULL}, {0, 0, 0}};
 
     int       plane_from  = ctx->uv_inter_comp_only ? 1 : 0;
     int       plane_to    = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
@@ -1940,8 +1946,7 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
         pd->dst.height = (int)recon_pic->height >> pd->subsampling_y;
 
         if (is_tip_pred) {
-            pd->dst.buf    = cand_bf->pred_buf16[plane];
-            pd->dst.stride = (int)cand_bf->pred_stride16;
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
             continue;
         }
 
@@ -1960,9 +1965,7 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
             pd->pre[1].height = (int)ref_pic1->height >> pd->subsampling_y;
         }
 
-        // Destination buffer (16-bit pred_buf16)
-        pd->dst.buf    = cand_bf->pred_buf16[plane];
-        pd->dst.stride = (int)cand_bf->pred_stride16;
+        aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
     }
 
     // 8-bit encodes predict at 8 bits, straight into cand_bf->pred (their TX path is 8-bit too), IntraBC from the 8-bit
@@ -2108,8 +2111,7 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
                 for (int r = 0; r < bh; ++r) {
                     svt_memcpy(blk + (size_t)r * mstride, ibc_save8[plane] + (size_t)r * bw, bw);
                 }
-                pd->dst.buf    = cand_bf->pred_buf16[plane];
-                pd->dst.stride = (int)cand_bf->pred_stride16;
+                aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
             }
             if (xd->mi[0]->morph_pred && ctx->recon_neigh_y) {
                 apply_ibc_morph_pred_lbd(pcs,
@@ -2123,11 +2125,13 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
                                          ibc_mirror_h);
             }
         }
-        // The TX path of the 8-bit predictions is 8-bit too (av2_full_loop_core()): nothing to copy to pred_buf16
+        // The TX path of the 8-bit predictions is 8-bit too (av2_full_loop_core()): nothing to copy
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
         return SVT_ErrorNone;
     }
+    // The 16-bit path: 10-bit encodes only, their MD is always 16-bit
+    assert(hbd_md);
 
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
@@ -2165,12 +2169,11 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
             }
             struct macroblockd_plane* pd = &xd->plane[plane];
             for (int r = 0; r < pd->height; ++r) {
-                svt_memcpy(cand_bf->pred_buf16[plane] + (size_t)r * cand_bf->pred_stride16,
+                svt_memcpy(dst.plane[plane] + (size_t)r * dst.stride[plane],
                            bawp_dst.plane[plane] + (size_t)r * bawp_dst.stride[plane],
                            (size_t)pd->width * sizeof(uint16_t));
             }
-            pd->dst.buf    = cand_bf->pred_buf16[plane];
-            pd->dst.stride = (int)cand_bf->pred_stride16;
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
         }
     }
 
@@ -2181,15 +2184,14 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
             const int                 bh      = pd->height;
             const int                 mstride = pd->dst.stride;
             uint16_t*                 blk     = pd->dst.buf;
-            uint16_t*                 out     = cand_bf->pred_buf16[plane];
+            uint16_t*                 out     = dst.plane[plane];
             for (int r = 0; r < bh; ++r) {
-                svt_memcpy(out + (size_t)r * cand_bf->pred_stride16, blk + (size_t)r * mstride, bw * sizeof(uint16_t));
+                svt_memcpy(out + (size_t)r * dst.stride[plane], blk + (size_t)r * mstride, bw * sizeof(uint16_t));
             }
             for (int r = 0; r < bh; ++r) {
                 svt_memcpy(blk + (size_t)r * mstride, ibc_save[plane] + (size_t)r * bw, bw * sizeof(uint16_t));
             }
-            pd->dst.buf    = cand_bf->pred_buf16[plane];
-            pd->dst.stride = (int)cand_bf->pred_stride16;
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
         }
     }
 
@@ -2200,36 +2202,6 @@ static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx
         apply_ibc_morph_pred(pcs, ctx, cand_bf, xd, bsize, ibc_mirror_y, ibc_mirror_ys, ibc_mirror_w, ibc_mirror_h);
     }
 
-    //for 8b: Convert the 16-bit AVM prediction output  to the 8-bit  cand pred buffer
-    //for 10b:Copy    the 16-bit AVM prediction output  to the 16-bit cand pred buffer
-    //so that downstream rate/distortion logic can consume it normally.
-    {
-        const int is_16bit = !!hbd_md;
-        for (int plane = plane_from; plane <= plane_to; ++plane) {
-            // Use the same per-plane footprint the prediction was built with
-            // (av2_enc_build_inter_predictor() passes xd->plane[plane].width/height). For a chroma
-            // reference block whose chroma is merged with earlier sub-8x8 siblings, this is derived
-            // from chroma_ref_info.bsize_base and is LARGER than the block's own bsize >> ss.
-            const int pw = xd->plane[plane].width;
-            const int ph = xd->plane[plane].height;
-            if (is_16bit) {
-                uint16_t*     dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
-                const int32_t dst_stride = cand_bf->pred->stride[plane];
-                for (int r = 0; r < ph; ++r) {
-                    svt_memcpy(&dst16[r * dst_stride],
-                               &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
-                               (size_t)pw * sizeof(uint16_t));
-                }
-            } else {
-                svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
-                                          (uint32_t)cand_bf->pred_stride16,
-                                          cand_bf->pred->buffer[plane],
-                                          (uint32_t)cand_bf->pred->stride[plane],
-                                          (uint32_t)pw,
-                                          (uint32_t)ph);
-            }
-        }
-    }
     cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
     cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
     return SVT_ErrorNone;

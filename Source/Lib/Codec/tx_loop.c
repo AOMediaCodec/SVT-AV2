@@ -331,8 +331,7 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
     MACROBLOCKD* xd = &x->e_mbd;
     for (int32_t plane = 0; plane < 3; ++plane) {
-        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
-        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+        aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
     }
 
     // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
@@ -1213,8 +1212,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             xd->plane[p].dst.buf         = (uint16_t*)pic->buffer[p];
             xd->plane[p].dst.stride      = pic->stride[p];
         } else {
-            xd->plane[p].dst.buf    = cand_bf->pred_buf16[p];
-            xd->plane[p].dst.stride = cand_bf->pred_stride16;
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, p);
         }
     }
 

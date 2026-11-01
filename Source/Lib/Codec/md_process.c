@@ -45,7 +45,6 @@ static void mode_decision_context_dctor(Ptr p) {
     }
 
     SVT_FREE_ALIGNED_ARRAY(obj->cand_bf_pool);
-    SVT_FREE_ALIGNED_ARRAY(obj->cand_pred_buf16);
     SVT_FREE_ARRAY(obj->cand_tx_type_maps);
     SVT_FREE_ARRAY(obj->cand_bf_ptr_array);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_pred_pool);
@@ -714,7 +713,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Candidate Buffers
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
     SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics_uv);
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->cand_pred_buf16, 3 * sb_square);
     PictureBufferDescInitData* cand_pred_init_data;
     PictureBufferDescInitData* cand_coeff_init_data;
     SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
@@ -798,11 +796,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         if (cand_err != SVT_ErrorNone) {
             return cand_err;
         }
-        for (int plane = 0; plane < 3; ++plane) {
-            ctx->cand_bf_pool[buffer_index].pred_buf16[plane] = ctx->cand_pred_buf16 + plane * sb_square;
-        }
-        ctx->cand_bf_pool[buffer_index].pred_stride16 = sb_size;
-        ctx->cand_bf_pool[buffer_index].tx_type_map   = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
+        ctx->cand_bf_pool[buffer_index].tx_type_map = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
     }
 
     return SVT_ErrorNone;

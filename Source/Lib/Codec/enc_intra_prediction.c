@@ -547,9 +547,10 @@ void svt_aom_intra_win_stage_luma_lbd(ModeDecisionContext* ctx) {
 }
 
 // Luma prediction of a block larger than 64: predict each 64x64 TX unit in the intra window, using the
-// prediction of the previous units as their neighbours, then copy the block to the candidate buffers.
+// prediction of the previous units as their neighbours, then copy the block to cand_bf->pred.
 static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
+    assert(ctx->hbd_md);
     struct macroblockd_plane* const pd         = &xd->plane[AVM_PLANE_Y];
     const BLOCK_SIZE                bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
     const int                       bwidth     = block_size_wide[bsize];
@@ -563,30 +564,12 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
     cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
 
+    uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y];
+    const int32_t   dst_stride = cand_bf->pred->stride[AVM_PLANE_Y];
     for (int r = 0; r < bheight; ++r) {
-        svt_memcpy(&cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16],
-                   &win_org[(size_t)r * win_stride],
-                   (size_t)bwidth * sizeof(uint16_t));
+        svt_memcpy(&dst16[r * dst_stride], &win_org[(size_t)r * win_stride], (size_t)bwidth * sizeof(uint16_t));
     }
-    pd->dst.buf    = cand_bf->pred_buf16[AVM_PLANE_Y];
-    pd->dst.stride = cand_bf->pred_stride16;
-
-    const int32_t dst_stride = cand_bf->pred->stride[AVM_PLANE_Y];
-    if (ctx->hbd_md) {
-        uint16_t* dst16 = (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y];
-        for (int r = 0; r < bheight; ++r) {
-            svt_memcpy(&dst16[r * dst_stride],
-                       &cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16],
-                       (size_t)bwidth * sizeof(uint16_t));
-        }
-    } else {
-        svt_convert_16bit_to_8bit(cand_bf->pred_buf16[AVM_PLANE_Y],
-                                  (uint32_t)cand_bf->pred_stride16,
-                                  cand_bf->pred->buffer[AVM_PLANE_Y],
-                                  (uint32_t)dst_stride,
-                                  (uint32_t)bwidth,
-                                  (uint32_t)bheight);
-    }
+    aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, AVM_PLANE_Y);
 }
 
 // 8-bit version of build_luma_pred_above_64(): in the 8-bit window, copied to cand_bf->pred
@@ -686,8 +669,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                 CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride + CFL_NBR_CHROMA_MARGIN;
             xd->plane[plane].dst.stride = (int)ctx->cfl_temp_chroma_stride;
         } else {
-            xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
-            xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
         }
 
         // MRLS neighbor staging: luma only, and only when a non-default reference line is
@@ -810,33 +792,21 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         cand_bf->cand->mbmi.is_wide_angle[plane > 0][wtxb]     = xd->mi[0]->is_wide_angle[plane > 0][wtxb];
         cand_bf->cand->mbmi.mapped_intra_mode[plane > 0][wtxb] = xd->mi[0]->mapped_intra_mode[plane > 0][wtxb];
 
-        if (ctx->cfl_recon_staged && plane != AVM_PLANE_Y) {
+        // The CfL and MRL predictions are built in their windows: copy them to cand_bf->pred, the other modes
+        // predicted straight into it
+        if ((ctx->cfl_recon_staged && plane != AVM_PLANE_Y) || ctx->mrl_recon_staged) {
+            uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
+            const int32_t   dst_stride = cand_bf->pred->stride[plane];
             for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-                svt_memcpy(&cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                svt_memcpy(&dst16[r * dst_stride],
                            &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
                            (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
             }
         }
-
         if (ctx->mrl_recon_staged) {
-            for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-                svt_memcpy(&cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
-                           &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
-                           (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
-            }
-            // Un-stage the windows; re-aim pd->dst at the per-candidate buffers.
-            xd->plane[AVM_PLANE_Y].dst.buf    = cand_bf->pred_buf16[AVM_PLANE_Y];
-            xd->plane[AVM_PLANE_Y].dst.stride = cand_bf->pred_stride16;
-            ctx->mrl_recon_staged             = false;
-        }
-
-        // copy the result from pred_buf16 to the (16-bit) cand_bf->pred
-        uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
-        const int32_t   dst_stride = cand_bf->pred->stride[plane];
-        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-            svt_memcpy(&dst16[r * dst_stride],
-                       &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
-                       (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
+            // Un-stage the window; re-aim pd->dst at the candidate prediction.
+            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, AVM_PLANE_Y);
+            ctx->mrl_recon_staged = false;
         }
     }
 }
