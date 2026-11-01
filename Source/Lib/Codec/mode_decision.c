@@ -5708,6 +5708,10 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             ms.x              = av2x;
             ms.ref_bv_cnt     = ibc_ref_bv_cnt;
             ms.ms_buffers.ref = &av2x->plane[0].src;
+            // Full-pel search on the reconstruction
+            if (mir_y != NULL && ibc_in16 != NULL) {
+                ms.ms_buffers.ref = &av2x->e_mbd.plane[0].pre[0];
+            }
             memcpy(&ms.mv_limits, &ibc_ctx->mv_limits, sizeof(ms.mv_limits));
             av2_set_mv_search_range(&ms.mv_limits, &dv_ref_mv, MV_PRECISION_ONE_PEL);
             init_mv_cost_params(&ms.mv_cost_params,
