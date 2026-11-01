@@ -161,7 +161,10 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
                 // Once all segments are searched: pick the frame's strengths (joint
                 // RD search, or the QP / reference shortcut) in a single call.
                 svt_av2_cdef_finish(pcs);
-                if (ppcs->enable_restoration || pcs->ppcs->is_ref || scs->static_config.recon_enabled ||
+                // The searches of the later in-loop filters (CCSO, LR, GDF) and the TIP output decision read the
+                // CDEF output, so it must be applied for them too, not only when the recon is kept
+                if (ppcs->enable_restoration || ppcs->ccso_ctrls.enabled || ppcs->av2_cm->seq_params.enable_gdf ||
+                    allow_tip_direct_output(ppcs->av2_cm) || pcs->ppcs->is_ref || scs->static_config.recon_enabled ||
                     scs->static_config.stat_report) {
                     // Do application iff there are non-zero filters
                     if (av2_cdef->cdef_strengths[0] != 0 || av2_cdef->cdef_uv_strengths[0] != 0 ||
