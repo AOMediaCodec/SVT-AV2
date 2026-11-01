@@ -5727,13 +5727,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 ? pcs->ppcs->intrabc_ctrls.mesh_search_mv_diff_threshold
                 : 0;
 
-            // restrict to the cheap diamond full-pixel search (skip the hash and the exhaustive mesh) to
-            // cut encode cost on the numerous 4xN/Nx4 blocks; also reduces any chroma regression, since
-            // fewer luma-exact matches mispredict the shared single-DV chroma.
-            int sub8_skip_hash = 0;
-            if (w < 8 || h < 8) {
-                sub8_skip_hash       = 1;
-                ms.prune_mesh_search = INT_MAX; // sub-8x8: diamond only, never run the mesh
+            // No mesh for the wide 4-row blocks
+            if (h == 4 && w >= 16) {
+                ms.prune_mesh_search = INT_MAX;
             }
 
             // (6) Search: hash for an exact copy (av2_intrabc_hash_search), else the diamond full-pixel
@@ -5741,9 +5737,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             //     dictionary into the per-context info by table POINTER only (CRC + buffers stay ctx-local).
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
             FULLPEL_MV best_hash_mv                   = {0, 0};
-            const int  best_hash_cost                 = sub8_skip_hash
-                ? INT_MAX
-                : av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
+
+            const int best_hash_cost = av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
             if (best_hash_cost < INT_MAX) {
                 const Mv fullpel_mv = {{best_hash_mv.col, best_hash_mv.row}}; // Mv{{x,y}} = {col,row}
