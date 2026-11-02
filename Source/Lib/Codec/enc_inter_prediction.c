@@ -1114,9 +1114,11 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
 
     // Process chroma after luma to re-use buffer. ctx is NULL only on the temporal-filtering
     // path, which is single-ref and so never dereferences these.
+    // tmp_conv_buf is sb_size x sb_size, at a sb_size stride
+    const int conv_stride    = ctx ? ctx->sb_size : MAX_SB_SIZE;
     uint16_t* tmp_dst_y      = ctx ? ctx->tmp_conv_buf : NULL;
     uint16_t* tmp_dst_cb     = tmp_dst_y;
-    uint16_t* tmp_dst_cr     = ctx ? &ctx->tmp_conv_buf[(MAX_SB_SIZE / 2) * (MAX_SB_SIZE / 2)] : NULL;
+    uint16_t* tmp_dst_cr     = ctx ? &ctx->tmp_conv_buf[(conv_stride / 2) * (conv_stride / 2)] : NULL;
     uint16_t* packed_ref_buf = ctx ? ctx->inter_pred_packed_buf : NULL;
 
     // seg_mask is computed for luma and used for chroma
@@ -1172,7 +1174,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         const uint8_t  ss_x          = 0;
         const uint8_t  ss_y          = 0;
         ConvolveParams conv_params_y = SV1_get_conv_params_no_round(
-            0, 0, 0, tmp_dst_y, MAX_SB_SIZE, is_compound, bit_depth);
+            0, 0, 0, tmp_dst_y, conv_stride, is_compound, bit_depth);
         uint8_t*       dst_ptr_y = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is16bit);
 
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
@@ -1245,9 +1247,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         uint8_t* dst_ptr_cr = pred_pic->v_buffer +
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->v_stride) << is16bit);
         ConvolveParams conv_params_cb = SV1_get_conv_params_no_round(
-            0, 0, 0, tmp_dst_cb, MAX_SB_SIZE / 2, is_compound, bit_depth);
+            0, 0, 0, tmp_dst_cb, conv_stride / 2, is_compound, bit_depth);
         ConvolveParams conv_params_cr = SV1_get_conv_params_no_round(
-            0, 0, 0, tmp_dst_cr, MAX_SB_SIZE / 2, is_compound, bit_depth);
+            0, 0, 0, tmp_dst_cr, conv_stride / 2, is_compound, bit_depth);
         const uint8_t   ss_x           = 1; // pd->subsampling_x;
         const uint8_t   ss_y           = 1; //pd->subsampling_y;
         const BLOCK_SIZE bsize_uv           = get_plane_block_size(bsize, ss_x, ss_y);

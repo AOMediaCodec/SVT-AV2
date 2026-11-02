@@ -415,8 +415,8 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     const bool         is_16bit    = ctx->hbd_md != 0;
     NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
 
-    assert(bwidth * 2 <= INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
-    assert(bheight * 2 <= INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
+    assert(bwidth * 2 <= INTRA_WIN_DIM_X(ctx->sb_size) - INTRA_WIN_ORIGIN_X);
+    assert(bheight * 2 <= INTRA_WIN_DIM_Y(ctx->sb_size) - INTRA_WIN_ORIGIN_Y);
 
     // Row above and top-right, clamped to the neighbour array
     if (blk_org_y != 0) {
@@ -491,8 +491,8 @@ void svt_aom_intra_win_stage_luma_lbd(ModeDecisionContext* ctx) {
     const int          blk_org_y   = ctx->blk_org_y;
     NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
 
-    assert(bwidth * 2 <= INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
-    assert(bheight * 2 <= INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
+    assert(bwidth * 2 <= INTRA_WIN_DIM_X(ctx->sb_size) - INTRA_WIN_ORIGIN_X);
+    assert(bheight * 2 <= INTRA_WIN_DIM_Y(ctx->sb_size) - INTRA_WIN_ORIGIN_Y);
 
     // Row above and top-right, clamped to the neighbour array
     if (blk_org_y != 0) {

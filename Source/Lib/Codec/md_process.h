@@ -48,8 +48,8 @@ extern "C" {
 
 #define INTRA_WIN_ORIGIN_X 16 // 32-byte aligned origin: the SIMD intra kernels may use aligned stores
 #define INTRA_WIN_ORIGIN_Y MRL_LINE_NUMBER // the MRL reference lines above
-#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * MAX_SB_SIZE + 16) // 32-byte aligned rows
-#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * MAX_SB_SIZE + MRL_LINE_NUMBER)
+#define INTRA_WIN_DIM_X(sb_size) (INTRA_WIN_ORIGIN_X + 2 * (sb_size) + 16) // 32-byte aligned rows
+#define INTRA_WIN_DIM_Y(sb_size) (INTRA_WIN_ORIGIN_Y + 2 * (sb_size) + MRL_LINE_NUMBER)
 // Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
 #define DLK_RD_MARGIN 16
 
@@ -800,10 +800,10 @@ typedef struct ModeDecisionContext {
 #endif
     // TX output sets (rec_coeff, quant, recon) shared by the candidates: a scratch and the MDS3 best.
     // Off for the SSIM tunes, whose final decision needs the outputs of all the MDS3 candidates.
-    bool                         share_cand_tx_sets;
-    uint32_t                     cand_tx_scratch_set;
+    bool     share_cand_tx_sets;
+    uint32_t cand_tx_scratch_set;
     // tx_type_map of the TX output sets, CAND_TX_TYPE_MAP_SIZE entries each
-    TX_TYPE*                     cand_tx_type_maps;
+    TX_TYPE* cand_tx_type_maps;
     // pred_buf16 of all the candidates
     uint16_t*                    cand_pred_buf16;
     MdRateEstimationContext*     md_rate_est_ctx;

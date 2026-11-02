@@ -543,7 +543,6 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
                                                 uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
     buffer_ptr->dctor          = mode_decision_cand_bf_dctor;
     buffer_ptr->cand           = NULL;
-    buffer_ptr->pred_stride16  = MAX_SB_SIZE;
     buffer_ptr->pred           = pred;
     buffer_ptr->rec_coeff      = rec_coeff;
     buffer_ptr->quant          = quant;
