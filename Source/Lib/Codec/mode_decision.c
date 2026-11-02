@@ -5732,8 +5732,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 ms.prune_mesh_search = INT_MAX;
             }
 
-            // (6) Search: hash for an exact copy (av2_intrabc_hash_search), else the diamond full-pixel
-            //     search; both emit via ibc_emit_candidate (DRL + sub-pel there). Share this frame's AVM
+            // (6) Search: hash for an exact copy (av2_intrabc_hash_search), else (or also, per hash_hit_search) the
+            //     NSTEP/mesh search; both emit via ibc_emit_candidate (DRL + sub-pel there). Share this frame's AVM
             //     dictionary into the per-context info by table POINTER only (CRC + buffers stay ctx-local).
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
             FULLPEL_MV best_hash_mv                   = {0, 0};
@@ -5742,8 +5742,33 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 ? INT_MAX
                 : av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
-            if (best_hash_cost < INT_MAX) {
-                const Mv fullpel_mv = {{best_hash_mv.col, best_hash_mv.row}}; // Mv{{x,y}} = {col,row}
+            // NSTEP (+ mesh) on a hash miss, or also after a hash hit when hash_hit_search > 0
+            const uint8_t hash_hit_search = pcs->ppcs->intrabc_ctrls.hash_hit_search;
+            const bool    hash_hit        = best_hash_cost < INT_MAX;
+            int_mv        best;
+            best.as_int = 0;
+            int sme     = INT_MAX;
+            if (!hash_hit || hash_hit_search) {
+                const FULLPEL_MV start_mv = get_fullmv_from_mv(&dv_ref_mv);
+                sme               = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
+                const MV   dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
+                const bool same_bv = hash_hit && best.as_fullmv.row == best_hash_mv.row &&
+                    best.as_fullmv.col == best_hash_mv.col;
+                if (sme < INT_MAX &&
+                    (same_bv || !av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, bsize, av2cm->mib_size_log2))) {
+                    sme = INT_MAX;
+                }
+            }
+            // hash_hit_search 1: keep only the cheaper of the two by search cost; 2: send both to MD
+            const bool keep_one   = hash_hit_search == 1 && hash_hit && sme < INT_MAX;
+            const bool emit_hash  = hash_hit && !(keep_one && sme < best_hash_cost);
+            const bool emit_nstep = sme < INT_MAX && !(keep_one && best_hash_cost <= sme);
+            for (int e = 0; e < 2; ++e) {
+                if (!(e == 0 ? emit_hash : emit_nstep)) {
+                    continue;
+                }
+                const FULLPEL_MV fmv        = e == 0 ? best_hash_mv : best.as_fullmv;
+                const Mv         fullpel_mv = {{fmv.col, fmv.row}}; // Mv{{x,y}} = {col,row}
                 ibc_emit_candidate(ctx,
                                    av2cm,
                                    av2x,
@@ -5761,34 +5786,6 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                                    refbv_cand,
                                    prec_cand,
                                    num_dv_cand);
-            } else {
-                int_mv best;
-                best.as_int               = 0;
-                const FULLPEL_MV start_mv = get_fullmv_from_mv(&dv_ref_mv);
-                const int sme = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
-
-                const MV dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
-                if (sme < INT_MAX &&
-                    av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, bsize, av2cm->mib_size_log2)) {
-                    const Mv fullpel_mv = {{best.as_fullmv.col, best.as_fullmv.row}}; // Mv{{x,y}} = {col,row}
-                    ibc_emit_candidate(ctx,
-                                       av2cm,
-                                       av2x,
-                                       ibc_ctx,
-                                       mi_row,
-                                       mi_col,
-                                       bsize,
-                                       ibc_ref_bv_cnt,
-                                       ibc_max_drl_bits,
-                                       ibc_prec_active,
-                                       &dv_ref_mv,
-                                       &fullpel_mv,
-                                       dv_cand,
-                                       drl_cand,
-                                       refbv_cand,
-                                       prec_cand,
-                                       num_dv_cand);
-                }
             }
 
             ibc_ctx->mv_limits = tmp_mv_limits;

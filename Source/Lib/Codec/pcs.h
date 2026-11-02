@@ -718,6 +718,8 @@ typedef struct IntrabcCtrls {
     uint8_t max_block_size_hash;
     // Minimum block size allowed for hash search; 4 = 4x4, Higher = fewer blocks use the hash
     uint8_t min_block_size_hash;
+    // After a hash hit: 0 = stop; 1 = also NSTEP/mesh, keep the cheaper by search cost; 2 = also NSTEP/mesh, keep both
+    uint8_t hash_hit_search;
     // SAD threshold to trigger exhaustive mesh search; INF = always allow, Higher = slower
     uint64_t exhaustive_mesh_thresh;
     // Skip mesh search if MV change after diamond search is below this threshold; 0 = never skip, Higher = faster
