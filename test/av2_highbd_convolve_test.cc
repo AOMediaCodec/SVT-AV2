@@ -10,6 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
+#include <chrono>
 #include <cstring>
 #include <ostream>
 #include <set>
@@ -261,6 +262,10 @@ class AV2ConvolveTest : public ::testing::TestWithParam<TestParam<T>> {
     uint16_t input16_2_[kInputStride * kInputStride];
 };
 
+///////////////////////////////////////////////////////
+// Single reference convolve functions (high bit-depth)
+///////////////////////////////////////////////////////
+
 typedef void (*highbd_convolve_2d_func)(
     const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
     int h, const InterpFilterParams *filter_params_x,
@@ -274,6 +279,356 @@ typedef void (*highbd_convolve_x_func)(
 
 // Test the test-parameters generators work as expected.
 class AV2ConvolveParametersTest : public ::testing::Test {};
+
+// Generate the list of all luma and chroma block sizes that need to be tested
+// for the given bit-depths. The test function is the same for all generated
+// parameters.
+template <typename T>
+std::vector<TestParam<T>> GetTestParams(std::initializer_list<int> bit_depths,
+                                        T test_func) {
+    std::set<BlockSize> sizes;
+    for (int b = BLOCK_4X4; b < BLOCK_SIZES_ALL; ++b) {
+        const int w = block_size_wide[b];
+        const int h = block_size_high[b];
+        sizes.insert(BlockSize(w, h));
+        // Add in smaller chroma sizes as well.
+        if (w == 4 || h == 4) {
+            sizes.insert(BlockSize(w / 2, h / 2));
+        }
+    }
+    sizes.insert(BlockSize(24, 24));
+
+    std::vector<TestParam<T>> result;
+    for (const BlockSize &block : sizes) {
+        for (int bd : bit_depths) {
+            result.push_back(TestParam<T>(block, bd, test_func));
+        }
+    }
+    return result;
+}
+
+template <typename T>
+std::vector<TestParam<T>> GetHighbdTestParams(T test_func) {
+    return GetTestParams({10}, test_func);
+}
+
+template <typename T>
+::testing::internal::ParamGenerator<TestParam<T>> BuildHighbdParams(
+    T test_func) {
+    return ::testing::ValuesIn(GetHighbdTestParams(test_func));
+}
+
+TEST_F(AV2ConvolveParametersTest, GetHighbdTestParams) {
+    auto v = GetHighbdTestParams(av2_highbd_convolve_x_sr_c);
+    ASSERT_EQ(37U, v.size());
+    for (const auto &p : v) {
+        ASSERT_EQ(10, p.BitDepth());
+        bool same_fn = av2_highbd_convolve_x_sr_c == p.TestFunction();
+        ASSERT_TRUE(same_fn);
+    }
+}
+
+// Single reference convolve-x functions (high bit-depth)
+class AV2ConvolveXHighbdTest : public AV2ConvolveTest<highbd_convolve_x_func> {
+  public:
+    void RunTest() {
+        for (int sub_x = 0; sub_x < 16; ++sub_x) {
+            for (int f = EIGHTTAP_REGULAR; f < INTERP_FILTERS_ALL; ++f) {
+                TestConvolve(sub_x, static_cast<InterpFilter>(f));
+            }
+        }
+    }
+
+  private:
+    void TestConvolve(const int sub_x, const InterpFilter filter) {
+        const int width = GetParam().Block().Width();
+        const int height = GetParam().Block().Height();
+        const int bit_depth = GetParam().BitDepth();
+        const InterpFilterParams *filter_params_x =
+            av2_get_interp_filter_params_with_block_size(filter, width);
+        ConvolveParams conv_params1 =
+            get_conv_params_no_round(0, 0, NULL, 0, 0, bit_depth);
+        const uint16_t *input = FirstRandomInput12(GetParam());
+        DECLARE_ALIGNED(32, uint16_t, reference[MAX_SB_SQUARE]);
+        av2_highbd_convolve_x_sr_c(input,
+                                   width,
+                                   reference,
+                                   kOutputStride,
+                                   width,
+                                   height,
+                                   filter_params_x,
+                                   sub_x,
+                                   &conv_params1,
+                                   bit_depth);
+
+        ConvolveParams conv_params2 =
+            get_conv_params_no_round(0, 0, NULL, 0, 0, bit_depth);
+        DECLARE_ALIGNED(32, uint16_t, test[MAX_SB_SQUARE]);
+        GetParam().TestFunction()(input,
+                                  width,
+                                  test,
+                                  kOutputStride,
+                                  width,
+                                  height,
+                                  filter_params_x,
+                                  sub_x,
+                                  &conv_params2,
+                                  bit_depth);
+
+        AssertOutputBufferEq(reference, test, width, height);
+    }
+};
+
+TEST_P(AV2ConvolveXHighbdTest, RunTest) {
+    RunTest();
+}
+
+INSTANTIATE_TEST_SUITE_P(C, AV2ConvolveXHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_x_sr_c));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSSE3, AV2ConvolveXHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_x_sr_ssse3));
+#endif
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AV2ConvolveXHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_x_sr_avx2));
+#endif
+
+// Single reference convolve-y functions (high bit-depth)
+typedef void (*highbd_convolve_y_func)(
+    const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
+    int h, const InterpFilterParams *filter_params_y, const int subpel_y_qn,
+    int bd);
+
+class AV2ConvolveYHighbdTest : public AV2ConvolveTest<highbd_convolve_y_func> {
+  public:
+    void RunTest() {
+        for (int sub_y = 0; sub_y < 16; ++sub_y) {
+            for (int f = EIGHTTAP_REGULAR; f < INTERP_FILTERS_ALL; ++f) {
+                TestConvolve(sub_y, static_cast<InterpFilter>(f));
+            }
+        }
+    }
+
+  private:
+    void TestConvolve(const int sub_y, const InterpFilter filter) {
+        const int width = GetParam().Block().Width();
+        const int height = GetParam().Block().Height();
+        const int bit_depth = GetParam().BitDepth();
+        const InterpFilterParams *filter_params_y =
+            av2_get_interp_filter_params_with_block_size(filter, height);
+        const uint16_t *input = FirstRandomInput12(GetParam());
+        DECLARE_ALIGNED(32, uint16_t, reference[MAX_SB_SQUARE]);
+        av2_highbd_convolve_y_sr_c(input,
+                                   width,
+                                   reference,
+                                   kOutputStride,
+                                   width,
+                                   height,
+                                   filter_params_y,
+                                   sub_y,
+                                   bit_depth);
+
+        DECLARE_ALIGNED(32, uint16_t, test[MAX_SB_SQUARE]);
+        GetParam().TestFunction()(input,
+                                  width,
+                                  test,
+                                  kOutputStride,
+                                  width,
+                                  height,
+                                  filter_params_y,
+                                  sub_y,
+                                  bit_depth);
+
+        AssertOutputBufferEq(reference, test, width, height);
+    }
+};
+
+TEST_P(AV2ConvolveYHighbdTest, RunTest) {
+    RunTest();
+}
+
+INSTANTIATE_TEST_SUITE_P(C, AV2ConvolveYHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_y_sr_c));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSSE3, AV2ConvolveYHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_y_sr_ssse3));
+#endif
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AV2ConvolveYHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_y_sr_avx2));
+#endif
+
+// Single reference convolve-2d functions (high bit-depth)
+class AV2Convolve2DHighbdTest
+    : public AV2ConvolveTest<highbd_convolve_2d_func> {
+  public:
+    void RunTest() {
+        for (int sub_x = 0; sub_x < 16; ++sub_x) {
+            for (int sub_y = 0; sub_y < 16; ++sub_y) {
+                for (int h_f = EIGHTTAP_REGULAR; h_f <= BILINEAR; ++h_f) {
+                    for (int v_f = EIGHTTAP_REGULAR; v_f <= BILINEAR; ++v_f) {
+                        TestConvolve(static_cast<InterpFilter>(h_f),
+                                     static_cast<InterpFilter>(v_f),
+                                     sub_x,
+                                     sub_y);
+                    }
+                }
+            }
+        }
+    }
+
+    void SpeedTest() {
+        for (int h_f = EIGHTTAP_REGULAR; h_f <= BILINEAR; ++h_f) {
+            for (int v_f = EIGHTTAP_REGULAR; v_f <= BILINEAR; ++v_f) {
+                TestConvolveSpeed(static_cast<InterpFilter>(h_f),
+                                  static_cast<InterpFilter>(v_f),
+                                  50000,
+                                  8,
+                                  8);
+            }
+        }
+    }
+
+  private:
+    void TestConvolve(const InterpFilter h_f, const InterpFilter v_f,
+                      const int sub_x, const int sub_y) {
+        const int width = GetParam().Block().Width();
+        const int height = GetParam().Block().Height();
+        const int bit_depth = GetParam().BitDepth();
+        const InterpFilterParams *filter_params_x =
+            av2_get_interp_filter_params_with_block_size(h_f, width);
+        const InterpFilterParams *filter_params_y =
+            av2_get_interp_filter_params_with_block_size(v_f, height);
+        const uint16_t *input = FirstRandomInput12(GetParam());
+        DECLARE_ALIGNED(32, uint16_t, reference[MAX_SB_SQUARE]);
+        ConvolveParams conv_params1 =
+            get_conv_params_no_round(0, 0, NULL, 0, 0, bit_depth);
+        av2_highbd_convolve_2d_sr_c(input,
+                                    width,
+                                    reference,
+                                    kOutputStride,
+                                    width,
+                                    height,
+                                    filter_params_x,
+                                    filter_params_y,
+                                    sub_x,
+                                    sub_y,
+                                    &conv_params1,
+                                    bit_depth);
+
+        DECLARE_ALIGNED(32, uint16_t, test[MAX_SB_SQUARE]);
+        ConvolveParams conv_params2 =
+            get_conv_params_no_round(0, 0, NULL, 0, 0, bit_depth);
+        GetParam().TestFunction()(input,
+                                  width,
+                                  test,
+                                  kOutputStride,
+                                  width,
+                                  height,
+                                  filter_params_x,
+                                  filter_params_y,
+                                  sub_x,
+                                  sub_y,
+                                  &conv_params2,
+                                  bit_depth);
+
+        AssertOutputBufferEq(reference, test, width, height);
+    }
+
+    void TestConvolveSpeed(const InterpFilter h_f, const InterpFilter v_f,
+                           int num_iters, int sub_x, int sub_y) {
+        const int width = GetParam().Block().Width();
+        const int height = GetParam().Block().Height();
+        const int bit_depth = GetParam().BitDepth();
+        const InterpFilterParams *filter_params_x =
+            av2_get_interp_filter_params_with_block_size(h_f, width);
+        const InterpFilterParams *filter_params_y =
+            av2_get_interp_filter_params_with_block_size(v_f, height);
+
+        const uint16_t *input = FirstRandomInput12(GetParam());
+        DECLARE_ALIGNED(32, uint16_t, reference[MAX_SB_SQUARE]);
+        ConvolveParams conv_params1 =
+            get_conv_params_no_round(0, 0, nullptr, 0, 0, bit_depth);
+        auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < num_iters; ++i) {
+            av2_highbd_convolve_2d_sr_c(input,
+                                        width,
+                                        reference,
+                                        kOutputStride,
+                                        width,
+                                        height,
+                                        filter_params_x,
+                                        filter_params_y,
+                                        sub_x,
+                                        sub_y,
+                                        &conv_params1,
+                                        bit_depth);
+        }
+        const int time1 = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - start)
+                .count());
+
+        DECLARE_ALIGNED(32, uint16_t, test[MAX_SB_SQUARE]);
+        ConvolveParams conv_params2 =
+            get_conv_params_no_round(0, 0, nullptr, 0, 0, bit_depth);
+        start = std::chrono::steady_clock::now();
+        for (int i = 0; i < num_iters; ++i) {
+            GetParam().TestFunction()(input,
+                                      width,
+                                      test,
+                                      kOutputStride,
+                                      width,
+                                      height,
+                                      filter_params_x,
+                                      filter_params_y,
+                                      sub_x,
+                                      sub_y,
+                                      &conv_params2,
+                                      bit_depth);
+        }
+        const int time2 = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - start)
+                .count());
+
+        printf("%d - %d %3dx%-3d bd: %d ref: %d mod: %d (%3.2f)\n",
+               h_f,
+               v_f,
+               width,
+               height,
+               bit_depth,
+               time1,
+               time2,
+               (double)time1 / time2);
+        AssertOutputBufferEq(reference, test, width, height);
+    }
+};
+
+TEST_P(AV2Convolve2DHighbdTest, RunTest) {
+    RunTest();
+}
+TEST_P(AV2Convolve2DHighbdTest, DISABLED_Speed) {
+    SpeedTest();
+}
+
+INSTANTIATE_TEST_SUITE_P(C, AV2Convolve2DHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_2d_sr_c));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSSE3, AV2Convolve2DHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_2d_sr_ssse3));
+#endif
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AV2Convolve2DHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_2d_sr_avx2));
+#endif
 
 // The compound functions do not work for chroma block sizes. Provide
 // a function to generate test parameters for just luma block sizes.
