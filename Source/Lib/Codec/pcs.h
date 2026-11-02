@@ -720,11 +720,15 @@ typedef struct IntrabcCtrls {
     uint8_t min_block_size_hash;
     // After a hash hit: 0 = stop; 1 = also NSTEP/mesh, keep the cheaper by search cost; 2 = also NSTEP/mesh, keep both
     uint8_t hash_hit_search;
-    // SAD threshold to trigger exhaustive mesh search; INF = always allow, Higher = slower
+    // Maximum width of a 4-row block (h = 4) allowed for mesh search; 0 = none, 32 = all, Higher = slower
+    uint8_t mesh_max_w_h4;
+    // Maximum height of a 4-column block (w = 4) allowed for mesh search; 0 = none, 32 = all, Higher = slower
+    uint8_t mesh_max_h_w4;
+    // NSTEP variance threshold to trigger the mesh search; 0 = always, Higher = faster
     uint64_t exhaustive_mesh_thresh;
-    // Skip mesh search if MV change after diamond search is below this threshold; 0 = never skip, Higher = faster
+    // Skip the mesh search if NSTEP moved the vector by <= this many full pixels; 0 = never skip, Higher = faster
     int32_t mesh_search_mv_diff_threshold;
-    // Mesh search patterns; larger range = slower
+    // Mesh search stages {range, interval}, coarse to fine, stop at the first interval 1; larger range = slower
     MeshPattern mesh_patterns[AV1_MAX_MESH_STEP];
     // Skip the inter-frame IBC search when the block's best ME/PME dist/pixel is below this; 0 = no skip; Higher = faster
     uint16_t inter_skip_dist_th;
