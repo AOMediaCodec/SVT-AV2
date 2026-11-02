@@ -620,6 +620,11 @@ TEST_P(AV2Convolve2DHighbdTest, DISABLED_Speed) {
 INSTANTIATE_TEST_SUITE_P(C, AV2Convolve2DHighbdTest,
                          BuildHighbdParams(av2_highbd_convolve_2d_sr_c));
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(NEON, AV2Convolve2DHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_2d_sr_neon));
+#endif
+
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(SSSE3, AV2Convolve2DHighbdTest,
                          BuildHighbdParams(av2_highbd_convolve_2d_sr_ssse3));

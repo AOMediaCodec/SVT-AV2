@@ -1421,7 +1421,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(avm_sum_squares_i32, avm_sum_squares_i32_c, avm_sum_squares_i32_avx2);
     SET_SSE2_AVX2(avm_sum_sse_2d_i16, avm_sum_sse_2d_i16_c, avm_sum_sse_2d_i16_sse2, avm_sum_sse_2d_i16_avx2);
 #elif defined ARCH_AARCH64
-    SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_NEON(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c, av2_highbd_convolve_2d_sr_neon);
     SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
     SET_NEON_SVE2(av2_highbd_cwp_convolve_2d, av2_highbd_cwp_convolve_2d_c, av2_highbd_cwp_convolve_2d_neon, av2_highbd_cwp_convolve_2d_sve2);
     SET_ONLY_C(av2_highbd_cwp_convolve_2d_copy, av2_highbd_cwp_convolve_2d_copy_c);
