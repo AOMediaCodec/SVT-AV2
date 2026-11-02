@@ -1933,12 +1933,12 @@ struct CommonQuantParams {
    * Raw quantization matrix table (accessed via gqmatrix).
    */
   // Second index: 0:Y, 1:U, 2:V
-  qm_val_t wt_matrix_ref[NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
+  //qm_val_t wt_matrix_ref[NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
   /*!
    * Raw dquantization matrix table (accessed via giqmatrix).
    */
   // Second index: 0:Y, 1:U, 2:V
-  qm_val_t iwt_matrix_ref[NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
+  //qm_val_t iwt_matrix_ref[NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
   /**@}*/
 
   /**

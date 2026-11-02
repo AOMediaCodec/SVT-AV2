@@ -928,6 +928,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             SV1_TileInfo             tile_info;
 
             child_pcs->sb_total_count = pic_width_in_sb * pic_height_in_sb;
+            svt_aom_set_coeff_buffers(child_pcs, frame_sb_size, child_pcs->sb_total_count);
 
             // force re-ctor sb_ptr since child_pcs_ptrs are reused, and sb_ptr could be
             // altered by frame resize when coding previous pictures
@@ -967,6 +968,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     sb_origin_x = (sb_origin_x == pic_width_in_sb - 1) ? 0 : sb_origin_x + 1;
                 }
             }
+            svt_aom_set_final_blk_arrs(child_pcs, frame_sb_size, child_pcs->sb_total_count);
 
             // Update pcs->mi_stride
             child_pcs->mi_stride = pic_width_in_sb * (frame_sb_size >> MI_SIZE_LOG2);
