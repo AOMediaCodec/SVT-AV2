@@ -76,6 +76,54 @@ BLOCK_SIZE svt_aom_get_frame_sb_bsize(const SequenceControlSet* scs, SliceType s
     return seq_sb_bsize;
 }
 
+// Point the SB coefficient buffers at their storage for a frame coded with frame_sb_size SBs. Each
+// plane of a SB holds frame_sb_size x frame_sb_size coefficients: the chroma offsets advance by the
+// luma area of the chroma reference blocks (coded_area_sb_cb_offset_uv, cb_offset).
+void svt_aom_set_coeff_buffers(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt) {
+    const size_t tcoeff_cnt = (size_t)frame_sb_size * frame_sb_size;
+    const size_t txb_cnt    = tcoeff_cnt / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    assert((size_t)sb_cnt * MAX_MB_PLANE * tcoeff_cnt <= pcs->coeff_buffer_tcoeff_cnt);
+    pcs->coeff_buffer_txb_cnt = (uint32_t)txb_cnt;
+    for (uint32_t sb = 0; sb < sb_cnt; ++sb) {
+        CB_COEFF_BUFFER* const cb = &pcs->coeff_buffer_base[sb];
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            const size_t idx       = (size_t)sb * MAX_MB_PLANE + plane;
+            cb->tcoeff[plane]      = pcs->coeff_buffer_tcoeff + idx * tcoeff_cnt;
+            cb->eobs[plane]        = pcs->coeff_buffer_eobs_bobs + idx * 2 * txb_cnt;
+            cb->bobs[plane]        = cb->eobs[plane] + txb_cnt;
+            cb->entropy_ctx[plane] = pcs->coeff_buffer_entropy_ctx + idx * txb_cnt;
+        }
+    }
+}
+
+// Number of sb_size SBs covering a picture
+static size_t sb_grid_cnt(uint32_t width, uint32_t height, uint32_t sb_size) {
+    return (size_t)DIVIDE_AND_CEIL(width, sb_size) * DIVIDE_AND_CEIL(height, sb_size);
+}
+
+// Coefficient count of a plane of a picture covered by sb_size SBs
+static size_t sb_grid_area(uint32_t width, uint32_t height, uint32_t sb_size) {
+    return sb_grid_cnt(width, height, sb_size) * sb_size * sb_size;
+}
+
+// Final block slots of a SB: one per 4x4 (4xN blocks), plus one per 8x8 for the SDP chroma-tree
+// blocks of key frames (chroma blocks are at least 4x4)
+static uint32_t final_blk_arr_stride(uint32_t sb_size) {
+    const uint32_t blk_4x4_cnt = (sb_size >> 2) * (sb_size >> 2);
+    return blk_4x4_cnt + (blk_4x4_cnt >> 2);
+}
+
+// Point the SB final block arrays at their slices of sb_final_blk_arr_pool for a frame coded with
+// frame_sb_size SBs
+void svt_aom_set_final_blk_arrs(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt) {
+    pcs->sb_final_blk_arr_stride = final_blk_arr_stride(frame_sb_size);
+    assert((size_t)sb_cnt * pcs->sb_final_blk_arr_stride <= pcs->sb_final_blk_arr_cnt);
+    for (uint32_t sb = 0; sb < sb_cnt; ++sb) {
+        pcs->sb_ptr_array[sb]->final_blk_arr = pcs->sb_final_blk_arr_pool +
+            (size_t)sb * pcs->sb_final_blk_arr_stride;
+    }
+}
+
 void recon_coef_dctor(Ptr p) {
     EncDecSet* obj = (EncDecSet*)p;
 
@@ -143,6 +191,9 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
     SVT_FREE_ARRAY(obj->coeff_buffer_base);
+    SVT_FREE_ARRAY(obj->coeff_buffer_tcoeff);
+    SVT_FREE_ARRAY(obj->coeff_buffer_eobs_bobs);
+    SVT_FREE_ARRAY(obj->coeff_buffer_entropy_ctx);
 
     // Free the mi_params, ensuring to free all the arrays allocated inside it first
     for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
@@ -583,6 +634,23 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // Alloc under pcs b/c only need coeffs for closed loop. Therefore don't have av2_cm,
     // and can't use av2_alloc_txb_buf
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
+    // Frame SB size of the initial SB layout: the intra frames of a 256 SB sequence use 128 SBs
+    const uint16_t alloc_sb_size = init_data_ptr->sb_size == 256 ? 128 : init_data_ptr->sb_size;
+    {
+        // Per-plane capacity, SB 256: max(ceil(W/128)*ceil(H/128)*128^2, ceil(W/256)*ceil(H/256)*256^2),
+        // covering the intra (128) and inter (256) frame SB layouts; else ceil(W/sb)*ceil(H/sb)*sb^2.
+        // Re-pointed per frame (svt_aom_set_coeff_buffers).
+        size_t plane_cnt = sb_grid_area(picture_width, picture_height, alloc_sb_size);
+        if (init_data_ptr->sb_size == 256) {
+            plane_cnt = MAX(plane_cnt, sb_grid_area(picture_width, picture_height, 256));
+        }
+        const size_t txb_cnt                = plane_cnt / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+        object_ptr->coeff_buffer_tcoeff_cnt = MAX_MB_PLANE * plane_cnt;
+        SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_tcoeff, MAX_MB_PLANE * plane_cnt);
+        SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_eobs_bobs, MAX_MB_PLANE * 2 * txb_cnt);
+        SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_entropy_ctx, MAX_MB_PLANE * txb_cnt);
+        svt_aom_set_coeff_buffers(object_ptr, alloc_sb_size, all_sb);
+    }
     SVT_MALLOC_ARRAY(object_ptr->ref_mv_bank_array, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
@@ -593,11 +661,18 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     set_partition_ctrls(NULL, &part_ctrls, part_lvl, NULL);
 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
-    // SDP key frames also store the chroma-tree blocks of the SB: at most one per 8x8 (chroma blocks are at least 4x4)
-    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 256 ? 4096 + 1024
-        : init_data_ptr->sb_size == 128                                 ? 1024 + 256
-                                                                        : 256 + 64;
-    SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, (size_t)all_sb * object_ptr->sb_final_blk_arr_stride);
+    // Sized like the coefficient buffers, for the frame SB layout with the most slots, and re-pointed per
+    // frame (svt_aom_set_final_blk_arrs).
+    object_ptr->sb_final_blk_arr_stride = final_blk_arr_stride(init_data_ptr->sb_size);
+    {
+        size_t blk_cnt = sb_grid_cnt(picture_width, picture_height, alloc_sb_size) *
+            final_blk_arr_stride(alloc_sb_size);
+        if (init_data_ptr->sb_size == 256) {
+            blk_cnt = MAX(blk_cnt, sb_grid_cnt(picture_width, picture_height, 256) * final_blk_arr_stride(256));
+        }
+        object_ptr->sb_final_blk_arr_cnt = blk_cnt;
+        SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, blk_cnt);
+    }
     object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
     alloc_mi(object_ptr->mi_params, NULL /*cm not used inside*/, init_data_ptr->picture_height);
@@ -618,6 +693,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         sb_origin_y = (sb_origin_x == picture_sb_w - 1) ? sb_origin_y + 1 : sb_origin_y;
         sb_origin_x = (sb_origin_x == picture_sb_w - 1) ? 0 : sb_origin_x + 1;
     }
+    svt_aom_set_final_blk_arrs(object_ptr, alloc_sb_size, all_sb);
     // MD Rate Estimation Array
     SVT_MALLOC_ARRAY(object_ptr->md_rate_est_ctx, 1);
     memset(object_ptr->md_rate_est_ctx, 0, sizeof(MdRateEstimationContext));
@@ -998,8 +1074,13 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_CREATE_MUTEX(object_ptr->rest_search_mutex);
 
     //the granularity is 4x4
-    SVT_MALLOC_ARRAY(object_ptr->mi_grid_base,
-                     all_sb * (init_data_ptr->sb_size >> MI_SIZE_LOG2) * (init_data_ptr->sb_size >> MI_SIZE_LOG2));
+    // Sized for the frame SB layout with the most 4x4 units: the SB-aligned picture at the intra (128) or
+    // inter (256) frame SB size of a 256 SB sequence, else at the SB size
+    size_t mi_cnt = sb_grid_area(picture_width, picture_height, alloc_sb_size) >> (2 * MI_SIZE_LOG2);
+    if (init_data_ptr->sb_size == 256) {
+        mi_cnt = MAX(mi_cnt, sb_grid_area(picture_width, picture_height, 256) >> (2 * MI_SIZE_LOG2));
+    }
+    SVT_MALLOC_ARRAY(object_ptr->mi_grid_base, mi_cnt);
 
     // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead. Note that if NSQ
     // is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
@@ -1011,14 +1092,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     /* If 4x4 blocks are disallowed for all frames, the the MI blocks only need to be allocated for
     8x8 blocks.  The mi_grid will still be 4x4 so that the data can be accessed the same way throughout
     the code. */
-    SVT_MALLOC_ARRAY(object_ptr->mip,
-                     all_sb * (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)) *
-                         (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)));
+    const size_t mip_cnt = mi_cnt >> (2 * (disallow_4x4 + disallow_8x8));
+    SVT_MALLOC_ARRAY(object_ptr->mip, mip_cnt);
 
-    memset(object_ptr->mip,
-           0,
-           sizeof(MbModeInfo) * all_sb * (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)) *
-               (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)));
+    memset(object_ptr->mip, 0, sizeof(MbModeInfo) * mip_cnt);
 
     uint32_t mi_stride = picture_sb_w * (init_data_ptr->sb_size >> MI_SIZE_LOG2);
     for (uint32_t mi_h = 0; mi_h < picture_sb_h * (init_data_ptr->sb_size >> MI_SIZE_LOG2); mi_h++) {

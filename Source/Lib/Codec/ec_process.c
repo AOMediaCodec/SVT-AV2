@@ -305,7 +305,9 @@ static void encode_tile(EntropyCodingContext* context_ptr, PictureControlSet* pc
             // Coefficients/EOBs are copied directly into pcs->coeff_buffer_base during EncDec
             // (see copy_coeff_eob_to_cb_buffer in coding_loop.c) when USE_REAL_COEFFS is set;
             // otherwise send 0 coeffs to the decoder (done to avoid CI issues).
-            memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
+            for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+                memset(cb_coef_buff->eobs[plane], 0, pcs->coeff_buffer_txb_cnt * sizeof(cb_coef_buff->eobs[plane][0]));
+            }
 #endif
 
             if (x_sb_index == 0 && y_sb_index == 0) {

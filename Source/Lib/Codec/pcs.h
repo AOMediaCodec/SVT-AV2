@@ -209,6 +209,14 @@ typedef struct PictureControlSet {
     ObjectWrapper* c_pcs_wrapper_ptr;
 
     CB_COEFF_BUFFER* coeff_buffer_base;
+    // Storage of the coeff_buffer_base planes, sized for the sequence SB
+    tran_low_t* coeff_buffer_tcoeff;
+    uint16_t*   coeff_buffer_eobs_bobs;
+    uint8_t*    coeff_buffer_entropy_ctx;
+    // Size of coeff_buffer_tcoeff
+    size_t coeff_buffer_tcoeff_cnt;
+    // Number of 4x4 units of a coeff_buffer_base plane in the current frame (eobs, bobs, entropy_ctx entries)
+    uint32_t coeff_buffer_txb_cnt;
     /*!
      * Params related to MB_MODE_INFO arrays and related info. This is allocated in the child PCS
      * and the info will be copied to ppcs->av2_cm->mi_params for the closed loop. Allocated here
@@ -296,7 +304,10 @@ typedef struct PictureControlSet {
 
     SuperBlock** sb_ptr_array;
     EcBlkStruct* sb_final_blk_arr_pool;
-    uint32_t     sb_final_blk_arr_stride;
+    // Size of sb_final_blk_arr_pool
+    size_t sb_final_blk_arr_cnt;
+    // Final block slots of a SB of the current frame
+    uint32_t sb_final_blk_arr_stride;
     uint8_t*     sb_intra;
     uint16_t*    sb_min_sq_size;
     uint16_t*    sb_max_sq_size;
@@ -1298,6 +1309,8 @@ SvtErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceContr
 bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
 BLOCK_SIZE   svt_aom_get_frame_sb_bsize(const struct SequenceControlSet* scs, SliceType slice_type);
+void         svt_aom_set_coeff_buffers(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt);
+void         svt_aom_set_final_blk_arrs(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt);
 
 #ifdef __cplusplus
 }
