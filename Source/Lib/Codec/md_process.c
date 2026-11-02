@@ -430,15 +430,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     ctx->dctor   = mode_decision_context_dctor;
     ctx->sb_size = sb_size;
+    // The SB-sized scratch is sized for the sequence SB, the largest one a frame can use
+    const uint32_t sb_square = (uint32_t)sb_size * sb_size;
 
     memset(ctx->md_levels_buf, 0, sizeof(ctx->md_levels_buf));
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, MAX_SB_SQUARE);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, sb_square);
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
     ctx->inter_pred_packed_buf = NULL;
     if (encoder_bit_depth > SVT_EIGHT_BIT || enable_hbd_mode_decision) {
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->inter_pred_packed_buf, PACKED_BUFFER_SIZE * 4);
+        // The packed reference of a block, up to 2x scaled, with the interpolation margins
+        const uint32_t packed_dim = (uint32_t)sb_size + (INTERPOLATION_OFFSET << 1);
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->inter_pred_packed_buf, packed_dim * packed_dim * 4);
     }
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->seg_mask_buf, 2 * MAX_SB_SQUARE);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->seg_mask_buf, 2 * sb_square);
     (void)color_format;
 
     ctx->hbd_md = enable_hbd_mode_decision;
@@ -563,10 +567,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon8, sizeof(uint8_t) * mrl_w * mrl_h);
     }
     // Luma window of the intra blocks coded with a TX partition
-    ctx->intra_win_stride = INTRA_WIN_DIM_X;
-    SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
+    ctx->intra_win_stride = INTRA_WIN_DIM_X(sb_size);
+    SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
-        SVT_MALLOC_ALIGNED(ctx->intra_win_luma8, INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
+        SVT_MALLOC_ALIGNED(ctx->intra_win_luma8, INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
     }
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
@@ -635,16 +639,16 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->av2x->e_mbd.opfl_dst_bufs = ctx->av2x->opfl_dst_bufs;
     SVT_CALLOC_ALIGNED_ARRAY(ctx->av2x->opfl_tmp_bufs, MAX_SB_SQUARE * 2);
     ctx->av2x->e_mbd.opfl_tmp_bufs = ctx->av2x->opfl_tmp_bufs;
-    SVT_CALLOC(ctx->av2x->upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->upsample_pred, ((sb_size + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred = ctx->av2x->upsample_pred;
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, MAX_SB_SQUARE, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, sb_square, sizeof(uint16_t));
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[0], MAX_SB_SQUARE);
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[1], MAX_SB_SQUARE);
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[0], sb_square);
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[1], sb_square);
     }
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, MAX_SB_SQUARE, sizeof(uint16_t));
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.residual1, MAX_SB_SQUARE, sizeof(int16_t));
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.diff10, MAX_SB_SQUARE, sizeof(int16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, sb_square, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.residual1, sb_square, sizeof(int16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.diff10, sb_square, sizeof(int16_t));
 
     // pc_tree is allocated on the fly, one node at a time (see svt_aom_alloc_pc_tree_node/
     // svt_aom_free_pc_tree); the root is allocated before MD starts for each SB.
@@ -674,7 +678,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * CCTX_SCRATCH_COEFF_PER_PLANE);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * (sb_square >> 2));
     if (svt_aom_get_inter_intra_level(enc_mode)) {
         for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
             SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
@@ -715,7 +719,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Candidate Buffers
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
     SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics_uv);
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->cand_pred_buf16, 3 * MAX_SB_SQUARE);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->cand_pred_buf16, 3 * sb_square);
     PictureBufferDescInitData* cand_pred_init_data;
     PictureBufferDescInitData* cand_coeff_init_data;
     SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
@@ -747,8 +751,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     // Shared TX output sets: a scratch and the MDS3 best, both full mask (buffer_index < max_nics)
-    ctx->share_cand_tx_sets  = scs->static_config.tune != TUNE_SSIM && scs->static_config.tune != TUNE_IQ;
-    ctx->cand_tx_scratch_set = 0;
+    ctx->share_cand_tx_sets   = scs->static_config.tune != TUNE_SSIM && scs->static_config.tune != TUNE_IQ;
+    ctx->cand_tx_scratch_set  = 0;
     const uint32_t tx_set_cnt = ctx->share_cand_tx_sets ? 2 : ctx->max_nics_uv;
     assert(!ctx->share_cand_tx_sets || ctx->max_nics >= tx_set_cnt);
     SVT_MALLOC_ARRAY_NO_CHECK(ctx->cand_tx_type_maps, (size_t)tx_set_cnt * CAND_TX_TYPE_MAP_SIZE);
@@ -800,9 +804,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             return cand_err;
         }
         for (int plane = 0; plane < 3; ++plane) {
-            ctx->cand_bf_pool[buffer_index].pred_buf16[plane] = ctx->cand_pred_buf16 + plane * MAX_SB_SQUARE;
+            ctx->cand_bf_pool[buffer_index].pred_buf16[plane] = ctx->cand_pred_buf16 + plane * sb_square;
         }
-        ctx->cand_bf_pool[buffer_index].tx_type_map = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
+        ctx->cand_bf_pool[buffer_index].pred_stride16 = sb_size;
+        ctx->cand_bf_pool[buffer_index].tx_type_map   = ctx->cand_tx_type_maps + (size_t)tx_set * CAND_TX_TYPE_MAP_SIZE;
     }
 
     return SVT_ErrorNone;
