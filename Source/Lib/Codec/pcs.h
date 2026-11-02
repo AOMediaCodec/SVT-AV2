@@ -730,6 +730,8 @@ typedef struct IntrabcCtrls {
     int32_t mesh_search_mv_diff_threshold;
     // Mesh search stages {range, interval}, coarse to fine, stop at the first interval 1; larger range = slower
     MeshPattern mesh_patterns[AV1_MAX_MESH_STEP];
+    // Searched BVs sent to MD, ranked by search cost: 0 = all, 1/2/3 = best 3/2/1, Higher = faster
+    uint8_t search_cands_level;
     // Skip the inter-frame IBC search when the block's best ME/PME dist/pixel is below this; 0 = no skip; Higher = faster
     uint16_t inter_skip_dist_th;
 } IntrabcCtrls;
