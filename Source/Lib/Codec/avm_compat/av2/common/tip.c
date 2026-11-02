@@ -1732,7 +1732,101 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     return sse;
   }
 
-  int svt_av2_finalize_tip_mode(PictureControlSet *pcs) {
+  // TIP-first state index of the picture: its temporal layer
+  static int tip_first_layer(const PictureControlSet *pcs) {
+    return AVMMIN((int)pcs->ppcs->temporal_layer_index, MAX_TEMPORAL_LAYERS - 1);
+  }
+
+  // TIP-first state update after a normal encode (avm av2_tip_first_finalize); tip_output: TIP direct output won
+  static void tip_first_update_normal(PictureControlSet *pcs, int64_t normal_rate, int64_t normal_sse,
+                                      bool tip_output) {
+    if (!pcs->scs->tip_ctrls.tip_first_max_run) return;
+    EncodeContext *enc_ctx = pcs->scs->enc_ctx;
+    TipFirstState *st = &enc_ctx->tip_first;
+    const int layer = tip_first_layer(pcs);
+    svt_block_on_mutex(enc_ctx->tip_first_mutex);
+    st->normal_rate[layer] = normal_rate;
+    st->normal_sse[layer] = normal_sse;
+    st->normal_qindex[layer] = pcs->ppcs->av2_cm->quant_params.base_qindex;
+    st->valid[layer] = true;
+    st->last_tip[layer] = tip_output;
+    st->run[layer] = 0;
+    svt_release_mutex(enc_ctx->tip_first_mutex);
+  }
+
+  // Rebuilds the TIP reference frame used by the normal encode (zero offset, MULTITAP_SHARP) in the TIP frame buffer
+  static int tip_build_ref_frame(AV2_COMMON *cm) {
+    MACROBLOCKD *xd = NULL;
+    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+    if (xd == NULL || tip_init_xd(cm, xd)) {
+      SVT_FREE(xd);
+      return -1;
+    }
+    cm->tip_global_motion.as_int = 0;
+    cm->tip_interp_filter = MULTITAP_SHARP;
+    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst, av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */);
+    tip_free_xd_scratch(xd);
+    SVT_FREE(xd);
+    return 0;
+  }
+
+  // TIP-first (avm av2_tip_first_try): when the previous frame of the same temporal layer was coded as TIP direct
+  // output and the qindex matches the layer's last normal encode, search TIP direct output before the normal encode.
+  // If its RD cost is tip_first_margin_pct % below that normal-encode RD cost, the picture skips the normal encode.
+  // Called in MD config, after av2_enc_setup_tip_frame().
+  void svt_av2_tip_first_decide(PictureControlSet *pcs) {
+    AV2_COMMON *cm = pcs->ppcs->av2_cm;
+    const TipCtrls *ctrls = &pcs->scs->tip_ctrls;
+    EncodeContext *enc_ctx = pcs->scs->enc_ctx;
+    TipFirstState *st = &enc_ctx->tip_first;
+    pcs->tip_first_searched = false;
+    pcs->tip_first_skip = false;
+    pcs->tip_first_tg_done = 0;
+    if (!ctrls->tip_first_max_run) return;
+    if (frame_is_intra_only(cm)) {
+      svt_block_on_mutex(enc_ctx->tip_first_mutex);
+      memset(st->last_tip, 0, sizeof(st->last_tip));
+      memset(st->run, 0, sizeof(st->run));
+      memset(st->valid, 0, sizeof(st->valid));
+      svt_release_mutex(enc_ctx->tip_first_mutex);
+      return;
+    }
+    // Lossless frames take TIP direct output only when it is exact, which is not checked here
+    if (!allow_tip_direct_output(cm) || cm->quant_params.base_qindex == 0) return;
+    const int layer = tip_first_layer(pcs);
+    svt_block_on_mutex(enc_ctx->tip_first_mutex);
+    const bool try_tip = st->last_tip[layer] && st->valid[layer] && st->run[layer] < ctrls->tip_first_max_run &&
+        st->normal_qindex[layer] == cm->quant_params.base_qindex;
+    const int64_t normal_rate = st->normal_rate[layer];
+    const int64_t normal_sse = st->normal_sse[layer];
+    svt_release_mutex(enc_ctx->tip_first_mutex);
+    if (!try_tip) return;
+
+    TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
+    // Full search (no early termination): there is no coded frame yet to compare against
+    if (compute_tip_direct_output_mode_RD(
+            cm, pcs->input_frame16bit, tip, 0, 0, -1, ctrls->output_rank_band_period) == 0 &&
+        tip->valid) {
+      pcs->tip_first_searched = true;
+      const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
+      const double tip_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, tip->rate, tip->sse, cm->seq_params.bit_depth);
+      const double normal_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
+      if (tip_cost * 100 <= (100 - ctrls->tip_first_margin_pct) * normal_cost) {
+        pcs->tip_first_skip = true;
+        return;
+      }
+    }
+    // The normal encode follows; the search left its last candidate in the TIP frame buffer, so restore the TIP ref
+    if (tip_build_ref_frame(cm)) {
+      // Not fatal: the search result is still used for the final decision
+      SVT_LOG("TIP-first: TIP reference rebuild failed.\n");
+    }
+  }
+
+  // Normal encode vs TIP direct output, for a picture whose normal encode ran. Returns 1 when TIP direct output
+  // wins, 0 when the normal encode is kept, -1 on error.
+  static int tip_output_wins_over_normal(PictureControlSet *pcs) {
     AV2_COMMON *cm = pcs->ppcs->av2_cm;
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     const int early_term_margin = pcs->scs->tip_ctrls.output_early_term_margin;
@@ -1750,11 +1844,15 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     svt_aom_get_recon_pic(pcs, &recon, pcs->scs->is_16bit_pipeline);
     const int64_t normal_sse = normal_source_sse(pcs, recon);
     const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
-    if (early_term_margin >= 0) {
+    // TIP-first: the search already ran before the normal encode
+    if (early_term_margin >= 0 && !pcs->tip_first_searched) {
       if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
                                             early_term_margin, pcs->scs->tip_ctrls.output_rank_band_period) != 0)
         return -1;
-      if (!tip->valid) return 0;
+    }
+    if (!tip->valid) {
+      tip_first_update_normal(pcs, normal_rate, normal_sse, false);
+      return 0;
     }
     const double normal_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
       rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
@@ -1765,9 +1863,29 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     //tip_cost = (3*tip_cost) /4; //CHKN_TIP_TEMP
 
     if (!(tip_cost < normal_cost) || (cm->features.coded_lossless && tip->sse != 0)) {
+      tip_first_update_normal(pcs, normal_rate, normal_sse, false);
       cm->tip_global_motion.as_int = 0;
       cm->tip_interp_filter = MULTITAP_SHARP;
       return 0;  //final TIP=OFF decision
+    }
+    tip_first_update_normal(pcs, normal_rate, normal_sse, true);
+    return 1;
+  }
+
+  int svt_av2_finalize_tip_mode(PictureControlSet *pcs) {
+    AV2_COMMON *cm = pcs->ppcs->av2_cm;
+    TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
+    if (pcs->tip_first_skip) {
+      // TIP-first: coded as TIP direct output without a normal encode
+      EncodeContext *enc_ctx = pcs->scs->enc_ctx;
+      const int layer = tip_first_layer(pcs);
+      svt_block_on_mutex(enc_ctx->tip_first_mutex);
+      enc_ctx->tip_first.last_tip[layer] = true;
+      enc_ctx->tip_first.run[layer]++;
+      svt_release_mutex(enc_ctx->tip_first_mutex);
+    } else {
+      const int ret = tip_output_wins_over_normal(pcs);
+      if (ret <= 0) return ret;
     }
 
     // Allocate every scratch buffer before changing live state. Allocation
@@ -1832,9 +1950,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     pcs->intra_coded_area = 0;
     pcs->hp_coded_area = 0;
     pcs->skip_coded_area = (uint32_t)(pcs->ppcs->aligned_width * pcs->ppcs->aligned_height);
-    //SVT_LOG("TIP OUTPUT poc=%llu normal_sse=%lld tip_sse=%lld normal_rate=%lld tip_rate=%lld normal_rd=%.3f tip_rd=%.3f\n",
-    //    (unsigned long long)pcs->picture_number, (long long)normal_sse, (long long)tip->sse,
-    //    (long long)normal_rate, (long long)tip->rate, normal_cost, tip_cost);
+    //SVT_LOG("TIP OUTPUT poc=%llu tip_sse=%lld tip_rate=%lld tip_first=%d\n", (unsigned long long)pcs->picture_number,
+    //    (long long)tip->sse, (long long)tip->rate, pcs->tip_first_skip);
     return 1;
   }
 

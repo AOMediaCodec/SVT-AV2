@@ -64,6 +64,20 @@ typedef struct RateControlIntervalParamContext {
     int     extend_minq_fast;
 } RateControlIntervalParamContext;
 
+// TIP-first state per temporal layer (avm TipFirst)
+typedef struct TipFirstState {
+    // the previous frame of the layer was coded as TIP direct output
+    bool last_tip[MAX_TEMPORAL_LAYERS];
+    // consecutive frames of the layer that skipped the normal encode
+    int run[MAX_TEMPORAL_LAYERS];
+    // normal_rate / normal_sse / normal_qindex are set
+    bool valid[MAX_TEMPORAL_LAYERS];
+    // rate, SSE and qindex of the last normal encode of the layer
+    int64_t normal_rate[MAX_TEMPORAL_LAYERS];
+    int64_t normal_sse[MAX_TEMPORAL_LAYERS];
+    int     normal_qindex[MAX_TEMPORAL_LAYERS];
+} TipFirstState;
+
 typedef struct EncodeContext {
     Dctor dctor;
     // Callback Functions
@@ -174,6 +188,9 @@ typedef struct EncodeContext {
     int                               recode_tolerance;
     int32_t                           frame_updated;
     Handle                            frame_updated_mutex;
+    // TIP-first state per temporal layer, protected by tip_first_mutex
+    TipFirstState                     tip_first;
+    Handle                            tip_first_mutex;
     RateControlIntervalParamContext** rc_param_queue;
     int32_t                           rc_param_queue_head_index;
     Handle                            rc_param_queue_mutex;

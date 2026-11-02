@@ -450,7 +450,7 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
         // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
         // LR is disabled but enable_gdf is on).
         bool run_lr  = ppcs->enable_restoration;
-        bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf;
+        bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && !pcs->tip_first_skip;
         if (run_lr || run_gdf) {
             // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
             svt_aom_lr_build_shadows(scs, pcs);
@@ -491,7 +491,8 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
             ppcs->av2_cm->gdf_info.gdf_mode = 0;
         }
 
-        if (scs->tip_ctrls.output_early_term_margin < 0) {
+        // TIP-first: the search already ran in MD config
+        if (scs->tip_ctrls.output_early_term_margin < 0 && !pcs->tip_first_searched) {
             if (compute_tip_direct_output_mode_RD(ppcs->av2_cm,
                                                   pcs->input_frame16bit,
                                                   &pcs->tip_direct_output_rd,

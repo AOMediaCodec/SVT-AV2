@@ -127,6 +127,12 @@ typedef struct TipCtrls {
     int8_t output_early_term_margin;
     // TIP direct-output search: rank the global offsets on one band of 16 luma rows out of this many; 0 off
     uint8_t output_rank_band_period;
+    // TIP-first (avm tip_first_max_run): when the previous frame of the same temporal layer was coded as TIP direct
+    // output, search TIP direct output before the normal encode and skip the normal encode if TIP wins. Max number
+    // of consecutive skipped frames per layer; 0: off
+    uint8_t tip_first_max_run;
+    // TIP-first: TIP wins when its RD cost is at least this many % below the layer's last normal-encode RD cost
+    uint8_t tip_first_margin_pct;
     // Memoize TIP unit predictions within a superblock; does not change the output
     uint8_t unit_memo;
     // TIP partition breakouts (part_ctrls skip_breakout / part_rate_vs_none_rate_th_tip): 0 off, 1 as set by the partition level

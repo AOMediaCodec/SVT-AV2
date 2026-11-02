@@ -1757,8 +1757,27 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         ed_ctx->tot_total_rate          = 0;
         ed_ctx->tot_bawp_eligible_area  = 0;
         ed_ctx->tot_bawp_used_area      = 0;
+        // TIP-first: the picture is coded as TIP direct output, without a normal encode. Only the last tile group
+        // to arrive posts the EncDec results.
+        bool post_skipped_results = true;
+        if (pcs->tip_first_skip) {
+            const uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
+            svt_block_on_mutex(pcs->intra_mutex);
+            post_skipped_results = ++pcs->tip_first_tg_done == tg_count;
+            svt_release_mutex(pcs->intra_mutex);
+            if (post_skipped_results) {
+                SVT_FREE_ARRAY(pcs->ec_ctx_array);
+                if (scs->seq_header.film_grain_params_present && pcs->ppcs->is_ref == true &&
+                    pcs->ppcs->ref_pic_wrapper) {
+                    ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
+                        pcs->ppcs->frm_hdr.film_grain_params;
+                }
+            }
+        }
         // Bypass encdec for the first pass
-        if (svt_aom_is_pic_skipped(pcs->ppcs)) {
+        if (pcs->tip_first_skip && !post_skipped_results) {
+            // the last tile group posts the results
+        } else if (svt_aom_is_pic_skipped(pcs->ppcs) || pcs->tip_first_skip) {
             svt_release_object(pcs->ppcs->me_data_wrapper);
             pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
             pcs->ppcs->pa_me_data      = NULL;

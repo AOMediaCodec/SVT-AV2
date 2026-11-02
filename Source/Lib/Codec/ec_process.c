@@ -146,7 +146,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     // once more with the selected one when all the tiles are done (pri_ref_search_finalize). Not for bridge frames,
     // which may not signal a primary ref frame
     const AV2_COMMON* cm   = ppcs->av2_cm;
-    pcs->pri_ref_cand_pass = pcs->pri_ref_search && !svt_aom_is_pic_skipped(ppcs) &&
+    pcs->pri_ref_cand_pass = pcs->pri_ref_search && !svt_aom_is_pic_skipped(ppcs) && !pcs->tip_first_skip &&
         cm->features.primary_ref_frame != PRIMARY_REF_NONE &&
         cm->features.cross_frame_context != CROSS_FRAME_CONTEXT_DISABLED && !cm->bridge_frame_info.is_bridge_frame;
 }
@@ -546,7 +546,7 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         if (pcs->pri_ref_cand_pass) {
             pri_ref_search_code_tile(context_ptr, pcs, tile_idx);
         } else {
-            if (!svt_aom_is_pic_skipped(pcs->ppcs)) {
+            if (!svt_aom_is_pic_skipped(pcs->ppcs) && !pcs->tip_first_skip) {
                 encode_tile(context_ptr, pcs, tile_idx);
             }
             // Current tile ready

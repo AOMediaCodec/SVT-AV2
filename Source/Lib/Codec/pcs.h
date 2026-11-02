@@ -56,6 +56,8 @@ bool allow_tip_direct_output(const AV2_COMMON* cm);
 void svt_av2_tip_prepare_output_state(AV2_COMMON* cm);
 
 int svt_av2_finalize_tip_mode(struct PictureControlSet* pcs);
+// TIP-first decision before the normal encode (MD config); sets tip_first_searched and tip_first_skip
+void svt_av2_tip_first_decide(struct PictureControlSet* pcs);
 
 int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result,
                                       int64_t coded_rate, int64_t coded_sse, int early_term_margin,
@@ -263,6 +265,12 @@ typedef struct PictureControlSet {
     uint16_t*    lr_shadow_src[3];
 
     TipDirectOutputRD tip_direct_output_rd;
+    // TIP-first: the TIP direct output search already ran in MD config (result in tip_direct_output_rd)
+    bool tip_first_searched;
+    // TIP-first: the picture skips its normal encode and is coded as TIP direct output
+    bool tip_first_skip;
+    // TIP-first: number of tile groups done with the skipped EncDec (the last one posts the results)
+    uint16_t          tip_first_tg_done;
     uint32_t          tot_seg_searched_rest;
     Handle            rest_search_mutex;
     uint16_t          rest_segments_total_count;
