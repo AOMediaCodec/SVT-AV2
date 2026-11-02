@@ -836,6 +836,16 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         }
 
         av2_enc_setup_tip_frame(pcs->ppcs->av2_cm, pcs->input_frame16bit);
+        // TIP-first: decide whether the normal encode is skipped
+        svt_av2_tip_first_decide(pcs);
+        if (pcs->tip_first_skip) {
+            // Coded as TIP direct output, which has no in-loop filters (svt_av2_finalize_tip_mode turns them off)
+            pcs->ppcs->dlf_ctrls.enabled  = 0;
+            pcs->ppcs->cdef_level         = 0;
+            pcs->ppcs->ccso_ctrls.enabled = 0;
+            pcs->ppcs->enable_restoration = 0;
+            pcs->ppcs->gdf_ctrls.enabled  = 0;
+        }
 
         pcs->intra_coded_area   = 0;
         pcs->skip_coded_area    = 0;

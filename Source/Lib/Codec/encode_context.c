@@ -63,6 +63,7 @@ static void encode_context_dctor(Ptr p) {
     SVT_DESTROY_MUTEX(obj->sc_buffer_mutex);
     SVT_DESTROY_MUTEX(obj->stat_file_mutex);
     SVT_DESTROY_MUTEX(obj->frame_updated_mutex);
+    SVT_DESTROY_MUTEX(obj->tip_first_mutex);
     SVT_DELETE(obj->prediction_structure_group_ptr);
     SVT_DELETE_PTR_ARRAY(obj->picture_decision_reorder_queue, obj->picture_decision_reorder_queue_size);
     obj->picture_decision_reorder_queue_size = 0;
@@ -98,6 +99,8 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
 
     SVT_CREATE_MUTEX(enc_ctx->total_number_of_recon_frame_mutex);
     SVT_CREATE_MUTEX(enc_ctx->frame_updated_mutex);
+    SVT_CREATE_MUTEX(enc_ctx->tip_first_mutex);
+    memset(&enc_ctx->tip_first, 0, sizeof(enc_ctx->tip_first));
     SVT_CALLOC_ARRAY(enc_ctx->enc_quant_dequant_params, 1);
     enc_ctx->picture_decision_reorder_queue_size = 0;
     SVT_ALLOC_PTR_ARRAY(enc_ctx->pre_assignment_buffer, PRE_ASSIGNMENT_MAX_DEPTH);
