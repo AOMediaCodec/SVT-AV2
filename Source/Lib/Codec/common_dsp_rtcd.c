@@ -1429,7 +1429,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(av2_highbd_cwp_convolve_y, av2_highbd_cwp_convolve_y_c, av2_highbd_cwp_convolve_y_neon, av2_highbd_cwp_convolve_y_sve);
     SET_ONLY_C(av2_make_bawp_block, av2_make_bawp_block_c);
     SET_ONLY_C(av2_make_bawp_block_lbd, av2_make_bawp_block_lbd_c);
-    SET_ONLY_C(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c);
+    SET_NEON(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c, av2_highbd_convolve_x_sr_neon);
     SET_ONLY_C(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c);
     SET_ONLY_C(avm_highbd_convolve8_horiz, avm_highbd_convolve8_horiz_c);
     SET_ONLY_C(avm_highbd_convolve8_vert, avm_highbd_convolve8_vert_c);
