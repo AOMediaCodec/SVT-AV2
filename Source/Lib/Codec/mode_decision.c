@@ -5619,6 +5619,10 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
 
     // (4) Loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left); each pass sets its BV window.
     enum IntrabcMotionDirection max_dir = IBC_MOTION_DIRECTIONS;
+    // Searched BVs (one per hash/NSTEP result) with their search cost, for search_cands_level
+    int     grp_cost[8];
+    int8_t  cand_grp[16];
+    uint8_t ngrp = 0;
 
     int ibc_loop_start = (frame_is_intra_only(av2cm) && av2cm->features.allow_global_intrabc) ? 0 : 1;
     int ibc_loop_end   = av2cm->features.allow_local_intrabc ? 2 : 1;
@@ -5770,6 +5774,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 }
                 const FULLPEL_MV fmv        = e == 0 ? best_hash_mv : best.as_fullmv;
                 const Mv         fullpel_mv = {{fmv.col, fmv.row}}; // Mv{{x,y}} = {col,row}
+                const uint8_t    first_cand = *num_dv_cand;
                 ibc_emit_candidate(ctx,
                                    av2cm,
                                    av2x,
@@ -5787,10 +5792,45 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                                    refbv_cand,
                                    prec_cand,
                                    num_dv_cand);
+                if (*num_dv_cand > first_cand) {
+                    grp_cost[ngrp] = e == 0 ? best_hash_cost : sme;
+                    for (uint8_t k = first_cand; k < *num_dv_cand; ++k) {
+                        cand_grp[k] = (int8_t)ngrp;
+                    }
+                    ngrp++;
+                }
             }
 
             ibc_ctx->mv_limits = tmp_mv_limits;
         }
+    }
+
+    // Keep the best 4 - search_cands_level searched BVs by search cost (with their 1/4-pel variants), in search order
+    const uint8_t search_cands_level = pcs->ppcs->intrabc_ctrls.search_cands_level;
+    if (search_cands_level) {
+        const uint8_t keep = 4 - search_cands_level;
+        uint8_t       grp_rank[8];
+        for (uint8_t g = 0; g < ngrp; ++g) {
+            grp_rank[g] = 1;
+            for (uint8_t o = 0; o < ngrp; ++o) {
+                if (grp_cost[o] < grp_cost[g] || (grp_cost[o] == grp_cost[g] && o < g)) {
+                    grp_rank[g]++;
+                }
+            }
+        }
+        uint8_t n = 0;
+        for (uint8_t k = 0; k < *num_dv_cand; ++k) {
+            if (grp_rank[cand_grp[k]] > keep) {
+                continue;
+            }
+            dv_cand[n]    = dv_cand[k];
+            drl_cand[n]   = drl_cand[k];
+            refbv_cand[n] = refbv_cand[k];
+            prec_cand[n]  = prec_cand[k];
+            mode_cand[n]  = mode_cand[k];
+            n++;
+        }
+        *num_dv_cand = n;
     }
 
     // (7) Emit intrabc_mode=1 (no-MVD) candidates from the DRL predictors.
