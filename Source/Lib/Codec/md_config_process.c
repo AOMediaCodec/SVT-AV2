@@ -407,7 +407,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
         av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash, avm_same);
         for (int size = 4; size <= max_sb_size; size <<= 1) {
             av2_generate_block_hash_value(info, cw, ch, size, avm_hash, avm_hash, avm_same, avm_same);
-            if (size != 4 || enable_4x4) {
+            if (size >= pcs->ppcs->intrabc_ctrls.min_block_size_hash && (size != 4 || enable_4x4)) {
                 av2_add_to_hash_map_by_row_with_precal_data(
                     &info->intrabc_hash_table, avm_hash, avm_same[2], cw, ch, size);
             }

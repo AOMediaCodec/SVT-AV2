@@ -5738,7 +5738,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
             FULLPEL_MV best_hash_mv                   = {0, 0};
 
-            const int best_hash_cost = av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
+            const int best_hash_cost = w < pcs->ppcs->intrabc_ctrls.min_block_size_hash
+                ? INT_MAX
+                : av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
             if (best_hash_cost < INT_MAX) {
                 const Mv fullpel_mv = {{best_hash_mv.col, best_hash_mv.row}}; // Mv{{x,y}} = {col,row}
