@@ -1288,6 +1288,8 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 1;
+        intrabc_ctrls->mesh_max_w_h4                 = 32;
+        intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
@@ -1302,6 +1304,8 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->mesh_max_w_h4                 = 8;
+        intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
@@ -1316,6 +1320,8 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->mesh_max_w_h4                 = 8;
+        intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
@@ -1330,6 +1336,8 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->mesh_max_w_h4                 = 8;
+        intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};

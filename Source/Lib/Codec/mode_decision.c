@@ -5727,8 +5727,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 ? pcs->ppcs->intrabc_ctrls.mesh_search_mv_diff_threshold
                 : 0;
 
-            // No mesh for the wide 4-row blocks
-            if (h == 4 && w >= 16) {
+            // Sub-8x8 mesh: a 4-row block needs w <= mesh_max_w_h4, a 4-column block h <= mesh_max_h_w4
+            if ((h == 4 && w > pcs->ppcs->intrabc_ctrls.mesh_max_w_h4) ||
+                (w == 4 && h > pcs->ppcs->intrabc_ctrls.mesh_max_h_w4)) {
                 ms.prune_mesh_search = INT_MAX;
             }
 
