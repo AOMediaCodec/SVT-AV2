@@ -1297,6 +1297,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->search_cands_level            = 0;
+        intrabc_ctrls->morph_cands_level             = 0;
         intrabc_ctrls->inter_skip_dist_th            = 0;
         break;
 
@@ -1314,6 +1315,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->search_cands_level            = 0;
+        intrabc_ctrls->morph_cands_level             = 0;
         intrabc_ctrls->inter_skip_dist_th            = 0;
         break;
 
@@ -1331,6 +1333,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->search_cands_level            = 0;
+        intrabc_ctrls->morph_cands_level             = 0;
         intrabc_ctrls->inter_skip_dist_th            = 0;
         break;
 
@@ -1348,6 +1351,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->search_cands_level            = 0;
+        intrabc_ctrls->morph_cands_level             = 0;
         intrabc_ctrls->inter_skip_dist_th            = 64;
         break;
 
