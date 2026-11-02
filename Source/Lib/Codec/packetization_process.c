@@ -828,7 +828,8 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     }
     // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
     svt_post_full_object(rate_control_tasks_wrapper_ptr);
-    if (pcs->ppcs->av2_cm->features.allow_intrabc) {
+    // Free the IBC hash table if built (EC may reset allow_intrabc)
+    if (pcs->intrabc_hash_info.intrabc_hash_table.bucket_count) {
         av2_hash_table_destroy(&pcs->intrabc_hash_info.intrabc_hash_table);
     }
     svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child
