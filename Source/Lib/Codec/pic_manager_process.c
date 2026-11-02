@@ -686,6 +686,22 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                         : ref_entry->reference_available;
                     svt_release_mutex(enc_ctx->ref_pic_list_mutex);
                 }
+
+                // The implicit ref ranking (apply_implicit_ref_order, implicit_ref_frame_map_matches) reads the
+                // base_q_idx and the size of every DPB slot picture, not only of the refs of the picture, and is
+                // skipped when one is not available yet. Wait for all the slot pictures too, otherwise whether the
+                // ranking is applied depends on the thread timing and the ref list changes from run to run. The slot
+                // pictures precede the picture in decode order and stay in the queue until evicted from the DPB
+                if (refs_available && scs->implicit_ref_ctrls.enabled) {
+                    for (int slot = 0; slot < entry_ppcs->av2_cm->seq_params.ref_frames && refs_available; slot++) {
+                        svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
+                        ref_entry = search_ref_in_ref_queue(enc_ctx, entry_ppcs->dpb_picture_number[slot]);
+                        if (!ref_entry || !ref_entry->reference_available || !ref_entry->reference_object_ptr) {
+                            refs_available = false;
+                        }
+                        svt_release_mutex(enc_ctx->ref_pic_list_mutex);
+                    }
+                }
             }
 
             // If pic is not available to be started (e.g. refs not available or not in order), exit this pic
