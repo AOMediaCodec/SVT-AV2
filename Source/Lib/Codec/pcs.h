@@ -732,6 +732,9 @@ typedef struct IntrabcCtrls {
     MeshPattern mesh_patterns[AV1_MAX_MESH_STEP];
     // Searched BVs sent to MD, ranked by search cost: 0 = all, 1/2/3 = best 3/2/1, Higher = faster
     uint8_t search_cands_level;
+    // Morph copies of the IBC candidates: 0 = all, 1 = best 2 searched + DRL-only, 2 = best 1 + DRL-only,
+    // 3 = DRL-only, 4 = DRL-only index 0-1, 5 = none, Higher = faster
+    uint8_t morph_cands_level;
     // Skip the inter-frame IBC search when the block's best ME/PME dist/pixel is below this; 0 = no skip; Higher = faster
     uint16_t inter_skip_dist_th;
 } IntrabcCtrls;

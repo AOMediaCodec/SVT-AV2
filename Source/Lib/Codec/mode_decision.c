@@ -5493,7 +5493,7 @@ Follow the numbered comments below:
 */
 static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr, Mv* dv_cand,
                             uint8_t* num_dv_cand, uint8_t* drl_cand, int_mv* refbv_cand, uint8_t* prec_cand,
-                            uint8_t* mode_cand) {
+                            uint8_t* mode_cand, uint8_t* rank_cand) {
     // (1) Setup: block geometry + frame handles.
     BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     assert(bsize < BLOCK_SIZES_ALL);
@@ -5805,10 +5805,11 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
         }
     }
 
-    // Keep the best 4 - search_cands_level searched BVs by search cost (with their 1/4-pel variants), in search order
-    const uint8_t search_cands_level = pcs->ppcs->intrabc_ctrls.search_cands_level;
-    if (search_cands_level) {
-        const uint8_t keep = 4 - search_cands_level;
+    // Rank the searched BVs by search cost (1 = cheapest; used by morph_cands_level). search_cands_level keeps the
+    // best 4 - search_cands_level of them (with their 1/4-pel variants), in search order
+    {
+        const uint8_t search_cands_level = pcs->ppcs->intrabc_ctrls.search_cands_level;
+        const uint8_t keep               = search_cands_level ? 4 - search_cands_level : UINT8_MAX;
         uint8_t       grp_rank[8];
         for (uint8_t g = 0; g < ngrp; ++g) {
             grp_rank[g] = 1;
@@ -5820,7 +5821,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
         }
         uint8_t n = 0;
         for (uint8_t k = 0; k < *num_dv_cand; ++k) {
-            if (grp_rank[cand_grp[k]] > keep) {
+            const uint8_t rank = grp_rank[cand_grp[k]];
+            if (rank > keep) {
                 continue;
             }
             dv_cand[n]    = dv_cand[k];
@@ -5828,6 +5830,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             refbv_cand[n] = refbv_cand[k];
             prec_cand[n]  = prec_cand[k];
             mode_cand[n]  = mode_cand[k];
+            rank_cand[n]  = rank;
             n++;
         }
         *num_dv_cand = n;
@@ -5863,8 +5866,27 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             drl_cand[*num_dv_cand]   = (uint8_t)didx;
             prec_cand[*num_dv_cand]  = (uint8_t)mode1_prec;
             mode_cand[*num_dv_cand]  = 1;
+            rank_cand[*num_dv_cand]  = 0;
             (*num_dv_cand)++;
         }
+    }
+}
+
+// morph_cands_level: which IBC candidates also get a morph copy (rank 0 = DRL-only candidate)
+static bool ibc_morph_allowed(uint8_t morph_cands_level, uint8_t is_drl_only, uint8_t drl_idx, uint8_t rank) {
+    switch (morph_cands_level) {
+    case 0:
+        return true;
+    case 1:
+        return is_drl_only || rank <= 2;
+    case 2:
+        return is_drl_only || rank <= 1;
+    case 3:
+        return is_drl_only;
+    case 4:
+        return is_drl_only && drl_idx <= 1;
+    default:
+        return false;
     }
 }
 
@@ -5883,8 +5905,9 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     int_mv  refbv_cand[16] = {{0}};
     uint8_t prec_cand[16]  = {0};
     uint8_t mode_cand[16]  = {0};
+    uint8_t rank_cand[16]  = {0};
 
-    intra_bc_search(pcs, ctx, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand, mode_cand);
+    intra_bc_search(pcs, ctx, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand, mode_cand, rank_cand);
 
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
@@ -5929,7 +5952,9 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->mbmi.morph_pred                 = 0;
         INC_MD_CAND_CNT((*cand_cnt), pcs->ppcs->max_can_count);
 
-        if (av2_allow_intrabc_morph_pred(av2cm)) {
+        if (av2_allow_intrabc_morph_pred(av2cm) &&
+            ibc_morph_allowed(
+                pcs->ppcs->intrabc_ctrls.morph_cands_level, mode_cand[dv_i], drl_cand[dv_i], rank_cand[dv_i])) {
             const MV bv_mv = {(MV_COMP_DATA_TYPE)dv_cand[dv_i].y, (MV_COMP_DATA_TYPE)dv_cand[dv_i].x};
             if (is_bv_valid_for_morph(bv_mv, av2cm, av2xd, mi_row, mi_col, bsize)) {
                 ModeDecisionCandidate* mcand = &cand_array[*cand_cnt];
