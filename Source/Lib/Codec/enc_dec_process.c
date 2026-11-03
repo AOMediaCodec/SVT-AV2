@@ -2054,6 +2054,12 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                              md_ctx->sb_origin_x >> 2,
                                                              ppcs->av2_cm->mib_size,
                                                              ppcs->av2_cm->mib_size);
+                            // The encoded luma tree is not read by the chroma-tree search and encode (they follow
+                            // ptree_root[0] and the mi): free it before the chroma tree is built
+                            const REGION_TYPE luma_region_type = md_ctx->pc_tree->region_type;
+                            assert(md_ctx->pc_tree_chroma == NULL);
+                            svt_aom_free_pc_tree(md_ctx);
+                            md_ctx->blk_ptr        = NULL;
                             md_ctx->pc_tree_chroma = svt_aom_alloc_pc_tree_node(
                                 ppcs->av2_cm,
                                 NULL,
@@ -2062,7 +2068,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                 md_ctx->sb_origin_y >> 2,
                                 md_ctx->sb_origin_x >> 2,
                                 CHROMA_PART);
-                            md_ctx->pc_tree_chroma->region_type = md_ctx->pc_tree->region_type;
+                            md_ctx->pc_tree_chroma->region_type = luma_region_type;
                             md_ctx->pc_tree_chroma->is_cfl_allowed_for_this_chroma_partition =
                                 CFL_DISALLOWED_FOR_CHROMA;
                             svt_aom_init_sb_data(scs, pcs, md_ctx);

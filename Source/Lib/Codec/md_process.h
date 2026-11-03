@@ -1235,6 +1235,11 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
 // Multi-Pass PD: Clear the previous pass's search results while keeping the allocated tree.
 void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);
 
+// Free the BlkStruct(s) of a subtree, keeping its nodes; the intra-region trees too, except at the top node
+// when keep_regions is set (its region won). Extended SDP: the region search of the enclosing nodes follows
+// the partitions of the kept nodes.
+void svt_aom_free_pc_tree_blk_data(PC_TREE* pc_tree, bool keep_regions);
+
 // Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
 // with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
 // ctx->pc_tree is already NULL.
@@ -1242,6 +1247,9 @@ void svt_aom_free_pc_tree(ModeDecisionContext* ctx);
 
 // Free the sub-trees one partition shape built under pc_tree; only the chosen shape is read after the decision.
 void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition);
+
+// Extended SDP: free the intra-region trees of a node whose region try lost
+void svt_aom_free_pc_tree_regions(PC_TREE* pc_tree);
 
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
 #ifdef __cplusplus
