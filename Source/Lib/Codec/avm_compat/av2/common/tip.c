@@ -1945,7 +1945,6 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     hdr->quantization_params.base_q_idx = cm->quant_params.base_qindex;
     hdr->quantization_params.delta_q_ac[1] = cm->quant_params.u_ac_delta_q;
     hdr->quantization_params.delta_q_ac[2] = cm->quant_params.v_ac_delta_q;
-    memset(&hdr->loop_filter_params, 0, sizeof(hdr->loop_filter_params));
     pcs->ppcs->avg_qp = (cm->quant_params.base_qindex + 2) >> 2;
     pcs->intra_coded_area = 0;
     pcs->hp_coded_area = 0;

@@ -368,10 +368,6 @@ enum {
 #define FRAME_OFFSET_BITS 5
 #define MAX_FRAME_DISTANCE ((1 << FRAME_OFFSET_BITS) - 1)
 
-// 4 frame filter levels: y plane vertical, y plane horizontal,
-// u plane, and v plane
-#define FRAME_LF_COUNT 4
-#define MAX_MODE_LF_DELTAS 2
 #define LEVEL_MAJOR_BITS 3
 #define LEVEL_MINOR_BITS 2
 
@@ -1002,42 +998,6 @@ static INLINE int SV1_is_inter_singleref_mode(PredictionMode mode) {
 // quant_common.h
 #define MIN_QINDEX_VALUE MINQ
 #define MAX_QINDEX_VALUE MAXQ
-
-// av1_loopfilter.h
-#define MAX_LOOP_FILTER 63
-#define SIMD_WIDTH 16
-
-typedef struct LoopFilter {
-    int32_t filter_level[2];
-    int32_t filter_level_u;
-    int32_t filter_level_v;
-
-    int32_t sharpness_level;
-
-    uint8_t mode_ref_delta_enabled;
-    uint8_t mode_ref_delta_update;
-
-    // 0 = Intra, Last, Last2+Last3,
-    // GF, BRF, ARF2, ARF
-    int8_t ref_deltas[SV1_REF_FRAMES];
-
-    // 0 = ZERO_MV, MV
-    int8_t  mode_deltas[MAX_MODE_LF_DELTAS];
-    int32_t combine_vert_horz_lf;
-} LoopFilter;
-
-// Need to align this structure so when it is declared and
-// passed it can be loaded into vector registers.
-typedef struct LoopFilterThresh {
-    DECLARE_ALIGNED(SIMD_WIDTH, uint8_t, mblim[SIMD_WIDTH]);
-    DECLARE_ALIGNED(SIMD_WIDTH, uint8_t, lim[SIMD_WIDTH]);
-    DECLARE_ALIGNED(SIMD_WIDTH, uint8_t, hev_thr[SIMD_WIDTH]);
-} LoopFilterThresh;
-
-typedef struct LoopFilterInfoN {
-    LoopFilterThresh lfthr[MAX_LOOP_FILTER + 1];
-    uint8_t          lvl[MAX_PLANES][MAX_SEGMENTS][2][SV1_REF_FRAMES][MAX_MODE_LF_DELTAS];
-} LoopFilterInfoN;
 
 #define MAX_PARAMDIM 6
 

@@ -104,24 +104,6 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     PictureParentControlSet* ppcs     = pcs->ppcs;
     const uint16_t           tile_cnt = ppcs->av1_cm->tiles_info.tile_rows * ppcs->av1_cm->tiles_info.tile_cols;
     ctx->is_16bit                     = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
-    const FrameHeader* frm_hdr        = &ppcs->frm_hdr;
-    // Asuming cb and cr offset to be the same for chroma QP in both slice and pps for lambda computation
-    const uint32_t entropy_coding_qp = frm_hdr->quantization_params.base_q_idx;
-
-    for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-        ppcs->prev_qindex[tile_idx] = entropy_coding_qp;
-    }
-    if (ppcs->av2_cm->features.allow_intrabc) {
-        assert(frm_hdr->delta_lf_params.delta_lf_present == 0);
-    }
-    if (frm_hdr->delta_lf_params.delta_lf_present) {
-        ppcs->prev_delta_lf_from_base = 0;
-
-        const int frame_lf_count = ppcs->monochrome == 0 ? FRAME_LF_COUNT : FRAME_LF_COUNT - 2;
-        for (int lf_id = 0; lf_id < frame_lf_count; ++lf_id) {
-            ppcs->prev_delta_lf[lf_id] = 0;
-        }
-    }
 
     // pass the ent
     for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
@@ -133,7 +115,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         EntropyCoder*        ec                   = pcs->ec_info[tile_idx]->ec;
         OutputBitstreamUnit* output_bitstream_ptr = ec->ec_output_bitstream_ptr;
         //****************************************************************//
-        ec->ec_writer.allow_update_cdf = !ppcs->large_scale_tile && !frm_hdr->disable_cdf_update;
+        ec->ec_writer.allow_update_cdf = !pcs->ppcs->av2_cm->features.disable_cdf_update;
         avm_start_encode(&ec->ec_writer, output_bitstream_ptr->buffer_av1);
         // ADD Reset here
 
@@ -341,16 +323,6 @@ static void encode_tile(EntropyCodingContext* context_ptr, PictureControlSet* pc
 
 // Reset the per-tile delta-q / delta-lf predictors and the above/left context arrays before (re)coding a tile
 static void reset_tile_coding_state(PictureControlSet* pcs, uint16_t tile_idx) {
-    PictureParentControlSet* ppcs    = pcs->ppcs;
-    const FrameHeader*       frm_hdr = &ppcs->frm_hdr;
-    ppcs->prev_qindex[tile_idx]      = frm_hdr->quantization_params.base_q_idx;
-    if (frm_hdr->delta_lf_params.delta_lf_present) {
-        ppcs->prev_delta_lf_from_base = 0;
-        const int frame_lf_count      = ppcs->monochrome == 0 ? FRAME_LF_COUNT : FRAME_LF_COUNT - 2;
-        for (int lf_id = 0; lf_id < frame_lf_count; ++lf_id) {
-            ppcs->prev_delta_lf[lf_id] = 0;
-        }
-    }
     entropy_coding_reset_neighbor_arrays(pcs, tile_idx);
 }
 

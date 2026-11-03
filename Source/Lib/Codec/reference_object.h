@@ -46,9 +46,6 @@ typedef struct ReferenceObject {
     uint32_t           order_hint;
     int                ref_order_hint[INTER_REFS_PER_FRAME];
     double             r0;
-    int32_t            filter_level[2];
-    int32_t            filter_level_u;
-    int32_t            filter_level_v;
     uint32_t           ref_cdef_strengths_num;
     uint8_t            ref_cdef_strengths[2][TOTAL_STRENGTHS];
     uint8_t*           sb_intra;

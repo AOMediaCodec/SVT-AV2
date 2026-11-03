@@ -976,34 +976,9 @@ typedef struct PictureParentControlSet {
     int32_t      min_chroma_qmlevel;
     int32_t      max_chroma_qmlevel;
     // Encoder
-    LoopFilterInfoN lf_info;
-
     uint64_t frame_offset;
-    uint32_t large_scale_tile;
-    // Resolution of delta quant
     int32_t monochrome;
-    int32_t prev_qindex[MAX_TILE_CNTS];
 
-    // Since actual frame level loop filtering level value is not available
-    // at the beginning of the tile (only available during actual filtering)
-    // at encoder side.we record the delta_lf (against the frame level loop
-    // filtering level) and code the delta between previous superblock's delta
-    // lf and current delta lf. It is equivalent to the delta between previous
-    // superblock's actual lf and current lf.
-    int32_t prev_delta_lf_from_base;
-    // For this experiment, we have four frame filter levels for different plane
-    // and direction. So, to support the per superblock update, we need to add
-    // a few more params as below.
-    // 0: delta loop filter level for y plane vertical
-    // 1: delta loop filter level for y plane horizontal
-    // 2: delta loop filter level for u plane
-    // 3: delta loop filter level for v plane
-    int32_t prev_delta_lf[FRAME_LF_COUNT];
-    int32_t curr_delta_lf[FRAME_LF_COUNT];
-
-    // Resolution of delta quant
-    // int32_t delta_q_res;
-    int32_t            allow_comp_inter_inter;
     PictureControlSet* child_pcs;
     EncDecSet*         enc_dec_ptr;
     Macroblock*        av1x;

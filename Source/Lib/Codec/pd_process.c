@@ -85,91 +85,6 @@ static uint32_t calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input
     return ahd;
 }
 
-static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int b) {
-    if (!oh->enable_order_hint) {
-        return 0;
-    }
-
-    const int bits = oh->order_hint_bits;
-
-    assert(bits >= 1);
-    assert(a >= 0 && a < (1 << bits));
-    assert(b >= 0 && b < (1 << bits));
-
-    int       diff = a - b;
-    const int m    = 1 << (bits - 1);
-    diff           = (diff & (m - 1)) - (diff & m);
-    return diff;
-}
-
-void SV1_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
-    FrameHeader*                   frm_hdr         = &pcs->frm_hdr;
-    const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
-    SkipModeInfo* const            skip_mode_info  = &frm_hdr->skip_mode_params;
-
-    skip_mode_info->skip_mode_allowed = 0;
-    skip_mode_info->ref_frame_idx_0   = INVALID_IDX;
-    skip_mode_info->ref_frame_idx_1   = INVALID_IDX;
-
-    int* ref_order_hint = pcs->ref_order_hint;
-
-    // If these conditions are true, skip mode is not allowed, so return early
-    if (!order_hint_info->enable_order_hint || pcs->slice_type == I_SLICE /*SV1_frame_is_intra_only(cm)*/ ||
-        frm_hdr->reference_mode == SINGLE_REFERENCE) {
-        return;
-    }
-
-    const int cur_order_hint     = (int)pcs->cur_order_hint;
-    int       ref_order_hints[2] = {-1, INT_MAX};
-    int       ref_idx[2]         = {INVALID_IDX, INVALID_IDX};
-
-    // Identify the nearest forward and backward references.
-    for (int i = 0; i < INTER_REFS_PER_FRAME; ++i) {
-        const int ref_hint = (const int)ref_order_hint[i]; // buf->order_hint;
-        if (SV1_get_relative_dist(order_hint_info, ref_hint, cur_order_hint) < 0) {
-            // Forward reference
-            if (ref_order_hints[0] == -1 || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) > 0) {
-                ref_order_hints[0] = ref_hint;
-                ref_idx[0]         = i;
-            }
-        } else if (SV1_get_relative_dist(order_hint_info, ref_hint, cur_order_hint) > 0) {
-            // Backward reference
-            if (ref_order_hints[1] == INT_MAX ||
-                SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) < 0) {
-                ref_order_hints[1] = ref_hint;
-                ref_idx[1]         = i;
-            }
-        }
-    }
-
-    if (ref_idx[0] != INVALID_IDX && ref_idx[1] != INVALID_IDX) {
-        // == Bi-directional prediction ==
-        skip_mode_info->skip_mode_allowed = 1;
-        skip_mode_info->ref_frame_idx_0   = SV1_LAST_FRAME + MIN(ref_idx[0], ref_idx[1]);
-        skip_mode_info->ref_frame_idx_1   = SV1_LAST_FRAME + MAX(ref_idx[0], ref_idx[1]);
-    } else if (ref_idx[0] != INVALID_IDX && ref_idx[1] == INVALID_IDX) {
-        // == Forward prediction only ==
-        // Identify the second nearest forward reference.
-        ref_order_hints[1] = -1;
-        for (int i = 0; i < INTER_REFS_PER_FRAME; ++i) {
-            const int ref_hint = (const int)ref_order_hint[i]; // buf->order_hint;
-            if ((ref_order_hints[0] != -1 &&
-                 SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) < 0) &&
-                (ref_order_hints[1] == -1 ||
-                 SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) > 0)) {
-                // Second closest forward reference
-                ref_order_hints[1] = ref_hint;
-                ref_idx[1]         = i;
-            }
-        }
-        if (ref_order_hints[1] != -1) {
-            skip_mode_info->skip_mode_allowed = 1;
-            skip_mode_info->ref_frame_idx_0   = SV1_LAST_FRAME + MIN(ref_idx[0], ref_idx[1]);
-            skip_mode_info->ref_frame_idx_1   = SV1_LAST_FRAME + MAX(ref_idx[0], ref_idx[1]);
-        }
-    }
-}
-
 uint8_t circ_inc(uint8_t max, uint8_t off, uint8_t input) {
     input++;
     if (input >= max) {
@@ -4389,29 +4304,9 @@ static uint32_t get_pic_idx_in_mg(SequenceControlSet* scs, PictureParentControlS
     return pic_idx_in_mg;
 }
 
-static void set_ref_frame_sign_bias(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    memset(pcs->av1_cm->ref_frame_sign_bias, 0, 8 * sizeof(int32_t));
-
-    if (scs->seq_header.order_hint_info.enable_order_hint) {
-        for (MvReferenceFrame ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ++ref_frame) {
-            pcs->av1_cm->ref_frame_sign_bias[ref_frame] = (SV1_get_relative_dist(&scs->seq_header.order_hint_info,
-                                                                                 pcs->ref_order_hint[ref_frame - 1],
-                                                                                 (int)pcs->cur_order_hint) <= 0)
-                ? 0
-                : 1;
-        }
-    }
-}
-
 // Derive settings used to encode the picture
 // Both normative (e.g. frame header info) and non-normative (e.g. feature levels) are set here
 static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
-    FrameHeader* frm_hdr        = &pcs->frm_hdr;
-    pcs->allow_comp_inter_inter = pcs->slice_type != I_SLICE;
-    frm_hdr->reference_mode     = pcs->slice_type == I_SLICE ? (/*ReferenceMode*/ int)0xFF
-            : svt_aom_is_incomp_mg_frame(pcs)                ? SINGLE_REFERENCE
-                                                             : REFERENCE_MODE_SELECT;
-
     pcs->av1_cm->mi_cols = pcs->aligned_width >> MI_SIZE_LOG2;
     pcs->av1_cm->mi_rows = pcs->aligned_height >> MI_SIZE_LOG2;
 
@@ -4422,8 +4317,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
         ref_order_hint[i] = pcs->av1_ref_signal.ref_poc_array[i] % (uint64_t)(1 << (order_hint_info->order_hint_bits));
     }
     pcs->cur_order_hint = pcs->picture_number % (uint64_t)(1 << (order_hint_info->order_hint_bits));
-
-    set_ref_frame_sign_bias(scs, pcs);
 
     // TODO: put this in EbMotionEstimationProcess?
     copy_tf_params(scs, pcs, ctx);
@@ -4442,10 +4335,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
             ctx->transition_detected = 0;
         }
     }
-
-    // Setup the skip mode syntax, see: spec 5.9.22 - Skip mode params syntax
-    SV1_setup_skip_mode_allowed(pcs);
-    frm_hdr->skip_mode_params.skip_mode_flag = frm_hdr->skip_mode_params.skip_mode_allowed;
 
     av2_set_all_ref_frame_type(pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint         = pcs->cur_order_hint;

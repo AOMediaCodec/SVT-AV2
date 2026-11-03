@@ -47,24 +47,6 @@ typedef struct ObuHeader {
 
 } ObuHeader;
 
-typedef struct DecoderModelInfo {
-    /*!< Specifies the length of the decoder_buffer_delay and the
-     * encoder_buffer_delay syntax elements, in bits*/
-    uint8_t buffer_delay_length_minus_1;
-
-    /*!< Number of time units of a decoding clock operating at the frequency
-     *time_scale Hz that corresponds to one increment of a clock tick counter*/
-    uint32_t num_units_in_decoding_tick;
-
-    /*!<Specifies the length of the buffer_removal_time syntax element,in bits*/
-    uint8_t buffer_removal_time_length_minus_1;
-
-    /*!< Specifies the length of the frame_presentation_time syntax element,
-     * in bits*/
-    uint8_t frame_presentation_time_length_minus_1;
-
-} DecoderModelInfo;
-
 typedef struct SV1_OrderHintInfo {
     /*!<1: Indicates that tools based on the values of order hints may be used.
      *  0: Indicates that tools based on order hints are disabled */
@@ -122,13 +104,6 @@ typedef struct SeqHeader {
 
     /*!< Timing Information structure*/
     TimingInfo timing_info;
-
-    /*!< Specifies whether decoder model information is present in the coded
-     * video sequence */
-    uint8_t decoder_model_info_present_flag;
-
-    /*!< Decoder Mode Information structure*/
-    DecoderModelInfo decoder_model_info;
 
     /*!< Specifies whether initial display delay information is present in the
      * coded video sequence.*/
@@ -299,53 +274,6 @@ typedef struct QuantizationParams {
     uint16_t qindex[MAX_SEGMENTS];
 } QuantizationParams;
 
-typedef struct DeltaLfParams {
-    /*!< Specifies whether loop filter delta values are present */
-    uint8_t delta_lf_present;
-
-    /*!< Specifies the left shift which should be applied to decoded loop filter
-     * delta values*/
-    uint8_t delta_lf_res;
-
-    /*!< 1: Specifies that separate loop filter deltas are sent for horizontal
-     *      luma edges, vertical luma edges, the U edges, and the V edges
-     *   0: Specifies that the same loop filter delta is used for all edges */
-    uint8_t delta_lf_multi;
-} DeltaLfParams;
-
-typedef struct CdefParams {
-    /*!< Controls the amount of damping in the deringing filter */
-    uint8_t cdef_damping;
-    /*!< Specifies the number of bits needed to specify which CDEF filter to
-     *apply*/
-    uint8_t cdef_bits;
-    /*!< Specify the strength of the primary and secondary filter of Y plane */
-    uint8_t cdef_y_strength[CDEF_MAX_STRENGTHS];
-    /*!< Specify the strength of the primary and secondary filter of UV plane */
-    uint8_t cdef_uv_strength[CDEF_MAX_STRENGTHS];
-} CdefParams;
-
-typedef struct LrParams {
-    /*!< Specifies the type of restoration used for each plane */
-    RestorationType frame_restoration_type;
-
-    /*!< Specifies the size of loop restoration units in units of samples in
-     * the current plane */
-    uint16_t loop_restoration_size;
-
-    /*!< Loop Restoration size in log2 unit */
-    uint8_t lr_size_log2;
-} LrParams;
-
-typedef struct GlobalMotionParams {
-    /*!< Specifies the transform type */
-    TransformationType gm_type;
-
-    /*!< Global motion parameter */
-    int32_t gm_params[6];
-
-} GlobalMotionParams;
-
 typedef struct FrameHeader {
     /*!< 1: Indicates the frame indexed by frame_to_show_map_idx is to be output.
          0: Indicates that further processing is required */
@@ -358,11 +286,6 @@ typedef struct FrameHeader {
          0: Specifies that this frame should not be immediately output */
     uint8_t show_frame;
 
-    /*!< Specifies the presentation time of the frame in clock ticks DispCT
-     * counted from the removal time of the last random access point for the
-     * operating point that is being decoded */
-    uint32_t frame_presentation_time;
-
     /*!< 1: Specifies that the frame may be output using the show_existing_frame
      *      mechanism
      *   0: Specifies that this frame will not be output using the
@@ -373,61 +296,14 @@ typedef struct FrameHeader {
      *   0: Indicates that error resilient mode is disabled */
     uint8_t error_resilient_mode;
 
-    /*!< Specifies whether the CDF update in the symbol decoding process should
-     * be disabled */
-    uint8_t disable_cdf_update;
-
-    /*!< 1: Specifies that motion vectors will always be integers
-     *   0: Specifies that motion vectors can contain fractional bits */
-    uint8_t force_integer_mv;
-
-    /*!< Specifies the frame id number for the current frame */
-    uint32_t current_frame_id;
-
     /*!< Used to compute OrderHint */
     uint32_t order_hint;
-
-    /*!< 1: Specifies that buffer_removal_time is present.
-         0: Specifies that buffer_removal_time is not present */
-    uint8_t buffer_removal_time_present_flag;
-
-    /*!< Specifies the frame removal time in units of DecCT clock ticks counted
-     * from the removal time of the last random access point for operating
-     * point op_num */
-    uint32_t buffer_removal_time[MAX_NUM_OPERATING_POINTS];
 
     /*!< Specifies the length of the buffer_removal_time syntax element */
     uint8_t refresh_frame_flags;
 
-    /*!< Specifies the expected output order hint for each reference frame */
-    uint32_t ref_order_hint[SV1_REF_FRAMES];
-
-    /*!< Specifies which reference frames are used by inter frames */
-    uint8_t ref_frame_idx[SV1_REF_FRAMES];
-
-    /*!< An array which is indexed by a reference picture slot number
-     *  1: Signifies that the corresponding reference picture slot is valid for
-     *     use as a reference picture
-     *  0: Signifies that the corresponding reference picture slot is not valid
-     *     for use as a reference picture*/
-    uint32_t ref_valid[SV1_REF_FRAMES];
-
-    /*!< Specifies the frame id for each reference frame */
-    uint32_t ref_frame_id[SV1_REF_FRAMES];
-
     /*!< Frame Size structure */
     FrameSize frame_size;
-
-    /*!< 0: Specifies that only the SIMPLE motion mode will be used */
-    uint8_t is_motion_mode_switchable;
-
-    /*!< 1: Indicates that the end of frame CDF update is disabled
-     *   0: Indicates that the end of frame CDF update is enabled */
-    uint32_t ref_frame_sign_bias[SV1_TOTAL_REFS_PER_FRAME];
-
-    /*!< 1: Indicates that the end of frame CDF update is disabled
-     *   0: Indicates that the end of frame CDF update is enabled */
-    uint8_t disable_frame_end_update_cdf;
 
     /* Number of 4x4 block columns in the frame */
     uint32_t mi_cols;
@@ -447,9 +323,6 @@ typedef struct FrameHeader {
     /*!< Segmentation Parameters */
     SegmentationParams segmentation_params;
 
-    /*!< Delta Loop Filter Parameters */
-    DeltaLfParams delta_lf_params;
-
     /*!< Indicates that the frame is fully lossless at the coded resolution of
      * FrameWidth by FrameHeight */
     uint8_t coded_lossless;
@@ -457,47 +330,16 @@ typedef struct FrameHeader {
     /*!< Indicates that the frame is fully lossless at the upscaled resolution*/
     uint8_t all_lossless;
 
-    /*!< Indicates the flag to set coded_lossless variable */
-    uint8_t lossless_array[MAX_SEGMENTS];
-
-    /*!< Loop Filter Parameters */
-    LoopFilter loop_filter_params;
-
-    /*!< Constrained Directional Enhancement Filter */
-    CdefParams cdef_params;
-
-    /*!< Loop Restoration Parameters */
-    LrParams lr_params[MAX_PLANES];
-
     /*!< Specifies how the transform size is determined */
     TxMode tx_mode;
-
-    /*!< Reference Mode structure */
-    /*ReferenceMode */ int reference_mode;
-
-    /*!< Skip Mode Parameters*/
-    SkipModeInfo skip_mode_params;
-
-    /*!< 1: Indicates that the syntax element motion_mode may be present
-     *   0: Indicates that the syntax element motion_mode will not be present*/
-    uint8_t allow_warped_motion;
 
     /*!< 1, specifies that the frame is restricted to a reduced subset of the
      * full set of transform types */
     uint8_t reduced_tx_set;
 
-    /*!< Global Motion Paramters */
-    //GlobalMotionParams      global_motion_params[SV1_ALTREF_FRAME + 1];
-
     /*!< Film Grain Parameters */
     AomFilmGrain film_grain_params;
-
-    int32_t frame_refs_short_signaling;
 } FrameHeader;
-
-typedef struct Dequant {
-    DECLARE_ALIGNED(16, int16_t, dequant_qtx[MAX_SEGMENTS][MAX_PLANES][2]); // 0: DC, 1: AC
-} Dequant;
 
 #ifdef __cplusplus
 }

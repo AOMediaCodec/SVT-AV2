@@ -7005,9 +7005,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_rtc(enc_mode);
     pcs->amvd_level    = svt_aom_get_amvd_level_rtc(enc_mode);
 
-    frm_hdr->allow_warped_motion       = 0;
-    frm_hdr->is_motion_mode_switchable = 0;
-
     if (enc_mode <= ENC_M8) {
         pcs->approx_inter_rate = 0;
     } else if ((!flat_rtc && enc_mode <= ENC_M11) || (flat_rtc && enc_mode <= ENC_M10)) {
