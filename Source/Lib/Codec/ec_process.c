@@ -551,6 +551,7 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
             if (tip_selected < 0) {
                 SVT_LOG("TIP output finalization failed; retaining normal coding.\n");
             }
+            svt_av2_tip_first_publish(pcs);
 
             if (tip_selected <= 0) {
                 for (uint16_t tile = 0; tile < tile_cnt; ++tile) {

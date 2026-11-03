@@ -140,6 +140,10 @@ typedef struct PictureDecisionContext {
     uint64_t sframe_last_arf;
     bool     next_arf_is_s;
     int64_t  current_input_poc;
+    // TIP-first: decode order of the last picture of each temporal layer (-1: none yet), and whether an intra-only
+    // frame came after it
+    int64_t tip_first_last_decode_order[MAX_TEMPORAL_LAYERS];
+    bool    tip_first_reset[MAX_TEMPORAL_LAYERS];
 } PictureDecisionContext;
 
 #endif // pd_process_h

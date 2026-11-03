@@ -554,7 +554,9 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     FrameHeader*             frm_hdr       = &pcs->ppcs->frm_hdr;
     PictureParentControlSet* ppcs          = (PictureParentControlSet*)pcs->ppcs;
     AV2_COMMON*              av2cm         = ppcs->av2_cm;
-    const bool send_picture_manager_result = scs->enable_dec_order || (pcs->ppcs->is_ref && pcs->ppcs->ref_pic_wrapper);
+    // TIP-first: the picture manager waits for every picture, also non-reference ones (see svt_av2_tip_first_publish)
+    const bool send_picture_manager_result = scs->enable_dec_order ||
+        (pcs->ppcs->is_ref && pcs->ppcs->ref_pic_wrapper) || scs->tip_ctrls.tip_first_max_run;
 
     SvtErrorType output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &output_stream_wrapper_ptr);
     if (output_status != SVT_ErrorNone) {

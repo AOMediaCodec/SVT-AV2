@@ -704,6 +704,18 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 }
             }
 
+            // TIP-first reads the state left by the previous picture of the same temporal layer
+            // (svt_av2_tip_first_decide), which may not be a reference: wait until that picture has published it,
+            // otherwise the state read depends on the thread timing. Packetization sends feedback for every picture
+            // when TIP-first is on, so the picture manager runs again once it is published
+            if (refs_available && scs->tip_ctrls.tip_first_max_run && entry_ppcs->tip_first_prev_decode_order >= 0) {
+                const int layer = svt_av2_tip_first_layer(entry_ppcs->temporal_layer_index);
+                svt_block_on_mutex(enc_ctx->tip_first_mutex);
+                refs_available = enc_ctx->tip_first.published_decode_order[layer] >=
+                    entry_ppcs->tip_first_prev_decode_order;
+                svt_release_mutex(enc_ctx->tip_first_mutex);
+            }
+
             // If pic is not available to be started (e.g. refs not available or not in order), exit this pic
             if (!refs_available) {
                 continue;
