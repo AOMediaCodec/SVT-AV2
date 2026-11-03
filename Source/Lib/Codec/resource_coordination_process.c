@@ -792,6 +792,27 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_mvd_sign_derive = scs->mvd_sign_derive_ctrls.enabled;
     p->enable_sdp             = !p->monochrome && scs->sdp_ctrls.intra_sdp;
     p->enable_extended_sdp    = p->enable_sdp && !p->single_picture_header_flag && scs->sdp_ctrls.ext_sdp;
+
+    // Multi-view: view v is embedded layer v. The profile, the level and the layer configuration record are computed
+    // once by svt_multiview_init(), so that every copy of the sequence header is identical.
+    if (scs->static_config.num_views > 1) {
+        p->seq_profile_idc    = (BITSTREAM_PROFILE)scs->multiview.profile;
+        p->seq_max_level_idx  = (AV2_LEVEL)scs->multiview.level;
+        p->seq_lcr_id         = scs->multiview.lcr.local_lcr.lcr_local_id;
+        p->max_mlayer_id      = scs->multiview.num_views - 1;
+        p->seq_max_mlayer_cnt = scs->multiview.num_views;
+        // No mlayer dependency map is signalled (mlayer_dependency_present_flag = 0): every view depends on the lower
+        // views, the default map
+        setup_default_embedded_layer_dependency_structure(p);
+        p->ref_frames      = scs->multiview.ref_frames;
+        p->ref_frames_log2 = avm_ceil_log2(p->ref_frames);
+        // Random access: every view of the hierarchy is decoded before the first frame can be displayed
+        if (p->seq_max_display_model_info_present_flag) {
+            const uint32_t display_delay = scs->multiview.num_views * (scs->static_config.hierarchical_levels + 1);
+            p->seq_max_initial_display_delay_minus_1 = (int)(display_delay - 1);
+            assert(display_delay <= 16);
+        }
+    }
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);

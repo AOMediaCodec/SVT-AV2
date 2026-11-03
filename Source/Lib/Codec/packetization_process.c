@@ -698,6 +698,12 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
 
     // Code the SPS
     if (frm_hdr->frame_type == KEY_FRAME) {
+        // Multi-view: the layer configuration record precedes the SPS
+        if (scs->static_config.num_views > 1) {
+            CHECK_REPORT_ERROR(svt_avm_encode_lcr(pcs->bitstream_ptr, scs) == SVT_ErrorNone,
+                               enc_ctx->app_callback_ptr,
+                               SVT_ENC_EC_ERROR2);
+        }
         CHECK_REPORT_ERROR(
             svt_avm_encode_sps(pcs->bitstream_ptr, scs) == SVT_ErrorNone, enc_ctx->app_callback_ptr, SVT_ENC_EC_ERROR2);
         // Add CLL and MDCV meta when frame is keyframe and SPS is written

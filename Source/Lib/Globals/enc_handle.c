@@ -4504,7 +4504,9 @@ SVT_API SvtErrorType svt_av2_enc_stream_header(SvtComponentType*     svt_enc_com
 
     svt_aom_output_bitstream_reset(bitstream.output_bitstream_ptr);
 
-    // Code the SPS
+    // Code the SPS. A multi-view stream gets the sequence header only, as in the global header of the reference
+    // encoder (av2_get_global_headers()): its layer configuration record is written in-band, before the sequence
+    // header of every key temporal unit.
     svt_avm_encode_sps(&bitstream, scs);
 
     output_stream_buffer->n_filled_len = (uint32_t)(bitstream.output_bitstream_ptr->buffer_av1 -

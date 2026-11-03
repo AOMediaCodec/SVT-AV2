@@ -841,6 +841,9 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             }
         }
         if (config->num_views > 1) {
+            if (svt_multiview_check_level(scs) != SVT_ErrorNone) {
+                return_error = SVT_ErrorBadParameter;
+            }
             SVT_ERROR("Multi-view (num_views > 1) is not yet supported\n");
             return_error = SVT_ErrorBadParameter;
         }
@@ -1184,6 +1187,34 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
 
         if (config->ac_bias) {
             SVT_INFO("SVT [config]: AC Bias Strength \t\t\t\t\t\t: %.2f\n", config->ac_bias);
+        }
+
+        if (scs->static_config.num_views > 1) {
+            // View types (validated to be at most VIEW_EXPLICIT), with the view id of the explicit ones
+            char views[SVT_AV2_MAX_NUM_VIEWS * 16] = "";
+            for (int v = 0; v < scs->multiview.num_views; v++) {
+                const uint8_t type = scs->multiview.view_types[v];
+                const size_t  len  = strlen(views);
+                if (type == VIEW_EXPLICIT) {
+                    snprintf(views + len,
+                             sizeof(views) - len,
+                             "%s%s %d",
+                             v ? ", " : "",
+                             view_type_names[type],
+                             scs->multiview.view_ids[v]);
+                } else {
+                    snprintf(views + len, sizeof(views) - len, "%s%s", v ? ", " : "", view_type_names[type]);
+                }
+            }
+            SVT_INFO(
+                "SVT [config]: views / profile / level / DPB size / hierarchical levels / view types\t: %d / %d / %s / "
+                "%d / %d / %s\n",
+                scs->multiview.num_views,
+                scs->multiview.profile,
+                svt_multiview_level_name(scs->multiview.level),
+                scs->multiview.ref_frames,
+                config->hierarchical_levels,
+                views);
         }
     }
 #if DEBUG_BUFFERS
