@@ -75,6 +75,8 @@ typedef struct Av1RpsNode {
 #endif
     // Same slot layout as ref_dpb_index above (decoder based ref poc array)
     uint64_t ref_poc_array[INTER_REFS_PER_FRAME];
+    // View of each reference, same layout (0 with one view): reference i is (ref_poc_array[i], ref_view[i])
+    uint8_t ref_view[INTER_REFS_PER_FRAME];
 } Av1RpsNode;
 
 // DPB slot info used by the implicit ref ranking

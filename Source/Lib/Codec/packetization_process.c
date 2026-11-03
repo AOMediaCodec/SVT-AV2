@@ -463,9 +463,10 @@ static void release_frames(EncodeContext* enc_ctx, int frames) {
 // Release the pd_dpb and ref_pic_list at the end of the sequence
 void release_references_eos(SequenceControlSet* scs) {
     EncodeContext* enc_ctx = scs->enc_ctx;
-    // At the end of the sequence release all the refs (needed for MacOS CI tests)
+    // At the end of the sequence release all the refs (needed for MacOS CI tests), in every entry of pd_dpb (the
+    // multi-view DPB has more than SV1_REF_FRAMES slots)
     svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
-    for (uint8_t i = 0; i < SV1_REF_FRAMES; i++) {
+    for (uint8_t i = 0; i < REF_FRAMES; i++) {
         // Get the current entry at that spot in the DPB
         PaReferenceEntry* input_entry = enc_ctx->pd_dpb[i];
 
@@ -560,7 +561,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     AV2_COMMON*              av2cm         = ppcs->av2_cm;
     // TIP-first: the picture manager waits for every picture, also non-reference ones (see svt_av2_tip_first_publish)
     const bool send_picture_manager_result = scs->enable_dec_order ||
-        (pcs->ppcs->is_ref && pcs->ppcs->ref_pic_wrapper) || scs->tip_ctrls.tip_first_max_run;
+        (svt_aom_pic_is_ref(pcs->ppcs) && pcs->ppcs->ref_pic_wrapper) || scs->tip_ctrls.tip_first_max_run;
 
     SvtErrorType output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &output_stream_wrapper_ptr);
     if (output_status != SVT_ErrorNone) {
@@ -685,6 +686,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
                                                                picture_manager_results_wrapper_ptr->object_ptr;
         picture_manager_results_ptr->picture_number      = pcs->picture_number;
+        picture_manager_results_ptr->view_id             = ppcs->view_id;
         picture_manager_results_ptr->picture_type        = SVT_PIC_FEEDBACK;
         picture_manager_results_ptr->decode_order        = pcs->ppcs->decode_order;
         picture_manager_results_ptr->scs                 = pcs->scs;
@@ -802,6 +804,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     queue_entry_ptr->total_num_bits = pcs->ppcs->total_num_bits;
     queue_entry_ptr->frame_type     = frm_hdr->frame_type;
     queue_entry_ptr->poc            = pcs->picture_number;
+    queue_entry_ptr->view_id        = ppcs->view_id;
     svt_memcpy(&queue_entry_ptr->av1_ref_signal, &pcs->ppcs->av1_ref_signal, sizeof(Av1RpsNode));
 
     queue_entry_ptr->slice_type = pcs->slice_type;

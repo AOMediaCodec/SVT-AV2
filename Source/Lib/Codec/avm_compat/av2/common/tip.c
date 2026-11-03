@@ -2652,7 +2652,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
 
     // The TIP output picture is only read as a reference, as the recon output or by the statistics: a picture that is
     // none of these is not built (the bitstream does not depend on it)
-    const bool build_output = pcs->ppcs->is_ref || pcs->scs->static_config.recon_enabled ||
+    const bool build_output = svt_aom_pic_is_ref(pcs->ppcs) || pcs->scs->static_config.recon_enabled ||
         pcs->scs->static_config.stat_report;
     // Allocate every scratch buffer before changing live state. Allocation
     // failure therefore leaves the normal reconstruction, CDF and TMVP intact.

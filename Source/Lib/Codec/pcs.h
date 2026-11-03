@@ -835,6 +835,7 @@ typedef struct PictureParentControlSet {
     uint32_t  valid_qindex_area;
     uint8_t   avg_qp;
     uint64_t  picture_number;
+    uint8_t   view_id; // view of the picture (0 with one view); the views of a time instant share picture_number
     uint32_t  cur_order_hint;
     int       ref_order_hint[INTER_REFS_PER_FRAME];
     SliceType slice_type;
@@ -849,18 +850,20 @@ typedef struct PictureParentControlSet {
     bool    tip_first_parent_taken;
     bool    tip_first_parent_tip;
     int64_t tip_first_wait_child_decode_order;
+    uint64_t temporal_unit_decode_order; // decode order of the time instant of the picture (decode_order with one view)
 
     bool similar_brightness_refs; //whether closest references have similar brightness
 
     //avg luma intensity of the picture  256: invalid value  0..255 valid value
     uint64_t avg_luma;
 
-    // Each picture can release up to 8 references from the DPB (8 is the max number of entries in
+    // Each picture can release up to REF_FRAMES references from the DPB (REF_FRAMES is the max number of entries in
     // the DPB). Each frame may also release itself at EOS, which is only done in the encoder to
     // satisfy CI unit tests for MacOS.
-    uint64_t released_pics[SV1_REF_FRAMES + 1];
+    uint64_t released_pics[REF_FRAMES + 1];
     uint8_t  released_pics_count;
     bool     is_ref;
+    bool     multiview_iv_ref; // in the DPB only for inter-view prediction (multi-view), see svt_aom_pic_is_ref()
     bool     is_highest_layer;
     // status of PA reference 0: Not release; 1: Released
     uint8_t reference_released;
@@ -950,9 +953,10 @@ typedef struct PictureParentControlSet {
     uint8_t  intra_pred_mode;
     //**********************************************************************************************************//
     Av1RpsNode av1_ref_signal;
-    // Decode order and picture number of each DPB slot before the refresh
+    // Decode order, picture number and view of each DPB slot before the refresh
     uint64_t dpb_decode_order[REF_FRAMES];
     uint64_t dpb_picture_number[REF_FRAMES];
+    uint8_t  dpb_view[REF_FRAMES];
     // Whether each DPB slot holds a frame before the refresh: a key frame or S-frame that refreshes several slots is
     // stored in the first one only and empties the others (as the decoder does)
     bool dpb_ref_valid[REF_FRAMES];
@@ -1135,7 +1139,7 @@ typedef struct PictureParentControlSet {
     bool             r0_qps;
     bool             r0_delta_qp_md;
     bool             r0_delta_qp_quant;
-    uint32_t         dpb_order_hint[SV1_REF_FRAMES]; // spec 6.8.2. ref_order_hint[]
+    uint32_t         dpb_order_hint[REF_FRAMES]; // spec 6.8.2. ref_order_hint[]
     DGDetectorSeg*   dg_detector; // dg detector segments control struct
     SvtAv2RoiMapEvt* roi_map_evt;
     uint32_t         filt_to_unfilt_diff;
@@ -1156,6 +1160,17 @@ typedef struct PictureParentControlSet {
     int     vmaf_sharpening_amount;
     int32_t vmaf_max_delta;
 } PictureParentControlSet;
+
+/*
+ * True if the picture is stored in the DPB, so its reference data (reference object, recon, MFMV vectors, frame
+ * context, filtered recon, statistics) must be produced and kept for later pictures. is_ref is instead the picture's
+ * role in the single-view prediction structure, which the coding decisions use (the QP of the picture, the tools of
+ * mode decision, TPL). multiview_iv_ref marks the multi-view pictures that are stored only for inter-view prediction:
+ * they keep is_ref false, so that view 0 is coded as in a single-view encode. With a single view this equals is_ref.
+ */
+static INLINE bool svt_aom_pic_is_ref(const PictureParentControlSet* p) {
+    return p->is_ref || p->multiview_iv_ref;
+}
 
 /*
  * Dimensions of the SB whose top-left corner is the luma sample (sb_org_x, sb_org_y). SBs on the

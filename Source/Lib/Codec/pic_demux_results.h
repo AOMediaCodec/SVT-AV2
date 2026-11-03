@@ -34,6 +34,7 @@ typedef struct PictureDemuxResults {
     ObjectWrapper*             ref_pic_wrapper;
     struct SequenceControlSet* scs;
     uint64_t                   picture_number;
+    uint8_t                    view_id; // reference and feedback messages are for picture (picture_number, view_id)
     uint64_t                   decode_order;
 } PictureDemuxResults;
 

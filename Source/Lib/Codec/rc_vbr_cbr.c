@@ -826,7 +826,7 @@ static void restore_param(PictureParentControlSet* ppcs, RateControlIntervalPara
     // to kf_cfg->key_freq_max and the kf_group_bits is calculated based on that. However, when we get closer to the end, the
     // end of sequence will be in the look ahead and frames_to_key is updated. In this case, kf_group_bits is calculated based
     // on the new GOP size
-    rc->frames_since_key = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    rc->frames_since_key = (int)(ppcs->temporal_unit_decode_order - ppcs->last_idr_picture);
     rc->frames_to_key    = key_max - rc->frames_since_key;
     if (scs->lap_rc && ((scs->static_config.intra_period_length + 1) != rc->frames_since_key) &&
         (scs->lad_mg + 1) * (1 << scs->static_config.hierarchical_levels) < scs->static_config.intra_period_length &&

@@ -191,7 +191,7 @@ static int get_frames_to_key(PictureParentControlSet* ppcs) {
     }
 
     int key_max          = scs->static_config.intra_period_length + 1;
-    int frames_since_key = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    int frames_since_key = (int)(ppcs->temporal_unit_decode_order - ppcs->last_idr_picture);
     return AOMMAX(key_max - frames_since_key, 0);
 }
 
@@ -314,7 +314,7 @@ static void set_avm_q_qps_rc_defaults(PictureControlSet* pcs, RATE_CONTROL* rc, 
     SequenceControlSet*      scs  = pcs->ppcs->scs;
     PictureParentControlSet* ppcs = pcs->ppcs;
 
-    rc->frames_since_key              = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    rc->frames_since_key              = (int)(ppcs->temporal_unit_decode_order - ppcs->last_idr_picture);
     rc->frames_to_key                 = get_frames_to_key(ppcs);
     rc->this_key_frame_forced         = pcs->picture_number != 0 && rc->frames_to_key == 0;
     rc->best_quality                  = (int32_t)scs->static_config.min_qp_allowed;

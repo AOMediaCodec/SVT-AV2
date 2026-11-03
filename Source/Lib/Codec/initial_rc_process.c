@@ -131,7 +131,7 @@ void print_lad_queue(InitialRateControlContext* ctx, uint8_t log) {
 */
 static void push_to_lad_queue(PictureParentControlSet* pcs, InitialRateControlContext* ctx) {
     LadQueue*      queue       = ctx->lad_queue;
-    uint32_t       entry_idx   = pcs->decode_order % queue->cir_buf_size;
+    uint32_t       entry_idx   = pcs->temporal_unit_decode_order % queue->cir_buf_size;
     LadQueueEntry* queue_entry = queue->cir_buf[entry_idx];
     svt_aom_assert_err(queue_entry->pcs == NULL, "lad queue overflow");
     if (queue_entry->pcs == NULL) {

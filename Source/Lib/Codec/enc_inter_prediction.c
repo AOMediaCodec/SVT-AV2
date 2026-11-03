@@ -29,7 +29,7 @@
 
 void svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd) {
     if (!is_highbd) {
-        if (pcs->ppcs->is_ref == true) {
+        if (svt_aom_pic_is_ref(pcs->ppcs)) {
             *recon_ptr = ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->reference_picture;
         } else {
             *recon_ptr = pcs->ppcs->enc_dec_ptr->recon_pic; // OMK

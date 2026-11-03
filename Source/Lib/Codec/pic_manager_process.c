@@ -139,11 +139,12 @@ SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, con
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
-static ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc) {
+// Find the picture (ref_poc, ref_view) in the reference list
+static ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc, uint8_t ref_view) {
     ReferenceQueueEntry* ref_pic_entry = NULL;
     for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
         ref_pic_entry = enc_ctx->ref_pic_list[i];
-        if (ref_pic_entry->is_valid && ref_pic_entry->picture_number == ref_poc) {
+        if (ref_pic_entry->is_valid && ref_pic_entry->picture_number == ref_poc && ref_pic_entry->view_id == ref_view) {
             return ref_pic_entry;
         }
     }
@@ -167,9 +168,14 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
         if (!ppcs->dpb_ref_valid[slot]) {
             continue;
         }
+        // Multi-view: the slots the picture's view cannot reference stay invalid, so pictures of other views do not
+        // delay the ranking
+        if (ppcs->scs->static_config.num_views > 1 && !svt_multiview_slot_visible(ppcs->scs, ppcs->view_id, slot)) {
+            continue;
+        }
         const uint64_t poc = ppcs->dpb_picture_number[slot];
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
-        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, poc);
+        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, poc, ppcs->dpb_view[slot]);
         const bool available = ref_entry && ref_entry->reference_available && ref_entry->reference_object_ptr;
         svt_release_mutex(enc_ctx->ref_pic_list_mutex);
         if (!available) {
@@ -297,7 +303,8 @@ static bool implicit_ref_frame_map_matches(EncodeContext* enc_ctx, PictureParent
             continue;
         }
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
-        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, ppcs->dpb_picture_number[slot]);
+        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(
+            enc_ctx, ppcs->dpb_picture_number[slot], ppcs->dpb_view[slot]);
         const bool available = ref_entry && ref_entry->reference_available && ref_entry->reference_object_ptr;
         svt_release_mutex(enc_ctx->ref_pic_list_mutex);
         if (!available) {
@@ -521,7 +528,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             }
 
             // Overlay pics should be NREF
-            if (pcs->is_ref) {
+            if (svt_aom_pic_is_ref(pcs)) {
                 svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
                 for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
                     ref_entry = enc_ctx->ref_pic_list[i];
@@ -534,6 +541,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                         i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR5);
                 }
                 ref_entry->picture_number                = pcs->picture_number;
+                ref_entry->view_id                       = pcs->view_id;
                 ref_entry->reference_object_ptr          = NULL;
                 ref_entry->release_enable                = true;
                 ref_entry->reference_available           = false;
@@ -542,7 +550,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 ref_entry->frame_context_updated         = false;
                 ref_entry->is_alt_ref                    = pcs->is_alt_ref;
                 ref_entry->feedback_arrived              = false;
-                ref_entry->is_ref                        = pcs->is_ref;
+                ref_entry->is_ref                        = svt_aom_pic_is_ref(pcs);
                 ref_entry->decode_order                  = pcs->decode_order;
                 ref_entry->refresh_frame_mask            = pcs->av1_ref_signal.refresh_frame_mask;
                 ref_entry->dec_order_of_last_ref         = UINT64_MAX;
@@ -562,7 +570,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
             for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
                 ref_entry = enc_ctx->ref_pic_list[i];
-                if (ref_entry->is_valid && ref_entry->picture_number == input_pic_demux->picture_number) {
+                if (ref_entry->is_valid && ref_entry->picture_number == input_pic_demux->picture_number &&
+                    ref_entry->view_id == input_pic_demux->view_id) {
                     // Assign the reference object if there is a match
                     ref_entry->reference_object_ptr = input_pic_demux->ref_pic_wrapper;
 
@@ -573,7 +582,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 // Check if the reference list is full
                 CHECK_REPORT_ERROR(i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR5);
             }
-            CHECK_REPORT_ERROR((ref_entry->picture_number == input_pic_demux->picture_number),
+            CHECK_REPORT_ERROR((ref_entry->picture_number == input_pic_demux->picture_number &&
+                                ref_entry->view_id == input_pic_demux->view_id),
                                enc_ctx->app_callback_ptr,
                                SVT_ENC_PM_ERROR8);
             svt_release_mutex(enc_ctx->ref_pic_list_mutex);
@@ -586,7 +596,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
             for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
                 ref_entry = enc_ctx->ref_pic_list[i];
-                if (ref_entry->is_valid && ref_entry->picture_number == input_pic_demux->picture_number) {
+                if (ref_entry->is_valid && ref_entry->picture_number == input_pic_demux->picture_number &&
+                    ref_entry->view_id == input_pic_demux->view_id) {
                     // Set the feedback arrived
                     ref_entry->feedback_arrived      = true;
                     ref_entry->frame_context_updated = true;
@@ -667,7 +678,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
 
             // pic mgr starts pictures in dec order (no need to wait for feedback)
             if (entry_scs_ptr->enable_pic_mgr_dec_order) {
-                if (entry_ppcs->picture_number > 0 && entry_ppcs->decode_order != context_ptr->pmgr_dec_order + 1) {
+                if (entry_ppcs->decode_order > 0 && entry_ppcs->decode_order != context_ptr->pmgr_dec_order + 1) {
                     continue;
                 }
             }
@@ -677,10 +688,11 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             // it.
             // When we force decode order processing, we have the appropriate number
             // of reference buffers. This check on scs->enable_dec_order is added to reduce
-            // the ref buffers below SV1_REF_FRAMES for LD when aggressive MRP is used.
+            // the ref buffers below the DPB size for LD when aggressive MRP is used.
             if (!scs->enable_dec_order &&
                 entry_ppcs->decode_order >
-                    (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - SV1_REF_FRAMES)) {
+                    (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count -
+                     entry_ppcs->av2_cm->seq_params.ref_frames)) {
                 continue;
             }
 
@@ -700,8 +712,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     // hardcode the reference for the overlay frame
                     uint64_t ref_poc = entry_ppcs->is_overlay ? entry_ppcs->picture_number
                                                               : entry_ppcs->av1_ref_signal.ref_poc_array[ref];
+                    const uint8_t ref_view = entry_ppcs->is_overlay ? entry_ppcs->view_id
+                                                                    : entry_ppcs->av1_ref_signal.ref_view[ref];
                     svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
-                    ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc);
+                    ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc, ref_view);
 
                     refs_available = (ref_entry == NULL) ? false
                         : (scs->static_config.rate_control_mode && entry_ppcs->temporal_layer_index == 0 &&
@@ -720,8 +734,14 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 // pictures precede the picture in decode order and stay in the queue until evicted from the DPB
                 if (refs_available && scs->implicit_ref_ctrls.enabled) {
                     for (int slot = 0; slot < entry_ppcs->av2_cm->seq_params.ref_frames && refs_available; slot++) {
+                        // Multi-view: the ranking reads only the slots that the picture's view can reference
+                        if (scs->static_config.num_views > 1 &&
+                            !svt_multiview_slot_visible(scs, entry_ppcs->view_id, slot)) {
+                            continue;
+                        }
                         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
-                        ref_entry = search_ref_in_ref_queue(enc_ctx, entry_ppcs->dpb_picture_number[slot]);
+                        ref_entry = search_ref_in_ref_queue(
+                            enc_ctx, entry_ppcs->dpb_picture_number[slot], entry_ppcs->dpb_view[slot]);
                         if (!ref_entry || !ref_entry->reference_available || !ref_entry->reference_object_ptr) {
                             refs_available = false;
                         }
@@ -765,7 +785,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             ObjectWrapper* out_results_wrapper = NULL;
 
             SvtErrorType output_status = SVT_ErrorNone;
-            if (entry_ppcs->is_ref) {
+            if (svt_aom_pic_is_ref(entry_ppcs)) {
                 output_status = svt_get_empty_object(scs->enc_ctx->reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
                 if (output_status != SVT_ErrorNone) {
                     return preserve_picture_manager_input_on_backpressure(
@@ -803,7 +823,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     context_ptr, input_pic_demux_wrapper, output_status);
             }
 
-            if (entry_ppcs->is_ref) {
+            if (svt_aom_pic_is_ref(entry_ppcs)) {
                 entry_ppcs->ref_pic_wrapper = ref_pic_wrapper;
                 // reset reference object in case of its members are altered by reference scaling
                 ReferenceObject* ref = (ReferenceObject*)ref_pic_wrapper->object_ptr;
@@ -1061,8 +1081,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     // hardcode the reference for the overlay frame
                     uint64_t ref_poc = entry_ppcs->is_overlay ? entry_ppcs->picture_number
                                                               : entry_ppcs->av1_ref_signal.ref_poc_array[ref];
+                    const uint8_t ref_view = entry_ppcs->is_overlay ? entry_ppcs->view_id
+                                                                    : entry_ppcs->av1_ref_signal.ref_view[ref];
 
-                    ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc);
+                    ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc, ref_view);
                     assert(ref_entry != 0);
                     CHECK_REPORT_ERROR((ref_entry), enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR10);
 
@@ -1087,6 +1109,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     cur_ref->frame_type  = ref_obj->frame_type;
                     cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
                     cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;
+                    // The embedded layer of a reference is its view, as the decoder's init_ref_map_pair() sets it
+                    cur_ref->mlayer_id = ref_obj->view_id;
 
 #if DEBUG_SFRAME
                     if (scs->static_config.pass != ENC_FIRST_PASS) {

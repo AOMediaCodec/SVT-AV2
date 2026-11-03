@@ -151,7 +151,7 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
 
     // Pad the reference picture and set ref POC
     {
-        if (ppcs->is_ref == true) {
+        if (svt_aom_pic_is_ref(ppcs)) {
             pad_ref_and_set_flags(pcs, scs);
 
             // 10-bit: AVM inter prediction reads  samples from reference_picture16b
@@ -217,7 +217,7 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
                 return status;
             }
         }
-        if (ppcs->is_ref) {
+        if (svt_aom_pic_is_ref(ppcs)) {
             // Get Empty PicMgr Results
             ObjectWrapper* picture_demux_results_wrapper_ptr = picture_demux_wrapper;
             if (picture_demux_results_wrapper_ptr == NULL) {
@@ -233,6 +233,7 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
             picture_demux_results_rtr->ref_pic_wrapper     = ppcs->ref_pic_wrapper;
             picture_demux_results_rtr->scs                 = pcs->scs;
             picture_demux_results_rtr->picture_number      = pcs->picture_number;
+            picture_demux_results_rtr->view_id             = ppcs->view_id;
             picture_demux_results_rtr->picture_type        = SVT_PIC_REFERENCE;
 
             // Post Reference Picture
@@ -290,7 +291,7 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
             !ppcs->is_alt_ref) {
             reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper);
         }
-        if (reserve_status == SVT_ErrorNone && publish_reconstruction && ppcs->is_ref) {
+        if (reserve_status == SVT_ErrorNone && publish_reconstruction && svt_aom_pic_is_ref(ppcs)) {
             reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper);
         }
         if (reserve_status != SVT_ErrorNone) {
@@ -335,7 +336,7 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
 
                 // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled, or the GDF search
                 // reads it
-                if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
+                if (svt_aom_pic_is_ref(ppcs) || scs->static_config.recon_enabled || scs->static_config.stat_report ||
                     allow_tip_direct_output(ppcs->av2_cm) || run_gdf) {
                     svt_av2_lr_frame(scs, pcs);
                 }

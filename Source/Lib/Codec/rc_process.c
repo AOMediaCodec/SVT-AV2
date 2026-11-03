@@ -241,8 +241,9 @@ static int avm_gfu_boost_fixed_offsets(PictureParentControlSet* ppcs) {
     const int gf_interval   = 1 << ppcs->hierarchical_levels;
     int       frames_to_key = INT32_MAX;
     if (ppcs->scs->static_config.intra_period_length >= 0) {
-        frames_to_key = AOMMAX(
-            ppcs->scs->static_config.intra_period_length + 1 - (int)(ppcs->decode_order - ppcs->last_idr_picture), 0);
+        frames_to_key = AOMMAX(ppcs->scs->static_config.intra_period_length + 1 -
+                                   (int)(ppcs->temporal_unit_decode_order - ppcs->last_idr_picture),
+                               0);
     }
     const int forward_frames = (frames_to_key - gf_interval >= gf_interval) ? gf_interval
                                                                             : AOMMAX(0, frames_to_key - gf_interval);

@@ -795,7 +795,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // MFMV Update
     // scs->mfmv_enabled is related to memory allocation.
     if (pcs->scs->mfmv_enabled && cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE &&
-        pcs->ppcs->is_ref && !chroma_tree) {
+        svt_aom_pic_is_ref(pcs->ppcs) && !chroma_tree) {
         MACROBLOCKD*                      xd          = &md_ctx->av2x->e_mbd;
         const CommonModeInfoParams* const mi_params   = &cm->mi_params;
         const int                         mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
