@@ -555,7 +555,7 @@ static INLINE void interp_model_rd_eval_lbd(
   model_rd_for_sb_with_curvfit_lbd(cm, bsize, x, xd, plane_from, plane_to,
                                &tmp_rd_stats.rate, &tmp_rd_stats.dist,
                                &tmp_rd_stats.skip_txfm, &tmp_rd_stats.sse, NULL,
-                               NULL, NULL, &ifs->src, ifs->dst);
+                               NULL, NULL, ifs->dst);
 
   av2_merge_rd_stats(rd_stats, &tmp_rd_stats);
 }
@@ -692,7 +692,7 @@ static INLINE void find_best_non_dual_interp_filter_lbd(
 }
 
 // 8-bit version of av2_interpolation_filter_search(): the predictions go to ifs->dst, the model RD compares
-// them with ifs->src
+// them with the 8-bit source views of x
 int64_t av2_interpolation_filter_search_lbd(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,

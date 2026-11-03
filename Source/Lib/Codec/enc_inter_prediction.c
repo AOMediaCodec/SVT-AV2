@@ -1962,14 +1962,8 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
 
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (pu->ifs_runs) {
-        MACROBLOCK* x = ctx->av2x;
-        // The 8-bit source views of the block
-        InterpSearchLbd ifs = {
-            pred_dst,
-            {{x->plane[AVM_PLANE_Y].src.buf8, x->plane[AVM_PLANE_U].src.buf8, x->plane[AVM_PLANE_V].src.buf8},
-             {x->plane[AVM_PLANE_Y].src.stride8, x->plane[AVM_PLANE_U].src.stride8, x->plane[AVM_PLANE_V].src.stride8}},
-            pre_lbd,
-        };
+        MACROBLOCK*         x   = ctx->av2x;
+        InterpSearchLbd     ifs = {pred_dst, pre_lbd};
         HandleInterModeArgs ifs_args;
         ifs_args.interp_filter_stats_idx = 0;
         int64_t ifs_rd                   = INT64_MAX;
