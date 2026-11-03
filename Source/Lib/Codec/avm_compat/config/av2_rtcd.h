@@ -234,6 +234,8 @@ RTCD_EXTERN void (*av2_highbd_convolve_x_sr)(const uint16_t* src, int src_stride
 
 void av2_highbd_convolve_y_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                 const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
+void av2_highbd_convolve_y_sr_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                   const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
 void av2_highbd_convolve_y_sr_ssse3(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                     const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
 void av2_highbd_convolve_y_sr_avx2(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
