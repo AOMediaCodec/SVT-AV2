@@ -331,7 +331,11 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
     MACROBLOCKD* xd = &x->e_mbd;
     for (int32_t plane = 0; plane < 3; ++plane) {
-        aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
+        if (ctx->hbd_md) {
+            aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
+        } else {
+            aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
+        }
     }
 
     // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
@@ -1203,16 +1207,21 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
 
     // Un-stage the windows; re-aim pd->dst at the luma recon and the chroma prediction (the chroma encode below
-    // re-aims the chroma at its recon. 8-bit encodes code through the 8-bit views.
+    // re-aims the chroma at its recon). 8-bit encodes code through the 8-bit views, with no 16-bit destination.
     ctx->cfl_recon_staged = false;
     ctx->cfl_lbd          = false;
     for (int p = 0; p < 3; ++p) {
+        PictureBufferDesc* const pic = p == AVM_PLANE_Y ? cand_bf->recon : cand_bf->pred;
         if (ctx->hbd_md) {
-            PictureBufferDesc* const pic = p == AVM_PLANE_Y ? cand_bf->recon : cand_bf->pred;
-            xd->plane[p].dst.buf         = (uint16_t*)pic->buffer[p];
-            xd->plane[p].dst.stride      = pic->stride[p];
+            xd->plane[p].dst.buf     = (uint16_t*)pic->buffer[p];
+            xd->plane[p].dst.stride  = pic->stride[p];
+            xd->plane[p].dst.buf8    = NULL;
+            xd->plane[p].dst.stride8 = 0;
         } else {
-            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, p);
+            xd->plane[p].dst.buf8    = pic->buffer[p];
+            xd->plane[p].dst.stride8 = pic->stride[p];
+            xd->plane[p].dst.buf     = NULL;
+            xd->plane[p].dst.stride  = 0;
         }
     }
 

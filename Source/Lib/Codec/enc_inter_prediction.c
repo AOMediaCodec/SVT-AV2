@@ -1884,7 +1884,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
         struct macroblockd_plane* pd = &xd->plane[plane];
         const int                 w  = (int)recon->width >> pd->subsampling_x;
         const int                 h  = (int)recon->height >> pd->subsampling_y;
-        aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+        aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
         pd->dst.width  = w;
         pd->dst.height = h;
         if (pu->ibc_pred) {
@@ -2001,7 +2001,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
                            bawp_dst.plane[plane] + (size_t)r * bawp_dst.stride[plane],
                            (size_t)pd->width);
             }
-            aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+            aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
         }
     }
 
@@ -2016,7 +2016,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
                            ibc_save[plane] + (size_t)r * pd->width,
                            (size_t)pd->width);
             }
-            aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+            aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
         }
     }
 
@@ -2048,7 +2048,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         struct macroblockd_plane* pd = &xd->plane[plane];
         const int                 w  = (int)recon->width >> pd->subsampling_x;
         const int                 h  = (int)recon->height >> pd->subsampling_y;
-        aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+        aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
         pd->dst.width  = w;
         pd->dst.height = h;
         if (pu->ibc_pred) {
@@ -2158,7 +2158,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
                            bawp_dst.plane[plane] + (size_t)r * bawp_dst.stride[plane],
                            (size_t)pd->width * sizeof(uint16_t));
             }
-            aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+            aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
         }
     }
 
@@ -2173,7 +2173,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
                            ibc_save[plane] + (size_t)r * pd->width,
                            (size_t)pd->width * sizeof(uint16_t));
             }
-            aim_xd_dst_to_cand_pred(ctx, xd, cand_bf, plane);
+            aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
         }
     }
 
