@@ -54,8 +54,6 @@ struct SvtMetadataArray;
 #define SVT_API
 #endif //if defined(SVT_DLL)
 
-#define SVT_MAX_NUM_OPERATING_POINTS 32
-
 #define MAX_TEMPORAL_LAYERS 6
 
 #define SVT_MAX_TEMPORAL_LAYERS MAX_TEMPORAL_LAYERS
@@ -63,8 +61,6 @@ struct SvtMetadataArray;
 /********************************
 * Defines
 ********************************/
-#define SVT_PICTURE uint32_t
-
 typedef enum SvtAv2PictureType {
     SVT_AV2_INTER_PICTURE         = 0,
     SVT_AV2_ALT_REF_PICTURE       = 1,

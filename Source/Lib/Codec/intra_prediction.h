@@ -43,8 +43,6 @@ int32_t svt_aom_use_intra_edge_upsample(int32_t bs0, int32_t bs1, int32_t delta,
 
 BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y);
 
-int32_t svt_aom_intra_edge_filter_strength(int32_t bs0, int32_t bs1, int32_t delta, int32_t type);
-
 enum {
     NEED_LEFT       = 1 << 1,
     NEED_ABOVE      = 1 << 2,

@@ -907,10 +907,6 @@ typedef enum ATTRIBUTE_PACKED {
 // in decode order, so no more than REF_FRAMES can be outstanding
 #define UNDISP_QUEUE_SIZE REF_FRAMES
 
-/* Constant values while waiting for the sequence header */
-#define FRAME_ID_LENGTH 15
-#define DELTA_FRAME_ID_LENGTH 14
-
 /* clang-format off */
 static INLINE int32_t SV1_is_valid_seq_level_idx(uint8_t seq_level_idx) {
     return seq_level_idx == 31 ||
