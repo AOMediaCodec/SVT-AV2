@@ -57,7 +57,6 @@ typedef struct GdfCtrls {
 typedef struct Av1Common {
     int32_t  mi_rows;
     int32_t  mi_cols;
-    int32_t  ref_frame_sign_bias[SV1_REF_FRAMES]; /* Two state 0, 1 */
     uint8_t* last_frame_seg_map;
     int32_t  mi_stride;
 

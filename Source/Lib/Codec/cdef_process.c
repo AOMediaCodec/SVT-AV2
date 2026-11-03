@@ -97,8 +97,6 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
     ObjectWrapper* cdef_results_wrapper = NULL;
     CdefResults*   cdef_results;
 
-    FrameHeader* frm_hdr;
-
     // Get DLF Results
     const SvtErrorType status = svt_get_full_object(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
     if (status != SVT_ErrorNone) {
@@ -138,7 +136,6 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
 
         bool       is_16bit                   = scs->is_16bit_pipeline;
         Av1Common* cm                         = pcs->ppcs->av1_cm;
-        frm_hdr                               = &pcs->ppcs->frm_hdr;
         CdefInfo*           av2_cdef          = &pcs->ppcs->av2_cm->cdef_info;
         CdefSearchControls* cdef_search_ctrls = &pcs->ppcs->cdef_search_ctrls;
         if (!cdef_search_ctrls->use_reference_cdef_fs && !cdef_search_ctrls->use_qp_strength) {
@@ -173,9 +170,6 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
                     }
                 }
             } else {
-                frm_hdr->cdef_params.cdef_bits           = 0;
-                frm_hdr->cdef_params.cdef_y_strength[0]  = 0;
-                frm_hdr->cdef_params.cdef_uv_strength[0] = 0;
                 av2_cdef->nb_cdef_strengths              = 1;
                 av2_cdef->cdef_strengths[0]              = 0;
                 av2_cdef->cdef_uv_strengths[0]           = 0;

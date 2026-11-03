@@ -879,15 +879,9 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     pcs->av2_cm->base_global_motion_distance = 1;
 
     pcs->reference_released                     = 0;
-    frm_hdr->skip_mode_params.skip_mode_allowed = 0;
-    frm_hdr->skip_mode_params.skip_mode_flag    = 0;
     frm_hdr->frame_type                         = KEY_FRAME;
     frm_hdr->show_frame                         = 1;
     frm_hdr->showable_frame                     = 1; // frame can be used as show existing frame in future
-
-    frm_hdr->disable_cdf_update  = 0;
-    frm_hdr->force_integer_mv    = 0; // 0 the default in AOM, 1 only integer
-    frm_hdr->allow_warped_motion = 0;
 
     /* profile settings */
 #if CONFIG_ENTROPY_STATS
@@ -907,32 +901,10 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->quantization_params.qm[PLANE_Y]   = 5;
     frm_hdr->quantization_params.qm[PLANE_U]   = 5;
     frm_hdr->quantization_params.qm[PLANE_V]   = 5;
-    frm_hdr->is_motion_mode_switchable         = 0;
-
-    frm_hdr->loop_filter_params.filter_level[0] = 0;
-    frm_hdr->loop_filter_params.filter_level[1] = 0;
-    frm_hdr->loop_filter_params.filter_level_u  = 0;
-    frm_hdr->loop_filter_params.filter_level_v  = 0;
-    frm_hdr->loop_filter_params.sharpness_level = 0;
-
-    frm_hdr->loop_filter_params.mode_ref_delta_enabled = 0;
-    frm_hdr->loop_filter_params.mode_ref_delta_update  = 0;
-    frm_hdr->loop_filter_params.mode_deltas[0]         = 0;
-    frm_hdr->loop_filter_params.mode_deltas[1]         = 0;
-
-    frm_hdr->loop_filter_params.ref_deltas[0] = 1;
-    frm_hdr->loop_filter_params.ref_deltas[1] = 0;
-    frm_hdr->loop_filter_params.ref_deltas[2] = 0;
-    frm_hdr->loop_filter_params.ref_deltas[3] = 0;
-    frm_hdr->loop_filter_params.ref_deltas[4] = -1;
-    frm_hdr->loop_filter_params.ref_deltas[5] = 0;
-    frm_hdr->loop_filter_params.ref_deltas[6] = -1;
-    frm_hdr->loop_filter_params.ref_deltas[7] = -1;
 
     frm_hdr->all_lossless   = 0;
     frm_hdr->coded_lossless = 0;
     frm_hdr->reduced_tx_set = 0;
-    frm_hdr->reference_mode = SINGLE_REFERENCE;
     if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
         pcs->scs->static_config.intra_period_length != -1) {
         pcs->frame_offset = pcs->picture_number % (pcs->scs->static_config.intra_period_length + 1);
@@ -941,29 +913,9 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     }
     frm_hdr->error_resilient_mode            = 0;
     cm->tiles_info.uniform_tile_spacing_flag = 1;
-    pcs->large_scale_tile                    = 0;
-
-    //cdef_pri_damping & cdef_sec_damping are consolidated to cdef_damping
-    frm_hdr->cdef_params.cdef_damping = 0;
-    //pcs->cdef_pri_damping = 0;
-    //pcs->cdef_sec_damping = 0;
 
     pcs->av2_cm->cdef_info.nb_cdef_strengths = 1;
-    for (int32_t i = 0; i < CDEF_MAX_STRENGTHS; i++) {
-        frm_hdr->cdef_params.cdef_y_strength[i]  = 0;
-        frm_hdr->cdef_params.cdef_uv_strength[i] = 0;
-    }
-    frm_hdr->cdef_params.cdef_bits            = 0;
-    frm_hdr->delta_lf_params.delta_lf_present = 0;
 
-    frm_hdr->delta_lf_params.delta_lf_present = 0;
-    frm_hdr->delta_lf_params.delta_lf_res     = 0;
-    frm_hdr->delta_lf_params.delta_lf_multi   = 0;
-
-    frm_hdr->current_frame_id           = 0;
-    frm_hdr->frame_refs_short_signaling = 0;
-    pcs->allow_comp_inter_inter         = 0;
-    //  int32_t all_one_sided_refs;
     pcs->me_data_wrapper               = NULL;
     pcs->downscaled_pic_wrapper        = NULL;
     pcs->ds_pics.picture_ptr           = NULL;
