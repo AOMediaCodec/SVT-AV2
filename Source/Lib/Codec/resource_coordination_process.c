@@ -70,6 +70,16 @@ typedef struct ResourceCoordinationContext {
     bool           end_of_sequence_flag;
     ObjectWrapper* prev_pcs_wrapper_ptr;
 
+    // Multi-view random-access hold-back: the pictures of the last time instant, indexed by view (a ring in arrival
+    // order, see svt_aom_resource_coordination_kernel_iter())
+    ObjectWrapper* multiview_held_pcs_wrapper[SVT_AV2_MAX_NUM_VIEWS];
+    // Multi-view: pts, pic_type (forced key frame request) and quality request (compute_psnr / compute_ssim) of the
+    // view-0 picture of the current time instant
+    int64_t           multiview_temporal_unit_pts;
+    SvtAv2PictureType multiview_temporal_unit_pic_type;
+    bool              multiview_temporal_unit_compute_psnr;
+    bool              multiview_temporal_unit_compute_ssim;
+    bool              multiview_metadata_warned; // the warning about the dropped metadata of views > 0 was printed
 } ResourceCoordinationContext;
 
 static void resource_coordination_context_dctor(Ptr p) {
@@ -1495,6 +1505,34 @@ static SvtErrorType set_eos_terminating_signals(PictureParentControlSet* pcs) {
     return SVT_ErrorNone;
 }
 
+// Multi-view random access (no overlays): posts the held picture of a view, if any, as the single-view hold-back posts
+// its held picture, and empties the slot of the view. The picture ends the sequence if the input releasing it is EOS.
+static SvtErrorType post_held_view(ResourceCoordinationContext* context_ptr, uint8_t view) {
+    ObjectWrapper* held_wrapper = context_ptr->multiview_held_pcs_wrapper[view];
+    if (held_wrapper == NULL) {
+        return SVT_ErrorNone;
+    }
+    PictureParentControlSet* ppcs_out = (PictureParentControlSet*)held_wrapper->object_ptr;
+    ppcs_out->end_of_sequence_flag    = context_ptr->end_of_sequence_flag;
+    reset_pcs_av1(ppcs_out);
+
+    ObjectWrapper* output_wrapper_ptr = NULL;
+    SvtErrorType   status             = svt_get_empty_object(context_ptr->resource_coordination_results_output_fifo_ptr,
+                                                             &output_wrapper_ptr);
+    if (status != SVT_ErrorNone) {
+        return status;
+    }
+    ((ResourceCoordinationResults*)output_wrapper_ptr->object_ptr)->pcs_wrapper = held_wrapper;
+    // Post the finished Results Object
+    status = svt_post_full_object(output_wrapper_ptr);
+    if (status != SVT_ErrorNone) {
+        svt_release_object(output_wrapper_ptr);
+        return status;
+    }
+    context_ptr->multiview_held_pcs_wrapper[view] = NULL;
+    return SVT_ErrorNone;
+}
+
 /* Resource Coordination Kernel */
 /*********************************************************************************
  *
@@ -1820,8 +1858,40 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         } else {
             pcs->picture_number = context_ptr->picture_number;
         }
-        // The views of a multi-view time instant share picture_number; view_id tells them apart
-        pcs->view_id = 0;
+        if (scs->static_config.num_views > 1) {
+            // Several views (no overlays): the count is the arrival index a, the picture is view a % N of time instant
+            // a / N (the views of a time instant share picture_number; view_id tells them apart). The EOS follows a
+            // complete temporal unit, so its picture_number is the number of time instants.
+            assert(!has_overlay);
+            const uint64_t arrival = pcs->picture_number;
+            pcs->picture_number    = arrival / scs->multiview.num_views;
+            pcs->view_id           = (uint8_t)(arrival % scs->multiview.num_views);
+            assert(!context_ptr->end_of_sequence_flag || pcs->view_id == 0);
+            // Set by picture decision for a picture stored only for inter-view prediction
+            pcs->multiview_iv_ref = false;
+            // The temporal unit takes its attributes from its view-0 picture: views > 0 get its pts, forced key
+            // frame request and quality request (compute_psnr / compute_ssim, which a COMPUTE_QUALITY_EVENT sets, so
+            // that the packet merges the statistics of all the views of a time instant or of none), and their
+            // metadata is dropped
+            if (pcs->view_id == 0) {
+                context_ptr->multiview_temporal_unit_pts          = pcs->input_ptr->pts;
+                context_ptr->multiview_temporal_unit_pic_type     = pcs->input_ptr->pic_type;
+                context_ptr->multiview_temporal_unit_compute_psnr = pcs->compute_psnr;
+                context_ptr->multiview_temporal_unit_compute_ssim = pcs->compute_ssim;
+            } else {
+                pcs->input_ptr->pts      = context_ptr->multiview_temporal_unit_pts;
+                pcs->input_ptr->pic_type = context_ptr->multiview_temporal_unit_pic_type;
+                pcs->compute_psnr        = context_ptr->multiview_temporal_unit_compute_psnr;
+                pcs->compute_ssim        = context_ptr->multiview_temporal_unit_compute_ssim;
+                if (pcs->input_ptr->metadata) {
+                    if (!context_ptr->multiview_metadata_warned) {
+                        SVT_WARN("The metadata of views > 0 is ignored: it must be attached to view 0\n");
+                        context_ptr->multiview_metadata_warned = true;
+                    }
+                    svt_av2_metadata_array_free(&pcs->input_ptr->metadata);
+                }
+            }
+        }
         if (scs->passes == 2 && !context_ptr->end_of_sequence_flag && scs->static_config.pass == ENC_SECOND_PASS &&
             scs->static_config.rate_control_mode) {
             pcs->stat_struct = (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->stat_struct;
@@ -1941,6 +2011,39 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
                     release_input_command(eb_input_cmd_wrapper, false);
                     return status;
                 }
+            }
+        } else if (scs->static_config.num_views > 1) {
+            // Multi-view random access: the hold-back keeps one time instant, one picture per view, so that every
+            // picture of the last temporal unit carries the EOS, as the last picture does with a single view. The
+            // views arrive in order, so the held picture of this view (previous time instant) is the oldest one: it
+            // is posted now and this picture takes its place. The EOS follows a complete temporal unit: every held
+            // picture is posted, in view order, then the terminating signals are set.
+            if (context_ptr->end_of_sequence_flag) {
+                for (uint8_t view = 0; view < scs->multiview.num_views; view++) {
+                    status = post_held_view(context_ptr, view);
+                    if (status != SVT_ErrorNone) {
+                        break;
+                    }
+                }
+                if (status == SVT_ErrorNone) {
+                    // When the end of sequence received, there is no need to inject a new PCS.
+                    // terminating_picture_number and terminating_sequence_flag_received are set. When all
+                    // the pictures in the packetization queue are processed, EOS is signalled to the application.
+                    status = set_eos_terminating_signals(pcs);
+                }
+            } else {
+                status = post_held_view(context_ptr, pcs->view_id);
+                if (status == SVT_ErrorNone) {
+                    context_ptr->multiview_held_pcs_wrapper[pcs->view_id] = pcs_wrapper;
+                }
+            }
+            if (status != SVT_ErrorNone) {
+                if (loop_index == 0) {
+                    scs->enc_ctx->previous_picture_control_set_wrapper_ptr = previous_picture_control_set_wrapper_ptr;
+                }
+                release_unposted_pcs(pcs_wrapper, ref_pic_wrapper, current_pcs_owns_input, loop_index == 0);
+                release_input_command(eb_input_cmd_wrapper, false);
+                return status;
             }
         } else {
             // Get Empty Output Results Object

@@ -199,6 +199,8 @@ set(all_files
         noise_util.c
         noise_util.h
         object.h
+        packetization_multiview.c
+        packetization_multiview.h
         packetization_process.c
         packetization_process.h
         packetization_reorder_queue.c

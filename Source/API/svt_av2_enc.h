@@ -1134,7 +1134,18 @@ SVT_API SvtErrorType svt_av2_enc_stream_header_release(SvtBufferHeaderType* stre
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler.
-     * @ *p_buffer           Header pointer, picture buffer. */
+     * @ *p_buffer           Header pointer, picture buffer.
+     *
+     * When num_views > 1:
+     * - Every time instant is sent as exactly num_views calls, view 0 first, all pictures with the same resolution
+     *   and format.
+     * - The attributes of the temporal unit (pts, forced key frame, the PSNR/SSIM request of a COMPUTE_QUALITY_EVENT)
+     *   are taken from view 0. The values set on views > 0 are ignored, and metadata attached to views > 0 is freed
+     *   with a one-time warning.
+     * - The end of stream is accepted only after a complete temporal unit. Otherwise the call returns
+     *   SVT_ErrorBadParameter and the EOS is not consumed, so the missing views can still be sent, then the EOS.
+     * - A picture carrying a change on the fly of the resolution, the rate, the frame rate, the reference scaling or
+     *   the ROI map is rejected with SVT_ErrorBadParameter and not taken. */
 SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer);
 
 /**
@@ -1146,6 +1157,13 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
  * @param p_buffer Header pointer to return packet with
  * @param pic_send_done Flag to signal that all input pictures have been sent. Should be either 0 or 1.
  * @return SVT_API Either SVT_ErrorMax for an encode error or SVT_NoErrorEmptyQueue if there are no available packets.
+ *
+ * When num_views > 1, packets follow the single-view rule: one packet per shown time instant, carrying every
+ * temporal unit up to and including that instant. Each temporal unit is a temporal delimiter followed by the frames
+ * of all the views.
+ * - A zero-size packet flagged SVT_BUFFERFLAG_IMPLICIT_FRAME is emitted once per hidden time instant.
+ * - pts, pic_type, temporal_layer_index, qp and avg_qp describe view 0 of the time instant.
+ * - luma_sse, cb_sse and cr_sse are summed over all the views; luma_ssim, cb_ssim and cr_ssim are averaged over them.
  */
 SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component, SvtBufferHeaderType** p_buffer,
                                             uint8_t pic_send_done);
@@ -1160,7 +1178,11 @@ SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer);
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler.
-     * @ *p_buffer           Output buffer. */
+     * @ *p_buffer           Output buffer.
+     *
+     * When num_views > 1, one buffer is returned per view of each time instant: view v of the time instant with
+     * display index t (0, 1, 2, ..., the pts of a single-view recon buffer) has pts = t * num_views + v. The buffers
+     * can arrive in any order, and the EOS flag is set on the last one. */
 SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer);
 
 /* OPTIONAL: get stream information

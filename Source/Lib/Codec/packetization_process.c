@@ -12,6 +12,7 @@
 
 #include "enc_handle.h"
 #include "packetization_process.h"
+#include "packetization_multiview.h"
 #include "ec_results.h"
 #include "sequence_control_set.h"
 #include "pcs.h"
@@ -415,6 +416,84 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
     return SVT_ErrorNone;
 }
 
+/* Multi-view (num_views > 1): count_frames_in_next_tu(), encode_tu() and will_emit_eos_after_input() for a stream of
+ * several views, made with the packet functions of packetization_multiview.h */
+
+// The reorder queue of the encoder, as the multi-view packet functions read it
+static MultiviewPacketQueue multiview_packet_queue(const EncodeContext* enc_ctx) {
+    const MultiviewPacketQueue queue = {enc_ctx->packetization_reorder_queue,
+                                        enc_ctx->packetization_reorder_queue_size,
+                                        enc_ctx->packetization_reorder_queue_head_index};
+    return queue;
+}
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+static bool multiview_will_emit_eos_after_input(const PacketizationContext* context_ptr, const PictureControlSet* pcs) {
+    const EncodeContext* enc_ctx = pcs->scs->enc_ctx;
+    if (!context_ptr->entropy_coding_input_fifo_ptr->queue_ptr->single_thread_mode ||
+        !enc_ctx->terminating_sequence_flag_received) {
+        return false;
+    }
+    const MultiviewPacketQueue queue = multiview_packet_queue(enc_ctx);
+    return svt_multiview_eos_after_input(&queue,
+                                         pcs->ppcs->decode_order % enc_ctx->packetization_reorder_queue_size,
+                                         pcs->ppcs->view_id,
+                                         pcs->ppcs->frm_hdr.show_frame,
+                                         pcs->ppcs->has_show_existing,
+                                         pcs->scs->multiview.num_views,
+                                         enc_ctx->total_number_of_shown_frames,
+                                         enc_ctx->terminating_picture_number + 1);
+}
+#endif
+
+static uint32_t multiview_count_frames_in_next_tu(const EncodeContext* enc_ctx, uint8_t num_views,
+                                                  uint32_t* data_size) {
+    const MultiviewPacketQueue queue = multiview_packet_queue(enc_ctx);
+    return svt_multiview_packet_frames(&queue, num_views, data_size);
+}
+
+// Each time instant of the packet gets its packet information and is a tu: a td followed by the frames of all the
+// views. Only the output buffers of view 0 of the hidden time instants are kept.
+static SvtErrorType multiview_encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_bytes,
+                                        SvtBufferHeaderType* output_stream_ptr) {
+    const MultiviewPacketQueue queue = multiview_packet_queue(enc_ctx);
+    svt_multiview_merge_packet_info(&queue, (uint32_t)frames);
+    if (total_bytes > output_stream_ptr->n_alloc_len) {
+        uint8_t* pbuff;
+        SVT_MALLOC(pbuff, total_bytes);
+        if (!pbuff) {
+            SVT_ERROR("failed to allocate more memory in multiview_encode_tu");
+            return SVT_ErrorInsufficientResources;
+        }
+        svt_memcpy(pbuff,
+                   output_stream_ptr->p_buffer,
+                   output_stream_ptr->n_alloc_len > total_bytes ? total_bytes : output_stream_ptr->n_alloc_len);
+        SVT_FREE(output_stream_ptr->p_buffer);
+        output_stream_ptr->p_buffer    = pbuff;
+        output_stream_ptr->n_alloc_len = total_bytes;
+    }
+    // we use last frame's output_stream_ptr to hold entire packet, so we need copy backward.
+    uint8_t* dst = svt_multiview_write_packet(&queue, (uint32_t)frames, output_stream_ptr->p_buffer + total_bytes);
+    assert(dst == output_stream_ptr->p_buffer);
+    (void)dst;
+    for (int i = frames - 1; i >= 0; i--) {
+        const MultiviewPacketBuffer buffer  = svt_multiview_packet_buffer(&queue, (uint32_t)frames, (uint32_t)i);
+        ObjectWrapper*              wrapper = get_reorder_queue_entry(enc_ctx, i)->output_stream_wrapper_ptr;
+        if (buffer == MULTIVIEW_PACKET_BUFFER_KEPT) {
+            push_undisplayed_frame(enc_ctx, wrapper);
+        } else if (buffer == MULTIVIEW_PACKET_BUFFER_RELEASED) {
+            SVT_FREE(((SvtBufferHeaderType*)wrapper->object_ptr)->p_buffer);
+            svt_release_object(wrapper);
+        }
+    }
+    if (frames > 1) {
+        sort_undisplayed_frame(enc_ctx);
+    }
+    output_stream_ptr->n_filled_len = total_bytes;
+    output_stream_ptr->flags |= SVT_BUFFERFLAG_HAS_TD;
+    return SVT_ErrorNone;
+}
+
 static SvtErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* bitstream_ptr,
                                              SvtBufferHeaderType* output_stream_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
@@ -585,7 +664,8 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         }
     }
 #if CONFIG_SINGLE_THREAD_KERNEL
-    if (will_emit_eos_after_input(context_ptr, pcs)) {
+    if (scs->static_config.num_views > 1 ? multiview_will_emit_eos_after_input(context_ptr, pcs)
+                                         : will_emit_eos_after_input(context_ptr, pcs)) {
         output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &eos_output_stream_wrapper_ptr);
         if (output_status != SVT_ErrorNone) {
             if (picture_manager_results_wrapper_ptr) {
@@ -721,7 +801,11 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         }
     }
 
-    if (frm_hdr->show_frame) {
+    if (ppcs->view_id > 0) {
+        // Multi-view: resource coordination drops the metadata of the views above 0, so that the queue entry of a
+        // picture number below holds the metadata of view 0
+        assert(!ppcs->input_ptr->metadata);
+    } else if (frm_hdr->show_frame) {
         // Add HDR10+ dynamic metadata when show frame flag is enabled
         if (pcs->ppcs->input_ptr->metadata) {
             CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
@@ -861,7 +945,10 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     uint32_t frames, total_bytes;
     svt_block_on_mutex(enc_ctx->total_number_of_shown_frames_mutex);
     bool eos = false;
-    while ((frames = count_frames_in_next_tu(enc_ctx, &total_bytes))) {
+    // Multi-view: the packets of several views are made by the multi-view functions
+    const bool multiview = scs->static_config.num_views > 1;
+    while ((frames = multiview ? multiview_count_frames_in_next_tu(enc_ctx, scs->multiview.num_views, &total_bytes)
+                               : count_frames_in_next_tu(enc_ctx, &total_bytes))) {
         collect_frames_info(context_ptr, enc_ctx, frames);
         // last frame in a termporal unit is a displable frame. only the last frame has pts.
         // so we collect all bitstream to last frames' output buffer.
@@ -869,7 +956,11 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         output_stream_wrapper_ptr = queue_entry_ptr->output_stream_wrapper_ptr;
         output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
         eos                       = output_stream_ptr->flags & SVT_BUFFERFLAG_EOS;
-        encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
+        if (multiview) {
+            multiview_encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
+        } else {
+            encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
+        }
 
         if (eos && queue_entry_ptr->has_show_existing) {
             clear_eos_flag(output_stream_ptr);

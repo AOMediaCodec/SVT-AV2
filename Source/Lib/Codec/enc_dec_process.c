@@ -471,7 +471,14 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
         output_recon_ptr->flags               = 0;
 
         // START READ/WRITE PROTECTED SECTION
-        if (enc_ctx->total_number_of_recon_frames == enc_ctx->terminating_picture_number) {
+        if (scs->static_config.num_views > 1) {
+            // Multi-view: the last recon picture of the stream, whatever its view (the time instants
+            // 0..terminating_picture_number have num_views pictures each)
+            if (enc_ctx->total_number_of_recon_frames ==
+                (enc_ctx->terminating_picture_number + 1) * scs->static_config.num_views - 1) {
+                output_recon_ptr->flags = SVT_BUFFERFLAG_EOS;
+            }
+        } else if (enc_ctx->total_number_of_recon_frames == enc_ctx->terminating_picture_number) {
             output_recon_ptr->flags = SVT_BUFFERFLAG_EOS;
         }
 
@@ -609,6 +616,10 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
                                         1 << is_16bit);
             output_recon_ptr->n_filled_len += sample_total_count;
             output_recon_ptr->pts = pcs->picture_number;
+            if (scs->static_config.num_views > 1) {
+                // Multi-view: view v of time instant t has pts t * num_views + v
+                output_recon_ptr->pts = pcs->picture_number * scs->static_config.num_views + pcs->ppcs->view_id;
+            }
 
             // add metadata of resized frame size to app for rendering
             if (pcs->ppcs->frame_resize_enabled) {
