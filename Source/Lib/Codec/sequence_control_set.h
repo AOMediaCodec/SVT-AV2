@@ -60,8 +60,6 @@ typedef struct SequenceControlSet {
     /*!< 2ndpass enc mode, available at firstpass encoder */
     /*!< API structure */
     SvtAv2EncConfiguration static_config;
-    /*!< Bitstream level */
-    BitstreamLevel level[MAX_NUM_OPERATING_POINTS];
     /*!< Sequence header structure, common between the encoder and decoder */
     SeqHeader seq_header;
 

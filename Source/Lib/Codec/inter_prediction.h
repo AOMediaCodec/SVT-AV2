@@ -52,13 +52,6 @@ typedef struct SV1_SubpelParams {
     int32_t subpel_y;
 } SV1_SubpelParams;
 
-// typedef struct PadBlock {
-//     int x0;
-//     int x1;
-//     int y0;
-//     int y1;
-// } PadBlock;
-
 typedef uint8_t* WedgeMasksType[SV1_MAX_WEDGE_TYPES];
 
 // Angles are with respect to horizontal anti-clockwise
@@ -168,159 +161,9 @@ int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize);
 
 const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BLOCK_SIZE bsize);
 
-int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
-
 int svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
-// Although we assign 32 bit integers, all the values are strictly under 14
-// bits.
-static int SV1_div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 2048, 1820, 1638,
-                               1489, 1365,  1260, 1170, 1092, 1024, 963,  910,  862,  819,  780,
-                               744,  712,   682,  655,  630,  606,  585,  564,  546,  528};
-
-static INLINE void integer_mv_precision(Mv* mv) {
-    // Round to the nearest multiple of 8, with ties toward zero.
-    mv->x = (mv->x + 3 + (mv->x < 0)) & ~7;
-    mv->y = (mv->y + 3 + (mv->y < 0)) & ~7;
-}
-
-static INLINE void SV1_get_mv_projection(Mv* output, Mv ref, int num, int den) {
-    den                 = AOMMIN(den, MAX_FRAME_DISTANCE);
-    num                 = num > 0 ? AOMMIN(num, MAX_FRAME_DISTANCE) : AOMMAX(num, -MAX_FRAME_DISTANCE);
-    const int mv_row    = ROUND_POWER_OF_TWO_SIGNED(ref.y * num * SV1_div_mult[den], 14);
-    const int mv_col    = ROUND_POWER_OF_TWO_SIGNED(ref.x * num * SV1_div_mult[den], 14);
-    const int clamp_max = MV_UPP - 1;
-    const int clamp_min = MV_LOW + 1;
-    output->y           = (int16_t)clamp(mv_row, clamp_min, clamp_max);
-    output->x           = (int16_t)clamp(mv_col, clamp_min, clamp_max);
-}
-
-static INLINE int check_sb_border(const int mi_row, const int mi_col, const int row_offset, const int col_offset) {
-    const int sb_mi_size = mi_size_wide[BLOCK_64X64];
-    const int row        = mi_row & (sb_mi_size - 1);
-    const int col        = mi_col & (sb_mi_size - 1);
-
-    if (row + row_offset < 0 || row + row_offset >= sb_mi_size || col + col_offset < 0 ||
-        col + col_offset >= sb_mi_size) {
-        return 0;
-    }
-
-    return 1;
-}
-
-// AV1 spec 7.10.3
-// overlappable neighbours not relevant for intra frames (i.e. where intra_bc is allowed)
-// because no warp in intra frames.
-static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
-    return mbmi->block_mi.ref_frame[0] > SV1_INTRA_FRAME;
-}
-
-#define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= SV1_BWDREF_FRAME) && ((ref_frame) <= SV1_ALTREF_FRAME))
-#define SV1_IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
-
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
-
-static INLINE int32_t SV1_is_comp_ref_allowed(BLOCK_SIZE bsize) {
-    return AOMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
-}
-
-static INLINE int SV1_is_interinter_compound_used(CompoundType type, BLOCK_SIZE bsize) {
-    const int comp_allowed = SV1_is_comp_ref_allowed(bsize);
-    switch (type) {
-    case COMPOUND_AVERAGE:
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-    case COMPOUND_DISTWTD:
-#endif
-    case COMPOUND_DIFFWTD:
-        return comp_allowed;
-    case COMPOUND_WEDGE:
-        return comp_allowed && svt_aom_get_wedge_params_bits(bsize) > 0;
-    default:
-        assert(0);
-        return 0;
-    }
-}
-
-static INLINE int bsize_to_tx_size_cat(BLOCK_SIZE bsize) {
-    TxSize tx_size = (TxSize)max_txsize_rect_lookup[bsize];
-    assert(tx_size != SV1_TX_4X4);
-    int depth = 0;
-    while (tx_size != SV1_TX_4X4) {
-        depth++;
-        tx_size = svt_sub_tx_size_map[tx_size];
-        assert(depth < 10);
-    }
-    assert(depth <= MAX_TX_CATS);
-    return depth - 1;
-}
-
-static INLINE int bsize_to_max_depth(BLOCK_SIZE bsize) {
-    TxSize tx_size = (TxSize)max_txsize_rect_lookup[bsize];
-    int    depth   = 0;
-    while (depth < MAX_TX_DEPTH && tx_size != SV1_TX_4X4) {
-        depth++;
-        tx_size = svt_sub_tx_size_map[tx_size];
-    }
-    return depth;
-}
-
-static INLINE PredictionMode SV1_compound_ref0_mode(PredictionMode mode) {
-    static PredictionMode lut[] = {
-        SV1_MB_MODE_COUNT, // SV1_DC_PRED
-        SV1_MB_MODE_COUNT, // SV1_V_PRED
-        SV1_MB_MODE_COUNT, // SV1_H_PRED
-        SV1_MB_MODE_COUNT, // SV1_D45_PRED
-        SV1_MB_MODE_COUNT, // SV1_D135_PRED
-        SV1_MB_MODE_COUNT, // SV1_D113_PRED
-        SV1_MB_MODE_COUNT, // SV1_D157_PRED
-        SV1_MB_MODE_COUNT, // SV1_D203_PRED
-        SV1_MB_MODE_COUNT, // SV1_D67_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_V_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_H_PRED
-        SV1_MB_MODE_COUNT, // SV1_PAETH_PRED
-        SV1_MB_MODE_COUNT, // SV1_NEARMV
-        SV1_MB_MODE_COUNT, // SV1_GLOBALMV
-        SV1_MB_MODE_COUNT, // SV1_NEWMV
-        SV1_NEARMV, // SV1_NEAR_NEARMV
-        SV1_NEARMV, // SV1_NEAR_NEWMV
-        SV1_NEWMV, // SV1_NEW_NEARMV
-        SV1_GLOBALMV, // SV1_GLOBAL_GLOBALMV
-        SV1_NEWMV, // SV1_NEW_NEWMV
-    };
-    assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
-    assert(SV1_is_inter_compound_mode(mode));
-    return lut[mode];
-}
-
-static INLINE PredictionMode SV1_compound_ref1_mode(PredictionMode mode) {
-    static PredictionMode lut[] = {
-        SV1_MB_MODE_COUNT, // SV1_DC_PRED
-        SV1_MB_MODE_COUNT, // SV1_V_PRED
-        SV1_MB_MODE_COUNT, // SV1_H_PRED
-        SV1_MB_MODE_COUNT, // SV1_D45_PRED
-        SV1_MB_MODE_COUNT, // SV1_D135_PRED
-        SV1_MB_MODE_COUNT, // SV1_D113_PRED
-        SV1_MB_MODE_COUNT, // SV1_D157_PRED
-        SV1_MB_MODE_COUNT, // SV1_D203_PRED
-        SV1_MB_MODE_COUNT, // SV1_D67_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_V_PRED
-        SV1_MB_MODE_COUNT, // SV1_SMOOTH_H_PRED
-        SV1_MB_MODE_COUNT, // SV1_PAETH_PRED
-        SV1_MB_MODE_COUNT, // SV1_NEARMV
-        SV1_MB_MODE_COUNT, // SV1_GLOBALMV
-        SV1_MB_MODE_COUNT, // SV1_NEWMV
-        SV1_NEARMV, // SV1_NEAR_NEARMV
-        SV1_NEWMV, // SV1_NEAR_NEWMV
-        SV1_NEARMV, // SV1_NEW_NEARMV
-        SV1_GLOBALMV, // SV1_GLOBAL_GLOBALMV
-        SV1_NEWMV, // SV1_NEW_NEWMV
-    };
-    assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
-    assert(SV1_is_inter_compound_mode(mode));
-    return lut[mode];
-}
 
 static INLINE bool SV1_is_motion_variation_allowed_bsize(const BLOCK_SIZE bsize) {
     return (block_size_wide[bsize] >= 8 && block_size_high[bsize] >= 8);
@@ -329,100 +172,6 @@ static INLINE bool SV1_is_motion_variation_allowed_bsize(const BLOCK_SIZE bsize)
 static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BLOCK_SIZE bsize, TransformationType type) {
     return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > TRANSLATION &&
         SV1_is_motion_variation_allowed_bsize(bsize);
-}
-
-static INLINE uint32_t SV1_have_nearmv_in_inter_mode(PredictionMode mode) {
-    return (mode == SV1_NEARMV || mode == SV1_NEAR_NEARMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
-}
-
-#define n_elements(x) (int32_t)(sizeof(x) / sizeof(x[0]))
-
-static INLINE MvReferenceFrame comp_ref0(int32_t ref_idx) {
-    static const MvReferenceFrame lut[] = {
-        SV1_LAST_FRAME, // LAST_LAST2_FRAMES,
-        SV1_LAST_FRAME, // LAST_LAST3_FRAMES,
-        SV1_LAST_FRAME, // LAST_GOLDEN_FRAMES,
-        SV1_BWDREF_FRAME, // BWDREF_ALTREF_FRAMES,
-        SV1_LAST2_FRAME, // LAST2_LAST3_FRAMES
-        SV1_LAST2_FRAME, // LAST2_GOLDEN_FRAMES,
-        SV1_LAST3_FRAME, // LAST3_GOLDEN_FRAMES,
-        SV1_BWDREF_FRAME, // BWDREF_ALTREF2_FRAMES,
-        SV1_ALTREF2_FRAME, // ALTREF2_ALTREF_FRAMES,
-    };
-    assert(n_elements(lut) == TOTAL_UNIDIR_COMP_REFS);
-    return lut[ref_idx];
-}
-
-static INLINE MvReferenceFrame comp_ref1(int32_t ref_idx) {
-    static const MvReferenceFrame lut[] = {
-        SV1_LAST2_FRAME, // LAST_LAST2_FRAMES,
-        SV1_LAST3_FRAME, // LAST_LAST3_FRAMES,
-        SV1_GOLDEN_FRAME, // LAST_GOLDEN_FRAMES,
-        SV1_ALTREF_FRAME, // BWDREF_ALTREF_FRAMES,
-        SV1_LAST3_FRAME, // LAST2_LAST3_FRAMES
-        SV1_GOLDEN_FRAME, // LAST2_GOLDEN_FRAMES,
-        SV1_GOLDEN_FRAME, // LAST3_GOLDEN_FRAMES,
-        SV1_ALTREF2_FRAME, // BWDREF_ALTREF2_FRAMES,
-        SV1_ALTREF_FRAME, // ALTREF2_ALTREF_FRAMES,
-    };
-    assert(n_elements(lut) == TOTAL_UNIDIR_COMP_REFS);
-    return lut[ref_idx];
-}
-
-static INLINE int8_t get_uni_comp_ref_idx(const MvReferenceFrame* const rf) {
-    // Single ref pred
-    if (rf[1] <= SV1_INTRA_FRAME) {
-        return -1;
-    }
-
-    // Bi-directional comp ref pred
-    if ((rf[0] < SV1_BWDREF_FRAME) && (rf[1] >= SV1_BWDREF_FRAME)) {
-        return -1;
-    }
-
-    for (int8_t ref_idx = 0; ref_idx < TOTAL_UNIDIR_COMP_REFS; ++ref_idx) {
-        if (rf[0] == comp_ref0(ref_idx) && rf[1] == comp_ref1(ref_idx)) {
-            return ref_idx;
-        }
-    }
-    return -1;
-}
-
-static MvReferenceFrame ref_frame_map[TOTAL_COMP_REFS][2] = {
-    {SV1_LAST_FRAME, SV1_BWDREF_FRAME},
-    {SV1_LAST2_FRAME, SV1_BWDREF_FRAME},
-    {SV1_LAST3_FRAME, SV1_BWDREF_FRAME},
-    {SV1_GOLDEN_FRAME, SV1_BWDREF_FRAME},
-    {SV1_LAST_FRAME, SV1_ALTREF2_FRAME},
-    {SV1_LAST2_FRAME, SV1_ALTREF2_FRAME},
-    {SV1_LAST3_FRAME, SV1_ALTREF2_FRAME},
-    {SV1_GOLDEN_FRAME, SV1_ALTREF2_FRAME},
-    {SV1_LAST_FRAME, SV1_ALTREF_FRAME},
-    {SV1_LAST2_FRAME, SV1_ALTREF_FRAME},
-    {SV1_LAST3_FRAME, SV1_ALTREF_FRAME},
-    {SV1_GOLDEN_FRAME, SV1_ALTREF_FRAME},
-    {SV1_LAST_FRAME, SV1_LAST2_FRAME},
-    {SV1_LAST_FRAME, SV1_LAST3_FRAME},
-    {SV1_LAST_FRAME, SV1_GOLDEN_FRAME},
-    {SV1_BWDREF_FRAME, SV1_ALTREF_FRAME},
-    // NOTE: Following reference frame pairs are not supported to be explicitly
-    //       signalled, but they are possibly chosen by the use of skip_mode,
-    //       which may use the most recent one-sided reference frame pair.
-    {SV1_LAST2_FRAME, SV1_LAST3_FRAME},
-    {SV1_LAST2_FRAME, SV1_GOLDEN_FRAME},
-    {SV1_LAST3_FRAME, SV1_GOLDEN_FRAME},
-    {SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME},
-    {SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME}};
-
-static INLINE void av1_set_ref_frame(MvReferenceFrame* rf, int8_t ref_frame_type) {
-    if (ref_frame_type >= SV1_TOTAL_REFS_PER_FRAME) {
-        rf[0] = ref_frame_map[ref_frame_type - SV1_TOTAL_REFS_PER_FRAME][0];
-        rf[1] = ref_frame_map[ref_frame_type - SV1_TOTAL_REFS_PER_FRAME][1];
-    } else {
-        rf[0] = ref_frame_type;
-        rf[1] = SV1_NONE_FRAME;
-        // assert(ref_frame_type > SV1_NONE_FRAME); AMIR
-    }
 }
 
 /*
@@ -444,7 +193,9 @@ static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
+#endif
 
 #ifdef __cplusplus
 }

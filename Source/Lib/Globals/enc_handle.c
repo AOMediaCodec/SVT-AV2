@@ -4512,10 +4512,6 @@ SVT_API SvtErrorType svt_av2_enc_set_parameter(SvtComponentType*       svt_enc_c
         return SVT_ErrorBadParameter;
     }
 
-    if (scs->static_config.avif) {
-        scs->seq_header.still_picture                = 1;
-        scs->seq_header.reduced_still_picture_header = 1;
-    }
     set_param_based_on_input(scs);
     // Initialize the Prediction Structure Group. Free any group from a previous
     // svt_av2_enc_set_parameter() call on this handle so it is not leaked.

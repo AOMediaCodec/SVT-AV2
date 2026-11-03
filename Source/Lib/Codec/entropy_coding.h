@@ -45,8 +45,6 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                             /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, PARTITION_TREE* ptree_luma,
                             int mi_row, int mi_col, BLOCK_SIZE bsize);
 
-int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
-
 // Extended SDP: extended_sdp_allowed_flag of a partition-tree node, and whether its region_type is coded
 void svt_av2_set_extended_sdp_allowed_flag(const AV2_COMMON* cm, const PARTITION_TREE* parent, int is_sb_root,
                                            int* flag);

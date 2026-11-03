@@ -52,10 +52,6 @@ typedef struct SV1_OrderHintInfo {
      *  0: Indicates that tools based on order hints are disabled */
     uint8_t enable_order_hint;
 
-    /*!< 1: Indicates that the distance weights process may be used for
-     * inter prediction */
-    uint8_t enable_jnt_comp;
-
     /*!< 1: Indicates that the use_ref_frame_mvs syntax element may be present.
      *   0: Indicates that the use_ref_frame_mvs syntax element will not be
             present */
@@ -66,62 +62,9 @@ typedef struct SV1_OrderHintInfo {
 
 } SV1_OrderHintInfo;
 
-typedef struct TimingInfo {
-    /*!< Timing info present flag */
-    bool timing_info_present;
-
-    /*!< Number of time units of a clock operating at the frequency time_scale
-     * Hz that corresponds to one increment of a clock tick counter*/
-    uint32_t num_units_in_display_tick;
-
-    /*!< Number of time units that pass in one second*/
-    uint32_t time_scale;
-
-    /*!< Equal to 1 indicates that pictures should be displayed according to
-     * their output order with the number of ticks between two consecutive
-     * pictures specified by num_ticks_per_picture.*/
-    uint8_t equal_picture_interval;
-
-    /*!< Specifies the number of clock ticks corresponding to output time
-     * between two consecutive pictures in the output order.
-     * Range - [0 to (1 << 32) - 2]*/
-    uint32_t num_ticks_per_picture;
-
-} TimingInfo;
-
 typedef struct SeqHeader {
     /*!< Specifies the features that can be used in the coded video sequence */
     SvtAv2SeqProfile seq_profile;
-
-    /*!<1: Specifies that the coded video sequence contains only one coded frame
-     *  0: Specifies that the coded video sequence contains one or more coded
-           frames */
-    uint8_t still_picture;
-
-    /*!< Specifies that the syntax elements not needed by a still picture are
-     * omitted */
-    uint8_t reduced_still_picture_header;
-
-    /*!< Timing Information structure*/
-    TimingInfo timing_info;
-
-    /*!< Specifies whether initial display delay information is present in the
-     * coded video sequence.*/
-    uint8_t initial_display_delay_present_flag;
-
-    /*!< Indicates the number of operating points minus 1 present in the coded video sequence*/
-    uint8_t operating_points_cnt_minus_1;
-
-    /*!< Operating Point Param structure*/
-    SvtAv2OperatingPoint operating_point[MAX_NUM_OPERATING_POINTS];
-
-    /*!< Specifies the number of bits minus 1 used for transmitting the frame
-     * width syntax elements */
-    uint8_t frame_width_bits;
-
-    /*!< Specifies the number of bits minus 1 used for transmitting the frame
-     * height syntax elements*/
-    uint8_t frame_height_bits;
 
     /*!< Specifies the maximum frame width for the frames represented by this sequence header
      * (equals to max_frame_width_minus_1 + 1, spec 5.5.1).
@@ -137,48 +80,8 @@ typedef struct SeqHeader {
      * Use original un-aligned max height when writing seq header.*/
     uint16_t max_frame_height;
 
-    /*!< Specifies whether frame id numbers are present in the coded video
-     * sequence*/
-    uint8_t frame_id_numbers_present_flag;
-
-    /*!< Specifies the number of bits used to encode delta_frame_id
-     * syntax elements*/
-    uint8_t delta_frame_id_length;
-
-    /*!<Used to calculate the number of bits used to encode the frame_id syntax
-     * element.*/
-    uint8_t frame_id_length;
-
-    /*!< Specifies whether the intra edge filtering process should be enabled */
-    uint8_t enable_intra_edge_filter;
-
-    /*!< Specifies whether the intra angle delta filtering process should be enabled */
-    uint8_t enable_intra_angle_delta_filter;
-
-    /*!<1: Specifies that the mode info for inter blocks may contain the syntax
-     *     element interintra.
-     *  0: Specifies that the syntax element interintra will not be present */
-    uint8_t enable_interintra_compound;
-
-    /*!<1: Specifies that the mode info for inter blocks may contain the syntax
-     *     element compound_type
-     *  0: Specifies that the syntax element compound_type will not be present*/
-    uint8_t enable_masked_compound;
-
     /*!< Order Hint Information structure */
     SV1_OrderHintInfo order_hint_info;
-
-    /*!<Equal to SELECT_SCREEN_CONTENT_TOOLS, indicates that the
-     * allow_screen_content_tools syntax element will be present in the frame
-     * header. Otherwise, seq_force_screen_content_tools contains the value for
-     * allow_screen_content_tools*/
-    uint8_t seq_force_screen_content_tools;
-
-    /*!< Equal to SELECT_INTEGER_MV indicates that the force_integer_mv syntax
-     * element will be present in the frame header (providing
-     * allow_screen_content_tools is equal to 1). Otherwise, seq_force_integer_mv
-     * contains the value for force_integer_mv */
-    uint8_t seq_force_integer_mv;
 
     /*!< 1: Specifies that cdef filtering may be enabled.
          0: specifies that cdef filtering is disabled */

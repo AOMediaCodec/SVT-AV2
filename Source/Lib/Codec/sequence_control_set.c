@@ -75,22 +75,6 @@ SvtErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, Ptr object_i
     // (e.g. when ffmpeg is used it may be called first to construct mkv/mp4 container headers).
     // Whenever possible, it is recommended to initialize all sequence header info here
     // instead of in resource coordination.
-    scs->seq_header.frame_width_bits              = 16;
-    scs->seq_header.frame_height_bits             = 16;
-    scs->seq_header.frame_id_numbers_present_flag = 0;
-    scs->seq_header.frame_id_length               = FRAME_ID_LENGTH;
-    scs->seq_header.delta_frame_id_length         = DELTA_FRAME_ID_LENGTH;
-
-    // 0 - force off
-    // 1 - force on
-    // 2 - adaptive
-    scs->seq_header.seq_force_screen_content_tools = 2;
-
-    // 0 - Not to force. MV can be in 1/4 or 1/8
-    // 1 - force to integer
-    // 2 - adaptive
-    scs->seq_header.seq_force_integer_mv = 2;
-
     scs->seq_header.order_hint_info.enable_ref_frame_mvs = 1;
     scs->seq_header.order_hint_info.enable_order_hint    = 1;
     scs->seq_header.order_hint_info.order_hint_bits      = 7;

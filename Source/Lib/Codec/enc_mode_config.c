@@ -2214,36 +2214,7 @@ Output  : Pre-Analysis signal(s)
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode) {
     const bool allintra   = scs->allintra;
     const bool rtc_tune   = scs->static_config.rtc;
-    uint8_t    ii_allowed                      = svt_aom_get_inter_intra_level(enc_mode);
-    scs->seq_header.enable_interintra_compound = (ii_allowed && !allintra && !rtc_tune) ? 1 : 0;
 
-    if (get_inter_compound_level(enc_mode)) {
-#if CONFIG_REMOVE_DIST_WTD_COMP
-        scs->seq_header.order_hint_info.enable_jnt_comp = 0; //DISTANCE
-#else
-
-        scs->seq_header.order_hint_info.enable_jnt_comp = 1; //DISTANCE
-#endif
-        scs->seq_header.enable_masked_compound = 1; //DIFF+WEDGE
-    } else {
-        scs->seq_header.order_hint_info.enable_jnt_comp = 0;
-        scs->seq_header.enable_masked_compound          = 0;
-    }
-    // For non-still-image or non-all-intra configurations, keep edge filter always ON, otherwise OFF unless angular refinement pruning techniques are active
-    if (allintra) {
-        // Flag indicating whether angular refinement pruning is active
-        uint32_t intra_level                = 0;
-        uint32_t dist_based_ang_intra_level = 0;
-
-        svt_aom_get_intra_mode_levels_allintra(enc_mode, &intra_level, &dist_based_ang_intra_level);
-
-        scs->seq_header.enable_intra_edge_filter = dist_based_ang_intra_level >= 1 ||
-                angular_pred_level[intra_level] == 2 || angular_pred_level[intra_level] == 3
-            ? 1
-            : 0;
-    } else {
-        scs->seq_header.enable_intra_edge_filter = 1;
-    }
 #if SHUT_RESTORATION
     scs->seq_header.enable_restoration = 0;
 #else
@@ -6829,7 +6800,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     // Set the level for inter-intra level
-    if (!is_islice && scs->seq_header.enable_interintra_compound) {
+    if (!is_islice) {
         pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode);
     } else {
         pcs->inter_intra_level = 0;

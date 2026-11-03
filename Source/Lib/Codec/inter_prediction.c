@@ -270,6 +270,7 @@ DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4[SUBPEL_SHIFTS]) = {{0
 
 #define MAX_FILTER_TAP 8
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint) {
     int diff, m;
     if (!seq_header->order_hint_info.enable_order_hint) {
@@ -280,7 +281,6 @@ int svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order
     diff = (diff & (m - 1)) - (diff & m);
     return diff;
 }
-#if !CONFIG_REMOVE_DIST_WTD_COMP
 static const int quant_dist_weight[4][2]          = {{2, 3}, {2, 5}, {2, 7}, {1, MAX_FRAME_DISTANCE}};
 static const int quant_dist_lookup_table[2][4][2] = {
     {{9, 7}, {11, 5}, {12, 4}, {13, 3}},
@@ -1950,10 +1950,6 @@ static void shift_copy(const uint8_t* src, uint8_t* dst, int shift, int width) {
         svt_memcpy(dst, src + shift, width - shift);
         memset(dst + width - shift, src[width - 1], shift);
     }
-}
-
-int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize) {
-    return wedge_params_lookup[bsize].bits;
 }
 
 #endif // USE_PRECOMPUTED_WEDGE_MASK
