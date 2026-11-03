@@ -4141,7 +4141,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->warp_newmv                           = 1;
         wm_ctrls->warp_causal                          = 1;
         wm_ctrls->warp_newmv_delta                     = 1;
-        wm_ctrls->warp_extend                          = 0;
+        wm_ctrls->warp_extend                          = 1;
         wm_ctrls->refinement_iterations                = 8;
         wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
         wm_ctrls->warpmv_mvd_refs                      = 0;
@@ -4160,8 +4160,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
         wm_ctrls->warp_causal                          = 1;
-        wm_ctrls->warp_newmv_delta                     = 0;
-        wm_ctrls->warp_extend                          = 0;
+        wm_ctrls->warp_newmv_delta                     = 1;
+        wm_ctrls->warp_extend                          = 1;
         wm_ctrls->refinement_iterations                = 8;
         wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
         wm_ctrls->warpmv_mvd_refs                      = 0;
@@ -6839,16 +6839,15 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     // Set the level for mds0
     pcs->mds0_level = 0;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         pcs->mds0_level = 0;
     } else if (enc_mode <= ENC_M5) {
-        pcs->mds0_level = is_base ? 0 : 1;
+        pcs->mds0_level = is_base ? 1 : 2;
     } else if (enc_mode <= ENC_M10) {
-        pcs->mds0_level = is_islice ? 0 : 2;
+        pcs->mds0_level = is_islice ? 1 : 2;
     } else {
         pcs->mds0_level = 2;
     }
-    pcs->mds0_level = 0;
     /*
     Bypassing EncDec
     */
