@@ -35,6 +35,14 @@ static AVM_INLINE void restore_dst_buf(MACROBLOCKD *xd, const BUFFER_SET dst,
     xd->plane[i].dst.stride = dst.stride[i];
   }
 }
+
+// 8-bit version of restore_dst_buf(): the 8-bit views of xd->plane[].dst
+static AVM_INLINE void restore_dst_buf_lbd(MACROBLOCKD *xd, const BufferSetLbd dst, const int num_planes) {
+    for (int i = 0; i < num_planes; i++) {
+        xd->plane[i].dst.buf8    = dst.plane[i];
+        xd->plane[i].dst.stride8 = dst.stride[i];
+    }
+}
 //
 // /* clang-format on */
 // // Calculate rd threshold based on ref best rd and relevant scaling factors

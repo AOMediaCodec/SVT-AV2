@@ -154,19 +154,13 @@ int64_t av2_interpolation_filter_search(
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
     HandleInterModeArgs *args, int64_t ref_best_rd);
 
-// The 8-bit buffers of av2_interpolation_filter_search_lbd(): where the predictions go (xd->plane[].dst in the 16-bit
-// search) and the 8-bit references pre_lbd[plane][ref]; the 8-bit source is read in x
-typedef struct InterpSearchLbd {
-  const BufferSetLbd *dst;
-  const struct buf_2d_lbd (*pre_lbd)[2];
-} InterpSearchLbd;
-
-// 8-bit version of av2_interpolation_filter_search(), with the same filter choice at bd = 8
+// 8-bit version of av2_interpolation_filter_search(), with the same filter choice at bd = 8: the 8-bit views of x and
+// xd instead of their 16-bit buffers
 int64_t av2_interpolation_filter_search_lbd(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
-    HandleInterModeArgs *args, int64_t ref_best_rd, InterpSearchLbd *ifs);
+    HandleInterModeArgs *args, int64_t ref_best_rd);
 
 /*!\endcond */
 #ifdef __cplusplus

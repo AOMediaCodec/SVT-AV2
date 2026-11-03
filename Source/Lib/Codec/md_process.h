@@ -1199,6 +1199,17 @@ static INLINE void aim_xd_dst16_to_cand_pred(const ModeDecisionContext* ctx, MAC
     }
 }
 
+// Aim the destination of plane at the candidate prediction: the 10-bit MD at the 16-bit cand_bf->pred, the 8-bit MD
+// through its 8-bit view (no 16-bit destination)
+static INLINE void aim_xd_dst_to_cand_pred(const ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                           const ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
+    if (!ctx->hbd_md) {
+        xd->plane[plane].dst.buf8    = cand_bf->pred->buffer[plane];
+        xd->plane[plane].dst.stride8 = cand_bf->pred->stride[plane];
+    }
+}
+
 // True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).
 bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionContext* ctx);
 
