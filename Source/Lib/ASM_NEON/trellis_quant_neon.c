@@ -29,6 +29,61 @@
 
 static const int8_t kStateId[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 
+// clang-format off
+static const uint8_t kPermAbsLevel0033[16] = {
+   0,  1,  2,  3,
+   0,  1,  2,  3,
+  12, 13, 14, 15,
+  12, 13, 14, 15,
+};
+
+static const uint8_t kPermAbsLevel2211[16] = {
+  8,  9, 10, 11,
+  8,  9, 10, 11,
+  4,  5,  6,  7,
+  4,  5,  6,  7,
+};
+
+static const uint8_t kPermAbsLevel02xx[16] = {
+    0,   1,   2,   3,
+    8,   9,  10,  11,
+  255, 255, 255, 255,
+  255, 255, 255, 255,
+};
+
+static const uint8_t  kPermRate0257[16] = {
+   0,  1,  2,  3,
+   8,  9, 10, 11,
+  20, 21, 22, 23,
+  28, 29, 30, 31
+};
+
+static const uint8_t  kPermRate3164[16] = {
+  12, 13, 14, 15,
+   4,  5,  6,  7,
+  24, 25, 26, 27,
+  16, 17, 18, 19,
+};
+
+static const uint8_t kExtractRate[16] = {
+   8,  9, 10, 11, // prev[i].rate
+  24, 25, 26, 27, // prev[i + 1].rate
+  40, 41, 42, 43, // prev[i + 2].rate
+  56, 57, 58, 59, // prev[i + 3].rate
+};
+
+static const uint8_t kExtractLevel[16] = {
+   0,  1,  8,  9,
+  20, 21, 28, 29,
+   4,  5, 12, 13,
+  16, 17, 24, 25,
+};
+
+static const uint8_t kExtractPrevId[8] = {
+  3, 11, 23, 31, 7, 15, 19, 27,
+};
+// clang-format on
+
 static AVM_FORCE_INLINE int get_dqv(const int32_t* dequant, int coeff_idx, const qm_val_t* iqmatrix) {
     int dqv = dequant[!!coeff_idx];
     if (iqmatrix != NULL) {
@@ -428,168 +483,218 @@ static AVM_FORCE_INLINE void rates_lf(const LV_MAP_COEFF_COST* txb_costs, const 
     }
 }
 
-static AVM_FORCE_INLINE int64x2_t rd_cost2(uint32x2_t rate, uint32x2_t v_rdm) {
-    return vreinterpretq_s64_u64(vrshrq_n_u64(vmull_u32(rate, v_rdm), AV2_PROB_COST_SHIFT));
+static AVM_FORCE_INLINE int64x2_t rd_cost(int64x2_t prev_rdcost, int32x2_t rate, int64x2_t distortion,
+                                          uint32x2_t v_rdm) {
+    const int64x2_t rd_cost = vreinterpretq_s64_u64(vmull_u32(vreinterpret_u32_s32(rate), v_rdm));
+    const int64x2_t sum     = vaddq_s64(prev_rdcost, distortion);
+
+    return vrsraq_n_s64(sum, rd_cost, AV2_PROB_COST_SHIFT);
 }
 
-// One pair of target states, fed by previous states (a, b) = (2k, 2k + 1).
-// Lane 0/1 of the outputs are the two targets; the even candidate (or zero)
-// comes from a/b and the odd candidate from b/a.
-static AVM_FORCE_INLINE void decide_pair(int64x2x2_t prev_ab, uint32x2_t rE, uint32x2_t rO, uint32x2_t rZ, int64x2_t dE,
-                                         int64x2_t dO, uint32x2_t lE, uint32x2_t lO, uint32x2_t pidE, uint32x2_t v_rdm,
-                                         int64x2_t* best, uint32x2_t* rate, uint32x2_t* lvl, uint32x2_t* pid) {
-    const int64x2_t  pE  = prev_ab.val[0];
-    const int64x2_t  pO  = vextq_s64(pE, pE, 1);
-    const uint32x2_t prE = vmovn_u64(vreinterpretq_u64_s64(prev_ab.val[1]));
-    const uint32x2_t prO = vrev64_u32(prE);
+static AVM_FORCE_INLINE void decide4(const tcq_node_t* prev, const uint32x4_t r[2], uint32x4_t rz, uint32x2_t re,
+                                     int64x2_t d01, int64x2_t d23, const int64x2_t distortion[4], int try_eob,
+                                     uint32x2_t v_rdm, int32x4_t levelId0415_zero, int32x4_t levelId0415_even,
+                                     int32x4_t levelId0415_odd, int32x4_t levelId04xx_eob, uint8x16_t rate0257_perm_tbl,
+                                     uint8x16_t rate3164_perm_tbl, uint8x16_t extract_rate_tbl,
+                                     tcq_node_t* decision0_ptr, tcq_node_t* decision4_ptr, uint8x16_t* levelId) {
+    const int32x4_t    rate_zero0123 = vreinterpretq_s32_u32(rz);
+    const uint8x16x2_t rate01234567  = {{vreinterpretq_u8_u32(r[0]), vreinterpretq_u8_u32(r[1])}};
 
-    const int64x2_t cE = vaddq_s64(rd_cost2(rE, v_rdm), dE);
-    const int64x2_t cZ = rd_cost2(rZ, v_rdm);
-    int64x2_t       cO = vaddq_s64(rd_cost2(rO, v_rdm), dO);
+    // Permute rates to align with state transitions.
+    // Destination   0/6                 4/2                 1/7                 5/3
+    // Even          rate[0]/rate[8]     rate[2]/rate[10]    rate[5]/rate[13]    rate[7]/rate[15]
+    // Odd           rate[3]/rate[11]    rate[1]/rate[9]     rate[6]/rate[14]    rate[4]/rate[12]
+    const int32x4_t rate0257 = vreinterpretq_s32_u8(vqtbl2q_u8(rate01234567, rate0257_perm_tbl));
+    const int32x4_t rate3164 = vreinterpretq_s32_u8(vqtbl2q_u8(rate01234567, rate3164_perm_tbl));
 
-    // Zero wins over the even level only when strictly cheaper; odd wins over
-    // the even/zero pick only when strictly cheaper (C tie-breaking).
-    const uint64x2_t use_zero = vcgtq_s64(cE, cZ);
-    const int64x2_t  cEv      = vaddq_s64(vbslq_s64(use_zero, cZ, cE), pE);
-    cO                        = vaddq_s64(cO, pO);
-    const uint64x2_t use_odd  = vcgtq_s64(cEv, cO);
-    *best                     = vbslq_s64(use_odd, cO, cEv);
+    const uint64x2_t prev0 = vld1q_u64((const uint64_t*)&prev[0]);
+    const uint64x2_t prev1 = vld1q_u64((const uint64_t*)&prev[1]);
+    const uint64x2_t prev2 = vld1q_u64((const uint64_t*)&prev[2]);
+    const uint64x2_t prev3 = vld1q_u64((const uint64_t*)&prev[3]);
 
-    const uint32x2_t uz     = vmovn_u64(use_zero);
-    const uint32x2_t uo     = vmovn_u64(use_odd);
-    const uint32x2_t rateEv = vbsl_u32(uz, vadd_u32(rZ, prE), vadd_u32(rE, prE));
-    *rate                   = vbsl_u32(uo, vadd_u32(rO, prO), rateEv);
-    *lvl                    = vbsl_u32(uo, lO, vbic_u32(lE, uz));
-    *pid                    = vbsl_u32(uo, vrev64_u32(pidE), pidE);
-}
+    const uint8x16x4_t prevs0123 = {{
+        vreinterpretq_u8_u64(prev0),
+        vreinterpretq_u8_u64(prev1),
+        vreinterpretq_u8_u64(prev2),
+        vreinterpretq_u8_u64(prev3),
+    }};
 
-static AVM_FORCE_INLINE int64x2_t pack_info(uint32x2_t rate, uint32x2_t hi) {
-    const uint32x2x2_t z = vzip_u32(rate, hi);
-    return vreinterpretq_s64_u32(vcombine_u32(z.val[0], z.val[1]));
-}
+    int32x4_t prev_rate0123 = vreinterpretq_s32_u8(vqtbl4q_u8(prevs0123, extract_rate_tbl));
 
-static AVM_FORCE_INLINE void store_nodes(tcq_node_t* dst, int64x2_t rd, int64x2_t info) {
-    int64x2x2_t s;
-    s.val[0] = rd;
-    s.val[1] = info;
-    vst2q_s64((int64_t*)dst, s);
+    // Extract previous rdCost from the prev structs.
+    // | rdCost: 64 | rate: 32 | absLevel: 24 | prevId: 8 |
+    int64x2_t prev_rdCost01 = vreinterpretq_s64_u64(vzip1q_u64(prev0, prev1));
+    int64x2_t prev_rdCost10 = vreinterpretq_s64_u64(vzip1q_u64(prev1, prev0));
+    int64x2_t prev_rdCost23 = vreinterpretq_s64_u64(vzip1q_u64(prev2, prev3));
+    int64x2_t prev_rdCost32 = vreinterpretq_s64_u64(vzip1q_u64(prev3, prev2));
+
+    // Compiler removes add 0 in rd_cost().
+    int64x2_t rd_cost_zero01 = rd_cost(prev_rdCost01, vget_low_s32(rate_zero0123), vdupq_n_s64(0), v_rdm);
+    int64x2_t rd_cost_zero23 = rd_cost(prev_rdCost23, vget_high_s32(rate_zero0123), vdupq_n_s64(0), v_rdm);
+    int64x2_t rd_cost02      = rd_cost(prev_rdCost01, vget_low_s32(rate0257), distortion[0], v_rdm);
+    int64x2_t rd_cost31      = rd_cost(prev_rdCost10, vget_low_s32(rate3164), distortion[2], v_rdm);
+    int64x2_t rd_cost57      = rd_cost(prev_rdCost23, vget_high_s32(rate0257), distortion[3], v_rdm);
+    int64x2_t rd_cost64      = rd_cost(prev_rdCost32, vget_high_s32(rate3164), distortion[1], v_rdm);
+
+    // Compare rd costs (Zero vs Even).
+    uint64x2_t mask_use_zero04   = vcltq_s64(rd_cost_zero01, rd_cost02);
+    uint64x2_t mask_use_zero15   = vcltq_s64(rd_cost_zero23, rd_cost57);
+    uint32x4_t mask_use_zero0415 = vuzp1q_u32(vreinterpretq_u32_u64(mask_use_zero04),
+                                              vreinterpretq_u32_u64(mask_use_zero15));
+
+    int64x2_t decision_cost04      = vbslq_s64(mask_use_zero04, rd_cost_zero01, rd_cost02);
+    int64x2_t decision_cost15      = vbslq_s64(mask_use_zero15, rd_cost_zero23, rd_cost57);
+    int32x4_t decision_levelId0415 = vbslq_s32(mask_use_zero0415, levelId0415_zero, levelId0415_even);
+    int32x4_t decision_rate0415    = vbslq_s32(mask_use_zero0415, rate_zero0123, rate0257);
+
+    // Compare rd costs (Even/Zero vs Odd).
+    uint64x2_t mask_use_odd04   = vcltq_s64(rd_cost31, decision_cost04);
+    uint64x2_t mask_use_odd15   = vcltq_s64(rd_cost64, decision_cost15);
+    uint32x4_t mask_use_odd0415 = vuzp1q_u32(vreinterpretq_u32_u64(mask_use_odd04),
+                                             vreinterpretq_u32_u64(mask_use_odd15));
+
+    decision_cost04      = vbslq_s64(mask_use_odd04, rd_cost31, decision_cost04);
+    decision_cost15      = vbslq_s64(mask_use_odd15, rd_cost64, decision_cost15);
+    decision_levelId0415 = vbslq_s32(mask_use_odd0415, levelId0415_odd, decision_levelId0415);
+    decision_rate0415    = vbslq_s32(mask_use_odd0415, rate3164, decision_rate0415);
+
+    // Swap adjacent predecessor rates to get prev rates when odd wins.
+    int32x4_t prev_rate1032          = vrev64q_s32(prev_rate0123);
+    int32x4_t decision_prev_rate0415 = vbslq_s32(mask_use_odd0415, prev_rate1032, prev_rate0123);
+    decision_rate0415                = vaddq_s32(decision_rate0415, decision_prev_rate0415);
+
+    // Compare rd costs (Even/Zero/Odd vs EOB).
+    if (try_eob) {
+        int32x2_t rd_rate_eob = vreinterpret_s32_u32(re);
+
+        int64x2_t pq_deltaDist02 = vzip1q_s64(d01, d23);
+        // Compiler removes add 0 in rd_cost().
+        int64x2_t rd_cost_eob = rd_cost(vdupq_n_s64(0), rd_rate_eob, pq_deltaDist02, v_rdm);
+
+        uint64x2_t mask_use_eob04   = vcltq_s64(rd_cost_eob, decision_cost04);
+        uint32x4_t mask_use_eob0415 = vuzp1q_u32(vreinterpretq_u32_u64(mask_use_eob04), vdupq_n_u32(0));
+
+        decision_cost04      = vbslq_s64(mask_use_eob04, rd_cost_eob, decision_cost04);
+        decision_rate0415    = vbslq_s32(mask_use_eob0415, vcombine_s32(rd_rate_eob, vdup_n_s32(0)), decision_rate0415);
+        decision_levelId0415 = vbslq_s32(mask_use_eob0415, levelId04xx_eob, decision_levelId0415);
+    }
+
+    // Compact the results.
+    // | rdCost: 64 | rate: 32 | absLevel: 24 | prevId: 8 |
+    int64x2_t decision04 = vreinterpretq_s64_s32(vzip1q_s32(decision_rate0415, decision_levelId0415));
+    int64x2_t decision15 = vreinterpretq_s64_s32(vzip2q_s32(decision_rate0415, decision_levelId0415));
+
+    int64x2_t decision0 = vzip1q_s64(decision_cost04, decision04);
+    int64x2_t decision4 = vzip2q_s64(decision_cost04, decision04);
+    int64x2_t decision1 = vzip1q_s64(decision_cost15, decision15);
+    int64x2_t decision5 = vzip2q_s64(decision_cost15, decision15);
+
+    vst1q_s64((int64_t*)&decision0_ptr[0], decision0);
+    vst1q_s64((int64_t*)&decision0_ptr[1], decision1);
+    vst1q_s64((int64_t*)&decision4_ptr[0], decision4);
+    vst1q_s64((int64_t*)&decision4_ptr[1], decision5);
+    *levelId = vreinterpretq_u8_s32(decision_levelId0415);
 }
 
 static AVM_FORCE_INLINE void decide_update(const tcq_node_t* prev, const uint32x4_t r[4], uint32x4_t rz0,
                                            uint32x4_t rz1, uint32x2_t re, int64x2_t d01, int64x2_t d23, uint32x4_t lvl,
                                            int try_eob, uint32x2_t v_rdm, tcq_node_t* decision, uint8x8_t* orig,
                                            uint8_t* lev_new, int8_t* prev_st) {
-    const int64x2x2_t p01 = vld2q_s64((const int64_t*)&prev[0]);
-    const int64x2x2_t p23 = vld2q_s64((const int64_t*)&prev[2]);
-    const int64x2x2_t p45 = vld2q_s64((const int64_t*)&prev[4]);
-    const int64x2x2_t p67 = vld2q_s64((const int64_t*)&prev[6]);
+    const uint8x16_t absLevel0123          = vreinterpretq_u8_u32(lvl);
+    uint8x16_t       abslevel0033_perm_tbl = vld1q_u8(kPermAbsLevel0033);
+    uint8x16_t       abslevel2211_perm_tbl = vld1q_u8(kPermAbsLevel2211);
+    uint8x16_t       abslevel02xx_perm_tbl = vld1q_u8(kPermAbsLevel02xx);
 
-    const uint32x4_t ev01 = vuzp1q_u32(r[0], r[1]); // r0 r2 r4 r6
-    const uint32x4_t od01 = vuzp2q_u32(r[0], r[1]); // r1 r3 r5 r7
-    const uint32x4_t ev23 = vuzp1q_u32(r[2], r[3]); // r8 r10 r12 r14
-    const uint32x4_t od23 = vuzp2q_u32(r[2], r[3]); // r9 r11 r13 r15
+    // Ensure absLevel lookups generate TBL instructions.
+    __asm__("" : "+w"(abslevel0033_perm_tbl), "+w"(abslevel2211_perm_tbl), "+w"(abslevel02xx_perm_tbl));
 
-    const int64x2_t  d0 = vdupq_laneq_s64(d01, 0), d1 = vdupq_laneq_s64(d01, 1);
-    const int64x2_t  d2 = vdupq_laneq_s64(d23, 0), d3 = vdupq_laneq_s64(d23, 1);
-    const uint32x2_t l0 = vdup_laneq_u32(lvl, 0), l1 = vdup_laneq_u32(lvl, 1);
-    const uint32x2_t l2 = vdup_laneq_u32(lvl, 2), l3 = vdup_laneq_u32(lvl, 3);
+    // Permute levels to align with state transitions.
+    // Destination   0/6                4/2                1/7                5/3
+    // Even          absLevel[0] (Q0)   absLevel[0] (Q0)   absLevel[3] (Q1)   absLevel[3] (Q1)
+    // Odd           absLevel[2] (Q0)   absLevel[2] (Q0)   absLevel[1] (Q1)   absLevel[1] (Q1)
+    const int32x4_t absLevel0033 = vreinterpretq_s32_u8(vqtbl1q_u8(absLevel0123, abslevel0033_perm_tbl));
+    const int32x4_t absLevel2211 = vreinterpretq_s32_u8(vqtbl1q_u8(absLevel0123, abslevel2211_perm_tbl));
+    const int32x4_t absLevel02xx = vreinterpretq_s32_u8(vqtbl1q_u8(absLevel0123, abslevel02xx_perm_tbl));
 
-    int64x2_t  b0, b1, b2, b3;
-    uint32x2_t ra0, ra1, ra2, ra3, lv0, lv1, lv2, lv3, pd0, pd1, pd2, pd3;
-    // Targets (0, 4) from previous states (0, 1).
-    decide_pair(p01,
-                vget_low_u32(ev01),
-                vrev64_u32(vget_low_u32(od01)),
-                vget_low_u32(rz0),
-                d0,
-                d2,
-                l0,
-                l2,
-                vcreate_u32(0x100000000ULL),
-                v_rdm,
-                &b0,
-                &ra0,
-                &lv0,
-                &pd0);
-    // Targets (1, 5) from (2, 3).
-    decide_pair(p23,
-                vget_high_u32(od01),
-                vrev64_u32(vget_high_u32(ev01)),
-                vget_high_u32(rz0),
-                d3,
-                d1,
-                l3,
-                l1,
-                vcreate_u32(0x300000002ULL),
-                v_rdm,
-                &b1,
-                &ra1,
-                &lv1,
-                &pd1);
-    // Targets (6, 2) from (4, 5).
-    decide_pair(p45,
-                vget_low_u32(ev23),
-                vrev64_u32(vget_low_u32(od23)),
-                vget_low_u32(rz1),
-                d0,
-                d2,
-                l0,
-                l2,
-                vcreate_u32(0x500000004ULL),
-                v_rdm,
-                &b2,
-                &ra2,
-                &lv2,
-                &pd2);
-    // Targets (7, 3) from (6, 7).
-    decide_pair(p67,
-                vget_high_u32(od23),
-                vrev64_u32(vget_high_u32(ev23)),
-                vget_high_u32(rz1),
-                d3,
-                d1,
-                l3,
-                l1,
-                vcreate_u32(0x700000006ULL),
-                v_rdm,
-                &b3,
-                &ra3,
-                &lv3,
-                &pd3);
+    const int64x2_t distortion[4] = {
+        vdupq_laneq_s64(d01, 0), vdupq_laneq_s64(d01, 1), vdupq_laneq_s64(d23, 0), vdupq_laneq_s64(d23, 1)};
 
-    if (try_eob) {
-        // New eob at this position for targets (0, 4).
-        const int64x2_t  dEob    = vzip1q_s64(d01, d23);
-        const int64x2_t  cEob    = vaddq_s64(rd_cost2(re, v_rdm), dEob);
-        const uint64x2_t use_eob = vcgtq_s64(b0, cEob);
-        b0                       = vbslq_s64(use_eob, cEob, b0);
-        const uint32x2_t ue      = vmovn_u64(use_eob);
-        ra0                      = vbsl_u32(ue, re, ra0);
-        lv0                      = vbsl_u32(ue, vget_low_u32(vuzp1q_u32(lvl, lvl)), lv0);
-        pd0                      = vorr_u32(pd0, ue);
-    }
+    uint8x16_t       rate0257_perm_tbl = vld1q_u8(kPermRate0257);
+    uint8x16_t       rate3164_perm_tbl = vld1q_u8(kPermRate3164);
+    const uint8x16_t extract_rate_tbl  = vld1q_u8(kExtractRate);
 
-    const int64x2_t i0 = pack_info(ra0, vorr_u32(lv0, vshl_n_u32(pd0, 24)));
-    const int64x2_t i1 = pack_info(ra1, vorr_u32(lv1, vshl_n_u32(pd1, 24)));
-    const int64x2_t i2 = pack_info(ra2, vorr_u32(lv2, vshl_n_u32(pd2, 24)));
-    const int64x2_t i3 = pack_info(ra3, vorr_u32(lv3, vshl_n_u32(pd3, 24)));
-    store_nodes(&decision[0], vzip1q_s64(b0, b1), vzip1q_s64(i0, i1));
-    store_nodes(&decision[4], vzip2q_s64(b0, b1), vzip2q_s64(i0, i1));
-    store_nodes(&decision[6], vzip1q_s64(b2, b3), vzip1q_s64(i2, i3));
-    store_nodes(&decision[2], vzip2q_s64(b2, b3), vzip2q_s64(i2, i3));
+    // Ensure rate lookups generate TBL instructions.
+    __asm__("" : "+w"(rate0257_perm_tbl), "+w"(rate3164_perm_tbl));
 
-    // State update from registers, in decision order 0..7.
-    const uint32x4_t lvA  = vcombine_u32(vzip1_u32(lv0, lv1), vzip2_u32(lv2, lv3));
-    const uint32x4_t lvB  = vcombine_u32(vzip2_u32(lv0, lv1), vzip1_u32(lv2, lv3));
-    const uint32x4_t pdA  = vcombine_u32(vzip1_u32(pd0, pd1), vzip2_u32(pd2, pd3));
-    const uint32x4_t pdB  = vcombine_u32(vzip2_u32(pd0, pd1), vzip1_u32(pd2, pd3));
-    const uint32x4_t vmax = vdupq_n_u32(MAX_VAL_BR_CTX);
-    const uint16x8_t lv16 = vcombine_u16(vmovn_u32(vminq_u32(lvA, vmax)), vmovn_u32(vminq_u32(lvB, vmax)));
-    vst1_u8(lev_new, vmovn_u16(lv16));
-    const uint8x8_t pid8 = vmovn_u16(vcombine_u16(vmovn_u32(pdA), vmovn_u32(pdB)));
-    vst1_u8((uint8_t*)prev_st, pid8);
+    // Pack absLevel and prevId together.
+    // | absLevel: 24 | prevId: 8 |
+    const int32x4_t previd0415_even  = {0, 1, 2, 3}; // PrevId if even wins.
+    const int32x4_t previd0415_odd   = {1, 0, 3, 2}; // PrevId if odd wins.
+    int32x4_t       levelId0415_zero = vshlq_n_s32(previd0415_even, 24);
+    int32x4_t       levelId0415_even = vsliq_n_s32(absLevel0033, previd0415_even, 24);
+    int32x4_t       levelId0415_odd  = vsliq_n_s32(absLevel2211, previd0415_odd, 24);
+    const int32x4_t levelId04xx_eob  = vsliq_n_s32(absLevel02xx, vdupq_n_s32(-1), 24);
+    const int32x4_t previd_step      = vdupq_n_s32(4 << 24);
+    uint8x16x2_t    levelId;
+
+    decide4(prev,
+            r,
+            rz0,
+            re,
+            d01,
+            d23,
+            distortion,
+            try_eob,
+            v_rdm,
+            levelId0415_zero,
+            levelId0415_even,
+            levelId0415_odd,
+            levelId04xx_eob,
+            rate0257_perm_tbl,
+            rate3164_perm_tbl,
+            extract_rate_tbl,
+            decision,
+            decision + 4,
+            &levelId.val[0]);
+
+    levelId0415_zero = vaddq_s32(levelId0415_zero, previd_step);
+    levelId0415_even = vaddq_s32(levelId0415_even, previd_step);
+    levelId0415_odd  = vaddq_s32(levelId0415_odd, previd_step);
+
+    decide4(prev + 4,
+            r + 2,
+            rz1,
+            re,
+            d01,
+            d23,
+            distortion,
+            0,
+            v_rdm,
+            levelId0415_zero,
+            levelId0415_even,
+            levelId0415_odd,
+            levelId04xx_eob,
+            rate0257_perm_tbl,
+            rate3164_perm_tbl,
+            extract_rate_tbl,
+            decision + 6,
+            decision + 2,
+            &levelId.val[1]);
+
+    // State update from packed decisions, in state order 0..7.
+    const uint8x16_t extract_level_tbl = vld1q_u8(kExtractLevel);
+    const uint8x8_t  extract_id_tbl    = vld1_u8(kExtractPrevId);
+
+    // Pre-quantized levels are at most 16385, so 16 bits are sufficient.
+    uint16x8_t level   = vreinterpretq_u16_u8(vqtbl2q_u8(levelId, extract_level_tbl));
+    level              = vminq_u16(level, vdupq_n_u16(MAX_VAL_BR_CTX));
+    const uint8x8_t id = vqtbl2_u8(levelId, extract_id_tbl);
+
+    vst1_u8(lev_new, vmovn_u16(level));
+    vst1_u8((uint8_t*)prev_st, id);
+
     // Out-of-range TBL indices (0xFF = new eob) give 0; OR in the -1.
-    *orig = vorr_u8(vtbl1_u8(*orig, pid8), vcge_u8(pid8, vdup_n_u8(0x80)));
+    *orig = vorr_u8(vtbl1_u8(*orig, id), vcge_u8(id, vdup_n_u8(0x80)));
 }
 
 void av2_trellis_loop_diagonal_st8_neon(const struct tcq_param_t* p, int scan_hi, int scan_lo,
