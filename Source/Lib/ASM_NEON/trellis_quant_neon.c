@@ -27,6 +27,8 @@
 #include "av2/encoder/trellis_quant.h"
 #include "av2/encoder/rd.h"
 
+static const int8_t kStateId[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+
 static AVM_FORCE_INLINE int get_dqv(const int32_t* dequant, int coeff_idx, const qm_val_t* iqmatrix) {
     int dqv = dequant[!!coeff_idx];
     if (iqmatrix != NULL) {
@@ -114,64 +116,139 @@ static AVM_FORCE_INLINE uint32_t dc_level_cost(int base_cost, const int* lps, in
     return (uint32_t)cost;
 }
 
-// State of each surviving path one row further back: prev_st[] of the row,
-// or -1 once the path started at a new eob (TBL gives 0 there, so the sign is
-// ORed back in).
-static AVM_FORCE_INLINE uint8x8_t trace_state(const int8_t* prev_row, uint8x8_t s) {
-    const uint8x8_t neg = vreinterpret_u8_s8(vshr_n_s8(vreinterpret_s8_u8(s), 7));
-    return vorr_u8(vtbl1_u8(vld1_u8((const uint8_t*)prev_row), s), neg);
+static inline int8x8_t map_state(int8x8_t prev_st, int8x8_t state) {
+    return vqtbx1_s8(vdup_n_s8(-1), vcombine_s8(prev_st, vdup_n_s8(0)), vreinterpret_u8_s8(state));
 }
 
-// Levels of rows i and i + 1 on each path, given its states s0 and s1 there
-// (0 for a path that started later). Both rows come from one 16-byte table.
-static AVM_FORCE_INLINE uint8x16_t path_levels(const tcq_ctx_t* c, int i, uint8x8_t s0, uint8x8_t s1) {
-    return vqtbl1q_u8(vld1q_u8(c->lev_new[i]), vcombine_u8(s0, vorr_u8(s1, vdup_n_u8(8))));
-}
+static AVM_FORCE_INLINE void update_diag_ctx(tcq_ctx_t* tcq_ctx, uint8x8_t orig_st, int row, int col, int bwl) {
+    int diag      = row + col;
+    int idx_start = col;
+    int idx_end   = AVMMIN(diag + 1, 1 << bwl);
+    int idx0      = AVMMAX(idx_start - 2, 0);
 
-// After a diagonal, refreshes the base/mid contexts and the neighbor sums of
-// the positions the next diagonal reads, as av2_update_nbr_diagonal_c() does.
-// Two positions are handled per 128-bit vector. orig holds the starting state
-// of each path on the diagonal just decided.
-static AVM_FORCE_INLINE void update_diag_ctx(tcq_ctx_t* c, uint8x8_t orig, int row, int col, int bwl) {
-    static const uint8_t kBaseMax[4] = {0, 8, 6, 4};
-    const int            diag        = row + col;
-    const int            idx0        = AVMMAX(col - 2, 0);
-    const int            n           = AVMMIN(diag + 1, 1 << bwl) - idx0;
-    const uint8x16_t     max1        = vdupq_n_u8(diag < 5 ? 5 : 3);
-    const uint8x16_t     max2        = vdupq_n_u8(diag < 6 ? 5 : 3);
-    const uint8x16_t     base_max    = vdupq_n_u8(kBaseMax[AVMMIN(diag, 3)]);
-    const uint8x16_t     mid_max     = vdupq_n_u8(6);
-    const uint8x16_t     orig2       = vcombine_u8(orig, vorr_u8(orig, vdup_n_u8(8)));
-    const uint8x8_t      identity    = vcreate_u8(0x0706050403020100ULL);
+    int                 max2       = diag < 6 ? 5 : 3;
+    static const int8_t max_tbl[4] = {0, 8, 6, 4};
+    int                 base_max   = max_tbl[AVMMIN(diag, 3)];
 
-    // Path states at rows i and i + 1; the next two are traced per iteration.
-    uint8x8_t  s1    = trace_state(c->prev_st[idx0], identity);
-    uint8x16_t lev01 = path_levels(c, idx0, identity, s1);
-    for (int k = 0; k < n; k += 2) {
-        const int        i     = idx0 + k;
-        const uint8x8_t  s2    = trace_state(c->prev_st[i + 1], s1);
-        const uint8x8_t  s3    = trace_state(c->prev_st[i + 2], s2);
-        const uint8x16_t lev23 = path_levels(c, i + 2, s2, s3);
-        // Positions i and i + 1 in the low and high halves.
-        const uint8x16_t lev0 = lev01;
-        const uint8x16_t lev1 = vextq_u8(lev01, lev23, 8);
-        const uint8x16_t lev2 = lev23;
-        const uint8x16_t mb   = vqtbl1q_u8(vld1q_u8(c->mag_base[i]), orig2);
-        const uint8x16_t mm   = vqtbl1q_u8(vld1q_u8(c->mag_mid[i]), orig2);
-        const uint8x16_t sum1 = vaddq_u8(vminq_u8(lev0, max1), vminq_u8(lev1, max1));
-        const uint8x16_t base = vminq_u8(vrhaddq_u8(mb, sum1), base_max);
-        const uint8x16_t mid  = vminq_u8(vrhaddq_u8(mm, vaddq_u8(lev0, lev1)), mid_max);
-        const uint8x16_t ctx  = vsliq_n_u8(base, mid, 4);
-        const uint8x16_t sum2 = vaddq_u8(vaddq_u8(vminq_u8(lev0, max2), vminq_u8(lev1, max2)), vminq_u8(lev2, max2));
-        // An odd count also writes row i + 1 = idx_end; no later diagonal reads
-        // that row (each update stops below it), so it needs no special case.
-        vst1q_u8(c->ctx[i], ctx);
-        vst1q_u8(c->mag_base[i], sum2);
-        vst1q_u8(c->mag_mid[i], lev1);
-        lev01 = lev23;
-        s1    = s3;
+    const uint8x16_t max2_vecq     = vdupq_n_u8(max2);
+    const uint8x16_t base_max_vecq = vdupq_n_u8(base_max);
+    const uint8x8_t  max2_vec      = vget_low_u8(max2_vecq);
+    const uint8x8_t  base_max_vec  = vget_low_u8(base_max_vecq);
+
+    const uint8x16_t orig_stq = vcombine_u8(orig_st, vorr_u8(orig_st, vdup_n_u8(8)));
+
+    int8x8_t  cur_st1 = vld1_s8(tcq_ctx->prev_st[idx0]);
+    uint8x8_t lev0    = vld1_u8(tcq_ctx->lev_new[idx0]);
+    uint8x8_t lev1    = vld1_u8(tcq_ctx->lev_new[idx0 + 1]);
+    lev1              = vtbl1_u8(lev1, vreinterpret_u8_s8(cur_st1));
+    uint8x16_t lev01  = vcombine_u8(lev0, lev1);
+
+    int i = idx0;
+    for (; i + 1 < idx_end; i += 2) {
+        int8x8_t  prev_st1 = vld1_s8(tcq_ctx->prev_st[i + 1]);
+        int8x8_t  cur_st2  = map_state(prev_st1, cur_st1);
+        uint8x8_t lev2     = vld1_u8(tcq_ctx->lev_new[i + 2]);
+        lev2               = vtbl1_u8(lev2, vreinterpret_u8_s8(cur_st2));
+
+        int8x8_t  prev_st2 = vld1_s8(tcq_ctx->prev_st[i + 2]);
+        int8x8_t  cur_st3  = map_state(prev_st2, cur_st2);
+        uint8x8_t lev3     = vld1_u8(tcq_ctx->lev_new[i + 3]);
+        lev3               = vtbl1_u8(lev3, vreinterpret_u8_s8(cur_st3));
+
+        uint8x16_t lev12 = vcombine_u8(lev1, lev2);
+        uint8x16_t lev23 = vcombine_u8(lev2, lev3);
+
+        uint8x16_t base = vld1q_u8(tcq_ctx->mag_base[i]);
+        uint8x16_t mid  = vld1q_u8(tcq_ctx->mag_mid[i]);
+
+        base = vqtbl1q_u8(base, orig_stq);
+        mid  = vqtbl1q_u8(mid, orig_stq);
+
+        uint8x16_t lev01_max2 = vminq_u8(lev01, max2_vecq);
+        uint8x16_t lev12_max2 = vminq_u8(lev12, max2_vecq);
+        uint8x16_t lev23_max2 = vminq_u8(lev23, max2_vecq);
+        uint8x16_t base_sum3  = vaddq_u8(lev01_max2, lev12_max2);
+
+        uint8x16_t base_sum2;
+        // base_sum2 can reuse the first two terms of base_sum3 unless max1
+        // differs from max2, which only occurs for diag == 5, when max1 is 3
+        // and max2 is 5.
+        if (diag == 5) {
+            uint8x16_t lev01_max1 = vminq_u8(lev01, vdupq_n_u8(3));
+            uint8x16_t lev12_max1 = vminq_u8(lev12, vdupq_n_u8(3));
+            base_sum2             = vaddq_u8(lev01_max1, lev12_max1);
+        } else {
+            base_sum2 = base_sum3;
+        }
+
+        base = vrhaddq_u8(base, base_sum2);
+        base = vminq_u8(base, base_max_vecq);
+
+        uint8x16_t mid_sum2 = vaddq_u8(lev01, lev12);
+        mid                 = vrhaddq_u8(mid, mid_sum2);
+        mid                 = vminq_u8(mid, vdupq_n_u8(6));
+
+        uint8x16_t ctx = vsliq_n_u8(base, mid, 4);
+        vst1q_u8(tcq_ctx->ctx[i], ctx);
+
+        base_sum3 = vaddq_u8(base_sum3, lev23_max2);
+
+        vst1q_u8(tcq_ctx->mag_base[i], base_sum3);
+        vst1q_u8(tcq_ctx->mag_mid[i], lev12);
+
+        cur_st1 = cur_st3;
+        lev0    = lev2;
+        lev1    = lev3;
+        lev01   = lev23;
     }
-    vst1_u8((uint8_t*)c->orig_st, identity);
+
+    if (i < idx_end) {
+        uint8x8_t base = vld1_u8(tcq_ctx->mag_base[i]);
+        uint8x8_t mid  = vld1_u8(tcq_ctx->mag_mid[i]);
+
+        base = vtbl1_u8(base, orig_st);
+        mid  = vtbl1_u8(mid, orig_st);
+
+        int8x8_t  prev_st1 = vld1_s8(tcq_ctx->prev_st[i + 1]);
+        int8x8_t  cur_st2  = map_state(prev_st1, cur_st1);
+        uint8x8_t lev2     = vld1_u8(tcq_ctx->lev_new[i + 2]);
+        lev2               = vtbl1_u8(lev2, vreinterpret_u8_s8(cur_st2));
+
+        uint8x8_t lev0_max2 = vmin_u8(lev0, max2_vec);
+        uint8x8_t lev1_max2 = vmin_u8(lev1, max2_vec);
+        uint8x8_t lev2_max2 = vmin_u8(lev2, max2_vec);
+        uint8x8_t base_sum3 = vadd_u8(lev0_max2, lev1_max2);
+
+        uint8x8_t base_sum2;
+        // base_sum2 can reuse the first two terms of base_sum3 unless max1
+        // differs from max2, which only occurs for diag == 5, when max1 is 3
+        // and max2 is 5.
+        if (diag == 5) {
+            uint8x8_t lev0_max1 = vmin_u8(lev0, vdup_n_u8(3));
+            uint8x8_t lev1_max1 = vmin_u8(lev1, vdup_n_u8(3));
+            base_sum2           = vadd_u8(lev0_max1, lev1_max1);
+        } else {
+            base_sum2 = base_sum3;
+        }
+
+        base = vrhadd_u8(base, base_sum2);
+        base = vmin_u8(base, base_max_vec);
+
+        uint8x8_t mid_sum2 = vadd_u8(lev0, lev1);
+        mid                = vrhadd_u8(mid, mid_sum2);
+        mid                = vmin_u8(mid, vdup_n_u8(6));
+
+        uint8x8_t ctx = vsli_n_u8(base, mid, 4);
+        vst1_u8(tcq_ctx->ctx[i], ctx);
+
+        base_sum3 = vadd_u8(base_sum3, lev2_max2);
+
+        vst1_u8(tcq_ctx->mag_base[i], base_sum3);
+        vst1_u8(tcq_ctx->mag_mid[i], lev1);
+    }
+
+    const int8x8_t state_id = vld1_s8(kStateId);
+    vst1_s8(tcq_ctx->orig_st, state_id);
 }
 
 // Byte offsets of the two uint16 rates of state i inside a [ctx][TCQ_CTXS][2]
