@@ -64,18 +64,14 @@ typedef struct RateControlIntervalParamContext {
     int     extend_minq_fast;
 } RateControlIntervalParamContext;
 
-// TIP-first state per temporal layer (avm TipFirst)
+// TIP-first state per temporal layer (avm TipFirst). The pictures of a layer use it one after the other, in decode
+// order: a picture is started by the picture manager once the previous picture of its layer has published its state
+// (svt_av2_tip_first_publish), so the state a picture reads does not depend on the thread timing
 typedef struct TipFirstState {
-    // the previous frame of the layer was coded as TIP direct output
-    bool last_tip[MAX_TEMPORAL_LAYERS];
-    // consecutive frames of the layer that skipped the normal encode
-    int run[MAX_TEMPORAL_LAYERS];
-    // normal_rate / normal_sse / normal_qindex are set
-    bool valid[MAX_TEMPORAL_LAYERS];
-    // rate, SSE and qindex of the last normal encode of the layer
-    int64_t normal_rate[MAX_TEMPORAL_LAYERS];
-    int64_t normal_sse[MAX_TEMPORAL_LAYERS];
-    int     normal_qindex[MAX_TEMPORAL_LAYERS];
+    // state published by the last picture of each layer
+    TipFirstLayerState layer[MAX_TEMPORAL_LAYERS];
+    // decode order of that picture; -1 before the first one
+    int64_t published_decode_order[MAX_TEMPORAL_LAYERS];
 } TipFirstState;
 
 typedef struct EncodeContext {

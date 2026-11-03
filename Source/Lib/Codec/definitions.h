@@ -1236,6 +1236,25 @@ void(*error_handler)(
 
 //***Prediction Structure***
 #define MAX_TEMPORAL_LAYERS                         6
+
+// TIP-first state of a temporal layer (avm TipFirst), as left by the last picture of the layer in decode order
+typedef struct TipFirstLayerState {
+    // the picture was coded as TIP direct output
+    bool last_tip;
+    // consecutive pictures of the layer that skipped the normal encode
+    int run;
+    // normal_rate / normal_sse / normal_qindex are set
+    bool valid;
+    // rate, SSE and qindex of the last normal encode of the layer
+    int64_t normal_rate;
+    int64_t normal_sse;
+    int     normal_qindex;
+} TipFirstLayerState;
+
+// TIP-first state index of a picture: its temporal layer
+static INLINE int svt_av2_tip_first_layer(uint8_t temporal_layer_index) {
+    return temporal_layer_index < MAX_TEMPORAL_LAYERS ? temporal_layer_index : MAX_TEMPORAL_LAYERS - 1;
+}
 #define MAX_ELAPSED_IDR_COUNT                       1024
 
 #define _MVXT(mv)                                   ( (int16_t)((mv) &  0xFFFF) )

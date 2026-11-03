@@ -149,6 +149,10 @@ SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, co
 
     memset(pd_ctx->tf_pic_array, 0, (1 << MAX_TEMPORAL_LAYERS) * sizeof(PictureParentControlSet*));
     pd_ctx->tf_pic_arr_cnt                          = 0;
+    for (int layer = 0; layer < MAX_TEMPORAL_LAYERS; layer++) {
+        pd_ctx->tip_first_last_decode_order[layer] = -1;
+        pd_ctx->tip_first_reset[layer]             = false;
+    }
     pd_ctx->picture_analysis_results_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->picture_analysis_results_resource_ptr, 0);
     pd_ctx->picture_decision_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
@@ -4304,6 +4308,21 @@ static uint32_t get_pic_idx_in_mg(SequenceControlSet* scs, PictureParentControlS
     return pic_idx_in_mg;
 }
 
+// TIP-first: chain the pictures of each temporal layer in decode order (see TipFirstState). An intra-only frame resets
+// the state of every layer (avm av2_tip_first_try)
+static void set_tip_first_order(PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
+    const int layer = svt_av2_tip_first_layer(pcs->temporal_layer_index);
+    if (pcs->frm_hdr.frame_type == KEY_FRAME || pcs->frm_hdr.frame_type == INTRA_ONLY_FRAME) {
+        for (int l = 0; l < MAX_TEMPORAL_LAYERS; l++) {
+            ctx->tip_first_reset[l] = true;
+        }
+    }
+    pcs->tip_first_prev_decode_order        = ctx->tip_first_last_decode_order[layer];
+    pcs->tip_first_reset                    = ctx->tip_first_reset[layer];
+    ctx->tip_first_last_decode_order[layer] = (int64_t)pcs->decode_order;
+    ctx->tip_first_reset[layer]             = false;
+}
+
 // Derive settings used to encode the picture
 // Both normative (e.g. frame header info) and non-normative (e.g. feature levels) are set here
 static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
@@ -5135,6 +5154,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                         pcs->av2_cm->implicit_ref_frame_map = 0;
                         set_layer_depth(pcs);
                         update_dpb(pcs, ctx);
+                        set_tip_first_order(pcs, ctx);
 
                         // Set picture settings, incl. normative frame header fields and feature levels in signal_derivation function
                         init_pic_settings(scs, pcs, ctx);

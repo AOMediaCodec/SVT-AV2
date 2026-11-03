@@ -58,6 +58,9 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON* cm);
 int svt_av2_finalize_tip_mode(struct PictureControlSet* pcs);
 // TIP-first decision before the normal encode (MD config); sets tip_first_searched and tip_first_skip
 void svt_av2_tip_first_decide(struct PictureControlSet* pcs);
+// TIP-first: publish the state left by the picture for the next picture of its layer (EC, after
+// svt_av2_finalize_tip_mode); every picture publishes, as the next picture of the layer waits for it
+void svt_av2_tip_first_publish(struct PictureControlSet* pcs);
 
 int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result,
                                       int64_t coded_rate, int64_t coded_sse, int early_term_margin,
@@ -271,6 +274,9 @@ typedef struct PictureControlSet {
     bool tip_first_skip;
     // TIP-first: number of tile groups done with the skipped EncDec (the last one posts the results)
     uint16_t          tip_first_tg_done;
+    // TIP-first: state of the picture's layer, read from the previous picture of the layer in MD config and updated
+    // with the picture's own outcome in EC
+    TipFirstLayerState tip_first_state;
     uint32_t          tot_seg_searched_rest;
     Handle            rest_search_mutex;
     uint16_t          rest_segments_total_count;
@@ -851,6 +857,10 @@ typedef struct PictureParentControlSet {
     uint8_t   pred_struct_index;
     uint8_t   temporal_layer_index;
     uint64_t  decode_order;
+    // TIP-first: decode order of the previous picture of the same temporal layer; -1 for the first one
+    int64_t tip_first_prev_decode_order;
+    // TIP-first: an intra-only frame was coded since that picture, so the picture starts from an empty state
+    bool tip_first_reset;
 
     bool similar_brightness_refs; //whether closest references have similar brightness
 

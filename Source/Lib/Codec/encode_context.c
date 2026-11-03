@@ -101,6 +101,9 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
     SVT_CREATE_MUTEX(enc_ctx->frame_updated_mutex);
     SVT_CREATE_MUTEX(enc_ctx->tip_first_mutex);
     memset(&enc_ctx->tip_first, 0, sizeof(enc_ctx->tip_first));
+    for (int layer = 0; layer < MAX_TEMPORAL_LAYERS; layer++) {
+        enc_ctx->tip_first.published_decode_order[layer] = -1;
+    }
     SVT_CALLOC_ARRAY(enc_ctx->enc_quant_dequant_params, 1);
     enc_ctx->picture_decision_reorder_queue_size = 0;
     SVT_ALLOC_PTR_ARRAY(enc_ctx->pre_assignment_buffer, PRE_ASSIGNMENT_MAX_DEPTH);

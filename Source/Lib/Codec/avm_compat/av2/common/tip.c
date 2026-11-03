@@ -1732,25 +1732,29 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     return sse;
   }
 
-  // TIP-first state index of the picture: its temporal layer
-  static int tip_first_layer(const PictureControlSet *pcs) {
-    return AVMMIN((int)pcs->ppcs->temporal_layer_index, MAX_TEMPORAL_LAYERS - 1);
-  }
-
   // TIP-first state update after a normal encode (avm av2_tip_first_finalize); tip_output: TIP direct output won
   static void tip_first_update_normal(PictureControlSet *pcs, int64_t normal_rate, int64_t normal_sse,
                                       bool tip_output) {
     if (!pcs->scs->tip_ctrls.tip_first_max_run) return;
+    TipFirstLayerState *st = &pcs->tip_first_state;
+    st->normal_rate = normal_rate;
+    st->normal_sse = normal_sse;
+    st->normal_qindex = pcs->ppcs->av2_cm->quant_params.base_qindex;
+    st->valid = true;
+    st->last_tip = tip_output;
+    st->run = 0;
+  }
+
+  void svt_av2_tip_first_publish(PictureControlSet *pcs) {
+    if (!pcs->scs->tip_ctrls.tip_first_max_run) return;
     EncodeContext *enc_ctx = pcs->scs->enc_ctx;
-    TipFirstState *st = &enc_ctx->tip_first;
-    const int layer = tip_first_layer(pcs);
+    const int layer = svt_av2_tip_first_layer(pcs->ppcs->temporal_layer_index);
     svt_block_on_mutex(enc_ctx->tip_first_mutex);
-    st->normal_rate[layer] = normal_rate;
-    st->normal_sse[layer] = normal_sse;
-    st->normal_qindex[layer] = pcs->ppcs->av2_cm->quant_params.base_qindex;
-    st->valid[layer] = true;
-    st->last_tip[layer] = tip_output;
-    st->run[layer] = 0;
+    // The pictures of a layer publish in decode order (the picture manager starts a picture after the previous one
+    // of its layer published)
+    assert(enc_ctx->tip_first.published_decode_order[layer] == pcs->ppcs->tip_first_prev_decode_order);
+    enc_ctx->tip_first.layer[layer] = pcs->tip_first_state;
+    enc_ctx->tip_first.published_decode_order[layer] = (int64_t)pcs->ppcs->decode_order;
     svt_release_mutex(enc_ctx->tip_first_mutex);
   }
 
@@ -1778,28 +1782,29 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     AV2_COMMON *cm = pcs->ppcs->av2_cm;
     const TipCtrls *ctrls = &pcs->scs->tip_ctrls;
     EncodeContext *enc_ctx = pcs->scs->enc_ctx;
-    TipFirstState *st = &enc_ctx->tip_first;
+    TipFirstLayerState *st = &pcs->tip_first_state;
     pcs->tip_first_searched = false;
     pcs->tip_first_skip = false;
     pcs->tip_first_tg_done = 0;
+    memset(st, 0, sizeof(*st));
     if (!ctrls->tip_first_max_run) return;
-    if (frame_is_intra_only(cm)) {
+    // Intra-only frames leave an empty state, and the pictures after them start from one (tip_first_reset)
+    if (frame_is_intra_only(cm)) return;
+    const PictureParentControlSet *ppcs = pcs->ppcs;
+    if (!ppcs->tip_first_reset && ppcs->tip_first_prev_decode_order >= 0) {
+      // State left by the previous picture of the layer, published before the picture was started
+      const int layer = svt_av2_tip_first_layer(ppcs->temporal_layer_index);
       svt_block_on_mutex(enc_ctx->tip_first_mutex);
-      memset(st->last_tip, 0, sizeof(st->last_tip));
-      memset(st->run, 0, sizeof(st->run));
-      memset(st->valid, 0, sizeof(st->valid));
+      assert(enc_ctx->tip_first.published_decode_order[layer] == ppcs->tip_first_prev_decode_order);
+      *st = enc_ctx->tip_first.layer[layer];
       svt_release_mutex(enc_ctx->tip_first_mutex);
-      return;
     }
     // Lossless frames take TIP direct output only when it is exact, which is not checked here
     if (!allow_tip_direct_output(cm) || cm->quant_params.base_qindex == 0) return;
-    const int layer = tip_first_layer(pcs);
-    svt_block_on_mutex(enc_ctx->tip_first_mutex);
-    const bool try_tip = st->last_tip[layer] && st->valid[layer] && st->run[layer] < ctrls->tip_first_max_run &&
-        st->normal_qindex[layer] == cm->quant_params.base_qindex;
-    const int64_t normal_rate = st->normal_rate[layer];
-    const int64_t normal_sse = st->normal_sse[layer];
-    svt_release_mutex(enc_ctx->tip_first_mutex);
+    const bool try_tip = st->last_tip && st->valid && st->run < ctrls->tip_first_max_run &&
+        st->normal_qindex == cm->quant_params.base_qindex;
+    const int64_t normal_rate = st->normal_rate;
+    const int64_t normal_sse = st->normal_sse;
     if (!try_tip) return;
 
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
@@ -1877,12 +1882,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     if (pcs->tip_first_skip) {
       // TIP-first: coded as TIP direct output without a normal encode
-      EncodeContext *enc_ctx = pcs->scs->enc_ctx;
-      const int layer = tip_first_layer(pcs);
-      svt_block_on_mutex(enc_ctx->tip_first_mutex);
-      enc_ctx->tip_first.last_tip[layer] = true;
-      enc_ctx->tip_first.run[layer]++;
-      svt_release_mutex(enc_ctx->tip_first_mutex);
+      pcs->tip_first_state.last_tip = true;
+      pcs->tip_first_state.run++;
     } else {
       const int ret = tip_output_wins_over_normal(pcs);
       if (ret <= 0) return ret;
