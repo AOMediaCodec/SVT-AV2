@@ -574,8 +574,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->force_screen_content_tools = 2; /* adaptive */
     p->force_integer_mv           = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
-    // Temporarily disabled until debugged
-    p->enable_intra_edge_filter = 0;
+    p->enable_intra_edge_filter = 1;
     if (svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
         p->enable_cfl_intra = 1;
     } else {
