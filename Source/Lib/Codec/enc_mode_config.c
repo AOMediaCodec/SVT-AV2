@@ -1355,6 +1355,24 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->inter_skip_dist_th            = 64;
         break;
 
+    case 5:
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 32;
+        intrabc_ctrls->min_block_size_hash           = 4;
+        intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->mesh_max_w_h4                 = 8;
+        intrabc_ctrls->mesh_max_h_w4                 = 32;
+        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
+        intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
+        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
+        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){64, 1};
+        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
+        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
+        intrabc_ctrls->search_cands_level            = 0;
+        intrabc_ctrls->morph_cands_level             = 0;
+        intrabc_ctrls->inter_skip_dist_th            = 96;
+        break;
+
     default:
         assert(0);
         break;
@@ -1503,9 +1521,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     uint8_t intrabc_level = 0;
     if (sc_class1) {
         if (enc_mode <= ENC_MR) {
-            intrabc_level = is_islice ? 1 : 0;
+            intrabc_level = 1;
         } else if (enc_mode <= ENC_M0) {
-            intrabc_level = is_islice ? 2 : 0;
+            intrabc_level = is_islice ? 2 : is_base ? 4 : 5;
         } else {
             intrabc_level = is_islice ? 3 : 0;
         }
