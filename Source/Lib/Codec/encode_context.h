@@ -112,7 +112,8 @@ typedef struct EncodeContext {
     ObjectWrapper** pre_assignment_buffer;
     uint32_t        pre_assignment_buffer_count;
 
-    // Picture Decision decoded picture buffer - used to track PA refs
+    // Picture Decision decoded picture buffer - used to track PA refs. REF_FRAMES entries, the first
+    // seq_params.ref_frames (the DPB size) are used
     PaReferenceEntry** pd_dpb;
     // Picture decision and Packetization process both access pd_dpb.
     // Mutex added for protection

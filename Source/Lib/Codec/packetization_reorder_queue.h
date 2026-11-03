@@ -41,6 +41,7 @@ typedef struct PacketizationReorderEntry {
     uint64_t ref_poc_array[7];
 #endif
     uint64_t   poc;
+    uint8_t    view_id; // the entry's picture is (poc, view_id)
     uint64_t   total_num_bits;
     FrameType  frame_type;
     Av1RpsNode av1_ref_signal;

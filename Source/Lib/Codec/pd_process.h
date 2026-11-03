@@ -47,6 +47,7 @@ bool         svt_aom_is_incomp_mg_frame(PictureParentControlSet* pcs);
 
 typedef struct DpbEntry {
     uint64_t picture_number;
+    uint8_t  view_id; // the slot holds picture (picture_number, view_id)
     uint64_t decode_order;
     uint8_t  temporal_layer_index;
     int32_t  base_q_idx;
@@ -124,7 +125,7 @@ typedef struct PictureDecisionContext {
     double  last_i_noise_levels[MAX_PLANES];
 
     // for switch frame feature
-    uint32_t ref_order_hint[SV1_REF_FRAMES]; // spec 6.8.2
+    uint32_t ref_order_hint[REF_FRAMES]; // spec 6.8.2
     uint64_t sframe_poc;
     int32_t  sframe_due; // The flag indicates whether the next ARF will be made an s-frame
     uint8_t* sixteenth_b64_buffer;

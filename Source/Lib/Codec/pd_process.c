@@ -1360,6 +1360,10 @@ static void set_ref_count(PictureParentControlSet* pcs, const PictureDecisionCon
             if (!ctx->dpb[slot].ref_valid) {
                 continue;
             }
+            // Multi-view: only the slots the picture's view can reference
+            if (pcs->scs->static_config.num_views > 1 && !svt_multiview_slot_visible(pcs->scs, pcs->view_id, slot)) {
+                continue;
+            }
             bool in_list = false;
             for (int j = 0; j < unique_count; j++) {
                 in_list |= av1_rps->ref_poc_array[j] == ctx->dpb[slot].picture_number;
@@ -1384,17 +1388,24 @@ static void set_ref_count(PictureParentControlSet* pcs, const PictureDecisionCon
 }
 
 #if UPDATE_DPB
-static INLINE void update_ref_poc_array(uint16_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb) {
+static INLINE void update_ref_poc_array(uint16_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb,
+                                        const SequenceControlSet* scs) {
     for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
         // If DPB entry is invalid, set ref to 0th ref (which is always valid)
         if (!dpb[ref_dpb_idx[i]].ref_valid) {
+            ref_dpb_idx[i] = 0;
+        }
+        // Multi-view: as well if view 0 cannot reference the slot (it holds a picture of another view)
+        if (scs->static_config.num_views > 1 && !svt_multiview_slot_visible(scs, 0, ref_dpb_idx[i])) {
             ref_dpb_idx[i] = 0;
         }
         ref_poc_array[i] = dpb[ref_dpb_idx[i]].picture_number;
     }
 }
 #else
-static INLINE void update_ref_poc_array(uint8_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb) {
+static INLINE void update_ref_poc_array(uint8_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb,
+                                        const SequenceControlSet* scs) {
+    (void)scs; // multi-view needs UPDATE_DPB
     // Slots (priority order): 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
     ref_poc_array[0] = dpb[ref_dpb_idx[0]].picture_number;
     ref_poc_array[1] = dpb[ref_dpb_idx[1]].picture_number;
@@ -1415,6 +1426,10 @@ static void set_ranked_refs(PictureParentControlSet* pcs, const PictureDecisionC
     ImplicitRefSlot slots[REF_FRAMES] = {0};
     for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
         if (!ctx->dpb[slot].ref_valid) {
+            continue;
+        }
+        // Multi-view: only the slots the picture's view can reference
+        if (pcs->scs->static_config.num_views > 1 && !svt_multiview_slot_visible(pcs->scs, pcs->view_id, slot)) {
             continue;
         }
         if (ctx->dpb[slot].base_q_idx < 0) {
@@ -1445,12 +1460,80 @@ static void set_ranked_refs(PictureParentControlSet* pcs, const PictureDecisionC
     cm->ref_frames_info.num_total_refs = n_refs;
 }
 
+// Set the frame header fields that follow from the final RPS: frame type, refresh flags, output flags, reference
+// mapping, reference distances and display order hints
+static void finalize_rps(PictureParentControlSet* pcs) {
+    const Av1RpsNode*  av1_rps = &pcs->av1_ref_signal;
+    const FrameHeader* frm_hdr = &pcs->frm_hdr;
+    AV2_COMMON*        cm      = pcs->av2_cm;
+#if UPDATE_DPB
+    const uint16_t* ref_dpb_index = av1_rps->ref_dpb_index;
+#else
+    const uint8_t* ref_dpb_index = av1_rps->ref_dpb_index;
+#endif
+    const uint64_t* ref_poc_array = av1_rps->ref_poc_array;
+
+    // Update corresponding AV2 fields
+    pcs->av2_cm->current_frame.frame_type          = frm_hdr->frame_type;
+    pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
+    pcs->av2_cm->immediate_output_picture          = frm_hdr->show_frame;
+
+    assert(IMPLIES(pcs->slice_type != I_SLICE, pcs->av2_cm->ref_frames_info.num_total_refs));
+    // Only exit for KEY_FRAME types; intra only frames could get here, but shouldn't have any ref frames
+    assert(IMPLIES(frame_is_intra_only(pcs->av2_cm), pcs->av2_cm->ref_frames_info.num_total_refs == 0));
+#if !UPDATE_DPB
+    pcs->av2_cm->ref_frames_info.num_total_refs = 1;
+#endif
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref    = pcs->av2_cm->ref_frames_info.num_total_refs;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
+
+#if USE_IMPLICIT_OUTPUT
+    // When frames are not implicit_output_picture, the decoder will not increase the
+    // display_order_hint beyond 1 << order_hint_bits, which causes a crash after frame
+    // 127.  Mark frames as implicit outputs to avoid this.  This means we will not signal
+    // show existing frame in the bitstreams. pcs->has_show_existing will be kept as is
+    // because packetization process relies on that signal and having it always false will
+    // break the logic.
+    pcs->av2_cm->implicit_output_picture = 1;
+#else
+    pcs->av2_cm->implicit_output_picture = 0;
+#endif
+
+    // remapped_ref_idx / ref_frames_info must stay in AV1/AV2 spec order (LAST, LAST2, LAST3,
+    // GOLD, BWD, ALT2, ALT), so translate from the internal priority-order slots:
+    // 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
+    pcs->av2_cm->remapped_ref_idx[0] = ref_dpb_index[0]; // LAST
+    pcs->av2_cm->remapped_ref_idx[1] = ref_dpb_index[1]; // LAST2
+    pcs->av2_cm->remapped_ref_idx[2] = ref_dpb_index[2]; // LAST3
+    pcs->av2_cm->remapped_ref_idx[3] = ref_dpb_index[3]; // GOLD
+    pcs->av2_cm->remapped_ref_idx[4] = ref_dpb_index[4]; // BWD
+    pcs->av2_cm->remapped_ref_idx[5] = ref_dpb_index[5]; // ALT2
+    pcs->av2_cm->remapped_ref_idx[6] = ref_dpb_index[6]; // ALT
+
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[0] = (int)pcs->picture_number - (int)ref_poc_array[0]; // LAST
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[1] = (int)pcs->picture_number - (int)ref_poc_array[1]; // LAST2
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[2] = (int)pcs->picture_number - (int)ref_poc_array[2]; // LAST3
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[3] = (int)pcs->picture_number - (int)ref_poc_array[3]; // GOLD
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int)pcs->picture_number - (int)ref_poc_array[4]; // BWD
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int)pcs->picture_number - (int)ref_poc_array[5]; // ALT2
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int)pcs->picture_number - (int)ref_poc_array[6]; // ALT
+    pcs->av2_cm->ref_frames_info.num_same_ref_compound = MIN(cm->seq_params.num_same_ref_compound,
+                                                             cm->ref_frames_info.num_total_refs);
+
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[0] = (int)ref_poc_array[0]; // LAST
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[1] = (int)ref_poc_array[1]; // LAST2
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[2] = (int)ref_poc_array[2]; // LAST3
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[3] = (int)ref_poc_array[3]; // GOLD
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[4] = (int)ref_poc_array[4]; // BWD
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[5] = (int)ref_poc_array[5]; // ALT2
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[6] = (int)ref_poc_array[6]; // ALT
+}
+
 static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* enc_ctx, PictureDecisionContext* ctx,
                                   uint32_t pic_idx, uint32_t mg_idx) {
     Av1RpsNode*         av1_rps             = &pcs->av1_ref_signal;
     FrameHeader*        frm_hdr             = &pcs->frm_hdr;
     SequenceControlSet* scs                 = pcs->scs;
-    AV2_COMMON*         cm                  = pcs->av2_cm;
     const uint8_t       hierarchical_levels = pcs->hierarchical_levels;
     const uint8_t       temporal_layer      = pcs->temporal_layer_index;
     const uint8_t       more_5L_refs        = pcs->scs->mrp_ctrls.more_5L_refs;
@@ -1472,7 +1555,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     //Set frame type
     if (pcs->slice_type == I_SLICE) {
         frm_hdr->frame_type                    = pcs->idr_flag ? KEY_FRAME : INTRA_ONLY_FRAME;
-        pcs->av1_ref_signal.refresh_frame_mask = 0xFF;
+        pcs->av1_ref_signal.refresh_frame_mask = (uint16_t)((1 << pcs->av2_cm->seq_params.ref_frames) - 1);
 #if DEBUG_SFRAME
         fprintf(stderr, "\nFrame %d - key frame\n", (int)pcs->picture_number);
 #endif
@@ -1528,7 +1611,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             av1_rps->refresh_frame_mask |= 1 << i;
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
         set_frame_display_params(pcs, ctx, mg_idx);
     } else if (scs->static_config.pred_structure == LOW_DELAY &&
@@ -1588,7 +1671,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             }
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
 
         set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
@@ -1757,7 +1840,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             }
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
 
         set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
@@ -1785,7 +1868,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         ref_dpb_index[5] = base5_idx;
         ref_dpb_index[6] = base7_idx;
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
 
         ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 7);
@@ -1868,7 +1951,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             SVT_ERROR("Unexpected temporal_layer - RPS for HL1\n");
             break;
         }
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
@@ -1991,7 +2074,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
 
         set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
@@ -2177,7 +2260,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
@@ -2446,7 +2529,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
@@ -2861,7 +2944,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
 
-        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
+        update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb, scs);
         set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
@@ -2929,62 +3012,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         set_ranked_refs(pcs, ctx);
     }
 
-    // Update corresponding AV2 fields
-    pcs->av2_cm->current_frame.frame_type          = frm_hdr->frame_type;
-    pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
-    pcs->av2_cm->immediate_output_picture          = frm_hdr->show_frame;
-
-    assert(IMPLIES(pcs->slice_type != I_SLICE, pcs->av2_cm->ref_frames_info.num_total_refs));
-    // Only exit for KEY_FRAME types; intra only frames could get here, but shouldn't have any ref frames
-    assert(IMPLIES(frame_is_intra_only(pcs->av2_cm), pcs->av2_cm->ref_frames_info.num_total_refs == 0));
-#if !UPDATE_DPB
-    pcs->av2_cm->ref_frames_info.num_total_refs = 1;
-#endif
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref    = pcs->av2_cm->ref_frames_info.num_total_refs;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
-
-#if USE_IMPLICIT_OUTPUT
-    // When frames are not implicit_output_picture, the decoder will not increase the
-    // display_order_hint beyond 1 << order_hint_bits, which causes a crash after frame
-    // 127.  Mark frames as implicit outputs to avoid this.  This means we will not signal
-    // show existing frame in the bitstreams. pcs->has_show_existing will be kept as is
-    // becuase packetization process relies on that signal and having it always false will
-    // break the logic.
-    pcs->av2_cm->implicit_output_picture = 1;
-    //pcs->has_show_existing = false;
-#else
-    pcs->av2_cm->implicit_output_picture = 0;
-#endif
-
-    // remapped_ref_idx / ref_frames_info must stay in AV1/AV2 spec order (LAST, LAST2, LAST3,
-    // GOLD, BWD, ALT2, ALT), so translate from the internal priority-order slots:
-    // 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
-    pcs->av2_cm->remapped_ref_idx[0] = ref_dpb_index[0]; // LAST
-    pcs->av2_cm->remapped_ref_idx[1] = ref_dpb_index[1]; // LAST2
-    pcs->av2_cm->remapped_ref_idx[2] = ref_dpb_index[2]; // LAST3
-    pcs->av2_cm->remapped_ref_idx[3] = ref_dpb_index[3]; // GOLD
-    pcs->av2_cm->remapped_ref_idx[4] = ref_dpb_index[4]; // BWD
-    pcs->av2_cm->remapped_ref_idx[5] = ref_dpb_index[5]; // ALT2
-    pcs->av2_cm->remapped_ref_idx[6] = ref_dpb_index[6]; // ALT
-
-    //CHKN TEMP
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[0] = (int)pcs->picture_number - (int)ref_poc_array[0]; // LAST
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[1] = (int)pcs->picture_number - (int)ref_poc_array[1]; // LAST2
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[2] = (int)pcs->picture_number - (int)ref_poc_array[2]; // LAST3
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[3] = (int)pcs->picture_number - (int)ref_poc_array[3]; // GOLD
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int)pcs->picture_number - (int)ref_poc_array[4]; // BWD
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int)pcs->picture_number - (int)ref_poc_array[5]; // ALT2
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int)pcs->picture_number - (int)ref_poc_array[6]; // ALT
-    pcs->av2_cm->ref_frames_info.num_same_ref_compound = MIN(cm->seq_params.num_same_ref_compound,
-                                                             cm->ref_frames_info.num_total_refs);
-
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[0] = (int)ref_poc_array[0]; // LAST
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[1] = (int)ref_poc_array[1]; // LAST2
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[2] = (int)ref_poc_array[2]; // LAST3
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[3] = (int)ref_poc_array[3]; // GOLD
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[4] = (int)ref_poc_array[4]; // BWD
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[5] = (int)ref_poc_array[5]; // ALT2
-    pcs->av2_cm->ref_frames_info.ref_display_order_hint[6] = (int)ref_poc_array[6]; // ALT
+    finalize_rps(pcs);
 }
 
 /***************************************************************************************************
@@ -3796,7 +3824,7 @@ static SvtErrorType send_picture_out(SequenceControlSet* scs, PictureParentContr
 
     // NB: overlay frames should be non-ref
     // Before sending pics out to pic mgr, ensure that pic mgr can handle them
-    if (pcs->is_ref && scs->ref_buffer_available_semaphore) {
+    if (svt_aom_pic_is_ref(pcs) && scs->ref_buffer_available_semaphore) {
         svt_block_on_semaphore(scs->ref_buffer_available_semaphore);
     }
 
@@ -3895,12 +3923,14 @@ void print_pre_ass_buffer(EncodeContext* ctx, PictureParentControlSet* pcs, uint
 }
 #endif
 
-static PaReferenceEntry* search_ref_in_ref_queue_pa(EncodeContext* enc_ctx, uint64_t ref_poc) {
+// Find the picture (ref_poc, ref_view) in the first ref_frames slots of the PA DPB
+static PaReferenceEntry* search_ref_in_ref_queue_pa(EncodeContext* enc_ctx, uint8_t ref_frames, uint64_t ref_poc,
+                                                    uint8_t ref_view) {
     PaReferenceEntry* ref_entry_ptr = NULL;
-    for (uint8_t i = 0; i < SV1_REF_FRAMES; i++) {
+    for (uint8_t i = 0; i < ref_frames; i++) {
         ref_entry_ptr = enc_ctx->pd_dpb[i];
 
-        if (ref_entry_ptr && ref_entry_ptr->picture_number == ref_poc) {
+        if (ref_entry_ptr && ref_entry_ptr->picture_number == ref_poc && ref_entry_ptr->view_id == ref_view) {
             return ref_entry_ptr;
         }
     }
@@ -3950,8 +3980,9 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs);
 */
 static void update_sframe_ref_order_hint(PictureParentControlSet* ppcs, PictureDecisionContext* pd_ctx) {
     assert(sizeof(ppcs->dpb_order_hint) == sizeof(pd_ctx->ref_order_hint));
+    const int32_t ref_frames = ppcs->av2_cm->seq_params.ref_frames; // number of DPB slots
     if (ppcs->pred_structure == LOW_DELAY) {
-        for (int32_t i = 0; i < SV1_REF_FRAMES; i++) {
+        for (int32_t i = 0; i < ref_frames; i++) {
             // dpd_order_hint should be updated with relative position of key frame
             ppcs->dpb_order_hint[i] = (uint32_t)(pd_ctx->ref_order_hint[i] - pd_ctx->key_poc);
         }
@@ -3961,7 +3992,7 @@ static void update_sframe_ref_order_hint(PictureParentControlSet* ppcs, PictureD
     if (ppcs->av1_ref_signal.refresh_frame_mask != 0) {
         const uint32_t cur_order_hint = ppcs->picture_number %
             ((uint64_t)1 << (ppcs->scs->seq_header.order_hint_info.order_hint_bits));
-        for (int32_t i = 0; i < SV1_REF_FRAMES; i++) {
+        for (int32_t i = 0; i < ref_frames; i++) {
             if ((ppcs->av1_ref_signal.refresh_frame_mask >> i) & 1) {
                 pd_ctx->ref_order_hint[i] = cur_order_hint;
             }
@@ -4439,21 +4470,23 @@ bool svt_aom_is_incomp_mg_frame(PictureParentControlSet* pcs) {
     return (pcs->pred_struct_ptr->pred_type == LOW_DELAY && pcs->scs->static_config.pred_structure == RANDOM_ACCESS);
 }
 
-static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentControlSet* pcs,
-                                       PictureDecisionContext* ctx) {
-    const unsigned int mg_size = ctx->mg_size;
-    for (uint32_t pic_i = 0; pic_i < mg_size; ++pic_i) {
-        pcs = ctx->mg_pictures_array[pic_i];
+// Assign the PA references of the count pictures of pics (in decode order) and apply their refreshes to the PA DPB,
+// releasing the pictures that leave it
+static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentControlSet** pics, uint32_t count) {
+    for (uint32_t pic_i = 0; pic_i < count; ++pic_i) {
+        PictureParentControlSet* pcs        = pics[pic_i];
+        const uint8_t            ref_frames = pcs->av2_cm->seq_params.ref_frames; // number of DPB slots
         memset(pcs->ref_pa_pic_ptr_array, 0, sizeof(pcs->ref_pa_pic_ptr_array));
         memset(pcs->ref_pic_poc_array, 0, sizeof(pcs->ref_pic_poc_array));
         memset(pcs->ref_y8b_array, 0, sizeof(pcs->ref_y8b_array));
         if (pcs->slice_type == B_SLICE) {
             for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
                 // hardcode the reference for the overlay frame
-                uint64_t ref_poc = pcs->is_overlay ? pcs->picture_number : pcs->av1_ref_signal.ref_poc_array[ref];
+                uint64_t      ref_poc  = pcs->is_overlay ? pcs->picture_number : pcs->av1_ref_signal.ref_poc_array[ref];
+                const uint8_t ref_view = pcs->is_overlay ? pcs->view_id : pcs->av1_ref_signal.ref_view[ref];
 
                 svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
-                PaReferenceEntry* pa_ref_entry = search_ref_in_ref_queue_pa(enc_ctx, ref_poc);
+                PaReferenceEntry* pa_ref_entry = search_ref_in_ref_queue_pa(enc_ctx, ref_frames, ref_poc, ref_view);
                 assert(pa_ref_entry != NULL);
                 // Set the Reference Object
                 pcs->ref_pa_pic_ptr_array[ref] = pa_ref_entry->input_object_ptr;
@@ -4477,7 +4510,7 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
         if (pcs->av1_ref_signal.refresh_frame_mask) {
             //assert(!pcs->is_overlay); // is this true?
             //Update the DPB
-            for (uint8_t i = 0; i < SV1_REF_FRAMES; i++) {
+            for (uint8_t i = 0; i < ref_frames; i++) {
                 if ((pcs->av1_ref_signal.refresh_frame_mask >> i) & 1) {
                     svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
                     // Get the current entry at that spot in the DPB
@@ -4486,12 +4519,13 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
                     // If DPB entry is occupied, release the current entry
                     if (input_entry->is_valid) {
                         bool still_in_dpb = 0;
-                        for (uint8_t j = 0; j < SV1_REF_FRAMES; j++) {
+                        for (uint8_t j = 0; j < ref_frames; j++) {
                             if (j == i) {
                                 continue;
                             }
                             if (enc_ctx->pd_dpb[j]->is_valid &&
-                                enc_ctx->pd_dpb[j]->picture_number == input_entry->picture_number) {
+                                enc_ctx->pd_dpb[j]->picture_number == input_entry->picture_number &&
+                                enc_ctx->pd_dpb[j]->view_id == input_entry->view_id) {
                                 still_in_dpb = 1;
                             }
                         }
@@ -4515,6 +4549,7 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
                     // Place Picture in Picture Decision PA Reference Queue
                     input_entry->input_object_ptr = pcs->pa_ref_pic_wrapper;
                     input_entry->picture_number   = pcs->picture_number;
+                    input_entry->view_id          = pcs->view_id;
                     input_entry->is_valid         = true;
                     input_entry->decode_order     = pcs->decode_order;
                     input_entry->is_alt_ref       = pcs->is_alt_ref;
@@ -4530,7 +4565,7 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
                 }
             }
         } else {
-            assert(!pcs->is_ref);
+            assert(!svt_aom_pic_is_ref(pcs));
         }
         pcs->released_pics_count = released_pics_idx;
     }
@@ -4647,6 +4682,7 @@ static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx
     for (int i = 0; i < REF_FRAMES; i++) {
         if ((av1_rps->refresh_frame_mask >> i) & 1) {
             ctx->dpb[i].picture_number       = pcs->picture_number;
+            ctx->dpb[i].view_id              = pcs->view_id;
             ctx->dpb[i].decode_order         = pcs->decode_order;
             ctx->dpb[i].temporal_layer_index = pcs->temporal_layer_index;
             ctx->dpb[i].base_q_idx           = pcs->scs->static_config.use_fixed_qindex_offsets == 1
@@ -4661,6 +4697,7 @@ static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx
         for (int i = 0; i < SV1_REF_FRAMES; i++) {
             if ((av1_rps->refresh_frame_mask >> i) & 1) {
                 ctx->dpb[i].picture_number       = pcs->picture_number;
+                ctx->dpb[i].view_id              = pcs->view_id;
                 ctx->dpb[i].decode_order         = pcs->decode_order;
                 ctx->dpb[i].temporal_layer_index = pcs->temporal_layer_index;
             }
@@ -5127,6 +5164,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                         } else {
                             pcs->decode_order = pcs->picture_number_alt;
                         }
+                        pcs->temporal_unit_decode_order = pcs->decode_order;
 
                         perform_sc_detection(scs, pcs, ctx);
                         // Update the RC param queue
@@ -5165,6 +5203,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                         for (int i = 0; i < REF_FRAMES; i++) {
                             pcs->dpb_decode_order[i]   = ctx->dpb[i].decode_order;
                             pcs->dpb_picture_number[i] = ctx->dpb[i].picture_number;
+                            pcs->dpb_view[i]           = ctx->dpb[i].view_id;
                             pcs->dpb_ref_valid[i]      = ctx->dpb[i].ref_valid;
                         }
                         for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
@@ -5189,7 +5228,7 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                     }
 
                     // Loop over pics in MG and assign their PA reference buffers; release buffers when no longer needed
-                    assign_and_release_pa_refs(enc_ctx, pcs, ctx);
+                    assign_and_release_pa_refs(enc_ctx, ctx->mg_pictures_array, ctx->mg_size);
 
                     // Send the pictures in the MG to TF and ME
                     const SvtErrorType process_status = process_pics(scs, ctx);

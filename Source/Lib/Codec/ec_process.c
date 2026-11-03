@@ -509,7 +509,8 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
                 scs->static_config.recon_enabled && !pcs->ppcs->is_alt_ref) {
                 reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
             }
-            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip && pcs->ppcs->is_ref) {
+            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip &&
+                svt_aom_pic_is_ref(pcs->ppcs)) {
                 reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper_ptr);
             }
             if (reserve_status != SVT_ErrorNone) {
@@ -580,7 +581,7 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
                 }
                 av2cm->fc = pcs->ec_info[tile_cnt - 1]->ec->fc;
             }
-            if (ppcs->is_ref && ppcs->ref_pic_wrapper) {
+            if (svt_aom_pic_is_ref(ppcs) && ppcs->ref_pic_wrapper) {
                 ReferenceObject* ref = ppcs->ref_pic_wrapper->object_ptr;
                 ref->frame_context   = *av2cm->fc;
             }

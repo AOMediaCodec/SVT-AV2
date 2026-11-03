@@ -516,7 +516,7 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
                 SVT_NO_THROW_NEW(
                     intermediate_buffer_ptr, svt_recon_picture_buffer_desc_ctor, (Ptr)&temp_recon_desc_init_data);
 
-                if (pcs->ppcs->is_ref == true) {
+                if (svt_aom_pic_is_ref(pcs->ppcs)) {
                     film_grain_ptr = &((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params;
                 } else {
                     film_grain_ptr = &pcs->ppcs->frm_hdr.film_grain_params;
@@ -1228,8 +1228,9 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
             (ref_pic_16bit_ptr->width + ss_x + (ref_pic_ptr->border << 1)) >> ss_x,
             (ref_pic_16bit_ptr->height + ss_y + (ref_pic_ptr->border << 1)) >> ss_y);
     }
-    // set up the ref POC
+    // set up the ref POC and view
     ref_object->ref_poc = pcs->ppcs->picture_number;
+    ref_object->view_id = pcs->ppcs->view_id;
 
     // set up the base_q_idx
     ref_object->base_q_idx = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
@@ -1648,7 +1649,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
             svt_release_mutex(pcs->intra_mutex);
             if (post_skipped_results) {
                 SVT_FREE_ARRAY(pcs->ec_ctx_array);
-                if (scs->seq_header.film_grain_params_present && pcs->ppcs->is_ref == true &&
+                if (scs->seq_header.film_grain_params_present && svt_aom_pic_is_ref(pcs->ppcs) &&
                     pcs->ppcs->ref_pic_wrapper) {
                     ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
                         pcs->ppcs->frm_hdr.film_grain_params;
@@ -2075,7 +2076,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     // Copy film grain data from parent picture set to the reference object for
                     // further reference
                     if (scs->seq_header.film_grain_params_present) {
-                        if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
+                        if (svt_aom_pic_is_ref(pcs->ppcs) && pcs->ppcs->ref_pic_wrapper) {
                             ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
                                 pcs->ppcs->frm_hdr.film_grain_params;
                         }

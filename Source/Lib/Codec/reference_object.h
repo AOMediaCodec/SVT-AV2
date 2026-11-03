@@ -27,6 +27,7 @@ typedef struct ReferenceObject {
 
     Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
+    uint8_t            view_id; // the reference picture is (ref_poc, view_id)
     uint16_t base_q_idx;
     SliceType          slice_type;
     uint8_t            intra_coded_area; //percentage of intra coded area 0-100%
@@ -79,6 +80,7 @@ typedef struct PaReferenceObject {
     uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
     Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t picture_number;
+    uint8_t  view_id; // the picture is (picture_number, view_id)
     uint64_t avg_luma;
     uint8_t  dummy_obj;
 } PaReferenceObject;

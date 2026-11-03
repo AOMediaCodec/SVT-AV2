@@ -25,6 +25,7 @@ typedef struct PaReferenceEntry {
     ObjectWrapper* input_object_ptr;
     ObjectWrapper* y8b_wrapper;
     uint64_t       picture_number;
+    uint8_t        view_id; // the entry's picture is (picture_number, view_id)
     // The entry will be valid when it represents a valid DPB entry.
     // This is used in case the DPB is accessed before being populated,
     // and for when the DPB is cleared at EOS.

@@ -72,7 +72,7 @@ static void encode_context_dctor(Ptr p) {
     obj->pic_mgr_input_pic_list_size = 0;
     SVT_DELETE_PTR_ARRAY(obj->ref_pic_list, obj->ref_pic_list_length);
     SVT_DESTROY_MUTEX(obj->ref_pic_list_mutex);
-    SVT_DELETE_PTR_ARRAY(obj->pd_dpb, SV1_REF_FRAMES);
+    SVT_DELETE_PTR_ARRAY(obj->pd_dpb, REF_FRAMES);
     SVT_DESTROY_MUTEX(obj->pd_dpb_mutex);
     SVT_DELETE_PTR_ARRAY(obj->packetization_reorder_queue, obj->packetization_reorder_queue_size);
     obj->packetization_reorder_queue_size = 0;
@@ -112,8 +112,8 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
     // input pic list allocated in svt_av2_enc_init based on number of ppcs
     enc_ctx->pic_mgr_input_pic_list_size = 0;
 
-    SVT_ALLOC_PTR_ARRAY(enc_ctx->pd_dpb, SV1_REF_FRAMES);
-    for (picture_index = 0; picture_index < SV1_REF_FRAMES; ++picture_index) {
+    SVT_ALLOC_PTR_ARRAY(enc_ctx->pd_dpb, REF_FRAMES);
+    for (picture_index = 0; picture_index < REF_FRAMES; ++picture_index) {
         SVT_NEW(enc_ctx->pd_dpb[picture_index], svt_aom_pa_reference_queue_entry_ctor);
     }
     SVT_CREATE_MUTEX(enc_ctx->pd_dpb_mutex);

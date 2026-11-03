@@ -782,7 +782,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         // reference scaling resizes reference frame to different size, need check each reference frame for scaling
         // -------
         if ((scs->static_config.resize_mode != RESIZE_NONE) && pcs->slice_type != I_SLICE) {
-            if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper != NULL) {
+            if (svt_aom_pic_is_ref(pcs->ppcs) && pcs->ppcs->ref_pic_wrapper != NULL) {
                 // update mi_rows and mi_cols for the reference pic wrapper (used in mfmv for other
                 // pictures)
                 ReferenceObject* ref_object = pcs->ppcs->ref_pic_wrapper->object_ptr;

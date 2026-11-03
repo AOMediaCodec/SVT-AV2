@@ -1815,6 +1815,7 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
                 // Get PA ref, copy 8bit luma to pa_ref->input_padded_pic
                 pa_ref_obj_                 = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
                 pa_ref_obj_->picture_number = pcs->picture_number;
+                pa_ref_obj_->view_id        = pcs->view_id;
                 input_padded_pic            = pa_ref_obj_->input_padded_pic;
                 if (!scs->allintra) {
                     // 1/4 & 1/16 input picture downsampling through filtering

@@ -820,9 +820,14 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->current_frame.frame_type = KEY_FRAME;
     cm->current_frame.order_hint = 0;
     /* CLK + max_mlayer_id=0: refresh_frame_flags is implicit, not written */
-    cm->current_frame.refresh_frame_flags           = (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
+    cm->current_frame.refresh_frame_flags           = (1 << cm->seq_params.ref_frames) - 1;
     cm->current_frame.long_term_id                  = 0;
     cm->current_frame.skip_mode_info.skip_mode_flag = 0;
+    // Multi-view: the embedded layer of the frame is its view
+    if (scs->static_config.num_views > 1) {
+        cm->current_frame.mlayer_id = ppcs->view_id;
+        cm->mlayer_id               = ppcs->view_id;
+    }
 
     /* Output/display flags */
     cm->immediate_output_picture = 1;
@@ -1794,6 +1799,8 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         } else {
             pcs->picture_number = context_ptr->picture_number;
         }
+        // The views of a multi-view time instant share picture_number; view_id tells them apart
+        pcs->view_id = 0;
         if (scs->passes == 2 && !context_ptr->end_of_sequence_flag && scs->static_config.pass == ENC_SECOND_PASS &&
             scs->static_config.rate_control_mode) {
             pcs->stat_struct = (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->stat_struct;
