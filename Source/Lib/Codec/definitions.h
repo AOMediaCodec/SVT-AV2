@@ -150,6 +150,10 @@ typedef struct OpflCtrls {
     // Optical-flow MV refinement: 0 off, 1 switchable per block, 2 on for all eligible compound blocks; sets
     // enable_opfl_refine (also enables TIP refinement together with tip_ctrls.tip_refinemv)
     uint8_t refine;
+    // Encoder-only: first MD stage (MdStage) whose predictions use the refinement; MD_STAGE_0 = every stage,
+    // MD_STAGE_3 at most (the coded prediction always uses it). The earlier stages rank the candidates on the
+    // unrefined prediction; the first full loop that uses the refinement re-predicts them (as IFS does)
+    uint8_t md_start_stage;
 } OpflCtrls;
 
 typedef struct RefinemvCtrls {

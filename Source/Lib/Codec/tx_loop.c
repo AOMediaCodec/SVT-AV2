@@ -1766,7 +1766,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     // pred_buf16 is shared by the candidates: restore the luma prediction from cand_bf->pred
     cand_bf->valid_luma_pred = 0;
     if (is_inter_mode(cand->mbmi.mode)) {
-        if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
+        if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3 || (cand_bf->pred_without_opfl && !ctx->mds_skip_opfl)) {
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {

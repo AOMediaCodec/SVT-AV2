@@ -971,6 +971,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        uint32_t max_buffers) {
     // Set MD Staging fast_loop_core settings
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS0);
+    ctx->mds_skip_opfl = pcs->ppcs->scs->opfl_ctrls.md_start_stage > MD_STAGE_0;
     ctx->mds_do_chroma = false;
     // 2nd fast loop: src-to-recon
     uint32_t highest_cost_index = cand_bf_start_index;
@@ -1014,6 +1015,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             // The buffer now holds a different candidate, so it carries no searched TX partition
             cand_bf->valid_tx_part = false;
             cand_bf->prev_luma_no_coeff = false;
+            cand_bf->pred_without_opfl  = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
             set_default_interp_filters(
                 &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
@@ -2244,6 +2246,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_txt    = false;
     ctx->mds_do_chroma = false;
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS1);
+    ctx->mds_skip_opfl = pcs->ppcs->scs->opfl_ctrls.md_start_stage > MD_STAGE_1;
     ctx->mds_do_rdoq   = false;
     ctx->mds_do_tcq    = false;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
@@ -2263,6 +2266,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
+    ctx->mds_skip_opfl      = pcs->ppcs->scs->opfl_ctrls.md_start_stage > MD_STAGE_2;
     // The rough stage of the TX partition search: inter only, with the multiway partitions
     // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
@@ -2337,6 +2341,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 &&
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
+    ctx->mds_skip_opfl      = false;
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled

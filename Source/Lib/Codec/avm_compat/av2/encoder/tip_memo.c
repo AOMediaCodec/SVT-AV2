@@ -158,7 +158,8 @@ static int tip_memo_block_key(TipUnitMemo *memo, const AV2_COMMON *cm,
   // Luma enables, which depend on the block size; chroma reads them too.
   key->refine_y = (int8_t)refine_y;
   key->opfl_y =
-      (int8_t)is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 1);
+      (int8_t)(is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 1) &&
+               !xd->svt_skip_opfl);
   return 1;
 }
 

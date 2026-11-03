@@ -4797,11 +4797,14 @@ void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionConte
 
     const bool saved_do_chroma = ctx->mds_do_chroma;
     const bool saved_do_ifs    = ctx->mds_do_ifs;
+    const bool saved_skip_opfl = ctx->mds_skip_opfl;
     ctx->mds_do_chroma         = 0;
     ctx->mds_do_ifs            = 0;
+    ctx->mds_skip_opfl         = 0;
     svt_aom_inter_pu_prediction_av2(ctx->hbd_md, ctx, pcs, cand_bf);
     ctx->mds_do_chroma = saved_do_chroma;
     ctx->mds_do_ifs    = saved_do_ifs;
+    ctx->mds_skip_opfl = saved_skip_opfl;
     cand_bf->cand      = saved_cand;
     RESTORE_MI(xd->mi[0], mi0org);
 }
