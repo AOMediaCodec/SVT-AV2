@@ -1186,28 +1186,21 @@ typedef struct ModeDecisionContext {
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
 
-// Aim the 16-bit destination of plane at the candidate prediction: the 10-bit MD predicts straight into cand_bf->pred.
-// The 8-bit MD predicts through the 8-bit views, so it has no 16-bit destination.
-static INLINE void aim_xd_dst16_to_cand_pred(const ModeDecisionContext* ctx, MACROBLOCKD* xd,
-                                             const ModeDecisionCandidateBuffer* cand_bf, int plane) {
-    if (ctx->hbd_md) {
-        xd->plane[plane].dst.buf    = (uint16_t*)cand_bf->pred->buffer[plane];
-        xd->plane[plane].dst.stride = cand_bf->pred->stride[plane];
-    } else {
-        xd->plane[plane].dst.buf    = NULL;
-        xd->plane[plane].dst.stride = 0;
-    }
+// Aim the destination of plane at the candidate prediction in the 10-bit MD: the 16-bit cand_bf->pred, no 8-bit view
+static INLINE void aim_xd_dst16_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    xd->plane[plane].dst.buf     = (uint16_t*)cand_bf->pred->buffer[plane];
+    xd->plane[plane].dst.stride  = cand_bf->pred->stride[plane];
+    xd->plane[plane].dst.buf8    = NULL;
+    xd->plane[plane].dst.stride8 = 0;
 }
 
-// Aim the destination of plane at the candidate prediction: the 10-bit MD at the 16-bit cand_bf->pred, the 8-bit MD
-// through its 8-bit view (no 16-bit destination)
-static INLINE void aim_xd_dst_to_cand_pred(const ModeDecisionContext* ctx, MACROBLOCKD* xd,
-                                           const ModeDecisionCandidateBuffer* cand_bf, int plane) {
-    aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
-    if (!ctx->hbd_md) {
-        xd->plane[plane].dst.buf8    = cand_bf->pred->buffer[plane];
-        xd->plane[plane].dst.stride8 = cand_bf->pred->stride[plane];
-    }
+// Aim the destination of plane at the candidate prediction in the 8-bit MD: the 8-bit view of cand_bf->pred, no
+// 16-bit destination
+static INLINE void aim_xd_dst8_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    xd->plane[plane].dst.buf8    = cand_bf->pred->buffer[plane];
+    xd->plane[plane].dst.stride8 = cand_bf->pred->stride[plane];
+    xd->plane[plane].dst.buf     = NULL;
+    xd->plane[plane].dst.stride  = 0;
 }
 
 // True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).

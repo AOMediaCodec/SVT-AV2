@@ -569,7 +569,7 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     for (int r = 0; r < bheight; ++r) {
         svt_memcpy(&dst16[r * dst_stride], &win_org[(size_t)r * win_stride], (size_t)bwidth * sizeof(uint16_t));
     }
-    aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, AVM_PLANE_Y);
+    aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
 }
 
 // 8-bit version of build_luma_pred_above_64(): in the 8-bit window, copied to cand_bf->pred
@@ -668,8 +668,10 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             xd->plane[plane].dst.buf = ctx->cfl_temp_chroma_recon +
                 CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride + CFL_NBR_CHROMA_MARGIN;
             xd->plane[plane].dst.stride = (int)ctx->cfl_temp_chroma_stride;
+        } else if (is_16bit) {
+            aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
         } else {
-            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, plane);
+            aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
         }
 
         // MRLS neighbor staging: luma only, and only when a non-default reference line is
@@ -805,7 +807,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         }
         if (ctx->mrl_recon_staged) {
             // Un-stage the window; re-aim pd->dst at the candidate prediction.
-            aim_xd_dst16_to_cand_pred(ctx, xd, cand_bf, AVM_PLANE_Y);
+            aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
             ctx->mrl_recon_staged = false;
         }
     }
