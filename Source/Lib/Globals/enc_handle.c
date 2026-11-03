@@ -4076,6 +4076,21 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     if (scs->allintra) {
         scs->static_config.hierarchical_levels = 2;
     }
+    // Multi-view: the DPB plan holds the pictures of every view up to a cap on the hierarchy. An automatic hierarchy is
+    // lowered to the cap. A configured one is kept, and svt_av2_verify_settings() rejects it when above the cap.
+    if (config_struct->num_views > 1 && config_struct->num_views <= SVT_AV2_MAX_NUM_VIEWS &&
+        config_struct->hierarchical_levels == HIERARCHICAL_LEVELS_AUTO) {
+        const uint8_t cap = svt_multiview_config_hierarchy_cap(config_struct->num_views,
+                                                               scs->static_config.pred_structure,
+                                                               (uint8_t)scs->static_config.hierarchical_levels);
+        if (cap < scs->static_config.hierarchical_levels) {
+            SVT_INFO("%d views support hierarchical levels [0-%d]. Hierarchical levels are set to %d\n",
+                     config_struct->num_views,
+                     cap,
+                     cap);
+            scs->static_config.hierarchical_levels = cap;
+        }
+    }
     scs->max_temporal_layers                  = scs->static_config.hierarchical_levels;
     scs->static_config.look_ahead_distance    = config_struct->look_ahead_distance;
     scs->static_config.frame_rate_denominator = config_struct->frame_rate_denominator;
