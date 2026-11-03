@@ -1770,11 +1770,14 @@ void copy_nsfilter_taps(WienerNonsepInfo *to_info,
 typedef struct cfl_ctx {
   // Q3 reconstructed luma pixels (only Q2 is required, but Q3 is used to avoid
   // shifts)
-  uint16_t recon_buf_q3[CFL_BUF_SQUARE];
+  //uint16_t recon_buf_q3[CFL_BUF_SQUARE];
+  uint16_t *recon_buf_q3;
   // Q3 AC contributions (reconstructed luma pixels - tx block avg)
-  int16_t ac_buf_q3[CFL_BUF_SQUARE];
+  //int16_t ac_buf_q3[CFL_BUF_SQUARE];
+  int16_t *ac_buf_q3;
   // multi-hypothesis cross component prediction reference area
-  uint16_t mhccp_ref_buf_q3[MAX_MB_PLANE][CFL_BUF_SQUARE * 4];
+  //uint16_t mhccp_ref_buf_q3[MAX_MB_PLANE][CFL_BUF_SQUARE * 4];
+  uint16_t *mhccp_ref_buf_q3[MAX_MB_PLANE];
   // above luma reconstruction buffer
   uint16_t recon_yuv_buf_above[MAX_MB_PLANE][CFL_BUF_LINE];
   // left luma reconstruction buffer

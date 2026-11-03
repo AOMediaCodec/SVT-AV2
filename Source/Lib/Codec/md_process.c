@@ -110,6 +110,11 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE(obj->av2x->comp_rd_buffer.pred1);
         SVT_FREE(obj->av2x->comp_rd_buffer.residual1);
         SVT_FREE(obj->av2x->comp_rd_buffer.diff10);
+        SVT_FREE_ALIGNED_ARRAY(obj->av2x->e_mbd.cfl.recon_buf_q3);
+        SVT_FREE_ALIGNED_ARRAY(obj->av2x->e_mbd.cfl.ac_buf_q3);
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            SVT_FREE_ALIGNED_ARRAY(obj->av2x->e_mbd.cfl.mhccp_ref_buf_q3[plane]);
+        }
     }
     SVT_FREE_ARRAY(obj->av2x);
     av2_tip_memo_free(&obj->tip_unit_memo);
@@ -627,6 +632,15 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Candidate Buffers
 
     SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
+    // CfL / MHCCP buffers: only the MD xd predicts intra, the other MACROBLOCKDs leave them NULL
+    {
+        CFL_CTX* const cfl = &ctx->av2x->e_mbd.cfl;
+        SVT_CALLOC_ALIGNED_ARRAY(cfl->recon_buf_q3, CFL_BUF_SQUARE);
+        SVT_CALLOC_ALIGNED_ARRAY(cfl->ac_buf_q3, CFL_BUF_SQUARE);
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            SVT_CALLOC_ALIGNED_ARRAY(cfl->mhccp_ref_buf_q3[plane], CFL_BUF_SQUARE * 4);
+        }
+    }
 
     SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
