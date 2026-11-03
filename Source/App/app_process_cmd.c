@@ -116,7 +116,8 @@ void log_error_output(FILE* error_log_file, uint32_t error_code) {
     return;
 }
 
-static void (*read_input)(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr);
+// Reads the picture of view `view` of the next time instant (view 0 with a single view)
+static void (*read_input)(Config* app_cfg, uint32_t view, uint8_t is_16bit, SvtBufferHeaderType* header_ptr);
 
 /* returns a RAM address from a memory mapped file  */
 static void* svt_mmap(MemMapFile* h, size_t offset, size_t size) {
@@ -257,17 +258,68 @@ static bool is_forced_keyframe(const Config* app_cfg, uint64_t pts) {
     return false;
 }
 
-bool process_skip(Config* app_cfg, SvtBufferHeaderType* header_ptr) {
-    const bool is_16bit = app_cfg->config.encoder_bit_depth > 8;
-    for (int64_t i = 0; i < app_cfg->frames_to_be_skipped; i++) {
-        read_input(app_cfg, is_16bit, header_ptr);
+// The input file of view `view`: its own input file, or input_files[0] when it holds all the views interleaved
+static FILE* get_view_input_file(const Config* app_cfg, uint32_t view) {
+    return app_cfg->input_files[app_cfg->multiview_interleaved_input ? 0 : view];
+}
 
+// Restarts reading the input file(s) at the first frame
+static void rewind_input_files(Config* app_cfg) {
+    if (app_cfg->mmap.enable) {
+        app_cfg->mmap.cur_offset    = app_cfg->mmap.y4m_seq_hdr;
+        app_cfg->mmap.file_frame_it = 0;
+        return;
+    }
+    for (uint32_t input = 0; input < svt_get_num_input_files(app_cfg); ++input) {
+        fseek(app_cfg->input_files[input], 0, SEEK_SET);
+        if (app_cfg->y4m_input) {
+            read_and_skip_y4m_header(app_cfg->input_files[input]);
+        }
+    }
+}
+
+// Reads the pictures of the next time instant, view v into input_buffer_pool[v] (one picture with a single view).
+// Returns whether every view was read: only complete time instants are sent.
+static bool read_time_instant(Config* app_cfg, uint8_t is_16bit) {
+    // With several views, all the input files are rewound after the last time instant of the shortest one, so that the
+    // views stay aligned. With a single view, the input file is rewound by the reader when it reaches the end of the
+    // file.
+    if (app_cfg->config.num_views > 1 && app_cfg->input_frame_count > 0 && app_cfg->time_instants_read > 0 &&
+        app_cfg->time_instants_read % (uint64_t)app_cfg->input_frame_count == 0) {
+        rewind_input_files(app_cfg);
+    }
+    bool complete = true;
+    for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+        SvtBufferHeaderType* header_ptr = &app_cfg->input_buffer_pool[view];
+        read_input(app_cfg, view, is_16bit, header_ptr);
         if (header_ptr->n_filled_len) {
             app_cfg->mmap.file_frame_it++;
-            if (app_cfg->mmap.enable) {
-                release_memory_mapped_file(app_cfg, is_16bit, header_ptr);
-            }
         } else {
+            complete = false;
+        }
+    }
+    if (complete) {
+        app_cfg->time_instants_read++;
+    }
+    return complete;
+}
+
+// Releases the pictures that read_time_instant() read from a memory-mapped input file
+static void release_time_instant(Config* app_cfg, uint8_t is_16bit) {
+    for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+        SvtBufferHeaderType* header_ptr = &app_cfg->input_buffer_pool[view];
+        if (app_cfg->mmap.enable && header_ptr->n_filled_len) {
+            release_memory_mapped_file(app_cfg, is_16bit, header_ptr);
+        }
+    }
+}
+
+bool process_skip(Config* app_cfg) {
+    const bool is_16bit = app_cfg->config.encoder_bit_depth > 8;
+    for (int64_t i = 0; i < app_cfg->frames_to_be_skipped; i++) {
+        const bool complete = read_time_instant(app_cfg, is_16bit);
+        release_time_instant(app_cfg, is_16bit);
+        if (!complete) {
             return false;
         }
     }
@@ -587,16 +639,39 @@ static void free_private_data_list(void* node_head) {
     };
 }
 
+// Sends the pictures of a time instant, view 0 first. View 0 carries the attributes of the time instant (pts, forced
+// key frame, private data); the other views repeat its pts and q-index, the library takes the rest from view 0.
+static SvtErrorType send_time_instant(Config* app_cfg, SvtComponentType* component_handle) {
+    SvtBufferHeaderType* const views = app_cfg->input_buffer_pool;
+    for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+        if (view > 0) {
+            views[view].pts           = views[0].pts;
+            views[view].qp            = views[0].qp;
+            views[view].pic_type      = SVT_AV2_INVALID_PICTURE;
+            views[view].flags         = 0;
+            views[view].metadata      = NULL;
+            views[view].p_app_private = NULL;
+        }
+        const SvtErrorType err = svt_av2_enc_send_picture(component_handle, &views[view]);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
+    }
+    return SVT_ErrorNone;
+}
+
 //************************************/
 // process_input_buffer
 // Reads yuv frames from file and copy
 // them into the input buffer
+// (with several views, all the views
+// of a time instant)
 /************************************/
 
 void process_input_buffer(EncChannel* channel) {
     Config*              app_cfg          = channel->app_cfg;
     uint8_t              is_16bit         = (uint8_t)(app_cfg->config.encoder_bit_depth > 8);
-    SvtBufferHeaderType* header_ptr       = app_cfg->input_buffer_pool;
+    SvtBufferHeaderType* header_ptr       = app_cfg->input_buffer_pool; // view 0
     SvtComponentType*    component_handle = app_cfg->svt_encoder_handle;
 
     AppExitConditionType return_value = APP_ExitConditionNone;
@@ -616,12 +691,11 @@ void process_input_buffer(EncChannel* channel) {
 #if FTR_RES_ON_FLY_SAMPLE
         test_update_input_pic_def(app_cfg->processed_frame_count, header_ptr, app_cfg);
 #endif
-        read_input(app_cfg, is_16bit, header_ptr);
-
-        if (header_ptr->n_filled_len) {
+        if (read_time_instant(app_cfg, is_16bit)) {
             // Update the context parameters
-            app_cfg->processed_byte_count += header_ptr->n_filled_len;
-            app_cfg->mmap.file_frame_it++;
+            for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+                app_cfg->processed_byte_count += app_cfg->input_buffer_pool[view].n_filled_len;
+            }
             app_cfg->frames_encoded = (int32_t)(++app_cfg->processed_frame_count);
 
             // Configuration parameters changed on the fly
@@ -655,25 +729,40 @@ void process_input_buffer(EncChannel* channel) {
             test_update_psnr_per_frame_info(header_ptr->pts, header_ptr);
 #endif
             retrieve_roi_map_event(app_cfg->roi_map, header_ptr->pts, header_ptr);
-            // Send the picture
-            if (svt_av2_enc_send_picture(component_handle, header_ptr) != SVT_ErrorNone) {
+            // Send the picture (the pictures of all the views)
+            if (send_time_instant(app_cfg, component_handle) != SVT_ErrorNone) {
                 return_value = APP_ExitConditionFinished;
+                // With several views the encoder may hold part of the time instant (a call that fails may have taken
+                // its picture), and then it refuses the end of stream: stop with an input error rather than wait for
+                // packets that cannot come
+                if (app_cfg->config.num_views > 1) {
+                    fprintf(stderr,
+                            "\nError: Sending the views of time instant %lld failed: the encoder may hold part of it "
+                            "and would refuse the end of stream, stopping\n",
+                            (long long)header_ptr->pts);
+                    return_value = APP_ExitConditionError;
+                }
             }
             // p_app_private is deep copied so it's safe to free it now
             free_private_data_list(header_ptr->p_app_private);
-
-            if (app_cfg->mmap.enable) {
-                release_memory_mapped_file(app_cfg, is_16bit, header_ptr);
-            }
         }
-        if ((app_cfg->processed_frame_count == (uint64_t)app_cfg->frames_to_be_encoded) || app_cfg->stop_encoder) {
-            header_ptr->flags = SVT_BUFFERFLAG_EOS;
-            svt_av2_enc_send_picture(component_handle,
-                                     &(SvtBufferHeaderType){
-                                         .flags    = SVT_BUFFERFLAG_EOS,
-                                         .pic_type = SVT_AV2_INVALID_PICTURE,
-                                     });
-            return_value = APP_ExitConditionFinished;
+        release_time_instant(app_cfg, is_16bit);
+        // the end of stream follows a complete time instant: a time instant is sent only if all its views were read
+        if (return_value != APP_ExitConditionError &&
+            ((app_cfg->processed_frame_count == (uint64_t)app_cfg->frames_to_be_encoded) || app_cfg->stop_encoder)) {
+            header_ptr->flags             = SVT_BUFFERFLAG_EOS;
+            const SvtErrorType eos_status = svt_av2_enc_send_picture(component_handle,
+                                                                     &(SvtBufferHeaderType){
+                                                                         .flags    = SVT_BUFFERFLAG_EOS,
+                                                                         .pic_type = SVT_AV2_INVALID_PICTURE,
+                                                                     });
+            return_value                  = APP_ExitConditionFinished;
+            // With several views the encoder refuses an end of stream that does not follow a complete time instant:
+            // without it the stream never ends, so stop with an input error
+            if (eos_status != SVT_ErrorNone && app_cfg->config.num_views > 1) {
+                fprintf(stderr, "\nError: The encoder refused the end of stream, stopping\n");
+                return_value = APP_ExitConditionError;
+            }
         }
     }
 
@@ -693,7 +782,9 @@ double get_psnr(double sse, double max) {
     return psnr;
 }
 
-static void mmap_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+// One input file is memory mapped: input_files[0], with all the views interleaved if there are several
+static void mmap_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+    (void)view;
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
@@ -712,7 +803,7 @@ static void mmap_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferH
 
     /* if input is a y4m file, read next line which contains "FRAME" */
     if (app_cfg->y4m_input && app_cfg->processed_frame_count == 0 && app_cfg->mmap.file_frame_it == 0) {
-        app_cfg->mmap.y4m_frm_hdr = read_y4m_frame_delimiter(app_cfg->input_file, app_cfg->error_log_file);
+        app_cfg->mmap.y4m_frm_hdr = read_y4m_frame_delimiter(app_cfg->input_files[0], app_cfg->error_log_file);
     }
     size_t luma_read_size   = (size_t)input_padded_width * input_padded_height << is_16bit;
     size_t chroma_read_size = ((size_t)chroma_width * chroma_height << is_16bit);
@@ -751,10 +842,11 @@ static void mmap_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferH
     }
 }
 
-static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+static void normal_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_16bit,
+                                     SvtBufferHeaderType* header_ptr) {
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
-    FILE*          input_file          = app_cfg->input_file;
+    FILE*          input_file          = get_view_input_file(app_cfg, view);
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
 
     const uint8_t  color_format  = app_cfg->config.encoder_color_format;
@@ -771,15 +863,15 @@ static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBuffe
 
     if (app_cfg->y4m_input) {
         /* if input is a y4m file, read next line which contains "FRAME" */
-        read_y4m_frame_delimiter(app_cfg->input_file, app_cfg->error_log_file);
+        read_y4m_frame_delimiter(input_file, app_cfg->error_log_file);
     }
     uint64_t luma_read_size   = (uint64_t)input_padded_width * input_padded_height << is_16bit;
     size_t   chroma_read_size = (size_t)chroma_width * chroma_height << is_16bit;
     uint64_t read_size        = luma_read_size + 2 * chroma_read_size;
 
     uint8_t* eb_input_ptr = input_ptr->luma;
-    if (!app_cfg->y4m_input && app_cfg->processed_frame_count == 0 &&
-        (app_cfg->input_file == stdin || app_cfg->input_file_is_fifo)) {
+    if (!app_cfg->y4m_input && app_cfg->processed_frame_count == 0 && view == 0 &&
+        (input_file == stdin || app_cfg->input_file_is_fifo)) {
         /* 9 bytes were already buffered during the the YUV4MPEG2 header probe */
         memcpy(eb_input_ptr, app_cfg->y4m_buf, YUV4MPEG2_IND_SIZE);
         header_ptr->n_filled_len += YUV4MPEG2_IND_SIZE;
@@ -795,8 +887,8 @@ static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBuffe
     if (read_size != header_ptr->n_filled_len && !app_cfg->input_file_is_fifo) {
         fseek(input_file, 0, SEEK_SET);
         if (app_cfg->y4m_input == true) {
-            read_and_skip_y4m_header(app_cfg->input_file);
-            read_y4m_frame_delimiter(app_cfg->input_file, app_cfg->error_log_file);
+            read_and_skip_y4m_header(input_file);
+            read_y4m_frame_delimiter(input_file, app_cfg->error_log_file);
         }
         header_ptr->n_filled_len = (uint32_t)fread(input_ptr->luma, 1, luma_read_size, input_file);
         header_ptr->n_filled_len += (uint32_t)fread(input_ptr->cb, 1, chroma_read_size, input_file);
@@ -818,7 +910,10 @@ static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBuffe
     }
 }
 
-static void buffered_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+// Buffered input (--nb) is single-view only
+static void buffered_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_16bit,
+                                       SvtBufferHeaderType* header_ptr) {
+    (void)view;
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
@@ -862,11 +957,12 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, Config* a
     double   max_pix_value = (app_cfg->config.encoder_bit_depth == 8) ? 255 : 1023;
     uint32_t source_width  = app_cfg->config.source_width;
     uint32_t source_height = app_cfg->config.source_height;
-    uint32_t luma_size     = source_width * source_height;
+    uint32_t luma_size     = source_width * source_height * app_cfg->config.num_views;
     uint32_t ss_x          = get_chroma_ssx(app_cfg->config.encoder_color_format);
     uint32_t ss_y          = get_chroma_ssy(app_cfg->config.encoder_color_format);
-    uint32_t chroma_size   = (source_width >> ss_x) * source_height >> ss_y;
+    uint32_t chroma_size   = ((source_width >> ss_x) * source_height >> ss_y) * app_cfg->config.num_views;
 
+    // the SSEs of a packet are summed over the views of the time instant
     double max_sse = max_pix_value * max_pix_value * luma_size;
 
     double luma_psnr = get_psnr((double)header_ptr->luma_sse, max_sse);
@@ -1137,14 +1233,29 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
     channel->exit_cond_output = return_value;
 }
 
-void process_output_recon_buffer(EncChannel* channel) {
+// The recon file of the recon picture with pts `pts`, and its frame index in that file. With several views, view v of
+// time instant t has pts t * num_views + v: frame t of recon_files[v], or frame pts of recon_files[0] (all the views in
+// decoder output order) with multiview_recon_interleaved.
+static FILE* get_recon_file(const Config* app_cfg, uint64_t pts, uint64_t* frame_index) {
+    const uint32_t num_views = app_cfg->config.num_views;
+    if (num_views <= 1 || app_cfg->multiview_recon_interleaved) {
+        *frame_index = pts;
+        return app_cfg->recon_files[0];
+    }
+    *frame_index = pts / num_views;
+    return app_cfg->recon_files[pts % num_views];
+}
+
+// Writes the next recon picture if there is one. Returns whether a picture was written and more can follow (no end of
+// stream, no error).
+bool process_output_recon_buffer(EncChannel* channel) {
     Config*              app_cfg          = channel->app_cfg;
     SvtBufferHeaderType* header_ptr       = app_cfg->recon_buffer; // needs to change for buffered input
     SvtComponentType*    component_handle = (SvtComponentType*)app_cfg->svt_encoder_handle;
     AppExitConditionType return_value     = APP_ExitConditionNone;
     int32_t              fseek_return_val;
     if (channel->exit_cond_recon != APP_ExitConditionNone) {
-        return;
+        return false;
     }
     // non-blocking call until all input frames are sent
     SvtErrorType recon_status = svt_av2_get_recon(component_handle, header_ptr);
@@ -1153,26 +1264,28 @@ void process_output_recon_buffer(EncChannel* channel) {
         fprintf(stderr, "\n");
         log_error_output(app_cfg->error_log_file, header_ptr->flags);
         channel->exit_cond_recon = APP_ExitConditionError;
-        return;
+        return false;
     } else if (recon_status != SVT_NoErrorEmptyQueue) {
+        uint64_t frame_num  = 0;
+        FILE*    recon_file = get_recon_file(app_cfg, header_ptr->pts, &frame_num);
         //Sets the File position to the beginning of the file.
-        rewind(app_cfg->recon_file);
-        uint64_t frame_num = header_ptr->pts;
+        rewind(recon_file);
         while (frame_num > 0) {
-            fseek_return_val = fseeko(app_cfg->recon_file, header_ptr->n_filled_len, SEEK_CUR);
+            fseek_return_val = fseeko(recon_file, header_ptr->n_filled_len, SEEK_CUR);
 
             if (fseek_return_val != 0) {
                 fprintf(stderr, "Error in fseeko  returnVal %i\n", fseek_return_val);
                 channel->exit_cond_recon = APP_ExitConditionError;
-                return;
+                return false;
             }
             frame_num = frame_num - 1;
         }
 
-        fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, app_cfg->recon_file);
+        fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, recon_file);
 
         // Update Output Port Activity State
         return_value = (header_ptr->flags & SVT_BUFFERFLAG_EOS) ? APP_ExitConditionFinished : APP_ExitConditionNone;
     }
     channel->exit_cond_recon = return_value;
+    return recon_status == SVT_ErrorNone && return_value == APP_ExitConditionNone;
 }

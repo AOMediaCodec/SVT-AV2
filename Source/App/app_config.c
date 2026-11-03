@@ -206,6 +206,14 @@
 #define MAX_TX_SIZE_TOKEN "--max-tx-size"
 #define AC_BIAS_TOKEN "--ac-bias"
 
+// Multi-view
+#define NUM_VIEWS_TOKEN "--num-views"
+#define MULTIVIEW_INTERLEAVED_INPUT_TOKEN "--multiview-interleaved-input"
+#define MULTIVIEW_RECON_INTERLEAVED_TOKEN "--multiview-recon-interleaved"
+#define MULTIVIEW_VIEW_TYPES_TOKEN "--multiview-view-types"
+#define MULTIVIEW_VIEW_IDS_TOKEN "--multiview-view-ids"
+#define MULTIVIEW_DEP_QINDEX_OFFSET_TOKEN "--multiview-dep-qindex-offset"
+
 static SvtErrorType validate_error(SvtErrorType err, const char* token, const char* value) {
     switch (err) {
     case SVT_ErrorNone:
@@ -346,43 +354,109 @@ static SvtErrorType open_file(FILE** file, const char* token, const char* name, 
  * Set Cfg Functions
  **********************************/
 // file options
+// Number of open input files: input_files[0], and the inputs of the next views when each view has its own file
+uint32_t svt_get_num_input_files(const Config* app_cfg) {
+    uint32_t count = 0;
+    while (count < SVT_AV2_MAX_NUM_VIEWS && app_cfg->input_files[count]) {
+        ++count;
+    }
+    return count;
+}
+
+// Closes the input files, except stdin or a FIFO (only possible as input_files[0])
+static void close_input_files(Config* cfg) {
+    for (uint32_t input = 0; input < SVT_AV2_MAX_NUM_VIEWS; ++input) {
+        if (cfg->input_files[input] && !(input == 0 && cfg->input_file_is_fifo)) {
+            fclose(cfg->input_files[input]);
+        }
+        cfg->input_files[input] = NULL;
+    }
+}
+
+// Sets *is_fifo to whether an opened file is a pipe (FIFO). Returns false if the file type cannot be read (Windows; on
+// POSIX the fstat result is not checked, as before).
+static bool get_fifo_flag(FILE* file, bool* is_fifo) {
+#ifdef _WIN32
+    HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
+    if (handle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    *is_fifo = GetFileType(handle) == FILE_TYPE_PIPE;
+#else
+    int         fd = fileno(file);
+    struct stat statbuf;
+    fstat(fd, &statbuf);
+    *is_fifo = S_ISFIFO(statbuf.st_mode);
+#endif
+    return true;
+}
+
+// Opens the input file of the next view. The views of a pipe are interleaved in one stream
+// (--multiview-interleaved-input 1), so the inputs after input_files[0] must be regular files; they must all be y4m
+// files, or none of them. A rejected file is closed again, so that only the accepted input files are counted and read.
+static SvtErrorType add_view_input_file(Config* cfg, const char* token, const char* value) {
+    const uint32_t input = svt_get_num_input_files(cfg);
+    if (!value) {
+        return validate_error(SVT_ErrorBadParameter, token, "");
+    }
+    if (input >= cfg->config.num_views || input >= SVT_AV2_MAX_NUM_VIEWS) {
+        fprintf(stderr, "Error: More input files than views (" NUM_VIEWS_TOKEN " %d)\n", cfg->config.num_views);
+        return SVT_ErrorBadParameter;
+    }
+    bool         is_fifo = !strcmp(value, "stdin") || !strcmp(value, "-");
+    SvtErrorType err     = SVT_ErrorNone;
+    if (!is_fifo) {
+        FOPEN(cfg->input_files[input], value, "rb");
+        if (cfg->input_files[input] == NULL || !get_fifo_flag(cfg->input_files[input], &is_fifo)) {
+            err = validate_error(SVT_ErrorBadParameter, token, value);
+        }
+    }
+    if (err == SVT_ErrorNone && is_fifo) {
+        fprintf(stderr,
+                "Error: The input of view %u is a pipe: piped views are read from one stream with "
+                "--multiview-interleaved-input 1\n",
+                input);
+        err = SVT_ErrorBadParameter;
+    } else if (err == SVT_ErrorNone && check_if_y4m(cfg, input) != cfg->y4m_input) {
+        fprintf(stderr, "Error: The input files of the views must all be y4m files, or none of them\n");
+        err = SVT_ErrorBadParameter;
+    }
+    if (err != SVT_ErrorNone && cfg->input_files[input]) {
+        fclose(cfg->input_files[input]);
+        cfg->input_files[input] = NULL;
+    }
+    return err;
+}
+
 static SvtErrorType set_cfg_input_file(Config* cfg, const char* token, const char* value) {
     (void)token;
-    if (cfg->input_file && !cfg->input_file_is_fifo) {
-        fclose(cfg->input_file);
+    // With several views, each input option after the first one opens the input file of the next view
+    if (cfg->config.num_views > 1 && cfg->input_files[0]) {
+        return add_view_input_file(cfg, token, value);
     }
+    // The input file replaces all the input files: with a single view, also the input files of the next views read
+    // from a config file before its number of views was lowered to 1
+    close_input_files(cfg);
 
     if (!value) {
-        cfg->input_file = NULL;
         return validate_error(SVT_ErrorBadParameter, token, "");
     }
 
     if (!strcmp(value, "stdin") || !strcmp(value, "-")) {
-        cfg->input_file         = stdin;
+        cfg->input_files[0]     = stdin;
         cfg->input_file_is_fifo = true;
     } else {
-        FOPEN(cfg->input_file, value, "rb");
+        FOPEN(cfg->input_files[0], value, "rb");
     }
 
-    if (cfg->input_file == NULL) {
+    if (cfg->input_files[0] == NULL) {
         return validate_error(SVT_ErrorBadParameter, token, value);
     }
-    if (cfg->input_file != stdin) {
-#ifdef _WIN32
-        HANDLE handle = (HANDLE)_get_osfhandle(_fileno(cfg->input_file));
-        if (handle == INVALID_HANDLE_VALUE) {
-            return validate_error(SVT_ErrorBadParameter, token, value);
-        }
-        cfg->input_file_is_fifo = GetFileType(handle) == FILE_TYPE_PIPE;
-#else
-        int         fd = fileno(cfg->input_file);
-        struct stat statbuf;
-        fstat(fd, &statbuf);
-        cfg->input_file_is_fifo = S_ISFIFO(statbuf.st_mode);
-#endif
+    if (cfg->input_files[0] != stdin && !get_fifo_flag(cfg->input_files[0], &cfg->input_file_is_fifo)) {
+        return validate_error(SVT_ErrorBadParameter, token, value);
     }
 
-    cfg->y4m_input = check_if_y4m(cfg);
+    cfg->y4m_input = check_if_y4m(cfg, 0);
     return SVT_ErrorNone;
 }
 
@@ -430,7 +504,101 @@ static SvtErrorType set_cfg_error_file(Config* cfg, const char* token, const cha
 }
 
 static SvtErrorType set_cfg_recon_file(Config* cfg, const char* token, const char* value) {
-    return open_file(&cfg->recon_file, token, value, "wb");
+    // The path names the recon files of several views, which are opened once all the options are read
+    // (open_view_recon_files()). It is kept with a single view too: a config file can set the number of views after
+    // the recon file, and the command line can change the number of views of a config file.
+    if (!value) {
+        return validate_error(SVT_ErrorBadParameter, token, "");
+    }
+    const SvtErrorType err = str_to_str(value, &cfg->recon_path, token);
+    cfg->recon_deferred    = cfg->config.num_views > 1;
+    if (cfg->recon_deferred) {
+        return err;
+    }
+    return open_file(&cfg->recon_files[0], token, value, "wb");
+}
+
+// File name of view `view`: path with "_v<view>" inserted before the extension, or appended if there is none
+static char* get_view_file_name(const char* path, uint32_t view) {
+    const char* name = path; // the file name, after the directories
+    for (const char* p = path; *p; ++p) {
+        if (*p == '/' || *p == '\\') {
+            name = p + 1;
+        }
+    }
+    const char* ext = strrchr(name, '.');
+    if (!ext || ext == name) { // no extension (a leading dot is part of the name)
+        ext = name + strlen(name);
+    }
+    const size_t size      = strlen(path) + 16;
+    char*        view_name = (char*)malloc(size);
+    if (view_name) {
+        snprintf(view_name, size, "%.*s_v%u%s", (int)(ext - path), path, view, ext);
+    }
+    return view_name;
+}
+
+// Whether a path names a file that cannot take the view suffix of get_view_file_name(): an existing file that is
+// neither a regular file nor a directory (a device such as /dev/null or NUL, a pipe), or on POSIX /dev/stdout,
+// /dev/stderr or /dev/fd/<n>, which stand for an open file, also when it is a regular file that the shell opened
+static bool is_device_path(const char* path) {
+#ifdef _WIN32
+    // The devices (NUL, CON, ...) and the named pipes are in the device namespace
+    char        full_path[MAX_PATH];
+    const DWORD length = GetFullPathNameA(path, MAX_PATH, full_path, NULL);
+    return length > 0 && length < MAX_PATH && !strncmp(full_path, "\\\\.\\", 4);
+#else
+    struct stat statbuf;
+    if (!strcmp(path, "/dev/stdout") || !strcmp(path, "/dev/stderr") || !strncmp(path, "/dev/fd/", 8)) {
+        return true;
+    }
+    return !stat(path, &statbuf) && !S_ISREG(statbuf.st_mode) && !S_ISDIR(statbuf.st_mode);
+#endif
+}
+
+// Opens the recon files for the final number of views, once all the options are read: recon_path, with all the views
+// in it if there is a single view, multiview_recon_interleaved is set or recon_path is a device or a pipe
+// (is_device_path()), otherwise one file per view named by get_view_file_name()
+static SvtErrorType open_view_recon_files(Config* cfg) {
+    // a ReconFile of a config file read before the number of views was set opened a single file
+    if (cfg->recon_files[0]) {
+        fclose(cfg->recon_files[0]);
+        cfg->recon_files[0] = NULL;
+    }
+    if (cfg->config.num_views <= 1) {
+        return open_file(&cfg->recon_files[0], OUTPUT_RECON_TOKEN, cfg->recon_path, "wb");
+    }
+    // A device or a pipe gets all the views, as with --multiview-recon-interleaved 1
+    if (!cfg->multiview_recon_interleaved && is_device_path(cfg->recon_path)) {
+        cfg->multiview_recon_interleaved = true;
+    }
+    if (cfg->multiview_recon_interleaved) {
+        const SvtErrorType err = open_file(&cfg->recon_files[0], OUTPUT_RECON_TOKEN, cfg->recon_path, "wb");
+        // Each recon picture is written at its place in display order (process_output_recon_buffer()), which a pipe
+        // does not allow: reject it now rather than fail at the first picture out of order
+        if (err == SVT_ErrorNone && ftello(cfg->recon_files[0]) < 0) {
+            fprintf(stderr,
+                    "Error: The recon output %s cannot seek, which writing the recon pictures of several views in "
+                    "display order needs: use a regular file or a device such as /dev/null\n",
+                    cfg->recon_path);
+            fclose(cfg->recon_files[0]);
+            cfg->recon_files[0] = NULL;
+            return SVT_ErrorBadParameter;
+        }
+        return err;
+    }
+    for (uint32_t view = 0; view < cfg->config.num_views; ++view) {
+        char* const view_name = get_view_file_name(cfg->recon_path, view);
+        if (!view_name) {
+            return SVT_ErrorInsufficientResources;
+        }
+        const SvtErrorType err = open_file(&cfg->recon_files[view], OUTPUT_RECON_TOKEN, view_name, "wb");
+        free(view_name);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
+    }
+    return SVT_ErrorNone;
 }
 
 static SvtErrorType set_cfg_qp_file(Config* cfg, const char* token, const char* value) {
@@ -672,6 +840,27 @@ static SvtErrorType set_cfg_generic_token(Config* cfg, const char* token, const 
         token += 1;
     }
     return validate_error(svt_av2_enc_parse_parameter(&cfg->config, token, value), token, value);
+}
+
+// Reads an option value that is 0 or 1
+static SvtErrorType str_to_flag(const char* token, const char* value, bool* out) {
+    uint32_t     flag = 0;
+    SvtErrorType err  = str_to_uint(token, value, &flag);
+    if (err == SVT_ErrorNone && flag > 1) {
+        err = validate_error(SVT_ErrorBadParameter, token, value);
+    }
+    if (err == SVT_ErrorNone) {
+        *out = flag == 1;
+    }
+    return err;
+}
+
+static SvtErrorType set_multiview_interleaved_input(Config* cfg, const char* token, const char* value) {
+    return str_to_flag(token, value, &cfg->multiview_interleaved_input);
+}
+
+static SvtErrorType set_multiview_recon_interleaved(Config* cfg, const char* token, const char* value) {
+    return str_to_flag(token, value, &cfg->multiview_recon_interleaved);
 }
 
 /**********************************
@@ -1024,6 +1213,29 @@ ConfigDescription config_entry_psychovisual[] = {
     // Termination
     {NULL, NULL}};
 
+ConfigDescription config_entry_multiview[] = {
+    {NUM_VIEWS_TOKEN,
+     "Number of views (cameras) coded as the layers of one stream, read from one `-i` per view in view order or from "
+     "one file with `" MULTIVIEW_INTERLEAVED_INPUT_TOKEN
+     " 1`. `-n` and `--skip` count time instants. Values above 1 are not "
+     "supported by the encoder yet, default is 1 [1-8]"},
+    {MULTIVIEW_INTERLEAVED_INPUT_TOKEN,
+     "Read all the views from one input file or pipe that holds the pictures of each time instant one after the "
+     "other in view order, default is 0 [0-1]"},
+    {MULTIVIEW_RECON_INTERLEAVED_TOKEN,
+     "Write all the views to one recon file in decoder output order (view 0, view 1, ... of each time instant), "
+     "instead of one file per view (`-o rec.yuv` writes rec_v0.yuv, rec_v1.yuv, ...; a device such as /dev/null gets "
+     "all the views), default is 0 [0-1]"},
+    {MULTIVIEW_VIEW_TYPES_TOKEN,
+     "View type of each view, a list separated by `,` of names or numbers [0: unspecified, 1: center, 2: left, 3: "
+     "right, 4: explicit], default is 4 (explicit) for every view"},
+    {MULTIVIEW_VIEW_IDS_TOKEN,
+     "View id of each view of type explicit, a list separated by `,` [0-255], default is the view index"},
+    {MULTIVIEW_DEP_QINDEX_OFFSET_TOKEN,
+     "Q-index offset of the views > 0 relative to view 0 of the same time instant, default is 0 [-64-64]"},
+    // Termination
+    {NULL, NULL}};
+
 ConfigEntry config_entry[] = {
     // Options
     {INPUT_FILE_TOKEN, "InputFile", set_cfg_input_file},
@@ -1229,6 +1441,14 @@ ConfigEntry config_entry[] = {
     // Psy rd strength
     {AC_BIAS_TOKEN, "AcBias", set_cfg_generic_token},
 
+    // Multi-view (--num-views is read before the other options of the command line: see read_command_line())
+    {NUM_VIEWS_TOKEN, "NumViews", set_cfg_generic_token},
+    {MULTIVIEW_INTERLEAVED_INPUT_TOKEN, "MultiviewInterleavedInput", set_multiview_interleaved_input},
+    {MULTIVIEW_RECON_INTERLEAVED_TOKEN, "MultiviewReconInterleaved", set_multiview_recon_interleaved},
+    {MULTIVIEW_VIEW_TYPES_TOKEN, "MultiviewViewTypes", set_cfg_generic_token},
+    {MULTIVIEW_VIEW_IDS_TOKEN, "MultiviewViewIds", set_cfg_generic_token},
+    {MULTIVIEW_DEP_QINDEX_OFFSET_TOKEN, "MultiviewDepQIndexOffset", set_cfg_generic_token},
+
     // Termination
     {NULL, NULL, NULL}};
 
@@ -1259,12 +1479,7 @@ void svt_config_dtor(Config* app_cfg) {
         return;
     }
     // Close any files that are open
-    if (app_cfg->input_file) {
-        if (!app_cfg->input_file_is_fifo) {
-            fclose(app_cfg->input_file);
-        }
-        app_cfg->input_file = NULL;
-    }
+    close_input_files(app_cfg);
 
     if (app_cfg->bitstream_file) {
         if (app_cfg->output_format == OUTPUT_FORMAT_IVF) {
@@ -1276,10 +1491,13 @@ void svt_config_dtor(Config* app_cfg) {
         app_cfg->bitstream_file = NULL;
     }
 
-    if (app_cfg->recon_file) {
-        fclose(app_cfg->recon_file);
-        app_cfg->recon_file = NULL;
+    for (uint32_t view = 0; view < SVT_AV2_MAX_NUM_VIEWS; ++view) {
+        if (app_cfg->recon_files[view]) {
+            fclose(app_cfg->recon_files[view]);
+            app_cfg->recon_files[view] = NULL;
+        }
     }
+    free(app_cfg->recon_path);
 
     if (app_cfg->error_log_file && app_cfg->error_log_file != stderr) {
         fclose(app_cfg->error_log_file);
@@ -1586,7 +1804,7 @@ static SvtErrorType app_verify_config(Config* app_cfg) {
     SvtErrorType return_error = SVT_ErrorNone;
 
     // Check Input File
-    if (app_cfg->input_file == NULL) {
+    if (app_cfg->input_files[0] == NULL) {
         fprintf(app_cfg->error_log_file, "Error: Invalid Input File\n");
         return_error = SVT_ErrorBadParameter;
     }
@@ -1646,6 +1864,31 @@ static SvtErrorType app_verify_config(Config* app_cfg) {
         return_error = SVT_ErrorBadParameter;
     } else if (app_cfg->config.frame_rate_numerator / app_cfg->config.frame_rate_denominator > 240) {
         fprintf(app_cfg->error_log_file, "Error: The maximum allowed frame_rate is 240 fps\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
+    // Multi-view: one input file per view, or one input file with all the views interleaved
+    const uint32_t num_views       = app_cfg->config.num_views;
+    const uint32_t num_inputs      = svt_get_num_input_files(app_cfg);
+    const uint32_t expected_inputs = num_views > 1 && !app_cfg->multiview_interleaved_input ? num_views : 1;
+    if (num_views < 1 || num_views > SVT_AV2_MAX_NUM_VIEWS) {
+        fprintf(app_cfg->error_log_file, "Error: The number of views must be [1-%d]\n", SVT_AV2_MAX_NUM_VIEWS);
+        return_error = SVT_ErrorBadParameter;
+    } else if (num_inputs > 0 && num_inputs != expected_inputs) {
+        fprintf(app_cfg->error_log_file,
+                "Error: %u input files for %u views: give one input file per view, or one file with all the views "
+                "and --multiview-interleaved-input 1\n",
+                num_inputs,
+                num_views);
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (num_views > 1 && !app_cfg->multiview_interleaved_input && app_cfg->input_file_is_fifo) {
+        fprintf(app_cfg->error_log_file,
+                "Error: Several views can be read from a pipe only with --multiview-interleaved-input 1\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (num_views > 1 && app_cfg->buffered_input != -1) {
+        fprintf(app_cfg->error_log_file, "Error: Buffered input (--nb) is not supported with several views\n");
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -1716,6 +1959,38 @@ static bool find_token_multiple_inputs(int argc, char* const argv[], const char*
     return return_error;
 }
 
+/**
+ * @brief With several views, opens the input file of each -i / --input option of the command line, in command-line
+ * order: the k-th one is the input of view k, or the input with all the views (--multiview-interleaved-input 1). They
+ * replace the input files of a config file. The options and their values are marked as read.
+ */
+// cppcheck-suppress constParameter
+static SvtErrorType set_cfg_view_input_files(Config* cfg, int32_t argc, char* const argv[],
+                                             const char* cmd_copy[MAX_NUM_TOKENS],
+                                             const char* arg_copy[MAX_NUM_TOKENS]) {
+    bool first = true;
+    for (int32_t i = 0; i < argc; ++i) {
+        if (strcmp(argv[i], INPUT_FILE_TOKEN) && strcmp(argv[i], INPUT_FILE_LONG_TOKEN)) {
+            continue;
+        }
+        cmd_copy[i] = TOKEN_READ_MARKER;
+        if (i + 1 >= argc || cmd_copy[i + 1]) {
+            fprintf(stderr, "[SVT-Error]: No argument found for token `%s`\n", argv[i]);
+            return SVT_ErrorBadParameter;
+        }
+        arg_copy[i + 1] = TOKEN_READ_MARKER;
+        if (first) {
+            close_input_files(cfg);
+            first = false;
+        }
+        const SvtErrorType err = set_cfg_input_file(cfg, argv[i], argv[i + 1]);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
+    }
+    return SVT_ErrorNone;
+}
+
 static bool check_long(const ConfigDescription* cfg_entry, const ConfigDescription* cfg_entry_next) {
     return cfg_entry_next->desc && !strcmp(cfg_entry->desc, cfg_entry_next->desc);
 }
@@ -1774,6 +2049,7 @@ uint32_t get_help(int32_t argc, char* const argv[]) {
     print_options("AV1 Specific Options", config_entry_specific);
     print_options("Color Description Options", config_entry_color_description);
     print_options("Psychovisual Options", config_entry_psychovisual);
+    print_options("Multi-view Options", config_entry_multiview);
 
     return 1;
 }
@@ -2125,38 +2401,86 @@ static bool is_negative_number_in_list(const char* string) {
     return strtol(string, &end, 10) < 0 && *end == ',';
 }
 
-// Computes the number of frames in the input file
-int32_t compute_frames_to_be_encoded(Config* app_cfg) {
-    uint64_t file_size   = 0;
-    int32_t  frame_count = 0;
-    uint32_t frame_size;
+// Size of an input frame as the readers read it (app_process_cmd.c): the chroma planes of an odd width or height are
+// rounded up
+static uint32_t get_input_frame_size(const Config* app_cfg) {
+    const SvtColorFormat color_format  = app_cfg->config.encoder_color_format;
+    const uint32_t       subsampling_x = get_chroma_ssx(color_format);
+    const uint32_t       subsampling_y = get_chroma_ssy(color_format);
+    const uint32_t       chroma_width  = (app_cfg->input_padded_width + subsampling_x) >> subsampling_x;
+    const uint32_t       chroma_height = (app_cfg->input_padded_height + subsampling_y) >> subsampling_y;
+    const uint32_t       luma_size     = app_cfg->input_padded_width * app_cfg->input_padded_height;
+    return (luma_size + 2 * chroma_width * chroma_height) << (app_cfg->config.encoder_bit_depth > 8 ? 1 : 0);
+}
+
+// Computes the exact number of frames in a y4m input file of file_size bytes: each frame follows a FRAME line, whose
+// size is taken from the first frame (as the memory-mapped reader does)
+static int32_t compute_y4m_frames(Config* app_cfg, FILE* input_file, uint64_t file_size, uint32_t frame_size) {
+    const uint64_t curr_loc    = ftello(input_file); // get current fp location
+    int32_t        frame_count = 0;
+    fseeko(input_file, 0L, SEEK_SET);
+    read_and_skip_y4m_header(input_file);
+    const uint64_t header_size = ftello(input_file);
+    if (header_size < file_size) {
+        const size_t delimiter_size = read_y4m_frame_delimiter(input_file, app_cfg->error_log_file);
+        if (delimiter_size) {
+            frame_count = (int32_t)((file_size - header_size) / (frame_size + delimiter_size));
+        }
+    }
+    fseeko(input_file, curr_loc, SEEK_SET); // seek back to that location
+    return frame_count;
+}
+
+// Computes the number of frames in input file `input`
+static int32_t compute_input_frames(Config* app_cfg, uint32_t input) {
+    uint64_t    file_size   = 0;
+    int32_t     frame_count = 0;
+    uint32_t    frame_size;
+    FILE* const input_file = app_cfg->input_files[input];
 
     // Pipes contain data streams whose end we cannot know before we reach it.
     // For pipes, we leave it up to the eof logic to detect how many frames to eventually encode.
-    if (app_cfg->input_file == stdin || app_cfg->input_file_is_fifo) {
+    if (input_file == stdin || app_cfg->input_file_is_fifo) {
         return -1;
     }
 
-    if (app_cfg->input_file) {
-        uint64_t curr_loc = ftello(app_cfg->input_file); // get current fp location
-        fseeko(app_cfg->input_file, 0L, SEEK_END);
-        file_size = ftello(app_cfg->input_file);
-        fseeko(app_cfg->input_file, curr_loc, SEEK_SET); // seek back to that location
+    if (input_file) {
+        uint64_t curr_loc = ftello(input_file); // get current fp location
+        fseeko(input_file, 0L, SEEK_END);
+        file_size = ftello(input_file);
+        fseeko(input_file, curr_loc, SEEK_SET); // seek back to that location
     }
-    frame_size = app_cfg->input_padded_width * app_cfg->input_padded_height; // Luma
-    frame_size += 2 * (frame_size >> (3 - app_cfg->config.encoder_color_format)); // Add Chroma
-    frame_size = frame_size << ((app_cfg->config.encoder_bit_depth == 10) ? 1 : 0);
-
+    // The frames are counted exactly (with several views, the input files are rewound together after their last
+    // complete time instant): with the size the readers read and without the y4m frame headers (below)
+    frame_size = get_input_frame_size(app_cfg);
     if (frame_size == 0) {
         return -1;
     }
 
     frame_count = (int32_t)(file_size / frame_size);
+    if (app_cfg->y4m_input && input_file) {
+        frame_count = compute_y4m_frames(app_cfg, input_file, file_size, frame_size);
+    }
 
     if (frame_count == 0) {
         return -1;
     }
 
+    return frame_count;
+}
+
+// Computes the number of frames in the input file(s), -1 if unknown (pipe) or if there is none. With several views:
+// the number of time instants, in the shortest input file or in the input file with the views interleaved.
+int32_t compute_frames_to_be_encoded(Config* app_cfg) {
+    const uint32_t num_views   = app_cfg->config.num_views;
+    int32_t        frame_count = compute_input_frames(app_cfg, 0);
+    if (num_views > 1 && app_cfg->multiview_interleaved_input) {
+        return frame_count < (int32_t)num_views ? -1 : frame_count / (int32_t)num_views;
+    }
+    for (uint32_t input = 1; input < num_views && input < SVT_AV2_MAX_NUM_VIEWS; ++input) {
+        const int32_t input_frames = compute_input_frames(app_cfg, input);
+        frame_count                = input_frames < frame_count ? input_frames : frame_count; // -1 is the minimum
+    }
     return frame_count;
 }
 
@@ -2419,8 +2743,29 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
         }
     }
 
+    // The input and recon options depend on the number of views, so --num-views is read first. With several views,
+    // the input options are all read here: each one opens the input file of the next view.
+    if (find_token_multiple_inputs(argc, argv, NUM_VIEWS_TOKEN, config_strings, cmd_copy, arg_copy) &&
+        strcmp(config_strings, " ")) {
+        if (!strcmp(TOKEN_ERROR_MARKER, config_strings)) {
+            free(config_strings);
+            return SVT_ErrorBadParameter;
+        }
+        SvtErrorType err      = set_cfg_generic_token(channel->app_cfg, NUM_VIEWS_TOKEN, config_strings);
+        channel->return_error = (SvtErrorType)(channel->return_error | err);
+    }
+    const uint8_t num_views = channel->app_cfg->config.num_views;
+    if (num_views > 1) {
+        SvtErrorType err      = set_cfg_view_input_files(channel->app_cfg, argc, argv, cmd_copy, arg_copy);
+        channel->return_error = (SvtErrorType)(channel->return_error | err);
+    }
+
     // Parse command line for tokens
     for (ConfigEntry* entry = config_entry; entry->token; ++entry) {
+        // --num-views and, with several views, the input options were read above
+        if (!strcmp(entry->token, NUM_VIEWS_TOKEN) || (num_views > 1 && entry->scf == set_cfg_input_file)) {
+            continue;
+        }
         if (!find_token_multiple_inputs(argc, argv, entry->token, config_strings, cmd_copy, arg_copy)) {
             continue;
         }
@@ -2449,16 +2794,31 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
         }
     }
 
+    // The input and recon files were opened for the number of views read before them. The recon files are opened now
+    // with several views, or with a single view when the recon file was read with several views (a config file whose
+    // number of views --num-views lowered to 1)
+    if (channel->app_cfg->config.num_views != num_views) {
+        fprintf(stderr, "Error: The number of views must be set with --num-views, not --svtav2-params\n");
+        channel->return_error = SVT_ErrorBadParameter;
+    } else if (channel->app_cfg->recon_path && num_views <= SVT_AV2_MAX_NUM_VIEWS &&
+               (num_views > 1 || channel->app_cfg->recon_deferred)) {
+        SvtErrorType err      = open_view_recon_files(channel->app_cfg);
+        channel->return_error = (SvtErrorType)(channel->return_error | err);
+    }
+
     /***************************************************************************************************/
     /********************** Parse parameters from input file if in y4m format **************************/
     /********************** overriding config file and command line inputs    **************************/
     /***************************************************************************************************/
     if (channel->app_cfg->y4m_input == true) {
-        int32_t ret_y4m = read_y4m_header(channel->app_cfg);
-        if (ret_y4m == SVT_ErrorBadParameter) {
-            fprintf(stderr, "Error found when reading the y4m file parameters.\n");
-            free(config_strings);
-            return SVT_ErrorBadParameter;
+        // with one input file per view, the views must all have the format of view 0
+        for (uint32_t input = 0; input < svt_get_num_input_files(channel->app_cfg); ++input) {
+            int32_t ret_y4m = read_y4m_header(channel->app_cfg, input);
+            if (ret_y4m == SVT_ErrorBadParameter) {
+                fprintf(stderr, "Error found when reading the y4m file parameters.\n");
+                free(config_strings);
+                return SVT_ErrorBadParameter;
+            }
         }
     }
 
@@ -2497,6 +2857,7 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
 
             const int32_t input_frame_count = compute_frames_to_be_encoded(app_cfg);
             const bool    n_specified       = app_cfg->frames_to_be_encoded != 0;
+            app_cfg->input_frame_count      = input_frame_count;
 
             // Assuming no errors, set the frames to be encoded to the number of frames in the input yuv
             if (channel->return_error == SVT_ErrorNone && !n_specified) {
@@ -2504,7 +2865,8 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
             }
 
             // For pipe input it is fine if we have -1 here (we will update on end of stream)
-            if (app_cfg->frames_to_be_encoded == -1 && app_cfg->input_file != stdin && !app_cfg->input_file_is_fifo) {
+            if (app_cfg->frames_to_be_encoded == -1 && app_cfg->input_files[0] != stdin &&
+                !app_cfg->input_file_is_fifo) {
                 fprintf(app_cfg->error_log_file, "Error: Input yuv does not contain enough frames \n");
                 channel->return_error = SVT_ErrorBadParameter;
             }

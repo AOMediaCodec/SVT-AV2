@@ -59,7 +59,7 @@ int tot_frames_done = 0;
  ***************************************/
 void process_input_buffer(EncChannel* c);
 
-void process_output_recon_buffer(EncChannel* c);
+bool process_output_recon_buffer(EncChannel* c);
 
 void process_output_stream_buffer(EncChannel* c, EncApp* enc_app, int32_t* frame_count);
 
@@ -86,7 +86,9 @@ typedef struct EncContext {
 //initilize memory mapped file handler
 static void init_memory_file_map(Config* app_cfg) {
     if (app_cfg->mmap.allow) {
-        app_cfg->mmap.enable = app_cfg->buffered_input == -1 && !app_cfg->input_file_is_fifo;
+        // a single input file (the views of separate input files are read without memory mapping)
+        app_cfg->mmap.enable = app_cfg->buffered_input == -1 && !app_cfg->input_file_is_fifo &&
+            svt_get_num_input_files(app_cfg) == 1;
     }
 
     if (!app_cfg->mmap.enable) {
@@ -98,14 +100,14 @@ static void init_memory_file_map(Config* app_cfg) {
     // The cur_offset shows the current offset to be read. Initially set to 0 or y4m hdr
     // After each frame, the offset is updated. The changes were made to support changing the resolution on the fly
     app_cfg->mmap.cur_offset = app_cfg->mmap.y4m_seq_hdr;
-    const int64_t curr_loc   = ftello(app_cfg->input_file); // get current fp location
-    fseeko(app_cfg->input_file, 0L, SEEK_END); // seek to end of file
-    app_cfg->mmap.file_size = ftello(app_cfg->input_file); // get file size
-    fseeko(app_cfg->input_file, curr_loc, SEEK_SET); // seek back to that location
+    const int64_t curr_loc   = ftello(app_cfg->input_files[0]); // get current fp location
+    fseeko(app_cfg->input_files[0], 0L, SEEK_END); // seek to end of file
+    app_cfg->mmap.file_size = ftello(app_cfg->input_files[0]); // get file size
+    fseeko(app_cfg->input_files[0], curr_loc, SEEK_SET); // seek back to that location
 #ifdef _WIN32
     SYSTEM_INFO sys_info;
     GetSystemInfo(&sys_info);
-    app_cfg->mmap.fd         = _fileno(app_cfg->input_file);
+    app_cfg->mmap.fd         = _fileno(app_cfg->input_files[0]);
     app_cfg->mmap.align_mask = sys_info.dwAllocationGranularity > sys_info.dwPageSize
         ? sys_info.dwAllocationGranularity - 1
         : sys_info.dwPageSize - 1;
@@ -116,7 +118,7 @@ static void init_memory_file_map(Config* app_cfg) {
         return;
     }
 #else
-    app_cfg->mmap.fd = fileno(app_cfg->input_file);
+    app_cfg->mmap.fd = fileno(app_cfg->input_files[0]);
 #if defined(__linux__)
     posix_fadvise(app_cfg->mmap.fd, 0, 0, POSIX_FADV_NOREUSE);
 #endif
@@ -180,7 +182,7 @@ static SvtErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, i
         return c->return_error;
     }
     Config* app_cfg               = c->app_cfg;
-    app_cfg->config.recon_enabled = app_cfg->recon_file ? true : false;
+    app_cfg->config.recon_enabled = app_cfg->recon_files[0] ? true : false;
 
     // set force_key_frames frames
     if (app_cfg->config.force_key_frames) {
@@ -260,6 +262,9 @@ static void print_summary_to_file(const Config* app_cfg, FILE* f) {
         const uint32_t ss_y           = get_chroma_ssy(cfg->encoder_color_format);
         double         max_chroma_sse = max_pix_value * max_pix_value *
             ((cfg->source_width >> ss_x) * cfg->source_height >> ss_y);
+        // the SSEs of a packet are summed over the views of the time instant
+        max_luma_sse *= cfg->num_views;
+        max_chroma_sse *= cfg->num_views;
 
         fprintf(f,
                 "\n\t\t\t\tAverage PSNR (using per-frame PSNR)\t\t|\tOverall PSNR (using per-frame "
@@ -346,33 +351,45 @@ static bool is_active(const EncChannel* c) {
     return c->active;
 }
 
-bool process_skip(Config* app_cfg, SvtBufferHeaderType* header_ptr);
+bool process_skip(Config* app_cfg);
 
 static void enc_channel_step(EncChannel* c, EncApp* enc_app, EncContext* enc_context) {
     Config* app_cfg = c->app_cfg;
 
     if (app_cfg->need_to_skip) {
-        bool skip   = !process_skip(app_cfg, app_cfg->input_buffer_pool);
-        int  next_c = fgetc(app_cfg->input_file);
+        bool skip = !process_skip(app_cfg);
+        // only input_files[0] can be a pipe, whose end is not known in advance
+        int next_c = fgetc(app_cfg->input_files[0]);
         if (!skip && next_c == EOF) {
             fputs("\n[SVT-Error]: Skipped all available frames!\n", stderr);
             c->exit_cond_input = APP_ExitConditionFinished;
             c->active          = false;
             return;
         }
-        ungetc(next_c, app_cfg->input_file);
+        ungetc(next_c, app_cfg->input_files[0]);
     }
 
     process_input_buffer(c);
-    process_output_recon_buffer(c);
-    process_output_stream_buffer(c, enc_app, &enc_context->total_frames);
+    // After an input error (with several views: a time instant sent in part, or an end of stream the encoder refused)
+    // the encoder may never end the stream, so the channel stops without waiting for its output
+    if (c->exit_cond_input != APP_ExitConditionError) {
+        // The encoder outputs one recon picture per view of a time instant: up to num_views of them are written per
+        // step (one with a single view), so that its recon queue does not fill up while all the views are sent in each
+        // step
+        for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+            if (!process_output_recon_buffer(c)) {
+                break;
+            }
+        }
+        process_output_stream_buffer(c, enc_app, &enc_context->total_frames);
+    }
 
-    if (((c->exit_cond_recon == APP_ExitConditionFinished || !app_cfg->recon_file) &&
+    if (((c->exit_cond_recon == APP_ExitConditionFinished || !app_cfg->recon_files[0]) &&
          c->exit_cond_output == APP_ExitConditionFinished && c->exit_cond_input == APP_ExitConditionFinished) ||
-        ((c->exit_cond_recon == APP_ExitConditionError && app_cfg->recon_file) ||
+        ((c->exit_cond_recon == APP_ExitConditionError && app_cfg->recon_files[0]) ||
          c->exit_cond_output == APP_ExitConditionError || c->exit_cond_input == APP_ExitConditionError)) {
         c->active = false;
-        if (app_cfg->recon_file) {
+        if (app_cfg->recon_files[0]) {
             c->exit_cond = (AppExitConditionType)(c->exit_cond_recon | c->exit_cond_output | c->exit_cond_input);
         } else {
             c->exit_cond = (AppExitConditionType)(c->exit_cond_output | c->exit_cond_input);
@@ -396,7 +413,7 @@ static void enc_channel_start(EncChannel* c) {
         Config* app_cfg     = c->app_cfg;
         c->exit_cond        = APP_ExitConditionNone;
         c->exit_cond_output = APP_ExitConditionNone;
-        c->exit_cond_recon  = app_cfg->recon_file ? APP_ExitConditionNone : APP_ExitConditionError;
+        c->exit_cond_recon  = app_cfg->recon_files[0] ? APP_ExitConditionNone : APP_ExitConditionError;
         c->exit_cond_input  = APP_ExitConditionNone;
         c->active           = true;
         app_svt_av2_get_time(&app_cfg->performance_context.encode_start_time[0],

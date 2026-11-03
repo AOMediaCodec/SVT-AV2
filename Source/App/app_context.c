@@ -79,34 +79,41 @@ static SvtErrorType allocate_frame_buffer(Config* app_cfg, SvtIOFormat* input_pt
     return SVT_ErrorNone;
 }
 
+// One input buffer per view. After a failure, deallocate_buffers() frees what was allocated.
 static SvtErrorType allocate_input_buffers(Config* app_cfg) {
-    app_cfg->input_buffer_pool = malloc(sizeof(SvtBufferHeaderType));
+    const uint32_t num_views   = app_cfg->config.num_views;
+    app_cfg->input_buffer_pool = malloc(sizeof(SvtBufferHeaderType) * num_views);
     if (app_cfg->input_buffer_pool == NULL) {
         return SVT_ErrorInsufficientResources;
     }
-
-    // Initialize Header
-    app_cfg->input_buffer_pool->size = sizeof(SvtBufferHeaderType);
-
-    SvtIOFormat* p_buffer = malloc(sizeof(SvtIOFormat));
-
-    if (p_buffer == NULL) {
-        return SVT_ErrorInsufficientResources;
+    for (uint32_t view = 0; view < num_views; ++view) {
+        app_cfg->input_buffer_pool[view].p_buffer = NULL;
     }
 
-    // Allocate frame buffer for the p_buffer
-    if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable &&
-        allocate_frame_buffer(app_cfg, p_buffer) != SVT_ErrorNone) {
-        free(p_buffer);
-        free(app_cfg->input_buffer_pool);
-        app_cfg->input_buffer_pool = NULL;
-        return SVT_ErrorInsufficientResources;
-    }
-    app_cfg->input_buffer_pool->p_buffer = (uint8_t*)p_buffer;
+    for (uint32_t view = 0; view < num_views; ++view) {
+        SvtBufferHeaderType* header_ptr = &app_cfg->input_buffer_pool[view];
 
-    // Assign the variables
-    app_cfg->input_buffer_pool->p_app_private = NULL;
-    app_cfg->input_buffer_pool->pic_type      = SVT_AV2_INVALID_PICTURE;
+        // Initialize Header
+        header_ptr->size = sizeof(SvtBufferHeaderType);
+
+        SvtIOFormat* p_buffer = malloc(sizeof(SvtIOFormat));
+
+        if (p_buffer == NULL) {
+            return SVT_ErrorInsufficientResources;
+        }
+
+        // Allocate frame buffer for the p_buffer
+        if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable &&
+            allocate_frame_buffer(app_cfg, p_buffer) != SVT_ErrorNone) {
+            free(p_buffer);
+            return SVT_ErrorInsufficientResources;
+        }
+        header_ptr->p_buffer = (uint8_t*)p_buffer;
+
+        // Assign the variables
+        header_ptr->p_app_private = NULL;
+        header_ptr->pic_type      = SVT_AV2_INVALID_PICTURE;
+    }
 
     return SVT_ErrorNone;
 }
@@ -177,14 +184,15 @@ static SvtErrorType preload_frames_info_ram(Config* app_cfg) {
         }
 
         // Fill the buffer with a complete frame
-        size_t filled_len = fread(app_cfg->sequence_buffer[processed_frame_count], 1, read_size, app_cfg->input_file);
+        size_t filled_len = fread(
+            app_cfg->sequence_buffer[processed_frame_count], 1, read_size, app_cfg->input_files[0]);
 
         if (read_size != filled_len) {
-            fseek(app_cfg->input_file, 0, SEEK_SET);
+            fseek(app_cfg->input_files[0], 0, SEEK_SET);
 
             // Fill the buffer with a complete frame
             if (read_size !=
-                fread(app_cfg->sequence_buffer[processed_frame_count], 1, read_size, app_cfg->input_file)) {
+                fread(app_cfg->sequence_buffer[processed_frame_count], 1, read_size, app_cfg->input_files[0])) {
                 return_error = SVT_Corrupt_Frame;
             }
         }
@@ -383,15 +391,18 @@ fail:
 static void deallocate_buffers(Config* app_cfg) {
     // Deallocate input buffers
     if (app_cfg->input_buffer_pool) {
-        if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable) {
-            SvtIOFormat* input_ptr = (SvtIOFormat*)app_cfg->input_buffer_pool->p_buffer;
-            if (input_ptr) {
-                free(input_ptr->luma);
-                free(input_ptr->cb);
-                free(input_ptr->cr);
+        for (uint32_t view = 0; view < app_cfg->config.num_views; ++view) {
+            SvtBufferHeaderType* header_ptr = &app_cfg->input_buffer_pool[view];
+            if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable) {
+                SvtIOFormat* input_ptr = (SvtIOFormat*)header_ptr->p_buffer;
+                if (input_ptr) {
+                    free(input_ptr->luma);
+                    free(input_ptr->cb);
+                    free(input_ptr->cr);
+                }
             }
+            free(header_ptr->p_buffer);
         }
-        free(app_cfg->input_buffer_pool->p_buffer);
         free(app_cfg->input_buffer_pool);
     }
 

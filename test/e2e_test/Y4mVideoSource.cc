@@ -55,10 +55,10 @@ SvtErrorType Y4MVideoSource::parse_file_info() {
     fseek(file_handle_, 0, SEEK_SET);
 
     Config cfg{};
-    cfg.input_file = file_handle_;
-    if (check_if_y4m(&cfg) != true)
+    cfg.input_files[0] = file_handle_;
+    if (check_if_y4m(&cfg, 0) != true)
         return SVT_ErrorBadParameter;
-    read_y4m_header(&cfg);
+    read_y4m_header(&cfg, 0);
 
     width_ = cfg.config.source_width;
     height_ = cfg.config.source_height;

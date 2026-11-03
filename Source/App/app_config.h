@@ -142,11 +142,15 @@ typedef struct Config {
     /****************************************
      * File I/O
      ****************************************/
-    FILE*      input_file;
+    // input_files[0], or with config.num_views > 1 one input file per view unless multiview_interleaved_input is set
+    FILE*      input_files[SVT_AV2_MAX_NUM_VIEWS];
     MemMapFile mmap; //memory mapped file handler
-    bool       input_file_is_fifo;
+    bool       input_file_is_fifo; // input_files[0] is stdin or a FIFO, then it is the only input file
     FILE*      bitstream_file;
-    FILE*      recon_file;
+    // recon_files[0], or one recon file per view with config.num_views > 1 and multiview_recon_interleaved off
+    FILE*      recon_files[SVT_AV2_MAX_NUM_VIEWS];
+    char*      recon_path; // the recon file path, the recon files of several views are named after it
+    bool       recon_deferred; // recon_path was read with several views: it is opened once all the options are read
     FILE*      error_log_file;
     FILE*      stat_file;
     FILE*      qp_file;
@@ -154,8 +158,20 @@ typedef struct Config {
     const char* stats;
     FILE*       input_stat_file;
     FILE*       output_stat_file;
-    bool        y4m_input;
+    bool        y4m_input; // the input files are y4m files (with several input files, all or none of them)
     char        y4m_buf[9];
+
+    /****************************************
+     * Multi-view (config.num_views > 1)
+     ****************************************/
+    bool multiview_interleaved_input; // input_files[0] holds the views of each time instant one after the other
+    // recon_files[0] holds all the pictures in decoder output order (pts order): set by the option, or for a recon path
+    // that is a device or a pipe
+    bool multiview_recon_interleaved;
+    // Frames in the input file(s) (time instants with several views), -1 if unknown. With several views, the input
+    // files are rewound together after that many time instants so that the views stay aligned.
+    int32_t  input_frame_count;
+    uint64_t time_instants_read; // time instants read from the input files, including the skipped ones
 
     uint8_t progress; // 0 = no progress output, 1 = normal, 2 = detailed progress
     /****************************************
@@ -167,6 +183,7 @@ typedef struct Config {
     uint32_t input_padded_height;
     // -1 indicates unknown (auto-detect at earliest opportunity)
     // auto-detect is performed on load for files and at end of stream for pipes
+    // With several views, the frame counts (-n, --skip, the processed and encoded frames) count time instants
     int64_t frames_to_be_encoded;
     int64_t frames_to_be_skipped;
     bool    need_to_skip;
@@ -203,7 +220,7 @@ typedef struct Config {
     SvtComponentType* svt_encoder_handle;
 
     // Buffer Pools
-    SvtBufferHeaderType* input_buffer_pool;
+    SvtBufferHeaderType* input_buffer_pool; // config.num_views input buffers, one per view
     SvtBufferHeaderType* recon_buffer;
 
     FILE*         roi_map_file;
@@ -242,6 +259,7 @@ extern uint32_t get_help(int32_t argc, char* const argv[]);
 extern uint32_t get_color_help(int32_t argc, char* const argv[]);
 uint32_t        get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_PASS]);
 SvtErrorType    handle_stats_file(Config* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
+uint32_t        svt_get_num_input_files(const Config* app_cfg);
 
 #ifdef __cplusplus
 }

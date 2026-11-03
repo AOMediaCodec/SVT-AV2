@@ -23,8 +23,9 @@ void read_and_skip_y4m_header(FILE* input_file) {
     while ((c = fgetc(input_file)) != '\n' && c != EOF) {}
 }
 
-/* reads the y4m header and parses the input parameters */
-SvtErrorType read_y4m_header(Config* cfg) {
+/* reads the y4m header of input file `input` and parses the input parameters. The header of input 0 sets the
+ * parameters, the header of every other input (one per view) must match them. */
+SvtErrorType read_y4m_header(Config* cfg, uint32_t input) {
 #define CHROMA_MAX 4
     char          buffer[YFM_HEADER_MAX];
     char*         tokstart = buffer;
@@ -34,7 +35,7 @@ SvtErrorType read_y4m_header(Config* cfg) {
     char          chroma[CHROMA_MAX] = "420", scan_type = 'p';
 
     /* get first line after YUV4MPEG2 */
-    if (!fgets(buffer, sizeof(buffer), cfg->input_file)) {
+    if (!fgets(buffer, sizeof(buffer), cfg->input_files[input])) {
         return SVT_ErrorBadParameter;
     }
 
@@ -218,13 +219,40 @@ SvtErrorType read_y4m_header(Config* cfg) {
         return SVT_ErrorBadParameter;
     }
 
+    /* the input of every other view must have the format of view 0, which the header of input 0 set in cfg (only
+     * 420 is accepted there) */
+    if (input > 0) {
+        const SvtAv2EncConfiguration* view0 = &cfg->config;
+        if (width != view0->source_width || height != view0->source_height ||
+            (uint64_t)fr_n * view0->frame_rate_denominator != (uint64_t)fr_d * view0->frame_rate_numerator ||
+            bitdepth != view0->encoder_bit_depth || strcmp("420", chroma)) {
+            fprintf(cfg->error_log_file,
+                    "Error: The y4m header of view %u (%lux%lu, %ld/%ld fps, %u-bit, %s) does not match view 0 "
+                    "(%ux%u, %u/%u fps, %u-bit, 420)\n",
+                    input,
+                    width,
+                    height,
+                    fr_n,
+                    fr_d,
+                    bitdepth,
+                    chroma,
+                    view0->source_width,
+                    view0->source_height,
+                    view0->frame_rate_numerator,
+                    view0->frame_rate_denominator,
+                    view0->encoder_bit_depth);
+            return SVT_ErrorBadParameter;
+        }
+        return SVT_ErrorNone;
+    }
+
     /* Assign parameters to cfg */
     cfg->config.source_width           = width;
     cfg->config.source_height          = height;
     cfg->config.frame_rate_numerator   = fr_n;
     cfg->config.frame_rate_denominator = fr_d;
     cfg->config.encoder_bit_depth      = bitdepth;
-    cfg->mmap.y4m_seq_hdr              = ftell(cfg->input_file);
+    cfg->mmap.y4m_seq_hdr              = ftell(cfg->input_files[0]);
 
     /* TODO: when implemented, need to set input bit depth
         (instead of the encoder bit depth) */
@@ -262,14 +290,18 @@ size_t read_y4m_frame_delimiter(FILE* input_file, FILE* error_log_file) {
     return strlen(buffer_y4m_header);
 }
 
-/* check if the input file is in YUV4MPEG2 (y4m) format */
-bool check_if_y4m(Config* cfg) {
+/* check if input file `input` is in YUV4MPEG2 (y4m) format. Only input 0 can be a pipe, which cannot be rewound: the
+ * bytes read from it are kept in y4m_buf. */
+bool check_if_y4m(Config* cfg, uint32_t input) {
     const size_t y4m_magic_size = 9;
-    if (fread(cfg->y4m_buf, y4m_magic_size, 1, cfg->input_file) != 1) {
+    FILE* const  input_file     = cfg->input_files[input];
+    char         magic[9];
+    char* const  y4m_buf = input == 0 ? cfg->y4m_buf : magic;
+    if (fread(y4m_buf, y4m_magic_size, 1, input_file) != 1) {
         return false;
     }
-    if (cfg->input_file != stdin && !cfg->input_file_is_fifo) {
-        fseek(cfg->input_file, 0, SEEK_SET);
+    if (input > 0 || (input_file != stdin && !cfg->input_file_is_fifo)) {
+        fseek(input_file, 0, SEEK_SET);
     }
-    return !strncmp(cfg->y4m_buf, "YUV4MPEG2", y4m_magic_size);
+    return !strncmp(y4m_buf, "YUV4MPEG2", y4m_magic_size);
 }
