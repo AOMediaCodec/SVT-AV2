@@ -273,13 +273,12 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit(
   *out_dist_sum = dist_sum;
 }
 
-// 8-bit version of model_rd_for_sb_with_curvfit(): the SSE of the 8-bit dst against the 8-bit src
+// 8-bit version of model_rd_for_sb_with_curvfit(): the SSE of the 8-bit dst against the 8-bit source views of x
 static AVM_INLINE void model_rd_for_sb_with_curvfit_lbd(
     const AV2_COMMON *const cm, BLOCK_SIZE bsize, MACROBLOCK *x, MACROBLOCKD *xd,
     int plane_from, int plane_to, int *out_rate_sum, int64_t *out_dist_sum,
     int *skip_txfm_sb, int64_t *skip_sse_sb, int *plane_rate,
-    int64_t *plane_sse, int64_t *plane_dist, const BufferSetLbd *src,
-    const BufferSetLbd *dst) {
+    int64_t *plane_sse, int64_t *plane_dist, const BufferSetLbd *dst) {
   (void)bsize;
 
   // Note our transform coeffs are 8 times an orthogonal transform.
@@ -306,11 +305,12 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit_lbd(
         get_visible_dimensions(xd, plane, 0, 0, block_width, block_height,
                                cm->width, cm->height, &bw, &bh);
     const int shift = xd->bd - 8;
+    const struct buf_2d *const src = &x->plane[plane].src;
     if (!is_border_block)
-      sse = svt_aom_sse(src->plane[plane], src->stride[plane],
+      sse = svt_aom_sse(src->buf8, src->stride8,
                         dst->plane[plane], dst->stride[plane], bw, bh);
     else
-      sse = svt_aom_sse(src->plane[plane], src->stride[plane],
+      sse = svt_aom_sse(src->buf8, src->stride8,
                         dst->plane[plane], dst->stride[plane], bw, bh);
 
     sse = ROUND_POWER_OF_TWO(sse, shift * 2);

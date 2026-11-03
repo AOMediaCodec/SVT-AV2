@@ -155,10 +155,9 @@ int64_t av2_interpolation_filter_search(
     HandleInterModeArgs *args, int64_t ref_best_rd);
 
 // The 8-bit buffers of av2_interpolation_filter_search_lbd(): where the predictions go (xd->plane[].dst in the 16-bit
-// search), the 8-bit source (x->plane[].src) and the 8-bit references pre_lbd[plane][ref]
+// search) and the 8-bit references pre_lbd[plane][ref]; the 8-bit source is read in x
 typedef struct InterpSearchLbd {
   const BufferSetLbd *dst;
-  BufferSetLbd src;
   const struct buf_2d_lbd (*pre_lbd)[2];
 } InterpSearchLbd;
 
