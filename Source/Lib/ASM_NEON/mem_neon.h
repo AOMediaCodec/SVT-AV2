@@ -1135,6 +1135,15 @@ static inline void load_u16_16x4(const uint16_t* s, ptrdiff_t p, uint16x8_t* con
     *s7 = vld1q_u16(s + 8);
 }
 
+static inline uint16x4_t load_u16_2x1(const uint16_t* buf) {
+    uint32_t   a;
+    uint32x2_t a_u32;
+
+    memcpy(&a, buf, 4);
+    a_u32 = vcreate_u32(a);
+    return vreinterpret_u16_u32(a_u32);
+}
+
 static inline uint16x4_t load_u16_2x2(const uint16_t* buf, ptrdiff_t stride) {
     uint32_t   a;
     uint32x2_t a_u32;

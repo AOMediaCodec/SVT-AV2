@@ -26,10 +26,47 @@
 #include "av2/common/quant_common.h"
 #include "av2/encoder/trellis_quant.h"
 #include "av2/encoder/rd.h"
+#include "mem_neon.h"
 
 static const int8_t kStateId[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 
 // clang-format off
+// Store twice the length.
+static const uint8_t kGolombHrLength[256] = {
+   0,  0,  0,  0,  4,  4,  4,  4,  4,  4,  4,  4,  6,  6,  6,  6,
+   6,  6,  6,  6,  8,  8,  8,  8,  8,  8,  8,  8, 10, 10, 10, 10,
+  10, 10, 10, 10, 12, 12, 12, 12, 12, 12, 12, 12, 16, 16, 16, 16,
+  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 20, 20, 20, 20,
+  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+  20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 24, 24, 24, 24,
+  24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+  24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+  24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+  24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+  28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+};
+
+// Place the length in byte 1 to apply the cost scale of 512.
+static const int8_t kGolombShuf[64] = {
+  -1, 0, -1, -1,  -1, 2, -1, -1,  -1, 0, -1, -1,  -1, 2, -1, -1,
+  -1, 3, -1, -1,  -1, 1, -1, -1,  -1, 3, -1, -1,  -1, 1, -1, -1,
+  -1, 2, -1, -1,  -1, 0, -1, -1,  -1, 2, -1, -1,  -1, 0, -1, -1,
+  -1, 1, -1, -1,  -1, 3, -1, -1,  -1, 1, -1, -1,  -1, 3, -1, -1
+};
+
+// Byte offsets for Q0 states (0, 1, 4, 5) and Q1 states (2, 3, 6, 7).
+static const uint8_t kZeroCostByteOffsets[16] = {
+   0,  1,  0,  1,
+  16, 17, 16, 17,
+   0,  1,  0,  1,
+  16, 17, 16, 17,
+};
+
 static const uint8_t kPermAbsLevel0033[16] = {
    0,  1,  2,  3,
    0,  1,  2,  3,
@@ -312,8 +349,6 @@ static const uint8_t kPairOff[16] = {0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6
 static const uint8_t kRep4Lo[16]  = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
 static const uint8_t kRep4Hi[16]  = {4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7};
 static const uint8_t kRep2[16]    = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7};
-// int32 zero-cost table: {Q0 entries 0-7, Q1 entries 0-7}, 4 bytes each.
-static const uint8_t kZeroOff32[16] = {0, 1, 2, 3, 0, 1, 2, 3, 32, 33, 34, 35, 32, 33, 34, 35};
 // uint16 zero-cost table: {Q0 entries 0-15, Q1 entries 0-15}, 2 bytes each.
 static const uint8_t kZeroOff16[16] = {0, 1, 0, 1, 32, 33, 32, 33, 0, 1, 0, 1, 32, 33, 32, 33};
 
@@ -333,13 +368,27 @@ static AVM_FORCE_INLINE void lookup_pairs(const uint16_t* tbl, uint8x8_t c, uint
     r[3]                    = vmovl_high_u16(v_hi);
 }
 
-static AVM_FORCE_INLINE uint8x16x4_t load_zero_def(const LV_MAP_COEFF_COST* txb_costs, int bd) {
-    uint8x16x4_t t;
-    t.val[0] = vld1q_u8((const uint8_t*)&txb_costs->base_cost_zero[0][bd]);
-    t.val[1] = vld1q_u8((const uint8_t*)&txb_costs->base_cost_zero[0][bd + 4]);
-    t.val[2] = vld1q_u8((const uint8_t*)&txb_costs->base_cost_zero[1][bd]);
-    t.val[3] = vld1q_u8((const uint8_t*)&txb_costs->base_cost_zero[1][bd + 4]);
-    return t;
+static AVM_FORCE_INLINE uint8x16x2_t load_zero_def(const LV_MAP_COEFF_COST* txb_costs, int bd) {
+    const int32_t (*cost_zero)[SIG_COEF_CONTEXTS] = txb_costs->base_cost_zero;
+
+    int32x4_t cost_zero_q0_0123 = vld1q_s32(cost_zero[0] + bd + 0);
+    int32x4_t cost_zero_q0_4567 = vld1q_s32(cost_zero[0] + bd + 4);
+    int32x4_t cost_zero_q1_0123 = vld1q_s32(cost_zero[1] + bd + 0);
+    int32x4_t cost_zero_q1_4567 = vld1q_s32(cost_zero[1] + bd + 4);
+
+    assert(vmaxvq_s32(vmaxq_s32(cost_zero_q0_0123, cost_zero_q0_4567)) <= UINT16_MAX &&
+           vmaxvq_s32(vmaxq_s32(cost_zero_q1_0123, cost_zero_q1_4567)) <= UINT16_MAX &&
+           "Zero-coefficient costs must fit in uint16_t");
+
+    uint16x8_t cost_zero_q0    = vreinterpretq_u16_s32(cost_zero_q0_0123);
+    cost_zero_q0               = vuzp1q_u16(cost_zero_q0, vreinterpretq_u16_s32(cost_zero_q0_4567));
+    uint16x8_t cost_zero_q1    = vreinterpretq_u16_s32(cost_zero_q1_0123);
+    cost_zero_q1               = vuzp1q_u16(cost_zero_q1, vreinterpretq_u16_s32(cost_zero_q1_4567));
+    uint8x16x2_t cost_zero_q01 = {
+        vreinterpretq_u8_u16(cost_zero_q0),
+        vreinterpretq_u8_u16(cost_zero_q1),
+    };
+    return cost_zero_q01;
 }
 
 static AVM_FORCE_INLINE uint8x16x4_t load_zero_lf(const LV_MAP_COEFF_COST* txb_costs, int bd) {
@@ -351,14 +400,18 @@ static AVM_FORCE_INLINE uint8x16x4_t load_zero_lf(const LV_MAP_COEFF_COST* txb_c
     return t;
 }
 
-// rate_zero[i] = base_cost_zero[tcq_quant(i)][bd + c_i], c_i <= 7.
-static AVM_FORCE_INLINE void rate_zero_def(uint8x16x4_t zt, uint8x8_t c, uint32x4_t* rz0, uint32x4_t* rz1) {
-    const uint8x16_t c4   = vcombine_u8(vshl_n_u8(c, 2), vdup_n_u8(0));
-    const uint8x16_t off  = vld1q_u8(kZeroOff32);
-    const uint8x16_t i_lo = vaddq_u8(vqtbl1q_u8(c4, vld1q_u8(kRep4Lo)), off);
-    const uint8x16_t i_hi = vaddq_u8(vqtbl1q_u8(c4, vld1q_u8(kRep4Hi)), off);
-    *rz0                  = vreinterpretq_u32_u8(vqtbl4q_u8(zt, i_lo));
-    *rz1                  = vreinterpretq_u32_u8(vqtbl4q_u8(zt, i_hi));
+// rate_zero[i] = base_cost_zero[tcq_quant(i)][bd + c_i], c_i <= 4.
+static AVM_FORCE_INLINE void rate_zero_def(uint8x16x2_t zt, uint8x8_t c, uint32x4_t* rz0, uint32x4_t* rz1) {
+    const uint8x16_t byte_offsets = vld1q_u8(kZeroCostByteOffsets);
+    // Each cost is 2 bytes; multiply context indices by 2 to get byte offsets.
+    const uint8x16_t coef_ctx_padded = vcombine_u8(vshl_n_u8(c, 1), vdup_n_u8(0));
+    uint8x16_t       idx             = vzip1q_u8(coef_ctx_padded, coef_ctx_padded);
+    idx                              = vaddq_u8(idx, byte_offsets);
+
+    const uint16x8_t rate_zero = vreinterpretq_u16_u8(vqtbl2q_u8(zt, idx));
+
+    *rz0 = vmovl_u16(vget_low_u16(rate_zero));
+    *rz1 = vmovl_u16(vget_high_u16(rate_zero));
 }
 
 // rate_zero[i] = base_lf_cost_zero[tcq_quant(i)][bd + c_i], c_i <= 15.
@@ -411,24 +464,70 @@ static AVM_FORCE_INLINE void add_golomb(uint32x4_t lvl, int lf, uint32x4_t r[4],
     *re                   = vadd_u32(*re, lo);
 }
 
+static inline void get_high_range_cost_neon(int qIdx, int32x4_t absLevels, int32x4_t* hr_cost0202,
+                                            int32x4_t* hr_cost1313) {
+    // Use precalculated table when possible.
+    const int gol_idx = qIdx - 5;
+    if (gol_idx <= 248) {
+        uint8x8_t  golomb_hr_length_tbl = vld1_u8(&kGolombHrLength[gol_idx]);
+        uint8x16_t golomb_shuf0202      = vld1q_u8((const uint8_t*)kGolombShuf + (qIdx & 3) * 16);
+        uint8x16_t golomb_shuf1313      = vld1q_u8((const uint8_t*)kGolombShuf + ((qIdx + 3) & 3) * 16);
+
+        uint8x16_t hr_cost0202_u8 = vqtbl1q_u8(vcombine_u8(golomb_hr_length_tbl, vdup_n_u8(0)), golomb_shuf0202);
+        uint8x16_t hr_cost1313_u8 = vqtbl1q_u8(vcombine_u8(golomb_hr_length_tbl, vdup_n_u8(0)), golomb_shuf1313);
+
+        *hr_cost0202 = vreinterpretq_s32_u8(hr_cost0202_u8);
+        *hr_cost1313 = vreinterpretq_s32_u8(hr_cost1313_u8);
+        return;
+    }
+
+    // Exp-Golomb applies when (hr >> 1) >= 5, i.e. absLevel >= 25;
+    // qIdx >= 49 guarantees all four candidates use Exp-Golomb.
+    // hr - 6 = (absLevel - 5) / 2 - 6 = (absLevel - 17) / 2.
+    int32x4_t t = vhsubq_s32(absLevels, vdupq_n_s32(17));
+    // (5 + 2 * get_msb(hr - 6) - 1) << 9 = (33 - clz(hr - 6)) << 10.
+    int32x4_t leading_zeros = vclzq_s32(t);
+    int32x4_t hr_cost       = vsubq_s32(vdupq_n_s32(33), leading_zeros);
+    hr_cost                 = vshlq_n_s32(hr_cost, 10);
+
+    *hr_cost0202 = vuzp1q_s32(hr_cost, hr_cost);
+    *hr_cost1313 = vuzp2q_s32(hr_cost, hr_cost);
+}
+
 static AVM_FORCE_INLINE void rates_def(const LV_MAP_COEFF_COST* txb_costs, int qIdx, uint32x4_t lvl, uint8x8_t coef,
-                                       int bd, int md, int eob_ctx, int eob_rate, uint32x4_t r[4], uint32x2_t* re) {
-    const int idx = AVMMIN(qIdx - 1, 4);
-    lookup_pairs(&txb_costs->base_cost_low_tbl[idx][bd][0][0], vand_u8(coef, vdup_n_u8(0x0F)), r);
-    *re = vadd_u32(load_rate_pair(&txb_costs->base_eob_cost_tbl[idx][eob_ctx][0]), vdup_n_u32((uint32_t)eob_rate));
+                                       int bd, int eob_ctx, int eob_rate, uint32x4_t r[4], uint32x2_t* re) {
+    const int base_idx = AVMMIN(qIdx - 1, 4);
+
+    uint16x4_t eob_cost_u16 = load_u16_2x1(txb_costs->base_eob_cost_tbl[base_idx][eob_ctx]);
+    uint32x4_t eob_cost     = vaddw_u16(vdupq_n_u32(eob_rate), eob_cost_u16);
+
+    lookup_pairs(&txb_costs->base_cost_low_tbl[base_idx][bd][0][0], vand_u8(coef, vdup_n_u8(0x0F)), r);
+
     if (qIdx > 1) {
         const int mid_idx = AVMMIN(qIdx - 1, 10);
-        *re               = vadd_u32(*re, load_rate_pair(&txb_costs->mid_cost_tbl[mid_idx][0][0][0]));
+
+        uint16x4_t mid_eob_cost = load_u16_2x1(txb_costs->mid_cost_tbl[mid_idx][0][0]);
+        eob_cost                = vaddw_u16(eob_cost, mid_eob_cost);
+
         uint32x4_t m[4];
-        lookup_pairs(&txb_costs->mid_cost_tbl[mid_idx][md][0][0], vshr_n_u8(coef, 4), m);
+        lookup_pairs(&txb_costs->mid_cost_tbl[mid_idx][0][0][0], vshr_n_u8(coef, 4), m);
         r[0] = vaddq_u32(r[0], m[0]);
         r[1] = vaddq_u32(r[1], m[1]);
         r[2] = vaddq_u32(r[2], m[2]);
         r[3] = vaddq_u32(r[3], m[3]);
+
         if (qIdx >= 6) {
-            add_golomb(lvl, 0, r, re);
+            int32x4_t hr_cost0202, hr_cost1313;
+            get_high_range_cost_neon(qIdx, vreinterpretq_s32_u32(lvl), &hr_cost0202, &hr_cost1313);
+
+            eob_cost = vaddq_u32(eob_cost, vreinterpretq_u32_s32(hr_cost0202));
+            r[0]     = vaddq_u32(r[0], vreinterpretq_u32_s32(hr_cost0202));
+            r[1]     = vaddq_u32(r[1], vreinterpretq_u32_s32(hr_cost1313));
+            r[2]     = vaddq_u32(r[2], vreinterpretq_u32_s32(hr_cost0202));
+            r[3]     = vaddq_u32(r[3], vreinterpretq_u32_s32(hr_cost1313));
         }
     }
+    *re = vget_low_u32(eob_cost);
 }
 
 static AVM_FORCE_INLINE void rates_lf(const LV_MAP_COEFF_COST* txb_costs, const prequant_t* pq, int qIdx,
@@ -728,8 +827,7 @@ void av2_trellis_loop_diagonal_st8_neon(const struct tcq_param_t* p, int scan_hi
         scan_lo                     = scan_hi - AVMMIN(height - 1 - row, col);
         const int          diag_ctx = get_diag_ctx_neon(0, blk_pos, scan_lo, bwl);
         const int          bd       = get_base_diag_ctx(diag_ctx);
-        const int          md       = get_mid_diag_ctx(diag_ctx);
-        const uint8x16x4_t zt       = load_zero_def(txb_costs, bd);
+        const uint8x16x2_t zt       = load_zero_def(txb_costs, bd);
         uint8x8_t          orig     = vld1_u8((const uint8_t*)tcq_ctx->orig_st);
 
         for (int scan_pos = scan_hi; scan_pos >= scan_lo; --scan_pos) {
@@ -749,7 +847,6 @@ void av2_trellis_loop_diagonal_st8_neon(const struct tcq_param_t* p, int scan_hi
                       lvl,
                       coef,
                       bd,
-                      md,
                       get_lower_levels_ctx_eob(bwl, height, scan_pos),
                       block_eob_rate[scan_pos],
                       r,
