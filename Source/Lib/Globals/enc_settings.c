@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <ctype.h>
 #include "svt_av2_version.h"
 #include "definitions.h"
 #include "svt_av2_enc.h"
@@ -825,6 +826,30 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
+    // Multi-view
+    if (config->num_views < 1 || config->num_views > SVT_AV2_MAX_NUM_VIEWS) {
+        SVT_ERROR("The number of views must be [1 - %d]\n", SVT_AV2_MAX_NUM_VIEWS);
+        return_error = SVT_ErrorBadParameter;
+    } else {
+        for (int v = 0; v < config->num_views; v++) {
+            if (config->multiview_view_types[v] > VIEW_EXPLICIT) {
+                SVT_ERROR("Invalid view type %d for view %d. View types must be [0 - %d]\n",
+                          config->multiview_view_types[v],
+                          v,
+                          VIEW_EXPLICIT);
+                return_error = SVT_ErrorBadParameter;
+            }
+        }
+        if (config->num_views > 1) {
+            SVT_ERROR("Multi-view (num_views > 1) is not yet supported\n");
+            return_error = SVT_ErrorBadParameter;
+        }
+    }
+    if (config->multiview_dep_qindex_offset < -64 || config->multiview_dep_qindex_offset > 64) {
+        SVT_ERROR("Invalid multiview_dep_qindex_offset. multiview_dep_qindex_offset must be [-64 - 64]\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+
     return return_error;
 }
 
@@ -983,6 +1008,14 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->adaptive_film_grain               = true;
     config_ptr->max_tx_size                       = 64;
     config_ptr->ac_bias                           = 0.0;
+
+    // Multi-view: single view; every view has an explicit view type, identified by its view index
+    config_ptr->num_views = 1;
+    for (int v = 0; v < SVT_AV2_MAX_NUM_VIEWS; v++) {
+        config_ptr->multiview_view_types[v] = VIEW_EXPLICIT;
+        config_ptr->multiview_view_ids[v]   = (uint8_t)v;
+    }
+    config_ptr->multiview_dep_qindex_offset = 0;
     return return_error;
 }
 
@@ -1003,6 +1036,15 @@ static const char* level_to_str(unsigned in) {
     snprintf(ret, 313, "%.1f", in / 10.0);
     return ret;
 }
+
+// Names of the view types of the layer configuration record, accepted by multiview-view-types
+static const char* const view_type_names[VIEW_EXPLICIT + 1] = {
+    [VIEW_UNSPECIFIED] = "unspecified",
+    [VIEW_CENTER]      = "center",
+    [VIEW_LEFT]        = "left",
+    [VIEW_RIGHT]       = "right",
+    [VIEW_EXPLICIT]    = "explicit",
+};
 
 //#define DEBUG_BUFFERS
 void svt_av2_print_lib_params(SequenceControlSet* scs) {
@@ -1359,6 +1401,51 @@ PARSE_LIST(uint8)
 PARSE_LIST(int32)
 PARSE_LIST(uint32)
 PARSE_LIST(uint64)
+
+// A view type is given by name or by value. A name ends at the next list separator.
+typedef uint8_t view_type_t;
+
+static SvtErrorType str_to_view_type(const char* nptr, view_type_t* out, char** nextptr) {
+    // Skip the leading white space, as strtol() does before a value
+    while (isspace((unsigned char)*nptr)) {
+        nptr++;
+    }
+    const size_t len = strcspn(nptr, ",]");
+    for (int type = 0; type <= VIEW_EXPLICIT; type++) {
+        if (strlen(view_type_names[type]) == len && !strncmp(nptr, view_type_names[type], len)) {
+            *out = (view_type_t)type;
+            if (nextptr) {
+                *nextptr = (char*)nptr + len;
+            }
+            return SVT_ErrorNone;
+        }
+    }
+    return str_to_uint8(nptr, out, nextptr);
+}
+PARSE_LIST(view_type)
+
+// multiview-view-types and multiview-view-ids give the values of the first views. The views that are not listed get
+// their default value (the explicit view type, the view index as view id) instead of the 0 of the other list keys.
+static SvtErrorType parse_multiview_view_list(const char* nptr, uint8_t* list, bool view_types) {
+    uint8_t            values[SVT_AV2_MAX_NUM_VIEWS];
+    const SvtErrorType err = view_types ? parse_list_view_type(nptr, values, SVT_AV2_MAX_NUM_VIEWS)
+                                        : parse_list_uint8(nptr, values, SVT_AV2_MAX_NUM_VIEWS);
+    if (err != SVT_ErrorNone) {
+        return err;
+    }
+    // A valid list has one value per run of characters other than the separators '[', ']' and ','
+    int listed = 0;
+    for (const char* ptr = nptr; *ptr; ptr++) {
+        if (!strchr("[],", *ptr) && (ptr == nptr || strchr("[],", ptr[-1]))) {
+            listed++;
+        }
+    }
+    for (int v = listed; v < SVT_AV2_MAX_NUM_VIEWS; v++) {
+        values[v] = (uint8_t)(view_types ? VIEW_EXPLICIT : v);
+    }
+    memcpy(list, values, sizeof(values));
+    return SVT_ErrorNone;
+}
 
 static uint32_t count_params(const char* nptr) {
     const char* ptr = nptr;
@@ -2059,6 +2146,14 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         return parse_list_int32(value, config_struct->lambda_scale_factors, SVT_AV2_FRAME_UPDATE_TYPES);
     }
 
+    if (!strcmp(name, "multiview-view-types")) {
+        return parse_multiview_view_list(value, config_struct->multiview_view_types, true);
+    }
+
+    if (!strcmp(name, "multiview-view-ids")) {
+        return parse_multiview_view_list(value, config_struct->multiview_view_ids, false);
+    }
+
     if (!strcmp(name, "frame-resz-events")) {
         return str_to_frm_resz_evts(value, &config_struct->frame_scale_evts);
     }
@@ -2151,6 +2246,7 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"enable-tf", &config_struct->enable_tf},
         {"tf-strength", &config_struct->tf_strength},
         {"max-tx-size", &config_struct->max_tx_size},
+        {"num-views", &config_struct->num_views},
     };
 
     const size_t uint8_opts_size = sizeof(uint8_opts) / sizeof(uint8_opts[0]);
@@ -2246,6 +2342,7 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"preset", &config_struct->enc_mode},
         {"sharpness", &config_struct->sharpness},
         {"startup-qp-offset", &config_struct->startup_qp_offset},
+        {"multiview-dep-qindex-offset", &config_struct->multiview_dep_qindex_offset},
     };
 
     const size_t int8_opts_size = sizeof(int8_opts) / sizeof(int8_opts[0]);

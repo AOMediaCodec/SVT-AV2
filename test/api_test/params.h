@@ -1005,6 +1005,30 @@ static const vector<SvtMatrixCoefficients> invalid_matrix_coefficients = {
     SVT_CICP_MC_IDENTITY,  // not actually invalid, but requires 4:4:4
 };
 
+// Multi-view
+/* Number of views coded in one stream.
+ *
+ * 1 = single view.
+ * 2-8 = multi-view, rejected until the encoder supports it.
+ *
+ * Default is 1. */
+static const vector<uint8_t> default_num_views = {1};
+static const vector<uint8_t> valid_num_views = {1};
+static const vector<uint8_t> invalid_num_views = {
+    0,
+    SVT_AV2_MAX_NUM_VIEWS + 1,
+    2,  // multi-view is not supported yet
+};
+
+/* Q-index offset of the views > 0 relative to view 0.
+ *
+ * Default is 0. */
+static const vector<int8_t> default_multiview_dep_qindex_offset = {0};
+static const vector<int8_t> valid_multiview_dep_qindex_offset = {
+    -64, -1, 0, 1, 64};
+static const vector<int8_t> invalid_multiview_dep_qindex_offset = {
+    -128, -65, 65, 127};
+
 }  // namespace svt_av2_test_params
 
 /** @} */  // end of svt_av2_test_params

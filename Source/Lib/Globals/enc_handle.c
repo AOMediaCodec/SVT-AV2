@@ -59,6 +59,7 @@
 #include "pack_unpack_c.h"
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
+#include "multiview.h"
 #include "utility.h"
 
 #ifdef ARCH_X86_64
@@ -3857,6 +3858,11 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->stats_based_sb_lambda_modulation = 1;
 
     scs->fast_aa_aware_screen_detection_mode = (scs->static_config.enc_mode >= ENC_M3) ? 1 : 0;
+
+    // Multi-view state (none with a single view)
+    if (scs->static_config.num_views > 1) {
+        svt_multiview_init(scs);
+    }
 }
 
 static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* config_struct) {
@@ -4360,6 +4366,16 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 
     // AC bias
     scs->static_config.ac_bias = config_struct->ac_bias;
+
+    // Multi-view
+    scs->static_config.num_views = config_struct->num_views;
+    memcpy(scs->static_config.multiview_view_types,
+           config_struct->multiview_view_types,
+           sizeof(scs->static_config.multiview_view_types));
+    memcpy(scs->static_config.multiview_view_ids,
+           config_struct->multiview_view_ids,
+           sizeof(scs->static_config.multiview_view_ids));
+    scs->static_config.multiview_dep_qindex_offset = config_struct->multiview_dep_qindex_offset;
 
     // Override settings for Still IQ tune
     if (scs->static_config.tune == TUNE_IQ) {
