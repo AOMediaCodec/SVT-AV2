@@ -16,6 +16,8 @@
  *   bit 7:     obu_header_extension_flag  (0 for base layer — no mlayer/tlayer ext)
  *   bits 6-2:  obu_type                   (5-bit field — wider than AV1's 4-bit)
  *   bits 1-0:  obu_temporal               (TLAYER_BITS = 2, temporal layer id)
+ * The frame OBUs of an embedded layer > 0 (multi-view) set the extension flag and add an
+ * extension byte: obu_mlayer_id (bits 7-5) and obu_xlayer_id (bits 4-0, always 0).
  *
  * Wire format — Annex B (what avm_read_obu_header_and_size expects):
  *   [ULEB128(obu_header_size + obu_payload_size)][OBU_HEADER][payload]
@@ -191,15 +193,31 @@ void av2_write_cctx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, Cctx
 }
 
 /*
- * Write the 1-byte AVM OBU header.
- * Returns 1 (base layer, no extension byte needed).
+ * Write the AVM OBU header: 1 byte, followed by the extension byte for an OBU of an embedded layer > 0.
+ * Mirrors av2_write_obu_header() in AVM v1.0.0 av2/encoder/bitstream.c, with extended layer 0 (the only one coded):
+ * the layer byte (mlayer f(3), xlayer f(5)) is written when it is not 0, except for the temporal delimiter and the
+ * multi-stream decoder operation, which belong to the global extended layer.
+ * Returns the header size, 1 or 2 bytes.
  */
-static uint32_t write_obu_header_avm(ObuType obu_type, int temporal_id, uint8_t* const dst) {
+static uint32_t write_obu_header_avm(ObuType obu_type, int temporal_id, int mlayer_id, uint8_t* const dst) {
+    const int obu_layer = mlayer_id << XLAYER_BITS; /* xlayer 0 */
+    const int global    = obu_type == OBU_TEMPORAL_DELIMITER || obu_type == OBU_MULTI_STREAM_DECODER_OPERATION;
+    assert(mlayer_id >= 0 && mlayer_id < MAX_NUM_MLAYERS);
+    assert(IMPLIES(global, obu_layer == 0));
+    const int ext_flag = !global && obu_layer != 0;
+
     struct avm_write_bit_buffer wb = {dst, 0};
-    avm_wb_write_literal(&wb, 0, 1); /* ext_flag = 0 (base layer) */
+    avm_wb_write_literal(&wb, ext_flag, 1); /* obu_header_extension_flag */
     avm_wb_write_literal(&wb, (int32_t)obu_type, 5); /* 5-bit AVM type field      */
     avm_wb_write_literal(&wb, temporal_id & 0x3, 2); /* 2-bit temporal layer      */
-    return avm_wb_bytes_written(&wb); /* always 1 for base layer   */
+    if (ext_flag) {
+        avm_wb_write_literal(&wb, obu_layer, 8); /* obu_mlayer_id, obu_xlayer_id */
+    }
+    return avm_wb_bytes_written(&wb);
+}
+
+uint32_t svt_avm_obu_header_bytes(ObuType obu_type, int temporal_id, int mlayer_id, uint8_t* dst) {
+    return write_obu_header_avm(obu_type, temporal_id, mlayer_id, dst);
 }
 
 /*
@@ -883,7 +901,7 @@ SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* sc
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     uint8_t*             data                 = output_bitstream_ptr->buffer_av1;
 
-    const uint32_t obu_header_size = write_obu_header_avm(OBU_SEQUENCE_HEADER, 0, data);
+    const uint32_t obu_header_size = write_obu_header_avm(OBU_SEQUENCE_HEADER, 0, 0, data);
 
     /* Build and write the AV2 sequence header payload */
     SequenceHeader seq_params;
@@ -895,6 +913,193 @@ SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* sc
     av2_set_seq_tile_info(&seq_params, seq_params.max_frame_width, seq_params.max_frame_height);
 
     const uint32_t obu_payload_size = av2_write_sequence_header_obu(&seq_params, data + obu_header_size);
+
+    const size_t length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
+    if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
+        assert(0);
+        return SVT_ErrorBadParameter;
+    }
+
+    data += obu_header_size + obu_payload_size + length_field_size;
+    output_bitstream_ptr->buffer_av1 = data;
+    return SVT_ErrorNone;
+}
+
+/* =========================================================================
+ * AV2 layer configuration record OBU writer (local LCR)
+ * Ported from the local LCR path of AVM v1.0.0 av2/encoder/bitstream_lcr.c
+ * ========================================================================= */
+
+static void write_lcr_seq_profile_tier_level_info(const LcrSeqProfileTierLevelInfo* ptl,
+                                                  struct avm_write_bit_buffer*      wb) {
+    avm_wb_write_literal(wb, ptl->lcr_seq_profile_idc, 5);
+    avm_wb_write_literal(wb, ptl->lcr_max_level_idx, 5);
+    avm_wb_write_bit(wb, ptl->lcr_tier_flag);
+    avm_wb_write_literal(wb, ptl->lcr_max_mlayer_count, 3);
+    avm_wb_write_literal(wb, ptl->lcr_reserved_2bits, 2);
+}
+
+static void write_lcr_xlayer_color_info(const LCRXLayerInfo* xlayer_info, struct avm_write_bit_buffer* wb) {
+    const XLayerColorInfo* xlayer = &xlayer_info->xlayer_col_params;
+    avm_wb_write_rice_golomb(wb, (uint32_t)xlayer->layer_color_description_idc, 2);
+    if (xlayer->layer_color_description_idc == 0) {
+        avm_wb_write_literal(wb, xlayer->layer_color_primaries, 8);
+        avm_wb_write_literal(wb, xlayer->layer_transfer_characteristics, 8);
+        avm_wb_write_literal(wb, xlayer->layer_matrix_coefficients, 8);
+    }
+    avm_wb_write_bit(wb, xlayer->layer_full_range_flag);
+}
+
+static void write_lcr_embedded_layer_info(const LCRXLayerInfo* xlayer_info, int atlas_id_present,
+                                          struct avm_write_bit_buffer* wb) {
+    const EmbeddedLayerInfo* mlayer_params = &xlayer_info->mlayer_params;
+    avm_wb_write_literal(wb, mlayer_params->lcr_mlayer_map, MAX_NUM_MLAYERS);
+    for (int i = 0; i < MAX_NUM_MLAYERS; i++) {
+        if ((mlayer_params->lcr_mlayer_map & (1 << i))) {
+            avm_wb_write_literal(wb, mlayer_params->lcr_tlayer_map[i], MAX_NUM_TLAYERS);
+            if (atlas_id_present) {
+                avm_wb_write_literal(wb, mlayer_params->lcr_layer_atlas_segment_id[i], 8);
+                avm_wb_write_literal(wb, mlayer_params->lcr_priority_order[i], 8);
+                avm_wb_write_literal(wb, mlayer_params->lcr_rendering_method[i], 8);
+            }
+            avm_wb_write_literal(wb, mlayer_params->lcr_layer_type[i], 8);
+            if (mlayer_params->lcr_layer_type[i] == AUX_LAYER) {
+                assert(mlayer_params->lcr_auxiliary_type[i] <= LCR_GAIN_MAP_AUX ||
+                       (mlayer_params->lcr_auxiliary_type[i] >= LCR_AUX_TYPE_UNSPECIFIED_START &&
+                        mlayer_params->lcr_auxiliary_type[i] <= LCR_AUX_TYPE_UNSPECIFIED_END));
+                avm_wb_write_literal(wb, mlayer_params->lcr_auxiliary_type[i], 8);
+            }
+
+            avm_wb_write_literal(wb, mlayer_params->lcr_view_type[i], 8);
+
+            if (mlayer_params->lcr_view_type[i] == VIEW_EXPLICIT) {
+                avm_wb_write_literal(wb, mlayer_params->lcr_view_id[i], 8);
+            }
+
+            if (i > 0) {
+                avm_wb_write_literal(wb, mlayer_params->lcr_dependent_layer_map[i], i);
+            }
+            avm_wb_write_bit(wb, mlayer_params->lcr_same_sh_max_resolution_flag[i]);
+            if (!mlayer_params->lcr_same_sh_max_resolution_flag[i]) {
+                avm_wb_write_uvlc(wb, (uint32_t)mlayer_params->lcr_max_expected_width[i]);
+                avm_wb_write_uvlc(wb, (uint32_t)mlayer_params->lcr_max_expected_height[i]);
+            }
+            // Byte alignment
+            const int remaining_bits = (int)(wb->bit_offset % 8);
+            if (remaining_bits != 0) {
+                avm_wb_write_literal(wb, 0, 8 - remaining_bits);
+            }
+        }
+    }
+}
+
+static void write_lcr_rep_info(const LCRXLayerInfo* xlayer_info, struct avm_write_bit_buffer* wb) {
+    const RepresentationInfo* rep_params = &xlayer_info->rep_params;
+    const CroppingWindow*     crop_win   = &xlayer_info->crop_win;
+
+    avm_wb_write_uvlc(wb, (uint32_t)rep_params->lcr_max_pic_width);
+    avm_wb_write_uvlc(wb, (uint32_t)rep_params->lcr_max_pic_height);
+    avm_wb_write_bit(wb, rep_params->lcr_format_info_present_flag);
+    avm_wb_write_bit(wb, crop_win->crop_window_present_flag);
+
+    if (rep_params->lcr_format_info_present_flag) {
+        avm_wb_write_uvlc(wb, (uint32_t)rep_params->lcr_bit_depth_idc);
+        avm_wb_write_uvlc(wb, (uint32_t)rep_params->lcr_chroma_format_idc);
+    }
+
+    if (crop_win->crop_window_present_flag) {
+        avm_wb_write_uvlc(wb, (uint32_t)crop_win->crop_win_left_offset);
+        avm_wb_write_uvlc(wb, (uint32_t)crop_win->crop_win_right_offset);
+        avm_wb_write_uvlc(wb, (uint32_t)crop_win->crop_win_top_offset);
+        avm_wb_write_uvlc(wb, (uint32_t)crop_win->crop_win_bottom_offset);
+    }
+}
+
+/* is_global: the record is a global LCR (the encoder writes local LCRs only, so it is false) */
+static void write_lcr_xlayer_info(const LCRXLayerInfo* xlayer_info, bool is_global, int atlas_id_present,
+                                  struct avm_write_bit_buffer* wb) {
+    avm_wb_write_bit(wb, xlayer_info->lcr_rep_info_present_flag);
+    avm_wb_write_bit(wb, xlayer_info->lcr_xlayer_purpose_present_flag);
+    avm_wb_write_bit(wb, xlayer_info->lcr_xlayer_color_info_present_flag);
+    avm_wb_write_bit(wb, xlayer_info->lcr_embedded_layer_info_present_flag);
+
+    if (xlayer_info->lcr_rep_info_present_flag) {
+        write_lcr_rep_info(xlayer_info, wb);
+    }
+
+    if (xlayer_info->lcr_xlayer_purpose_present_flag) {
+        avm_wb_write_literal(wb, xlayer_info->lcr_xlayer_purpose_id, 7);
+    }
+
+    if (xlayer_info->lcr_xlayer_color_info_present_flag) {
+        write_lcr_xlayer_color_info(xlayer_info, wb);
+    }
+
+    // Byte alignment
+    avm_wb_write_literal(wb, 0, (int)((8 - wb->bit_offset % 8) % 8));
+
+    // Add embedded layer information
+    if (xlayer_info->lcr_embedded_layer_info_present_flag) {
+        write_lcr_embedded_layer_info(xlayer_info, atlas_id_present, wb);
+    } else {
+        // If no embedded layer info present and if global LCR
+        if (is_global && atlas_id_present) {
+            avm_wb_write_literal(wb, xlayer_info->lcr_xlayer_atlas_segment_id, 8);
+            avm_wb_write_literal(wb, xlayer_info->lcr_xlayer_priority_order, 8);
+            avm_wb_write_literal(wb, xlayer_info->lcr_xlayer_rendering_method, 8);
+        }
+    }
+}
+
+static void write_lcr_local_info(const LayerConfigurationRecord* lcr_params, struct avm_write_bit_buffer* wb) {
+    const LocalLayerConfigurationRecord* llcr = &lcr_params->local_lcr;
+
+    assert(llcr->lcr_local_id != LCR_ID_UNSPECIFIED && "lcr_local_id must not be LCR_ID_UNSPECIFIED (0)");
+    avm_wb_write_literal(wb, llcr->lcr_global_id, 3);
+    avm_wb_write_literal(wb, llcr->lcr_local_id, 3);
+    avm_wb_write_bit(wb, llcr->lcr_profile_tier_level_info_present_flag);
+    avm_wb_write_bit(wb, llcr->lcr_local_atlas_id_present_flag);
+
+    if (llcr->lcr_profile_tier_level_info_present_flag) {
+        write_lcr_seq_profile_tier_level_info(&llcr->seq_ptl, wb);
+    }
+
+    if (llcr->lcr_local_atlas_id_present_flag) {
+        avm_wb_write_literal(wb, llcr->lcr_local_atlas_id, 3);
+    } else {
+        avm_wb_write_literal(wb, llcr->lcr_reserved_zero_3bits, 3);
+    }
+    avm_wb_write_literal(wb, llcr->lcr_reserved_zero_5bits, 5);
+
+    write_lcr_xlayer_info(&llcr->xlayer_info, false, llcr->lcr_local_atlas_id_present_flag, wb);
+}
+
+/*
+ * write_layer_configuration_record_obu — write the payload of a local LCR OBU into dst.
+ * Returns number of bytes written.
+ */
+static uint32_t write_layer_configuration_record_obu(const LayerConfigurationRecord* lcr_params, uint8_t* const dst) {
+    struct avm_write_bit_buffer wb = {dst, 0};
+    write_lcr_local_info(lcr_params, &wb);
+
+    avm_wb_write_bit(&wb, lcr_params->lcr_extension_present_flag);
+    assert(!lcr_params->lcr_extension_present_flag);
+    av2_add_trailing_bits(&wb);
+    return avm_wb_bytes_written(&wb);
+}
+
+/*
+ * AV2 Layer Configuration Record OBU of a multi-view stream: the local LCR of
+ * extended layer 0 held in scs->multiview.lcr (filled by svt_multiview_init()).
+ */
+SvtErrorType svt_avm_encode_lcr(Bitstream* bitstream_ptr, SequenceControlSet* scs) {
+    OutputBitstreamUnit*            output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
+    uint8_t*                        data                 = output_bitstream_ptr->buffer_av1;
+    const LayerConfigurationRecord* lcr                  = &scs->multiview.lcr;
+    assert(lcr->valid && !lcr->is_global && lcr->xlayer_id == 0);
+
+    const uint32_t obu_header_size  = write_obu_header_avm(OBU_LAYER_CONFIGURATION_RECORD, 0, 0, data);
+    const uint32_t obu_payload_size = write_layer_configuration_record_obu(lcr, data + obu_header_size);
 
     const size_t length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
     if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
@@ -2599,7 +2804,7 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
         ppcs->av2_cm->derive_sef_order_hint = 1;
     }
 
-    const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
+    const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, ppcs->av2_cm->mlayer_id, data);
     size_t         curr_data_size  = obu_header_size;
 
     /* Tile-group header: first_tile_group_in_frame + frame header + tile indices */
@@ -2696,7 +2901,8 @@ int64_t get_tip_output_rate(const AV2_COMMON* cm, int_mv motion, InterpFilter fi
     uint8_t                     data[4096]  = {0};
     struct avm_write_bit_buffer saved_wb    = {data, 0};
     const ObuType               type        = cm_tmp->is_leading_picture ? OBU_LEADING_TIP : OBU_REGULAR_TIP;
-    const uint32_t              header_size = write_obu_header_avm(type, 0, data);
+    // The OBU header of an embedded layer > 0 has an extension byte
+    const uint32_t header_size  = write_obu_header_avm(type, 0, cm->mlayer_id, data);
     const uint32_t payload_size = write_tilegroup_header(cm_tmp, type, &saved_wb, data + header_size, 1, 0, 0);
     const size_t   obu_size     = header_size + payload_size;
     const int64_t  rate         = (int64_t)(obu_size + avm_uleb_size_in_bytes(obu_size)) << 8;

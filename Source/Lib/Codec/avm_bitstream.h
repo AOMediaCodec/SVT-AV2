@@ -19,6 +19,7 @@
  *   OBU_SEQUENCE_HEADER     (1) — AVM sequence parameter set
  *   OBU_CLOSED_LOOP_KEY     (4) — keyframe tile-group OBU (contains frame header)
  *   OBU_REGULAR_TILE_GROUP  (7) — inter-frame tile-group OBU
+ *   OBU_LAYER_CONFIGURATION_RECORD (16) — local LCR of a multi-view stream
  */
 
 #ifndef AvmBitstream_h
@@ -50,6 +51,18 @@ SvtErrorType svt_avm_encode_td(uint8_t* bitstream_ptr);
  * TODO: full av2_write_sequence_header_obu port — currently a structural stub.
  */
 SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs);
+
+/*
+ * Write the AVM Layer Configuration Record OBU (OBU_LAYER_CONFIGURATION_RECORD = 16) of a
+ * multi-view stream into bitstream_ptr: the local LCR held in scs->multiview.lcr.
+ */
+SvtErrorType svt_avm_encode_lcr(Bitstream* bitstream_ptr, SequenceControlSet* scs);
+
+/*
+ * Test hook: write the OBU header of an OBU of temporal layer temporal_id and embedded
+ * layer mlayer_id (extended layer 0) to dst. Returns the header size (1 or 2 bytes).
+ */
+uint32_t svt_avm_obu_header_bytes(ObuType obu_type, int temporal_id, int mlayer_id, uint8_t* dst);
 
 /*
  * Write an AVM frame tile-group OBU into bitstream_ptr.

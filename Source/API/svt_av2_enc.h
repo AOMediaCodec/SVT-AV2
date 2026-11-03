@@ -1116,7 +1116,11 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component);
      *
      * Parameter:
      * @ *svt_enc_component   Encoder handler.
-     * @ **output_stream_ptr  Output buffer. */
+     * @ **output_stream_ptr  Output buffer.
+     *
+     * The output holds the sequence header OBU only, also when num_views > 1. The layer configuration record of a
+     * multi-view stream is not part of it: the encoder writes it in-band, before the sequence header in every key
+     * temporal unit of the stream. */
 SVT_API SvtErrorType svt_av2_enc_stream_header(SvtComponentType*     svt_enc_component,
                                                SvtBufferHeaderType** output_stream_ptr);
 
