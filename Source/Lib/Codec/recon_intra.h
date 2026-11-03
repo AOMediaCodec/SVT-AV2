@@ -35,8 +35,8 @@ extern "C" {
  */
 void av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
 int  get_y_mode_idx_ctx(MACROBLOCKD* const xd);
-void get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
-void get_uv_intra_mode_set(MB_MODE_INFO* mi);
+void get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd, uint8_t* y_intra_mode_list);
+void get_uv_intra_mode_set(MB_MODE_INFO* mi, uint8_t* uv_intra_mode_list);
 int  get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 int  get_cfl_ctx(MACROBLOCKD* xd);
 /* clang-format off */

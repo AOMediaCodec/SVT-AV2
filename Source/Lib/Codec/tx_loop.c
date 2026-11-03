@@ -2158,12 +2158,13 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // 1. Chroma intra modes (UV_CFL_PRED is not in the list; it is signalled separately)
     ctx->uv_intra_comp_only = true;
     ctx->mds_do_chroma      = true;
-    get_uv_intra_mode_set(mbmi);
+    uint8_t uv_intra_mode_list[UV_INTRA_MODES];
+    get_uv_intra_mode_set(mbmi, uv_intra_mode_list);
     uint64_t best_cost = UINT64_MAX;
     int      best_idx  = 0;
     for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
         mbmi->uv_mode_idx                = (uint8_t)idx;
-        mbmi->uv_mode                    = (UV_PREDICTION_MODE)mbmi->uv_intra_mode_list[idx];
+        mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
         mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode
             ? mbmi->angle_delta[PLANE_TYPE_Y]
             : 0;
@@ -2182,7 +2183,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
     }
     mbmi->uv_mode_idx                = (uint8_t)best_idx;
-    mbmi->uv_mode                    = (UV_PREDICTION_MODE)mbmi->uv_intra_mode_list[best_idx];
+    mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[best_idx];
     mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode ? mbmi->angle_delta[PLANE_TYPE_Y]
                                                                                        : 0;
     if (cctx_on) {

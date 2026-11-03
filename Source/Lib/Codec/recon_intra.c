@@ -485,7 +485,7 @@ void av2_set_y_mode_and_delta_angle(const int mode_idx,
 // on the neighboring intra prediction modes. The intra prediction
 // mode list for 4x4, 4x8, and 8x4 blocks are fixed, and not dependent
 // on the intra prediction modes of neighboring blocks
-void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
+void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd, uint8_t *y_intra_mode_list) {
   int neighbor_joint_modes[2];
   neighbor_joint_modes[0] = av2_get_joint_mode(xd->bottom_left_mbmi);
   neighbor_joint_modes[1] = av2_get_joint_mode(xd->above_right_mbmi);
@@ -508,12 +508,12 @@ void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
   int mode_idx = 0;
   for (i = 0; i < LUMA_MODE_COUNT; i++) {
     is_mode_selected_list[i] = -1;
-    mi->y_intra_mode_list[i] = -1;
+    y_intra_mode_list[i] = -1;
   }
 
   // always put non-directional modes into the first positions of the mode list
   for (i = 0; i < NON_DIRECTIONAL_MODES_COUNT; ++i) {
-    mi->y_intra_mode_list[mode_idx++] = i;
+    y_intra_mode_list[mode_idx++] = i;
     is_mode_selected_list[i] = 1;
   }
 
@@ -530,7 +530,7 @@ void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
       neighbor_joint_modes[0] = neighbor_joint_modes[1];
     }
     for (i = 0; i < directional_mode_cnt; ++i) {
-      mi->y_intra_mode_list[mode_idx++] = neighbor_joint_modes[i];
+      y_intra_mode_list[mode_idx++] = neighbor_joint_modes[i];
       is_mode_selected_list[neighbor_joint_modes[i]] = 1;
     }
 
@@ -548,11 +548,11 @@ void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
                                    NON_DIRECTIONAL_MODES_COUNT;
 
           if (is_mode_selected_list[left_derived_mode] == -1) {
-            mi->y_intra_mode_list[mode_idx++] = left_derived_mode;
+            y_intra_mode_list[mode_idx++] = left_derived_mode;
             is_mode_selected_list[left_derived_mode] = 1;
           }
           if (is_mode_selected_list[right_derived_mode] == -1) {
-            mi->y_intra_mode_list[mode_idx++] = right_derived_mode;
+            y_intra_mode_list[mode_idx++] = right_derived_mode;
             is_mode_selected_list[right_derived_mode] = 1;
           }
         }
@@ -566,7 +566,7 @@ void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
        ++i) {
     if (is_mode_selected_list[default_mode_list_y[i] +
                               NON_DIRECTIONAL_MODES_COUNT] == -1) {
-      mi->y_intra_mode_list[mode_idx++] =
+      y_intra_mode_list[mode_idx++] =
           default_mode_list_y[i] + NON_DIRECTIONAL_MODES_COUNT;
       is_mode_selected_list[default_mode_list_y[i] +
                             NON_DIRECTIONAL_MODES_COUNT] = 1;
@@ -576,37 +576,37 @@ void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
 
 // re-order the intra prediction mode of uv component based on the
 // intra prediction mode of co-located y block
-void get_uv_intra_mode_set(MB_MODE_INFO *mi) {
+void get_uv_intra_mode_set(MB_MODE_INFO *mi, uint8_t *uv_intra_mode_list) {
   int is_mode_selected_list[UV_INTRA_MODES - 1];
   int i;
   int mode_idx = 0;
   for (i = 0; i < UV_INTRA_MODES - 1; i++) {
     is_mode_selected_list[i] = -1;
-    mi->uv_intra_mode_list[i] = -1;
+    uv_intra_mode_list[i] = -1;
   }
   // check whether co-located y mode is directional mode or not
   if (av2_is_directional_mode(mi->mode)) {
-    mi->uv_intra_mode_list[mode_idx++] = mi->mode;
+    uv_intra_mode_list[mode_idx++] = mi->mode;
     is_mode_selected_list[mi->mode] = 1;
   }
 
   // put non-directional modes into the mode list
-  mi->uv_intra_mode_list[mode_idx++] = UV_DC_PRED;
+  uv_intra_mode_list[mode_idx++] = UV_DC_PRED;
   is_mode_selected_list[UV_DC_PRED] = 1;
-  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_PRED;
+  uv_intra_mode_list[mode_idx++] = UV_SMOOTH_PRED;
   is_mode_selected_list[UV_SMOOTH_PRED] = 1;
-  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_V_PRED;
+  uv_intra_mode_list[mode_idx++] = UV_SMOOTH_V_PRED;
   is_mode_selected_list[UV_SMOOTH_V_PRED] = 1;
-  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_H_PRED;
+  uv_intra_mode_list[mode_idx++] = UV_SMOOTH_H_PRED;
   is_mode_selected_list[UV_SMOOTH_H_PRED] = 1;
-  mi->uv_intra_mode_list[mode_idx++] = UV_PAETH_PRED;
+  uv_intra_mode_list[mode_idx++] = UV_PAETH_PRED;
   is_mode_selected_list[UV_PAETH_PRED] = 1;
 
   // fill the remaining list with default modes
   const int directional_mode_count = DIR_MODE_END - DIR_MODE_START;
   for (i = 0; i < directional_mode_count; ++i) {
     if (is_mode_selected_list[default_mode_list_uv[i]] == -1) {
-      mi->uv_intra_mode_list[mode_idx++] = default_mode_list_uv[i];
+      uv_intra_mode_list[mode_idx++] = default_mode_list_uv[i];
       is_mode_selected_list[default_mode_list_uv[i]] = 1;
     }
   }

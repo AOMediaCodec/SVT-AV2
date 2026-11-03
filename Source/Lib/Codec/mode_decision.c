@@ -61,8 +61,8 @@
 #include "avm_compat/av2/common/intra_dip.h"
 #include "enc_dec_process.h"
 
-void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
-void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
+void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd, uint8_t* y_intra_mode_list);
+void               get_uv_intra_mode_set(MB_MODE_INFO* mi, uint8_t* uv_intra_mode_list);
 void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
 int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
@@ -5947,15 +5947,18 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
 
     MB_MODE_INFO mbmi = cand_array[0].mbmi;
     MACROBLOCKD* xd   = &ctx->av2x->e_mbd;
-    get_y_intra_mode_set(&mbmi, xd);
-    get_uv_intra_mode_set(&mbmi);
+    // Re-ordered y / uv mode lists of the block
+    uint8_t y_intra_mode_list[LUMA_MODE_COUNT];
+    uint8_t uv_intra_mode_list[UV_INTRA_MODES];
+    get_y_intra_mode_set(&mbmi, xd, y_intra_mode_list);
+    get_uv_intra_mode_set(&mbmi, uv_intra_mode_list);
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
-        mbmi.joint_y_mode_delta_angle = mbmi.y_intra_mode_list[mode_idx];
+        mbmi.joint_y_mode_delta_angle = y_intra_mode_list[mode_idx];
         // the below function changes the mbmi->mode based on the mode_idx
         av2_set_y_mode_and_delta_angle(mbmi.joint_y_mode_delta_angle, &mbmi);
-        get_uv_intra_mode_set(&mbmi);
+        get_uv_intra_mode_set(&mbmi, uv_intra_mode_list);
 
         // TODO: intra_mode_end should be AV2 type. It should probably be changed to be max_y_mode_idx instead
         // b/c modes can be re-ordered, so a fixed max may not be optimal.
@@ -5976,7 +5979,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
         // decoder CDF context selection.
         cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
         cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
-            mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
+            uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
         cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
         cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
         cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y] : 0;

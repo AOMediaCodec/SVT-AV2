@@ -584,9 +584,9 @@ typedef struct MB_MODE_INFO {
   /*! \brief joint mode index of y mode and y delta angle before re-ordering. */
   uint8_t joint_y_mode_delta_angle;
   /*! \brief re-ordered mode list for y mode and y delta angle. */
-  uint8_t y_intra_mode_list[LUMA_MODE_COUNT];
+  //uint8_t y_intra_mode_list[LUMA_MODE_COUNT];
   /*! \brief re-ordered mode list for uv mode. */
-  uint8_t uv_intra_mode_list[UV_INTRA_MODES];
+  //uint8_t uv_intra_mode_list[UV_INTRA_MODES];
   /**@}*/
 
   /*****************************************************************************
