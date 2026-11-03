@@ -931,6 +931,8 @@ static SvtErrorType svt_enc_handle_ctor(EncHandle* enc_handle_ptr, SvtComponentT
     enc_handle_ptr->eos_sent       = false;
     enc_handle_ptr->frame_received = false;
     enc_handle_ptr->is_prev_valid  = true;
+
+    enc_handle_ptr->pictures_received = 0;
     return SVT_ErrorNone;
 }
 
@@ -4971,6 +4973,16 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
                                                  Handle config_mutex) {
     SvtPrivDataNode* node = (SvtPrivDataNode*)input_ptr->p_app_private;
     while (node) {
+        // Multi-view: the settings of the views cannot be changed on the fly
+        if (scs->static_config.num_views > 1 &&
+            (node->node_type == RES_CHANGE_EVENT || node->node_type == RATE_CHANGE_EVENT ||
+             node->node_type == FRAME_RATE_CHANGE_EVENT || node->node_type == REF_FRAME_SCALING_EVENT ||
+             node->node_type == ROI_MAP_EVENT)) {
+            SVT_ERROR(
+                "Resolution, rate, frame rate, reference scaling and ROI map changes on the fly are not supported "
+                "with multiple views\n");
+            return SVT_ErrorBadParameter;
+        }
         if (node->node_type == RES_CHANGE_EVENT) {
             SvtAv2InputPicDef* node_data = (SvtAv2InputPicDef*)node->data;
             if (input_ptr->pic_type != SVT_AV2_KEY_PICTURE) {
@@ -5057,6 +5069,12 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
     return SVT_ErrorNone;
 }
 
+// Multi-view: a temporal unit is num_views consecutive pictures, view 0 first. Returns whether the pictures received so
+// far end on a temporal unit boundary, where the EOS is accepted. Always true with a single view.
+static bool temporal_unit_complete(uint64_t pictures_received, uint8_t num_views) {
+    return num_views <= 1 || pictures_received % num_views == 0;
+}
+
 /**********************************
 * Empty This Buffer
 **********************************/
@@ -5069,6 +5087,9 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     SvtBufferHeaderType* app_hdr        = p_buffer;
 
     SequenceControlSet* scs = enc_handle_ptr->scs_instance->scs;
+    // Multi-view: whether the pictures received so far end on a temporal unit boundary
+    const bool on_temporal_unit_boundary = temporal_unit_complete(enc_handle_ptr->pictures_received,
+                                                                  scs->static_config.num_views);
     if (scs->static_config.avif && (p_buffer->flags & SVT_BUFFERFLAG_EOS) != SVT_BUFFERFLAG_EOS && p_buffer->pts == 3) {
         p_buffer->flags    = SVT_BUFFERFLAG_EOS;
         p_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
@@ -5079,11 +5100,22 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     }
 
     // Exit the library if we detect an invalid API input buffer @ the previous library call
-    if (enc_handle_ptr->is_prev_valid == false) {
+    // (with several views, once the temporal unit of that buffer is complete)
+    if (enc_handle_ptr->is_prev_valid == false && on_temporal_unit_boundary) {
         p_buffer->flags    = SVT_BUFFERFLAG_EOS;
         p_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
         return_val         = SVT_ErrorBadParameter;
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
+    }
+
+    // Multi-view: the EOS (with or without a picture) is accepted only after a complete temporal unit. Otherwise it is
+    // not posted, so the missing views can still be sent, then the EOS.
+    if ((p_buffer->flags & SVT_BUFFERFLAG_EOS) && !on_temporal_unit_boundary) {
+        SVT_ERROR(
+            "The EOS must follow a complete temporal unit: %u of the %u views of the last time instant were sent\n",
+            (unsigned)(enc_handle_ptr->pictures_received % scs->static_config.num_views),
+            (unsigned)scs->static_config.num_views);
+        return SVT_ErrorBadParameter;
     }
 
     // Validate before acquiring pipeline buffers: a rejected setting change must leave the
@@ -5178,6 +5210,10 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
 
     enc_handle_ptr->frame_received = true;
     enc_handle_ptr->eos_received += p_buffer->flags & SVT_BUFFERFLAG_EOS;
+    // Multi-view: count the pictures, for the temporal unit boundaries
+    if (scs->static_config.num_views > 1 && !(p_buffer->flags & SVT_BUFFERFLAG_EOS)) {
+        enc_handle_ptr->pictures_received++;
+    }
 #if CONFIG_SINGLE_THREAD_KERNEL
     if (enc_handle_ptr->single_thread) {
         status = svt_kernel_dispatcher_run(&enc_handle_ptr->kernel_dispatcher);

@@ -70,6 +70,7 @@ set(arch_neutral_files
     FilmGrainTest.cc
     FixedOutputBackpressureTest.cc
     GlobalMotionUtilTest.cc
+    MultiviewPacketTest.cc
     PicBufferDescPoolTest.cc
     SingleThreadKernelDispatcherTest.cc
     TestEnv.c
