@@ -348,7 +348,6 @@ static AVM_FORCE_INLINE void update_diag_ctx(tcq_ctx_t* tcq_ctx, uint8x8_t orig_
 static const uint8_t kPairOff[16] = {0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7};
 static const uint8_t kRep4Lo[16]  = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3};
 static const uint8_t kRep4Hi[16]  = {4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7};
-static const uint8_t kRep2[16]    = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7};
 // uint16 zero-cost table: {Q0 entries 0-15, Q1 entries 0-15}, 2 bytes each.
 static const uint8_t kZeroOff16[16] = {0, 1, 0, 1, 32, 33, 32, 33, 0, 1, 0, 1, 32, 33, 32, 33};
 
@@ -417,51 +416,10 @@ static AVM_FORCE_INLINE void rate_zero_def(uint8x16x2_t zt, uint8x8_t c, uint32x
 // rate_zero[i] = base_lf_cost_zero[tcq_quant(i)][bd + c_i], c_i <= 15.
 static AVM_FORCE_INLINE void rate_zero_lf(uint8x16x4_t zt, uint8x8_t c, uint32x4_t* rz0, uint32x4_t* rz1) {
     const uint8x16_t c2  = vcombine_u8(vshl_n_u8(c, 1), vdup_n_u8(0));
-    const uint8x16_t idx = vaddq_u8(vqtbl1q_u8(c2, vld1q_u8(kRep2)), vld1q_u8(kZeroOff16));
+    const uint8x16_t idx = vaddq_u8(vzip1q_u8(c2, c2), vld1q_u8(kZeroOff16));
     const uint16x8_t z   = vreinterpretq_u16_u8(vqtbl4q_u8(zt, idx));
     *rz0                 = vmovl_u16(vget_low_u16(z));
     *rz1                 = vmovl_high_u16(z);
-}
-
-static AVM_FORCE_INLINE uint32x2_t load_rate_pair(const uint16_t* p) {
-    return vget_low_u32(vmovl_u16(vreinterpret_u16_u32(vld1_lane_u32((const uint32_t*)p, vdup_n_u32(0), 0))));
-}
-
-#if (COEFF_BASE_RANGE & 1) == 0
-#error "golomb_cost4() assumes an odd COEFF_BASE_RANGE (see get_low_range())"
-#endif
-// golomb_cost() of the four candidate levels at once: low range
-// min(level, br_max) - (base_levels - 1) with br_max one lower for odd levels,
-// high range h = (level - low - (base_levels - 1)) >> 1, and hr_length(h) =
-// (h >> 1) + 2 below 10, else 4 + 2 * msb(h - 6).
-static AVM_FORCE_INLINE uint32x4_t golomb_cost4(int32x4_t lvl, int lf) {
-    const int        base_levels = lf ? 6 : 4;
-    const int32x4_t  one         = vdupq_n_s32(1);
-    const int32x4_t  br_max      = vsubq_s32(vdupq_n_s32(COEFF_BASE_RANGE + base_levels - 1), vandq_s32(lvl, one));
-    const int32x4_t  low         = vsubq_s32(vminq_s32(lvl, br_max), vdupq_n_s32(base_levels - 1));
-    const int32x4_t  h           = vshrq_n_s32(vsubq_s32(vsubq_s32(lvl, low), vdupq_n_s32(base_levels - 1)), 1);
-    const int32x4_t  rice        = vaddq_s32(vshrq_n_s32(h, 1), vdupq_n_s32(2));
-    const int32x4_t  msb         = vsubq_s32(vdupq_n_s32(31), vclzq_s32(vmaxq_s32(vsubq_s32(h, vdupq_n_s32(6)), one)));
-    const int32x4_t  eg          = vaddq_s32(vdupq_n_s32(4), vshlq_n_s32(msb, 1));
-    const int32x4_t  len         = vbslq_s32(vcltq_s32(h, vdupq_n_s32(10)), rice, eg);
-    const uint32x4_t sat         = vcgeq_s32(low, vdupq_n_s32(COEFF_BASE_RANGE - 1));
-    return vandq_u32(vreinterpretq_u32_s32(vshlq_n_s32(len, AV2_PROB_COST_SHIFT)), sat);
-}
-
-// Adds the Golomb costs of the four candidate levels. Slot 0/2 levels are the
-// even/odd candidates of Q0 states and the eob candidates, slot 1/3 those of
-// Q1 states.
-static AVM_FORCE_INLINE void add_golomb(uint32x4_t lvl, int lf, uint32x4_t r[4], uint32x2_t* re) {
-    const uint32x4_t g    = golomb_cost4(vreinterpretq_s32_u32(lvl), lf);
-    const uint32x2_t lo   = vget_low_u32(vuzp1q_u32(g, g)); // slots 0, 2
-    const uint32x2_t hi   = vget_low_u32(vuzp2q_u32(g, g)); // slots 1, 3
-    const uint32x4_t v_lo = vcombine_u32(lo, lo);
-    const uint32x4_t v_hi = vcombine_u32(hi, hi);
-    r[0]                  = vaddq_u32(r[0], v_lo);
-    r[1]                  = vaddq_u32(r[1], v_hi);
-    r[2]                  = vaddq_u32(r[2], v_lo);
-    r[3]                  = vaddq_u32(r[3], v_hi);
-    *re                   = vadd_u32(*re, lo);
 }
 
 static inline void get_high_range_cost_neon(int qIdx, int32x4_t absLevels, int32x4_t* hr_cost0202,
@@ -535,13 +493,17 @@ static AVM_FORCE_INLINE void rates_lf(const LV_MAP_COEFF_COST* txb_costs, const 
                                       int blk_pos, int coeff_sign, int dc_sign_ctx, uint32x4_t r[4], uint32x2_t* re) {
     const int idx = AVMMIN(qIdx - 1, 8);
     if (blk_pos != 0) {
-        *re = vadd_u32(load_rate_pair(&txb_costs->base_lf_eob_cost_tbl[idx][eob_ctx][0]),
-                       vdup_n_u32((uint32_t)eob_rate));
+        uint16x4_t eob_cost_u16 = load_u16_2x1(txb_costs->base_lf_eob_cost_tbl[idx][eob_ctx]);
+        uint32x4_t eob_cost     = vaddw_u16(vdupq_n_u32(eob_rate), eob_cost_u16);
+
         // Base context <= 6 off DC, so an 8-entry window covers it.
         lookup_pairs(&txb_costs->base_lf_cost_low_tbl[idx][bd][0][0], vand_u8(coef, vdup_n_u8(0x0F)), r);
         if (qIdx > 5) {
             const int mid_idx = AVMMIN(qIdx - 1, 14);
-            *re               = vadd_u32(*re, load_rate_pair(&txb_costs->mid_lf_cost_tbl[mid_idx][7][0][0]));
+
+            uint16x4_t mid_eob_cost = load_u16_2x1(txb_costs->mid_lf_cost_tbl[mid_idx][7][0]);
+            eob_cost                = vaddw_u16(eob_cost, mid_eob_cost);
+
             uint32x4_t m[4];
             lookup_pairs(&txb_costs->mid_lf_cost_tbl[mid_idx][md][0][0], vshr_n_u8(coef, 4), m);
             r[0] = vaddq_u32(r[0], m[0]);
@@ -549,9 +511,19 @@ static AVM_FORCE_INLINE void rates_lf(const LV_MAP_COEFF_COST* txb_costs, const 
             r[2] = vaddq_u32(r[2], m[2]);
             r[3] = vaddq_u32(r[3], m[3]);
             if (qIdx >= 10) {
-                add_golomb(lvl, 1, r, re);
+                // LF high-range costs equal default costs with levels reduced by 2.
+                const int32x4_t lvl_def = vsubq_s32(vreinterpretq_s32_u32(lvl), vdupq_n_s32(2));
+                int32x4_t       hr_cost0202, hr_cost1313;
+                get_high_range_cost_neon(qIdx - 4, lvl_def, &hr_cost0202, &hr_cost1313);
+
+                eob_cost = vaddq_u32(eob_cost, vreinterpretq_u32_s32(hr_cost0202));
+                r[0]     = vaddq_u32(r[0], vreinterpretq_u32_s32(hr_cost0202));
+                r[1]     = vaddq_u32(r[1], vreinterpretq_u32_s32(hr_cost1313));
+                r[2]     = vaddq_u32(r[2], vreinterpretq_u32_s32(hr_cost0202));
+                r[3]     = vaddq_u32(r[3], vreinterpretq_u32_s32(hr_cost1313));
             }
         }
+        *re = vget_low_u32(eob_cost);
     } else {
         // DC: costs as get_coeff_cost_general() and get_coeff_cost_eob() give
         // them (the base context can reach 8 here). Once per block, scalar.
