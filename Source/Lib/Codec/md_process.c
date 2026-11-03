@@ -399,6 +399,22 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
     SVT_FREE(pc_tree);
 }
 
+void svt_aom_free_pc_tree_blk_data(PC_TREE* pc_tree, bool keep_regions) {
+    if (!pc_tree) {
+        return;
+    }
+    svt_aom_free_blk_struct(&pc_tree->blk_data);
+    pc_tree->tested_blk = false;
+    if (!keep_regions) {
+        svt_aom_free_pc_tree_regions(pc_tree);
+    }
+    for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {
+        for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); ++i) {
+            svt_aom_free_pc_tree_blk_data(pc_tree->split[partition][i], false);
+        }
+    }
+}
+
 /*
  * Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
  * with the pc_tree nodes themselves, recursively. Should be called once the pc_tree is no
@@ -419,6 +435,13 @@ void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition) {
         free_pc_tree_node_recursive(pc_tree->split[partition][i]);
         pc_tree->split[partition][i] = NULL;
     }
+}
+
+void svt_aom_free_pc_tree_regions(PC_TREE* pc_tree) {
+    free_pc_tree_node_recursive(pc_tree->region_luma);
+    pc_tree->region_luma = NULL;
+    free_pc_tree_node_recursive(pc_tree->region_chroma);
+    pc_tree->region_chroma = NULL;
 }
 
 /******************************************************

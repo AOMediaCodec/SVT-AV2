@@ -301,7 +301,7 @@ typedef struct PictureControlSet {
     // Size of sb_final_blk_arr_pool
     size_t sb_final_blk_arr_cnt;
     // Final block slots of a SB of the current frame
-    uint32_t sb_final_blk_arr_stride;
+    uint32_t     sb_final_blk_arr_stride;
     uint8_t*     sb_intra;
     uint16_t*    sb_min_sq_size;
     uint16_t*    sb_max_sq_size;

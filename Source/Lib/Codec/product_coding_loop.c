@@ -5212,6 +5212,11 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     }
     xd->tree_type = pc_tree->tree_type;
     ctx->blk_ptr  = NULL;
+    // A losing region is read by nothing else: the region try runs once per node (PD_PASS_1), and the
+    // encode, the neighbour-array commit and the inter block count only read the regions that won
+    if (!pc_tree->intra_region) {
+        svt_aom_free_pc_tree_regions(pc_tree);
+    }
 }
 
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
@@ -5621,6 +5626,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         if (pc_tree->partition != PARTITION_NONE) {
             svt_aom_free_blk_struct(&pc_tree->blk_data);
             pc_tree->tested_blk = false;
+        }
+        // Extended SDP: a winning intra region is what the encode and the neighbour-array commits read
+        if (pc_tree->intra_region) {
+            svt_aom_free_pc_tree_blk_data(pc_tree, true);
         }
     }
     if (check_revisit) {

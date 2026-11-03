@@ -119,8 +119,7 @@ void svt_aom_set_final_blk_arrs(PictureControlSet* pcs, uint16_t frame_sb_size, 
     pcs->sb_final_blk_arr_stride = final_blk_arr_stride(frame_sb_size);
     assert((size_t)sb_cnt * pcs->sb_final_blk_arr_stride <= pcs->sb_final_blk_arr_cnt);
     for (uint32_t sb = 0; sb < sb_cnt; ++sb) {
-        pcs->sb_ptr_array[sb]->final_blk_arr = pcs->sb_final_blk_arr_pool +
-            (size_t)sb * pcs->sb_final_blk_arr_stride;
+        pcs->sb_ptr_array[sb]->final_blk_arr = pcs->sb_final_blk_arr_pool + (size_t)sb * pcs->sb_final_blk_arr_stride;
     }
 }
 
