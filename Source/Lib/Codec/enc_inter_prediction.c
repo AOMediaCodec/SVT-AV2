@@ -1821,8 +1821,25 @@ static void stage_bawp_window_lbd(ModeDecisionContext* ctx, MACROBLOCKD* xd, int
     }
 }
 
+static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                        ModeDecisionCandidateBuffer* cand_bf);
+
 SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
+    MACROBLOCKD* const xd  = &ctx->av2x->e_mbd;
+    xd->svt_skip_opfl      = ctx->mds_skip_opfl;
+    xd->svt_opfl_skipped   = 0;
+    const SvtErrorType ret = inter_pu_prediction(hbd_md, ctx, pcs, cand_bf);
+    // A chroma-only prediction keeps the luma prediction, and so its flag
+    if (!ctx->uv_inter_comp_only) {
+        cand_bf->pred_without_opfl = xd->svt_opfl_skipped != 0;
+    }
+    xd->svt_skip_opfl = 0;
+    return ret;
+}
+
+static SvtErrorType inter_pu_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                        ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
     MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;
     if (!ctx->uv_inter_comp_only) {

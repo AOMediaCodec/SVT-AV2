@@ -131,18 +131,29 @@ TEST(PicBufferDescPoolTest, SplitModeMatchesStandaloneLayout) {
 
 TEST(ModeDecisionCandidateBufferTest,
      ContiguousPredictionBuffersAreSimdAligned) {
+    // The candidates share one sb_size x sb_size prediction buffer per plane,
+    // set up as in the MD context constructor (ctx->cand_pred_buf16)
     constexpr uint32_t count = 3;
-    auto* buffers = static_cast<ModeDecisionCandidateBuffer*>(
-        svt_aom_memalign(ALVALUE, sizeof(ModeDecisionCandidateBuffer) * count));
-    ASSERT_NE(nullptr, buffers);
+    for (const uint32_t sb_size : {64u, 128u}) {
+        const size_t sb_square = static_cast<size_t>(sb_size) * sb_size;
+        auto* shared = static_cast<uint16_t*>(
+            svt_aom_memalign(ALVALUE, 3 * sb_square * sizeof(uint16_t)));
+        ASSERT_NE(nullptr, shared);
 
-    for (uint32_t i = 0; i < count; ++i) {
-        for (const auto& plane : buffers[i].pred_buf16) {
-            EXPECT_EQ(0u, reinterpret_cast<uintptr_t>(plane) % 16);
+        ModeDecisionCandidateBuffer buffers[count] = {};
+        for (auto& cand_bf : buffers) {
+            for (int plane = 0; plane < 3; ++plane) {
+                cand_bf.pred_buf16[plane] = shared + plane * sb_square;
+            }
         }
-    }
+        for (const auto& cand_bf : buffers) {
+            for (const uint16_t* plane : cand_bf.pred_buf16) {
+                EXPECT_EQ(0u, reinterpret_cast<uintptr_t>(plane) % 16);
+            }
+        }
 
-    svt_aom_free(buffers);
+        svt_aom_free(shared);
+    }
 }
 
 TEST(PicBufferDescPoolTest, EmptyPoolDoesNotAllocate) {

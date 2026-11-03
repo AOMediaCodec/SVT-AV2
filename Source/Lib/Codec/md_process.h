@@ -1003,6 +1003,7 @@ typedef struct ModeDecisionContext {
     uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
+    bool mds_skip_opfl;
     bool mds_do_txt;
     bool mds_do_rdoq;
     bool mds_do_tcq;

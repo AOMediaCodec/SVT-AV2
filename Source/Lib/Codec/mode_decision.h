@@ -96,6 +96,9 @@ typedef struct ModeDecisionCandidateBuffer {
     bool     v_has_coeff;
     // Tracks whether the stored SV1_SIMPLE_TRANSLATION luma prediction is valid for reuse.
     bool valid_luma_pred;
+    // The luma prediction was built without the optical-flow refinement (ctx->mds_skip_opfl): the first full
+    // loop that uses the refinement re-predicts it
+    bool pred_without_opfl;
     // Tracks whether cand->mbmi.tx_partition_type holds a TX partition this candidate was encoded
     // with in a previous MD stage, so a later stage can reuse it instead of searching.
     bool valid_tx_part;

@@ -4187,6 +4187,15 @@ static AVM_INLINE int is_sub_block_refinemv_enabled(const AV2_COMMON *cm,
 
 // // check if the refinemv mode is allowed for a
 // // given block
+// SVT MD stages before the optical-flow refinement starts (OpflCtrls::md_start_stage) predict without it
+static AVM_INLINE int svt_md_use_opfl(MACROBLOCKD *xd, int use_optflow_refinement) {
+  if (use_optflow_refinement && xd->svt_skip_opfl) {
+    xd->svt_opfl_skipped = 1;
+    return 0;
+  }
+  return use_optflow_refinement;
+}
+
 static INLINE int is_mv_refine_allowed(const AV2_COMMON *cm,
                                        const MB_MODE_INFO *mbmi, int plane) {
   if (plane != 0) return 0;
@@ -4326,6 +4335,7 @@ static void build_inter_predictors_8x8_and_bigger_refinemv(
       use_optflow_refinement && mi->interinter_comp.type != COMPOUND_AVERAGE,
       cm->features.opfl_refine_type == REFINE_ALL));
   assert(IMPLIES(use_optflow_refinement && tip_ref_frame, plane == 0));
+  use_optflow_refinement = svt_md_use_opfl(xd, use_optflow_refinement);
 
   int use_4x4 = tip_ref_frame ? 0 : 1;
   int sub_bw, sub_bh;
@@ -4665,6 +4675,7 @@ static void build_inter_predictors_8x8_and_bigger_refinemv_lbd(
     assert(IMPLIES(use_optflow_refinement && mi->interinter_comp.type != COMPOUND_AVERAGE,
                    cm->features.opfl_refine_type == REFINE_ALL));
     assert(IMPLIES(use_optflow_refinement && tip_ref_frame, plane == 0));
+    use_optflow_refinement = svt_md_use_opfl(xd, use_optflow_refinement);
 
     int use_4x4 = tip_ref_frame ? 0 : 1;
     int sub_bw, sub_bh;
@@ -5075,6 +5086,7 @@ static void build_inter_predictors_8x8_and_bigger(
   assert(IMPLIES(
       use_optflow_refinement,
       !is_thin_4xn_nx4_block(mi->sb_type[xd->tree_type == CHROMA_PART])));
+  use_optflow_refinement = svt_md_use_opfl(xd, use_optflow_refinement);
 
   if (use_optflow_refinement && plane == 0) {
     // Pointers to hold optical flow MV
@@ -5763,6 +5775,7 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
                        opfl_allowed_cur_pred_mode(cm, xd, mi),
                    use_optflow_refinement));
     assert(IMPLIES(use_optflow_refinement, !is_thin_4xn_nx4_block(mi->sb_type[xd->tree_type == CHROMA_PART])));
+    use_optflow_refinement = svt_md_use_opfl(xd, use_optflow_refinement);
 
     if (use_optflow_refinement && plane == 0) {
         // Pointers to hold optical flow MV

@@ -2394,6 +2394,10 @@ typedef struct macroblockd {
   int reduced_tx_part_set;
   /*! \brief Passes TIP unit memo hooks to av2_build_inter_predictors() */
   const struct TipUnitHooks *svt_tip_unit_hooks;
+  /*! \brief SVT MD: build the prediction without the optical-flow refinement
+   * (set by svt_aom_inter_pu_prediction_av2() for that prediction only); svt_opfl_skipped reports a skip */
+  int svt_skip_opfl;
+  int svt_opfl_skipped;
 } MACROBLOCKD;
 
 /*!\cond */
