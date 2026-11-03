@@ -1498,7 +1498,8 @@ struct buf_2d {
   int crop_height;
   int stride;
   // 8-bit view of buf with its own stride: the TX path of 8-bit encodes uses it
-  // when MACROBLOCKD::lbd_px is set
+  // when MACROBLOCKD::lbd_px is set, and the 8-bit inter prediction for its
+  // destination (dst) and its references (pre, at the frame origin as buf0)
   uint8_t *buf8;
   int stride8;
 };

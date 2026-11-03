@@ -33,13 +33,11 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    int mi_row, int mi_col,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to);
-// 8-bit version of av2_enc_build_inter_predictor(), with the same samples at bd = 8: the prediction goes to dst
-// (xd->plane[].dst of the 16-bit version), from the 8-bit references
-// pre_lbd[plane][ref]; ctx holds the BAWP recon neighbours like the 16-bit ctx
+// 8-bit version of av2_enc_build_inter_predictor(), with the same samples at bd = 8: the prediction goes to the
+// 8-bit views xd->plane[].dst.buf8, from the 8-bit references xd->plane[].pre[ref].buf8; ctx holds the BAWP recon
+// neighbours like the 16-bit ctx
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
-                                       const BufferSetLbd *ctx, const BufferSetLbd *dst, BLOCK_SIZE bsize,
-                                       int plane_from, int plane_to,
-                                       const struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2]);
+                                       const BufferSetLbd *ctx, BLOCK_SIZE bsize, int plane_from, int plane_to);
 // 8-bit version of av2_enc_calc_subpel_params() for unscaled references
 void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
                                     MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,
@@ -62,11 +60,11 @@ void av2_enc_build_one_inter_predictor(uint16_t *dst, int dst_stride,
 void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
                                             int ref, uint16_t *ext_dst,
                                             int ext_dst_stride);
-// 8-bit versions of the two above: pre_lbd is the 8-bit view of the reference
+// 8-bit versions of the two above: pre_lbd is the 8-bit view of the reference, the second one reads it in xd
 void av2_enc_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *src_mv,
                                            InterPredParams *inter_pred_params, const struct buf_2d_lbd *pre_lbd);
 void av2_build_inter_predictor_single_buf_y_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int ref, uint8_t *ext_dst,
-                                                int ext_dst_stride, const struct buf_2d_lbd *pre_lbd);
+                                                int ext_dst_stride);
 //
 // void av2_build_wedge_inter_predictor_from_buf_y(
 //     MACROBLOCKD *xd, BLOCK_SIZE bsize, uint16_t *ext_dst0, int ext_dst_stride0,

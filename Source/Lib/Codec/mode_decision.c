@@ -1225,13 +1225,12 @@ static void cwp_search_mask_px(PictureControlSet* pcs, ModeDecisionContext* ctx,
     AV2_COMMON* const cm = pcs->ppcs->av2_cm;
     MACROBLOCK* const x  = ctx->av2x;
     if (ctx->cwp_pred8[0] && !ctx->hbd_md) {
-        struct buf_2d_lbd pre_lbd[2];
+        // The 8-bit views of the references
         for (int ref = 0; ref < 2; ++ref) {
             const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, block_mi->ref_frame[ref]);
-            pre_lbd[ref].buf0                       = ref_pic8->y_buffer;
-            pre_lbd[ref].stride                     = ref_pic8->y_stride;
+            x->e_mbd.plane[AVM_PLANE_Y].pre[ref].buf8    = ref_pic8->y_buffer;
+            x->e_mbd.plane[AVM_PLANE_Y].pre[ref].stride8 = ref_pic8->y_stride;
         }
-        const PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
         set_cwp_search_mask_lbd(cm,
                                 x,
                                 bsize,
@@ -1240,10 +1239,7 @@ static void cwp_search_mask_px(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                 x->comp_rd_buffer.residual1,
                                 x->comp_rd_buffer.diff10,
                                 block_size_wide[bsize],
-                                mask,
-                                src_pic->y_buffer + (size_t)ctx->blk_org_y * src_pic->y_stride + ctx->blk_org_x,
-                                src_pic->y_stride,
-                                pre_lbd);
+                                mask);
         return;
     }
     set_cwp_search_mask(cm,
@@ -1643,13 +1639,13 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
         src8_stride = input_pic->y_stride;
         assert(!base_mbmi->bawp_flag[0]);
         const PictureBufferDesc* ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, base_cand->block_mi.ref_frame[0]);
-        struct buf_2d_lbd        pre_lbd[MAX_MB_PLANE][2];
-        memset(pre_lbd, 0, sizeof(pre_lbd));
-        pre_lbd[AVM_PLANE_Y][0].buf0   = ref_pic8->y_buffer;
-        pre_lbd[AVM_PLANE_Y][0].stride = ref_pic8->y_stride;
-        const BufferSetLbd ii_dst8     = {{ctx->ii_inter_pred8, NULL, NULL}, {bw, 0, 0}};
-        av2_enc_build_inter_predictor_lbd(
-            cm, xd, xd->mi_row, xd->mi_col, &ii_dst8, &ii_dst8, bsize, AVM_PLANE_Y, AVM_PLANE_Y, pre_lbd);
+        // The 8-bit views of the reference and of the destination
+        pd->pre[0].buf8            = ref_pic8->y_buffer;
+        pd->pre[0].stride8         = ref_pic8->y_stride;
+        pd->dst.buf8               = ctx->ii_inter_pred8;
+        pd->dst.stride8            = bw;
+        const BufferSetLbd ii_dst8 = {{ctx->ii_inter_pred8, NULL, NULL}, {bw, 0, 0}};
+        av2_enc_build_inter_predictor_lbd(cm, xd, xd->mi_row, xd->mi_col, &ii_dst8, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
         sse = svt_aom_sse(src8, src8_stride, ctx->ii_inter_pred8, bw, bw, bh);
     } else {
         av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &ii_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);

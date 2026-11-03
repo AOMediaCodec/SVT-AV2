@@ -417,10 +417,21 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 }
 
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
-                                       const BufferSetLbd *ctx, const BufferSetLbd *dst, BLOCK_SIZE bsize,
-                                       int plane_from, int plane_to,
-                                       const struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2]) {
+                                       const BufferSetLbd *ctx, BLOCK_SIZE bsize, int plane_from, int plane_to) {
     MB_MODE_INFO *mbmi = xd->mi[0];
+    // The 8-bit views of xd: where the prediction goes, and the references
+    BufferSetLbd      dst_set;
+    struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        const struct macroblockd_plane *const pd = &xd->plane[plane];
+        dst_set.plane[plane]                     = pd->dst.buf8;
+        dst_set.stride[plane]                    = pd->dst.stride8;
+        for (int ref = 0; ref < 2; ++ref) {
+            pre_lbd[plane][ref].buf0   = pd->pre[ref].buf8;
+            pre_lbd[plane][ref].stride = pd->pre[ref].stride8;
+        }
+    }
+    const BufferSetLbd *const dst = &dst_set;
 
     const int mi_luma_x = mi_col * MI_SIZE;
     const int mi_luma_y = mi_row * MI_SIZE;
@@ -575,9 +586,9 @@ void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
                                     &inter_pred_params);
 }
 
-// 8-bit version of av2_build_inter_predictor_single_buf_y(): pre_lbd is the 8-bit view of xd->plane[0].pre[ref]
+// 8-bit version of av2_build_inter_predictor_single_buf_y(): from the 8-bit view of xd->plane[0].pre[ref]
 void av2_build_inter_predictor_single_buf_y_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int ref, uint8_t *dst,
-                                                int ext_dst_stride, const struct buf_2d_lbd *pre_lbd) {
+                                                int ext_dst_stride) {
     assert(bsize < BLOCK_SIZES_ALL);
     const MB_MODE_INFO             *mi     = xd->mi[0];
     const int                       mi_row = xd->mi_row;
@@ -616,7 +627,8 @@ void av2_build_inter_predictor_single_buf_y_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsiz
 
     const MV mv = mi->mv[ref].as_mv;
 
-    av2_enc_build_one_inter_predictor_lbd(dst, ext_dst_stride, &mv, &inter_pred_params, pre_lbd);
+    const struct buf_2d_lbd pre_lbd = {pd->pre[ref].buf8, pd->pre[ref].stride8};
+    av2_enc_build_one_inter_predictor_lbd(dst, ext_dst_stride, &mv, &inter_pred_params, &pre_lbd);
 }
 //
 // static void build_masked_compound_highbd(

@@ -4336,19 +4336,18 @@ uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d,
   return;
 }
 
-// 8-bit version of set_cwp_search_mask(): src8 is the 8-bit source block, pre_lbd the 8-bit views of the two
-// references
+// 8-bit version of set_cwp_search_mask(): from the 8-bit views of x and xd
 void set_cwp_search_mask_lbd(const AV2_COMMON *const cm, MACROBLOCK *const x, const BLOCK_SIZE bsize, uint8_t *const p0,
-                             uint8_t *const p1, int16_t *residual1, int16_t *diff10, int stride, int *mask,
-                             const uint8_t *src8, int src8_stride, const struct buf_2d_lbd pre_lbd[2]) {
+                             uint8_t *const p1, int16_t *residual1, int16_t *diff10, int stride, int *mask) {
     MACROBLOCKD *xd = &x->e_mbd;
     const int    bw = block_size_wide[bsize];
     const int    bh = block_size_high[bsize];
     // get inter predictors to use for masked compound modes
-    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 0, p0, stride, &pre_lbd[0]);
-    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 1, p1, stride, &pre_lbd[1]);
+    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 0, p0, stride);
+    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 1, p1, stride);
 
-    svt_aom_subtract_block(bh, bw, residual1, bw, src8, src8_stride, p1, bw);
+    const struct buf_2d *const src = &x->plane[AVM_PLANE_Y].src;
+    svt_aom_subtract_block(bh, bw, residual1, bw, src->buf8, src->stride8, p1, bw);
     svt_aom_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw);
 
     MB_MODE_INFO *const mbmi = xd->mi[0];
