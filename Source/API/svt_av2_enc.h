@@ -33,6 +33,7 @@ extern "C" {
 #define HIERARCHICAL_LEVELS_AUTO ((uint32_t)(~0))
 #define MAX_HIERARCHICAL_LEVEL 6
 #define REF_LIST_MAX_DEPTH 4
+#define SVT_AV2_MAX_NUM_VIEWS 8 // maximum number of views (embedded layers) of a multi-view stream
 /*!\brief Decorator indicating that given struct/union/enum is packed */
 #ifndef ATTRIBUTE_PACKED
 #if defined(__GNUC__) && __GNUC__
@@ -977,6 +978,42 @@ typedef struct SvtAv2EncConfiguration {
      * 1 = on
      * Default is 1. */
     bool enable_tf_key;
+
+    /**
+     * @brief Number of camera views coded in one stream (multi-view coding).
+     * View v is coded as embedded layer v; views > 0 can be predicted from the lower views of the same time instant.
+     * 1: single view (multi-view coding off)
+     * 2-8: multi-view. Not supported yet: svt_av2_enc_set_parameter() rejects num_views > 1.
+     * Min value is 1.
+     * Max value is 8 (SVT_AV2_MAX_NUM_VIEWS).
+     * Default is 1. */
+    uint8_t num_views;
+
+    /**
+     * @brief View type of each view, signalled in the layer configuration record. Only the first num_views entries
+     * are used.
+     * 0: unspecified
+     * 1: center
+     * 2: left
+     * 3: right
+     * 4: explicit (the view is identified by multiview_view_ids)
+     * Min value is 0.
+     * Max value is 4.
+     * Default is 4 for every view. */
+    uint8_t multiview_view_types[SVT_AV2_MAX_NUM_VIEWS];
+
+    /**
+     * @brief View identifier of each view, signalled in the layer configuration record when the view type is 4
+     * (explicit). Only the first num_views entries are used.
+     * Default is the view index. */
+    uint8_t multiview_view_ids[SVT_AV2_MAX_NUM_VIEWS];
+
+    /**
+     * @brief Q-index offset of the views > 0 relative to view 0 of the same time instant.
+     * Min value is -64.
+     * Max value is 64.
+     * Default is 0. */
+    int8_t multiview_dep_qindex_offset;
 
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */

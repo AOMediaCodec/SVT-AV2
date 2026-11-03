@@ -18,6 +18,7 @@
 #include "encode_context.h"
 #include "object.h"
 #include "firstpass.h"
+#include "multiview.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -287,6 +288,8 @@ typedef struct SequenceControlSet {
     // AV2 CfL luma ds filter, auto-decided once from the first key picture and cached for all seq-header fills
     uint8_t cfl_ds_filter_index_auto;
     uint8_t cfl_ds_filter_decided;
+    // Multi-view state, set by svt_multiview_init() for multi-view streams only (see multiview.h)
+    MultiviewConfig multiview;
 } SequenceControlSet;
 
 typedef struct SequenceControlSetInstance {

@@ -336,4 +336,142 @@ PARAM_TEST(EncParamTransferCharacteristicsTest);
 DEFINE_PARAM_TEST_CLASS(EncParamMatrixCoefficientsTest, matrix_coefficients);
 PARAM_TEST(EncParamMatrixCoefficientsTest);
 
+/** Test case for num_views*/
+DEFINE_PARAM_TEST_CLASS(EncParamNumViewsTest, num_views);
+PARAM_TEST(EncParamNumViewsTest);
+
+/** Test case for multiview_dep_qindex_offset*/
+DEFINE_PARAM_TEST_CLASS(EncParamMvDepQindexOffsetTest,
+                        multiview_dep_qindex_offset);
+PARAM_TEST(EncParamMvDepQindexOffsetTest);
+
+/** Test case for multiview_view_types and multiview_view_ids: the view type of
+ * each coded view must be [0 - 4] */
+class EncParamMvViewTypesTest : public EncParamTestBase {
+  public:
+    EncParamMvViewTypesTest() : EncParamTestBase("multiview_view_types") {
+    }
+    virtual void run_default_param_check() override {
+        EncParamTestBase::SetUp();
+        for (int v = 0; v < SVT_AV2_MAX_NUM_VIEWS; ++v) {
+            EXPECT_EQ(4, ctxt_.enc_params.multiview_view_types[v])
+                << "view " << v;
+            EXPECT_EQ(v, ctxt_.enc_params.multiview_view_ids[v])
+                << "view " << v;
+        }
+        EncParamTestBase::TearDown();
+    }
+    virtual void run_valid_param_check() override {
+        for (uint8_t type = 0; type <= 4; ++type) {
+            check_view_type(0, type, SVT_ErrorNone);
+        }
+    }
+    virtual void run_invalid_param_check() override {
+        check_view_type(0, 5, SVT_ErrorBadParameter);
+        check_view_type(0, 255, SVT_ErrorBadParameter);
+    }
+    virtual void run_special_param_check() override {
+        // only the views that are coded are checked
+        check_view_type(1, 255, SVT_ErrorNone);
+    }
+
+  protected:
+    void check_view_type(int view, uint8_t type, SvtErrorType expected) {
+        EncParamTestBase::SetUp();
+        ctxt_.enc_params.multiview_view_types[view] = type;
+        EXPECT_EQ(
+            expected,
+            svt_av2_enc_set_parameter(ctxt_.enc_handle, &ctxt_.enc_params))
+            << "view " << view << " type " << (int)type;
+        EncParamTestBase::TearDown();
+    }
+    virtual void SetUp() override { /* skip EncParamTestBase::SetUp() */
+    }
+    virtual void TearDown() override {
+        /* skip EncParamTestBase::TearDown() */
+    }
+};
+PARAM_TEST(EncParamMvViewTypesTest);
+
+/** Test case for the multi-view keys of svt_av2_enc_parse_parameter */
+TEST(EncParamParseTest, multiview_keys) {
+    SvtComponentType *handle = nullptr;
+    SvtAv2EncConfiguration config{};
+    ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_init_handle(&handle, &config));
+
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(&config, "num-views", "2"));
+    EXPECT_EQ(2, config.num_views);
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_parse_parameter(&config, "num-views", "256"));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_parse_parameter(&config, "num-views", "-1"));
+
+    // view types by name or by value; the views that are not listed get the
+    // default view type (explicit)
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(
+                  &config,
+                  "multiview-view-types",
+                  "left,right,4,center,unspecified,explicit"));
+    const uint8_t types[SVT_AV2_MAX_NUM_VIEWS] = {2, 3, 4, 1, 0, 4, 4, 4};
+    for (int v = 0; v < SVT_AV2_MAX_NUM_VIEWS; ++v) {
+        EXPECT_EQ(types[v], config.multiview_view_types[v]) << "view " << v;
+    }
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-view-types", "[right,left]"));
+    EXPECT_EQ(3, config.multiview_view_types[0]);
+    EXPECT_EQ(2, config.multiview_view_types[1]);
+    EXPECT_EQ(4, config.multiview_view_types[2]);
+    // white space before a name is skipped, as before a value
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-view-types", "[center, 2]"));
+    EXPECT_EQ(1, config.multiview_view_types[0]);
+    EXPECT_EQ(2, config.multiview_view_types[1]);
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-view-types", "left, right"));
+    EXPECT_EQ(2, config.multiview_view_types[0]);
+    EXPECT_EQ(3, config.multiview_view_types[1]);
+    // an invalid list leaves the view types unchanged
+    EXPECT_EQ(
+        SVT_ErrorBadParameter,
+        svt_av2_enc_parse_parameter(&config, "multiview-view-types", "top"));
+    EXPECT_EQ(
+        SVT_ErrorBadParameter,
+        svt_av2_enc_parse_parameter(&config, "multiview-view-types", "lefty"));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-view-types", "0,1,2,3,4,0,1,2,3"));
+    EXPECT_EQ(2, config.multiview_view_types[0]);
+    EXPECT_EQ(3, config.multiview_view_types[1]);
+    EXPECT_EQ(4, config.multiview_view_types[2]);
+
+    // the views that are not listed get the default view id (the view index)
+    EXPECT_EQ(
+        SVT_ErrorNone,
+        svt_av2_enc_parse_parameter(&config, "multiview-view-ids", "7,0,255"));
+    const uint8_t ids[SVT_AV2_MAX_NUM_VIEWS] = {7, 0, 255, 3, 4, 5, 6, 7};
+    for (int v = 0; v < SVT_AV2_MAX_NUM_VIEWS; ++v) {
+        EXPECT_EQ(ids[v], config.multiview_view_ids[v]) << "view " << v;
+    }
+    EXPECT_EQ(
+        SVT_ErrorBadParameter,
+        svt_av2_enc_parse_parameter(&config, "multiview-view-ids", "1,256"));
+    EXPECT_EQ(7, config.multiview_view_ids[0]);
+
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-dep-qindex-offset", "-8"));
+    EXPECT_EQ(-8, config.multiview_dep_qindex_offset);
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_parse_parameter(
+                  &config, "multiview-dep-qindex-offset", "128"));
+
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(handle));
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit_handle(handle));
+}
+
 }  // namespace

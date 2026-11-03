@@ -189,6 +189,8 @@ set(all_files
         me_results.c
         me_results.h
         motion_vector_unit.h
+        multiview.c
+        multiview.h
         mv.h
         neighbor_arrays.c
         neighbor_arrays.h
