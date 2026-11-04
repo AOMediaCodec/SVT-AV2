@@ -792,15 +792,19 @@ static int64_t svt2_mvd_sign_model_rd(PictureControlSet* pcs, ModeDecisionContex
     const BLOCK_SIZE  bsize = ctx->blk_geom->bsize;
     mbmi->mv[0].as_mv       = mvs[0];
     mbmi->mv[1].as_mv       = mvs[1];
-    const BUFFER_SET dst    = {{ctx->pred_buf16[0], NULL, NULL}, {MAX_SB_SIZE, 0, 0}};
-    av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
-    int     rate_sum = 0;
-    int64_t dist_sum = 0;
-    // The search predicts at 16 bits, also in 8-bit encodes: the model RD reads the 16-bit views
-    const int lbd_px = xd->lbd_px;
-    xd->lbd_px       = 0;
-    model_rd_for_sb_with_curvfit(cm, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, NULL, NULL, NULL, NULL, NULL);
-    xd->lbd_px = lbd_px;
+    int     rate_sum        = 0;
+    int64_t dist_sum        = 0;
+    // The prediction at the MD bit depth, in the destination of xd; the model RD compares it with the source views of
+    // x at the same depth
+    if (ctx->hbd_md) {
+        const BUFFER_SET dst = {{ctx->pred_buf16[0], NULL, NULL}, {MAX_SB_SIZE, 0, 0}};
+        av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
+        model_rd_for_sb_with_curvfit(cm, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, NULL, NULL, NULL, NULL, NULL);
+    } else {
+        const BufferSetLbd dst = {{xd->plane[0].dst.buf8, NULL, NULL}, {xd->plane[0].dst.stride8, 0, 0}};
+        av2_enc_build_inter_predictor_lbd(cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
+        model_rd_for_sb_with_curvfit_lbd(cm, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, NULL, NULL, NULL, NULL, NULL);
+    }
     return RDCOST(x->rdmult, mv_rate + rate_sum, dist_sum);
 }
 
@@ -871,15 +875,25 @@ static bool svt2_mvd_sign_derive_adjust(PictureControlSet* pcs, ModeDecisionCont
     for (int ref = 0; ref < num_refs && have_pred; ref++) {
         have_pred = svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mvs[ref], bsize, &ms[ref], &src_struct);
     }
-    // Luma prediction setup, as svt_aom_inter_pu_prediction_av2(): references at the frame origin
-    if (have_pred) {
-        AV2_COMMON* const         cm_rw = pcs->ppcs->av2_cm;
-        struct macroblockd_plane* pd    = &xd->plane[0];
-        if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-            setup_pred_planes_for_tip(&cm_rw->tip_ref, xd, AVM_PLANE_Y, AVM_PLANE_Y + 1, xd->mi_col, xd->mi_row);
-        } else {
-            for (int ref = 0; ref < num_refs && have_pred; ref++) {
-                PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[ref]);
+    // Luma prediction setup, as the MD inter prediction: the references at the frame origin (the two TIP sources for a
+    // TIP reference) and the destination, a scratch, through the views of the MD bit depth
+    if (have_pred && ctx->hbd_md) {
+        // The 10-bit MD: the 16-bit references and destination, no 8-bit view
+        const TIP* const          tip_ref = &pcs->ppcs->av2_cm->tip_ref;
+        const bool                is_tip  = is_tip_ref_frame(mbmi->ref_frame[0]);
+        struct macroblockd_plane* pd      = &xd->plane[0];
+        for (int ref = 0; ref < (is_tip ? 2 : num_refs); ref++) {
+            if (is_tip) {
+                const YV12_BUFFER_CONFIG* tip_buf = &tip_ref->ref_frame_buffer[ref]->buf;
+                pd->pre[ref].buf0                 = tip_buf->buffers[0];
+                pd->pre[ref].buf                  = tip_buf->buffers[0];
+                pd->pre[ref].stride               = tip_buf->strides[0];
+                pd->pre[ref].width                = tip_buf->widths[0];
+                pd->pre[ref].height               = tip_buf->heights[0];
+                pd->pre[ref].crop_width           = tip_buf->crop_widths[0];
+                pd->pre[ref].crop_height          = tip_buf->crop_heights[0];
+            } else {
+                const PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[ref]);
                 if (!ref_pic) {
                     have_pred = false;
                     break;
@@ -890,13 +904,56 @@ static bool svt2_mvd_sign_derive_adjust(PictureControlSet* pcs, ModeDecisionCont
                 pd->pre[ref].width  = (int)ref_pic->width;
                 pd->pre[ref].height = (int)ref_pic->height;
             }
+            pd->pre[ref].buf8    = NULL;
+            pd->pre[ref].stride8 = 0;
         }
         PictureBufferDesc* recon_pic = NULL;
-        svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
-        pd->dst.buf    = ctx->pred_buf16[0];
-        pd->dst.stride = MAX_SB_SIZE;
-        pd->dst.width  = (int)recon_pic->width;
-        pd->dst.height = (int)recon_pic->height;
+        svt_aom_get_recon_pic(pcs, &recon_pic, true);
+        pd->dst.buf     = ctx->pred_buf16[0];
+        pd->dst.stride  = MAX_SB_SIZE;
+        pd->dst.buf8    = NULL;
+        pd->dst.stride8 = 0;
+        pd->dst.width   = (int)recon_pic->width;
+        pd->dst.height  = (int)recon_pic->height;
+    } else if (have_pred) {
+        // The 8-bit MD: the 8-bit references and destination (an 8-bit scratch in the memory of the 16-bit one), no
+        // 16-bit buffer
+        const TIP* const          tip_ref = &pcs->ppcs->av2_cm->tip_ref;
+        const bool                is_tip  = is_tip_ref_frame(mbmi->ref_frame[0]);
+        struct macroblockd_plane* pd      = &xd->plane[0];
+        for (int ref = 0; ref < (is_tip ? 2 : num_refs); ref++) {
+            if (is_tip) {
+                const YV12_BUFFER_CONFIG* tip_buf = &tip_ref->ref_frame_buffer[ref]->buf;
+                const PictureBufferDesc*  ref_pic = svt_aom_get_tip_ref_pic8_buffer(tip_ref->ref_frame_buffer[ref]);
+                pd->pre[ref].buf8                 = ref_pic->buffer[0];
+                pd->pre[ref].stride8              = ref_pic->stride[0];
+                pd->pre[ref].width                = tip_buf->widths[0];
+                pd->pre[ref].height               = tip_buf->heights[0];
+                pd->pre[ref].crop_width           = tip_buf->crop_widths[0];
+                pd->pre[ref].crop_height          = tip_buf->crop_heights[0];
+            } else {
+                const PictureBufferDesc* ref_pic = svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
+                if (!ref_pic) {
+                    have_pred = false;
+                    break;
+                }
+                pd->pre[ref].buf8    = ref_pic->buffer[0];
+                pd->pre[ref].stride8 = ref_pic->stride[0];
+                pd->pre[ref].width   = (int)ref_pic->width;
+                pd->pre[ref].height  = (int)ref_pic->height;
+            }
+            pd->pre[ref].buf0   = NULL;
+            pd->pre[ref].buf    = NULL;
+            pd->pre[ref].stride = 0;
+        }
+        PictureBufferDesc* recon_pic = NULL;
+        svt_aom_get_recon_pic(pcs, &recon_pic, false);
+        pd->dst.buf8    = (uint8_t*)ctx->pred_buf16[0];
+        pd->dst.stride8 = MAX_SB_SIZE;
+        pd->dst.buf     = NULL;
+        pd->dst.stride  = 0;
+        pd->dst.width   = (int)recon_pic->width;
+        pd->dst.height  = (int)recon_pic->height;
     }
 
     // Base MV of a coded list
