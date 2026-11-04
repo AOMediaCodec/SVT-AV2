@@ -1522,10 +1522,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     if (sc_class1) {
         if (enc_mode <= ENC_MR) {
             intrabc_level = 1;
-        } else if (enc_mode <= ENC_M0) {
+        } else if (enc_mode <= ENC_M2) {
             intrabc_level = is_islice ? 2 : is_base ? 4 : 5;
-        } else if (enc_mode <= ENC_M1) {
-            intrabc_level = is_islice ? 3 : is_base ? 4 : 5;
         } else if (enc_mode <= ENC_M3) {
             intrabc_level = is_islice ? 3 : is_base ? 5 : 0;
         } else {
@@ -5621,21 +5619,32 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
  * Generate per-SB MD settings (do not change per-PD)
  */
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode       enc_mode = pcs->enc_mode;
-    const bool    rtc_tune = scs->static_config.rtc;
-    const bool    allintra = scs->allintra;
-    const int32_t sq_qp    = scs->static_config.qp;
+    EncMode       enc_mode  = pcs->enc_mode;
+    const bool    rtc_tune  = scs->static_config.rtc;
+    const bool    allintra  = scs->allintra;
+    const int32_t sq_qp     = scs->static_config.qp;
+    const uint8_t sc_class1 = pcs->ppcs->sc_class1;
 
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
-    if (enc_mode <= ENC_M0) {
-        depth_refinement_level = 2;
-    } else if (enc_mode <= ENC_M2) {
-        depth_refinement_level = 3;
-    } else if (enc_mode <= ENC_M3) {
-        depth_refinement_level = 4;
+    if (sc_class1) {
+        if (enc_mode <= ENC_M2) {
+            depth_refinement_level = 2;
+        } else if (enc_mode <= ENC_M3) {
+            depth_refinement_level = 3;
+        } else {
+            depth_refinement_level = 5;
+        }
     } else {
-        depth_refinement_level = 5;
+        if (enc_mode <= ENC_M0) {
+            depth_refinement_level = 2;
+        } else if (enc_mode <= ENC_M2) {
+            depth_refinement_level = 3;
+        } else if (enc_mode <= ENC_M3) {
+            depth_refinement_level = 4;
+        } else {
+            depth_refinement_level = 5;
+        }
     }
     // QP-banding
     if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && !rtc_tune && !allintra &&
