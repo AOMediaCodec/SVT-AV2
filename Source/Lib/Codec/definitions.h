@@ -616,6 +616,9 @@ typedef struct TxtControls {
     // Reuse cached transform winner below this qindex; 0 disables.
     int  use_tx_result_cache_qidx_th;
     bool prune_tx_rd_eval_sec_tx_sse;
+    // Inter luma 2-pass TX type search: rank the 1D kernels first, then search only types built from the
+    // winners. 0: off, 1: top-2 kernels per axis, 2: best vertical kernel only.
+    uint8_t inter_axis_search;
 } TxtControls;
 
 typedef struct TcqCtrls {
