@@ -605,6 +605,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSSE3(avm_masked_sub_pixel_variance128x256, avm_masked_sub_pixel_variance128x256_c, avm_masked_sub_pixel_variance128x256_ssse3);
     SET_SSSE3(avm_masked_sub_pixel_variance256x128, avm_masked_sub_pixel_variance256x128_c, avm_masked_sub_pixel_variance256x128_ssse3);
     SET_SSSE3(avm_masked_sub_pixel_variance256x256, avm_masked_sub_pixel_variance256x256_c, avm_masked_sub_pixel_variance256x256_ssse3);
+    SET_SSSE3_AVX2(avm_comp_mask_pred, avm_comp_mask_pred_c, avm_comp_mask_pred_ssse3, avm_comp_mask_pred_avx2);
     // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
@@ -1154,6 +1155,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_masked_sub_pixel_variance128x256, avm_masked_sub_pixel_variance128x256_c);
     SET_ONLY_C(avm_masked_sub_pixel_variance256x128, avm_masked_sub_pixel_variance256x128_c);
     SET_ONLY_C(avm_masked_sub_pixel_variance256x256, avm_masked_sub_pixel_variance256x256_c);
+    SET_ONLY_C(avm_comp_mask_pred, avm_comp_mask_pred_c);
     // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
@@ -1697,6 +1699,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_masked_sub_pixel_variance128x256, avm_masked_sub_pixel_variance128x256_c);
     SET_ONLY_C(avm_masked_sub_pixel_variance256x128, avm_masked_sub_pixel_variance256x128_c);
     SET_ONLY_C(avm_masked_sub_pixel_variance256x256, avm_masked_sub_pixel_variance256x256_c);
+    SET_ONLY_C(avm_comp_mask_pred, avm_comp_mask_pred_c);
 
     SET_ONLY_C(svt_aom_sub_pixel_variance128x128, svt_aom_sub_pixel_variance128x128_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance128x64, svt_aom_sub_pixel_variance128x64_c);

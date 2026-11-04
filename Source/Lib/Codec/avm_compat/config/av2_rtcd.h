@@ -264,6 +264,19 @@ RTCD_EXTERN void (*avm_highbd_upsampled_pred)(struct macroblockd* xd, const stru
                                               int mi_col, const struct mv* const mv, uint16_t* comp_pred, int width,
                                               int height, int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
                                               int ref_stride, int bd, int subpel_search, int is_scaled_ref);
+// 8-bit version of avm_highbd_upsampled_pred(), with the same samples at bd = 8
+void avm_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                          const struct mv* const mv, uint8_t* comp_pred, int width, int height, int subpel_x_q3,
+                          int subpel_y_q3, const uint8_t* ref, int ref_stride, int bd, int subpel_search,
+                          int is_scaled_ref);
+void avm_upsampled_pred_sse2(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                             const struct mv* const mv, uint8_t* comp_pred, int width, int height, int subpel_x_q3,
+                             int subpel_y_q3, const uint8_t* ref, int ref_stride, int bd, int subpel_search,
+                             int is_scaled_ref);
+RTCD_EXTERN void (*avm_upsampled_pred)(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                       const struct mv* const mv, uint8_t* comp_pred, int width, int height,
+                                       int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride, int bd,
+                                       int subpel_search, int is_scaled_ref);
 
 void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
                                      uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
@@ -336,6 +349,33 @@ void avm_highbd_comp_mask_upsampled_pred_c(struct macroblockd* xd, const struct 
                                            int mask_stride, int invert_mask, int bd, int subpel_search,
                                            int is_scaled_ref);
 #define avm_highbd_comp_mask_upsampled_pred avm_highbd_comp_mask_upsampled_pred_c
+
+// 8-bit versions of avm_highbd_comp_avg_upsampled_pred() and avm_highbd_comp_mask_upsampled_pred(), with the same
+// samples at bd = 8
+void avm_comp_avg_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                   const struct mv* const mv, uint8_t* comp_pred, const uint8_t* pred, int width,
+                                   int height, int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride,
+                                   int bd, int subpel_search, int is_scaled_ref);
+void avm_comp_avg_upsampled_pred_sse2(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                      const struct mv* const mv, uint8_t* comp_pred, const uint8_t* pred, int width,
+                                      int height, int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride,
+                                      int bd, int subpel_search, int is_scaled_ref);
+void avm_comp_avg_upsampled_pred_avx2(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                      const struct mv* const mv, uint8_t* comp_pred, const uint8_t* pred, int width,
+                                      int height, int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride,
+                                      int bd, int subpel_search, int is_scaled_ref);
+RTCD_EXTERN void (*avm_comp_avg_upsampled_pred)(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
+                                                int mi_col, const struct mv* const mv, uint8_t* comp_pred,
+                                                const uint8_t* pred, int width, int height, int subpel_x_q3,
+                                                int subpel_y_q3, const uint8_t* ref, int ref_stride, int bd,
+                                                int subpel_search, int is_scaled_ref);
+
+void avm_comp_mask_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                    const struct mv* const mv, uint8_t* comp_pred, const uint8_t* pred, int width,
+                                    int height, int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride,
+                                    const uint8_t* mask, int mask_stride, int invert_mask, int bd, int subpel_search,
+                                    int is_scaled_ref);
+#define avm_comp_mask_upsampled_pred avm_comp_mask_upsampled_pred_c
 
 unsigned int avm_highbd_sad8x8_sse2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad8x8)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
