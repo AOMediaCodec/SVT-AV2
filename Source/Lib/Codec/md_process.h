@@ -217,6 +217,7 @@ typedef struct DepthRefinementCtrls {
     int32_t  trust_skip_max_qp;
     uint16_t ref_min_sq_size_up;
     uint16_t ref_min_sq_size_down;
+    uint16_t cost_band_th;
 } DepthRefinementCtrls;
 
 // Multi-Pass PD: a deviation is a percent of the reference cost, saturated at 100x

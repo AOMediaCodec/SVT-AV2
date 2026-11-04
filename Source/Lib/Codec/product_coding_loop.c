@@ -4281,6 +4281,16 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
         if (ctrls->ref_min_sq_size_down && ref_sb_min_sq_size >= ctrls->ref_min_sq_size_down) {
             pd0_info.refine_down = 0;
         }
+        // Keep the size of a block of low cost per pixel
+        if (ctrls->cost_band_th && pc_tree->no_split_rdc.valid) {
+            const uint32_t lambda   = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+            const int64_t  max_dist = (int64_t)ctrls->cost_band_th * block_size_wide[pc_tree->bsize] *
+                block_size_high[pc_tree->bsize];
+            if (pc_tree->no_split_rdc.rd_cost <= (int64_t)RDCOST(lambda, 16, max_dist)) {
+                pd0_info.refine_up   = 0;
+                pd0_info.refine_down = 0;
+            }
+        }
 
         const int mi_row_end = MIN(pc_tree->mi_row + mi_size_high[pc_tree->bsize], cm->mi_params.mi_rows);
         const int mi_col_end = MIN(pc_tree->mi_col + mi_size_wide[pc_tree->bsize], cm->mi_params.mi_cols);
