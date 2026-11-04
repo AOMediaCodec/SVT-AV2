@@ -1974,7 +1974,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                    INT64_MAX);
 
                             // Record PD_PASS_0 decision info for PD_PASS_1.
-                            svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
+                            svt_aom_record_pd0_info(pcs, ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
 
                             // Reset the tree and restore the SB entry neighbour state.
                             svt_aom_reset_pc_tree(md_ctx);

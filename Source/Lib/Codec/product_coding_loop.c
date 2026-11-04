@@ -4239,7 +4239,7 @@ static uint8_t get_refine_down_level(const PC_TREE* pc_tree, const DepthRefineme
 }
 
 static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDecisionContext* ctx,
-                                              const PC_TREE* pc_tree) {
+                                              const PC_TREE* pc_tree, uint16_t ref_sb_min_sq_size) {
     if (!pc_tree || pc_tree->partition == PARTITION_INVALID) {
         return;
     }
@@ -4253,6 +4253,21 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
         pd0_info.refine_up   = get_refine_up_level(pc_tree, ctrls);
         pd0_info.refine_down = get_refine_down_level(pc_tree, ctrls);
 
+        // Keep the size of an inter block coded without coefficients
+        if (ctrls->trust_skip_min_size && pc_tree->blk_data && !pc_tree->blk_data->block_has_coeff &&
+            is_inter_block(&pc_tree->blk_data->mbmi, pc_tree->tree_type) &&
+            block_size_wide[pc_tree->bsize] >= ctrls->trust_skip_min_size &&
+            block_size_high[pc_tree->bsize] >= ctrls->trust_skip_min_size) {
+            pd0_info.refine_up   = 0;
+            pd0_info.refine_down = 0;
+        }
+        if (ctrls->ref_min_sq_size_up && ref_sb_min_sq_size >= ctrls->ref_min_sq_size_up) {
+            pd0_info.refine_up = 0;
+        }
+        if (ctrls->ref_min_sq_size_down && ref_sb_min_sq_size >= ctrls->ref_min_sq_size_down) {
+            pd0_info.refine_down = 0;
+        }
+
         const int mi_row_end = MIN(pc_tree->mi_row + mi_size_high[pc_tree->bsize], cm->mi_params.mi_rows);
         const int mi_col_end = MIN(pc_tree->mi_col + mi_size_wide[pc_tree->bsize], cm->mi_params.mi_cols);
 
@@ -4265,14 +4280,19 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
     }
 
     for (int i = 0; i < svt_aom_num_av2_partition_subblocks(pc_tree->partition); i++) {
-        svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree->split[pc_tree->partition][i]);
+        svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree->split[pc_tree->partition][i], ref_sb_min_sq_size);
     }
 }
 
 // Build the per-4x4 PD_PASS_0 decision map for the SB.
-void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+void svt_aom_record_pd0_info(PictureControlSet* pcs, const AV2_COMMON* const cm, ModeDecisionContext* ctx,
+                             const PC_TREE* pc_tree) {
+    const DepthRefinementCtrls* const ctrls              = &ctx->depth_refinement_ctrls;
+    const uint16_t                    ref_sb_min_sq_size = ctrls->ref_min_sq_size_up || ctrls->ref_min_sq_size_down
+        ? svt_aom_get_ref_sb_min_sq_size(pcs, ctx->sb_index)
+        : 0;
     memset(ctx->pd0_info, BLOCK_INVALID, sizeof(ctx->pd0_info));
-    svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree);
+    svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree, ref_sb_min_sq_size);
 }
 
 // Update partition_allowed to be true for allowable partitions, false otherwise.

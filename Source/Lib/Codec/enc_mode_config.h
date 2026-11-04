@@ -8,6 +8,7 @@
 #include "pic_buffer_desc.h"
 
 uint16_t svt_aom_get_max_can_count(EncMode enc_mode);
+uint16_t svt_aom_get_ref_sb_min_sq_size(PictureControlSet* pcs, uint32_t sb_index);
 void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_level);
 
 void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth);
