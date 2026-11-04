@@ -671,7 +671,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_CALLOC_ALIGNED_ARRAY(ctx->av2x->opfl_tmp_bufs, MAX_SB_SQUARE * 2);
     ctx->av2x->e_mbd.opfl_tmp_bufs = ctx->av2x->opfl_tmp_bufs;
     SVT_CALLOC(ctx->av2x->upsample_pred, ((sb_size + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
-    ctx->av2x->e_mbd.tmp_upsample_pred = ctx->av2x->upsample_pred;
+    ctx->av2x->e_mbd.tmp_upsample_pred  = ctx->av2x->upsample_pred;
+    ctx->av2x->e_mbd.tmp_upsample_pred8 = (uint8_t*)ctx->av2x->upsample_pred;
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, sb_square, sizeof(uint16_t));
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
         SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[0], sb_square);
