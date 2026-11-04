@@ -50,6 +50,7 @@ static INLINE void init_ms_buffers(MSBuffers *ms_buffers, const MACROBLOCK *x) {
   ms_buffers->src = &x->plane[0].src;
 
   av2_set_ms_compound_refs(ms_buffers, NULL, NULL, 0, 0);
+  ms_buffers->second_pred8 = NULL;
 }
 
 static AVM_INLINE SEARCH_METHODS
@@ -178,6 +179,7 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
 
   // Subpel variance params
   ms_params->var_params.vfp = svt_get_avm_vfp(bsize, cm->seq_params.bit_depth);//&cpi->fn_ptr[bsize];
+  ms_params->var_params.vfp_lbd = svt_get_avm_vfp_lbd(bsize);
   ms_params->var_params.subpel_search_type = USE_8_TAPS;//cpi->sf.mv_sf.subpel_search_type;
 
   if (1 /*cpi->sf.mv_sf.fast_motion_estimation_on_block_256*/ &&
@@ -2823,6 +2825,12 @@ static INLINE const uint16_t *get_buf_from_mv(const struct buf_2d *buf,
   const int offset = (mv.row >> 3) * buf->stride + (mv.col >> 3);
   return &buf->buf[offset];
 }
+
+// The 8-bit view of the reference at mv
+static INLINE const uint8_t *get_buf8_from_mv(const struct buf_2d *buf, const MV mv) {
+    const int offset = (mv.row >> 3) * buf->stride8 + (mv.col >> 3);
+    return &buf->buf8[offset];
+}
 //
 //// Estimates the variance of prediction residue using bilinear filter for fast
 //// search.
@@ -2918,6 +2926,95 @@ int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
 
   return besterr;
 }
+
+// The 8-bit twin of upsampled_pref_error()
+static int upsampled_pref_error_lbd(MACROBLOCKD *xd, const AV2_COMMON *cm, const MV *this_mv,
+                                    const SUBPEL_SEARCH_VAR_PARAMS *var_params, unsigned int *sse) {
+    const avm_variance_fn_ptr_lbd_t *vfp                = var_params->vfp_lbd;
+    const SUBPEL_SEARCH_TYPE         subpel_search_type = var_params->subpel_search_type;
+
+    const MSBuffers *ms_buffers  = &var_params->ms_buffers;
+    const uint8_t   *src         = ms_buffers->src->buf8;
+    const uint8_t   *ref         = get_buf8_from_mv(ms_buffers->ref, *this_mv);
+    const int        src_stride  = ms_buffers->src->stride8;
+    const int        ref_stride  = ms_buffers->ref->stride8;
+    uint8_t         *pred        = xd->tmp_upsample_pred8;
+    const uint8_t   *second_pred = ms_buffers->second_pred8;
+    const uint8_t   *mask        = ms_buffers->mask;
+    const int        mask_stride = ms_buffers->mask_stride;
+    const int        invert_mask = ms_buffers->inv_mask;
+    const int        w           = var_params->w;
+    const int        h           = var_params->h;
+
+    const int mi_row      = xd->mi_row;
+    const int mi_col      = xd->mi_col;
+    const int subpel_x_q3 = get_subpel_part(this_mv->col);
+    const int subpel_y_q3 = get_subpel_part(this_mv->row);
+
+    unsigned int besterr;
+    const int    is_scaled_ref = ms_buffers->src->width == ms_buffers->ref->crop_width &&
+        ms_buffers->src->height == ms_buffers->ref->crop_height;
+
+    if (second_pred != NULL) {
+        if (mask) {
+            avm_comp_mask_upsampled_pred(xd,
+                                         cm,
+                                         mi_row,
+                                         mi_col,
+                                         this_mv,
+                                         pred,
+                                         second_pred,
+                                         w,
+                                         h,
+                                         subpel_x_q3,
+                                         subpel_y_q3,
+                                         ref,
+                                         ref_stride,
+                                         mask,
+                                         mask_stride,
+                                         invert_mask,
+                                         xd->bd,
+                                         subpel_search_type,
+                                         is_scaled_ref);
+        } else {
+            avm_comp_avg_upsampled_pred(xd,
+                                        cm,
+                                        mi_row,
+                                        mi_col,
+                                        this_mv,
+                                        pred,
+                                        second_pred,
+                                        w,
+                                        h,
+                                        subpel_x_q3,
+                                        subpel_y_q3,
+                                        ref,
+                                        ref_stride,
+                                        xd->bd,
+                                        subpel_search_type,
+                                        is_scaled_ref);
+        }
+    } else {
+        avm_upsampled_pred(xd,
+                           cm,
+                           mi_row,
+                           mi_col,
+                           this_mv,
+                           pred,
+                           w,
+                           h,
+                           subpel_x_q3,
+                           subpel_y_q3,
+                           ref,
+                           ref_stride,
+                           xd->bd,
+                           subpel_search_type,
+                           is_scaled_ref);
+    }
+    besterr = vfp->vf(pred, w, src, src_stride, sse);
+
+    return besterr;
+}
 //
 //// Estimates whether this_mv is better than best_mv. This function incorporates
 //// both prediction error and residue into account. It is suffixed "fast" because
@@ -2977,6 +3074,32 @@ static AVM_FORCE_INLINE unsigned int check_better(
     cost = INT_MAX;
   }
   return cost;
+}
+
+// The 8-bit twin of check_better()
+static AVM_FORCE_INLINE unsigned int check_better_lbd(MACROBLOCKD *xd, const AV2_COMMON *cm, const MV *this_mv,
+                                                      MV *best_mv, const SubpelMvLimits *mv_limits,
+                                                      const SUBPEL_SEARCH_VAR_PARAMS *var_params,
+                                                      const MV_COST_PARAMS *mv_cost_params, unsigned int *besterr,
+                                                      unsigned int *sse1, int *distortion, int *is_better) {
+    unsigned int cost;
+    if (av2_is_subpelmv_in_range(mv_limits, *this_mv)) {
+        unsigned int sse;
+        int          thismse;
+        thismse = upsampled_pref_error_lbd(xd, cm, this_mv, var_params, &sse);
+        cost    = mv_err_cost(*this_mv, mv_cost_params);
+        cost += thismse;
+        if (cost < *besterr) {
+            *besterr    = cost;
+            *best_mv    = *this_mv;
+            *distortion = thismse;
+            *sse1       = sse;
+            *is_better |= 1;
+        }
+    } else {
+        cost = INT_MAX;
+    }
+    return cost;
 }
 
 static INLINE MV get_best_diag_step(int step_size, unsigned int left_cost,
@@ -3150,6 +3273,37 @@ first_level_check(MACROBLOCKD *xd, const AV2_COMMON *const cm, const MV this_mv,
 
   return diag_step;
 }
+
+// The 8-bit twin of first_level_check()
+static AVM_FORCE_INLINE MV first_level_check_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm, const MV this_mv,
+                                                 MV *best_mv, const int hstep, const SubpelMvLimits *mv_limits,
+                                                 const SUBPEL_SEARCH_VAR_PARAMS *var_params,
+                                                 const MV_COST_PARAMS *mv_cost_params, unsigned int *besterr,
+                                                 unsigned int *sse1, int *distortion) {
+    int      dummy     = 0;
+    const MV left_mv   = {this_mv.row, this_mv.col - hstep};
+    const MV right_mv  = {this_mv.row, this_mv.col + hstep};
+    const MV top_mv    = {this_mv.row - hstep, this_mv.col};
+    const MV bottom_mv = {this_mv.row + hstep, this_mv.col};
+
+    const unsigned int left = check_better_lbd(
+        xd, cm, &left_mv, best_mv, mv_limits, var_params, mv_cost_params, besterr, sse1, distortion, &dummy);
+    const unsigned int right = check_better_lbd(
+        xd, cm, &right_mv, best_mv, mv_limits, var_params, mv_cost_params, besterr, sse1, distortion, &dummy);
+    const unsigned int up = check_better_lbd(
+        xd, cm, &top_mv, best_mv, mv_limits, var_params, mv_cost_params, besterr, sse1, distortion, &dummy);
+    const unsigned int down = check_better_lbd(
+        xd, cm, &bottom_mv, best_mv, mv_limits, var_params, mv_cost_params, besterr, sse1, distortion, &dummy);
+
+    const MV diag_step = get_best_diag_step(hstep, left, right, up, down);
+    const MV diag_mv   = {this_mv.row + diag_step.row, this_mv.col + diag_step.col};
+
+    // Check the diagonal direction with the best mv
+    check_better_lbd(
+        xd, cm, &diag_mv, best_mv, mv_limits, var_params, mv_cost_params, besterr, sse1, distortion, &dummy);
+
+    return diag_step;
+}
 //// A newer version of second level check that gives better quality.
 //// TODO(chiyotsai@google.com): evaluate this on subpel_search_types different
 //// from av2_find_best_sub_pixel_tree
@@ -3188,6 +3342,67 @@ static AVM_FORCE_INLINE void second_level_check_v2(
     check_better(xd, cm, &diag_bias_mv, best_mv, mv_limits, var_params,
                  mv_cost_params, besterr, sse1, distortion, &has_better_mv);
   }
+}
+
+// The 8-bit twin of second_level_check_v2()
+static AVM_FORCE_INLINE void second_level_check_v2_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm, const MV this_mv,
+                                                       MV diag_step, MV *best_mv, const SubpelMvLimits *mv_limits,
+                                                       const SUBPEL_SEARCH_VAR_PARAMS *var_params,
+                                                       const MV_COST_PARAMS *mv_cost_params, unsigned int *besterr,
+                                                       unsigned int *sse1, int *distortion) {
+    assert(best_mv->row == this_mv.row + diag_step.row || best_mv->col == this_mv.col + diag_step.col);
+    if (CHECK_MV_EQUAL(this_mv, *best_mv)) {
+        return;
+    } else if (this_mv.row == best_mv->row) {
+        // Search away from diagonal step since diagonal search did not provide any
+        // improvement
+        diag_step.row *= -1;
+    } else if (this_mv.col == best_mv->col) {
+        diag_step.col *= -1;
+    }
+
+    const MV row_bias_mv   = {best_mv->row + diag_step.row, best_mv->col};
+    const MV col_bias_mv   = {best_mv->row, best_mv->col + diag_step.col};
+    const MV diag_bias_mv  = {best_mv->row + diag_step.row, best_mv->col + diag_step.col};
+    int      has_better_mv = 0;
+
+    check_better_lbd(xd,
+                     cm,
+                     &row_bias_mv,
+                     best_mv,
+                     mv_limits,
+                     var_params,
+                     mv_cost_params,
+                     besterr,
+                     sse1,
+                     distortion,
+                     &has_better_mv);
+    check_better_lbd(xd,
+                     cm,
+                     &col_bias_mv,
+                     best_mv,
+                     mv_limits,
+                     var_params,
+                     mv_cost_params,
+                     besterr,
+                     sse1,
+                     distortion,
+                     &has_better_mv);
+
+    // Do an additional search if the second iteration gives a better mv
+    if (has_better_mv) {
+        check_better_lbd(xd,
+                         cm,
+                         &diag_bias_mv,
+                         best_mv,
+                         mv_limits,
+                         var_params,
+                         mv_cost_params,
+                         besterr,
+                         sse1,
+                         distortion,
+                         &has_better_mv);
+    }
 }
 //
 //// Gets the error at the beginning when the mv has fullpel precision
@@ -3239,6 +3454,17 @@ static unsigned int upsampled_setup_center_error(
   *distortion = besterr;
   besterr += mv_err_cost(*bestmv, mv_cost_params);
   return besterr;
+}
+
+// The 8-bit twin of upsampled_setup_center_error()
+static unsigned int upsampled_setup_center_error_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm, const MV *bestmv,
+                                                     const SUBPEL_SEARCH_VAR_PARAMS *var_params,
+                                                     const MV_COST_PARAMS *mv_cost_params, unsigned int *sse1,
+                                                     int *distortion) {
+    unsigned int besterr = upsampled_pref_error_lbd(xd, cm, bestmv, var_params, sse1);
+    *distortion          = besterr;
+    besterr += mv_err_cost(*bestmv, mv_cost_params);
+    return besterr;
 }
 //
 //static INLINE int divide_and_round(int n, int d) {
@@ -4338,6 +4564,70 @@ int av2_find_best_sub_pixel_tree(MACROBLOCKD *xd, const AV2_COMMON *const cm,
   }
 
   return besterr;
+}
+
+// The 8-bit twin of av2_find_best_sub_pixel_tree(): the search on the 8-bit views
+int av2_find_best_sub_pixel_tree_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                     const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
+                                     int *distortion, unsigned int *sse1, int_mv *last_mv_search_list) {
+    const int                       forced_stop    = ms_params->forced_stop;
+    const int                       iters_per_step = ms_params->iters_per_step;
+    const MV_COST_PARAMS           *mv_cost_params = &ms_params->mv_cost_params;
+    const SUBPEL_SEARCH_VAR_PARAMS *var_params     = &ms_params->var_params;
+    const SubpelMvLimits           *mv_limits      = &ms_params->mv_limits;
+
+    // How many steps to take. A round of 0 means fullpel search only, 1 means
+    // half-pel, and so on.
+
+    const int round = (mv_cost_params->pb_mv_precision >= MV_PRECISION_ONE_PEL)
+        ? AVMMIN(FULL_PEL - forced_stop, mv_cost_params->pb_mv_precision - MV_PRECISION_ONE_PEL)
+        : 0;
+
+    int hstep = INIT_SUBPEL_STEP_SIZE; // Step size, initialized to 4/8=1/2 pel
+
+    unsigned int besterr = INT_MAX;
+
+    *bestmv = start_mv;
+    besterr = upsampled_setup_center_error_lbd(xd, cm, bestmv, var_params, mv_cost_params, sse1, distortion);
+
+    if (ms_params->center_error_out) {
+        *ms_params->center_error_out = besterr;
+    }
+
+    // If forced_stop is FULL_PEL, return.
+    if (!round) {
+        return besterr;
+    }
+
+    for (int iter = 0; iter < round; ++iter) {
+        MV iter_center_mv = *bestmv;
+        if (check_repeated_mv_and_update(last_mv_search_list, iter_center_mv, iter)) {
+            return INT_MAX;
+        }
+
+        MV diag_step;
+        diag_step = first_level_check_lbd(
+            xd, cm, iter_center_mv, bestmv, hstep, mv_limits, var_params, mv_cost_params, &besterr, sse1, distortion);
+
+        // Check diagonal sub-pixel position
+        if (!CHECK_MV_EQUAL(iter_center_mv, *bestmv) && iters_per_step > 1) {
+            second_level_check_v2_lbd(xd,
+                                      cm,
+                                      iter_center_mv,
+                                      diag_step,
+                                      bestmv,
+                                      mv_limits,
+                                      var_params,
+                                      mv_cost_params,
+                                      &besterr,
+                                      sse1,
+                                      distortion);
+        }
+
+        hstep >>= 1;
+    }
+
+    return besterr;
 }
 //
 //// Check the diagonal MVS at the second level of search

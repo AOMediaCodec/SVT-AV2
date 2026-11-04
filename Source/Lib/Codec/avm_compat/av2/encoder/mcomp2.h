@@ -114,6 +114,8 @@ typedef struct {
  // The source and predictors/mask used by translational search
  const struct buf_2d *src;
  const uint16_t *second_pred;
+ // The 8-bit second prediction, for the 8-bit search
+ const uint8_t *second_pred8;
  const uint8_t *mask;
  int mask_stride;
  int inv_mask;
@@ -376,6 +378,8 @@ static INLINE int av2_is_fullmv_in_range(const FullMvLimits *mv_limits,
 
 typedef struct {
  const avm_variance_fn_ptr_t *vfp;
+ // The 8-bit kernels, for the 8-bit search
+ const avm_variance_fn_ptr_lbd_t *vfp_lbd;
  SUBPEL_SEARCH_TYPE subpel_search_type;
  // Source and reference buffers
  MSBuffers ms_buffers;
@@ -527,6 +531,9 @@ typedef int(fractional_mv_step_fp)(MACROBLOCKD *xd, const AV2_COMMON *const cm,
                                    int_mv *last_mv_search_list);
 
 extern fractional_mv_step_fp av2_find_best_sub_pixel_tree;
+// The 8-bit twin of av2_find_best_sub_pixel_tree: the search on the 8-bit views of the source and the
+// reference (buf8 / stride8) with the 8-bit kernels (vfp_lbd)
+extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_lbd;
 extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned;
 extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_more;
 extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_evenmore;

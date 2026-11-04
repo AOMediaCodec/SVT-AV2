@@ -2367,6 +2367,8 @@ typedef struct macroblockd {
    *  Temporary buffer used for upsampled prediction.
    */
   uint16_t *tmp_upsample_pred;
+  // Its 8-bit view, for the 8-bit motion search
+  uint8_t *tmp_upsample_pred8;
 
   /*!
    * Enable IST for current coding block.

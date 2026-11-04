@@ -1316,32 +1316,36 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     MACROBLOCKD* const xd    = &x->e_mbd;
     const BLOCK_SIZE   bsize = ctx->blk_geom->bsize;
 
-    // Point the search's reference plane at the 16-bit reference, offset to this block: the AVM
-    // sub-pel kernels read uint16_t samples only.  The source side is already wired to
-    // pcs->input_frame16bit by svt_aom_init_xd() -> setup_src_planes().
+    // Point the search's reference plane at the reference, offset to this block: 8-bit encodes search at 8 bits on
+    // the 8-bit reference and source views, 10-bit encodes on the 16-bit ones; each depth clears the other's
+    // reference view. The source views of the block (8-bit and 16-bit) are set at the start of the block.
     // Reference scaling is not handled here, matching svt_aom_inter_pu_prediction_av2(): the AV2
     // prediction path does not support scaled references yet either.
-    PictureBufferDesc* const        ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, av2_ref_to_av1_ref(ref));
-    struct macroblockd_plane* const pd        = &xd->plane[0];
-    uint16_t* const                 ref_base  = (uint16_t*)ref_pic16->buffer[0];
-    pd->pre[0].buf0                           = ref_base;
-    pd->pre[0].buf         = ref_base + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic16->y_stride;
-    pd->pre[0].stride      = ref_pic16->y_stride;
-    pd->pre[0].width       = ref_pic16->width;
-    pd->pre[0].height      = ref_pic16->height;
-    pd->pre[0].crop_width  = ref_pic16->width;
-    pd->pre[0].crop_height = ref_pic16->height;
-
-    // Set the src pic info; subpel search always uses 16bit buffers
-    PictureBufferDesc* input_pic          = pcs->input_frame16bit;
-    const uint32_t     input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    x->plane[0].src.buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
-    x->plane[0].src.buf0                  = (uint16_t*)input_pic->y_buffer;
-    x->plane[0].src.width                 = input_pic->width;
-    x->plane[0].src.height                = input_pic->height;
-    x->plane[0].src.crop_width            = input_pic->width;
-    x->plane[0].src.crop_height           = input_pic->height;
-    x->plane[0].src.stride                = input_pic->y_stride;
+    struct macroblockd_plane* const pd = &xd->plane[0];
+    if (xd->bd == AVM_BITS_8) {
+        PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, av2_ref_to_av1_ref(ref));
+        pd->pre[0].buf8        = ref_pic8->buffer[0] + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic8->y_stride;
+        pd->pre[0].stride8     = ref_pic8->y_stride;
+        pd->pre[0].buf0        = NULL;
+        pd->pre[0].buf         = NULL;
+        pd->pre[0].stride      = 0;
+        pd->pre[0].width       = ref_pic8->width;
+        pd->pre[0].height      = ref_pic8->height;
+        pd->pre[0].crop_width  = ref_pic8->width;
+        pd->pre[0].crop_height = ref_pic8->height;
+    } else {
+        PictureBufferDesc* const ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, av2_ref_to_av1_ref(ref));
+        uint16_t* const          ref_base  = (uint16_t*)ref_pic16->buffer[0];
+        pd->pre[0].buf0                    = ref_base;
+        pd->pre[0].buf                     = ref_base + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic16->y_stride;
+        pd->pre[0].stride                  = ref_pic16->y_stride;
+        pd->pre[0].buf8                    = NULL;
+        pd->pre[0].stride8                 = 0;
+        pd->pre[0].width                   = ref_pic16->width;
+        pd->pre[0].height                  = ref_pic16->height;
+        pd->pre[0].crop_width              = ref_pic16->width;
+        pd->pre[0].crop_height             = ref_pic16->height;
+    }
 
     // ref_mv is used to calculate the cost of the motion vector
     const MV                ref_mv          = {ctx->ref_mv.y, ctx->ref_mv.x};
@@ -1376,7 +1380,10 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
 
-    int besterr = av2_find_best_sub_pixel_tree(
+    fractional_mv_step_fp* const find_best_sub_pixel_tree = xd->bd == AVM_BITS_8 ? av2_find_best_sub_pixel_tree_lbd
+                                                                                 : av2_find_best_sub_pixel_tree;
+
+    int besterr = find_best_sub_pixel_tree(
         xd, cm, &ms_params, subpel_start_mv, &best_mv, &not_used, &pred_sse, NULL /* last_mv_search_list */);
 
     me_mv_av1->x = (int16_t)best_mv.col;
