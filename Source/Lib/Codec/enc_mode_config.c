@@ -5654,10 +5654,10 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         }
     }
     // QP-banding
-    if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && !rtc_tune && !allintra &&
+    if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M2 && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
-    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M0) && !rtc_tune && !allintra &&
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M2) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
     }
