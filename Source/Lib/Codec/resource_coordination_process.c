@@ -675,16 +675,14 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                  : svt_aom_get_cctx_level_default(scs->static_config.enc_mode);
     p->enable_cctx               = !p->monochrome && seq_cctx_level;
 
-    // TCQ: enable 8-state trellis coded quantization (SVT-AV2 always uses TCQ_8ST;
-    // lossless is not implemented and per-frame adaptive TCQ is not ported).
-    p->enable_tcq = TCQ_8ST;
-    // single_picture_header_flag would also force TCQ_8ST in AVM — not needed here.
+    // Picture-level tcq_level may disable TCQ, so signal the frame mode explicitly.
+    p->enable_tcq = TCQ_8ST_FR;
 
-    // Parity hiding and TCQ_8ST are mutually exclusive in AVM:
-    //   if (enable_tcq == TCQ_DISABLE || enable_tcq >= TCQ_8ST_FR) -> PH on
-    //   else (== TCQ_8ST, fixed per-frame)                         -> PH off
+    // PH can be signaled for disabled/adaptive TCQ, but not fixed TCQ_8ST.
 #if USE_AV2_PH
-    if (p->enable_tcq == TCQ_DISABLE || p->enable_tcq >= TCQ_8ST_FR) {
+    // Keep PH disabled for the adaptive TCQ sequence; disabling TCQ must not
+    // implicitly enable a second quantization tool.
+    if (p->enable_tcq == TCQ_DISABLE) {
         p->enable_parity_hiding = 1;
     } else {
         p->enable_parity_hiding = 0;
@@ -823,7 +821,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.coded_lossless   = 0;
     cm->features.all_lossless     = 0;
     cm->features.tcq_mode         = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
-    // allow_parity_hiding mirrors the seq-level flag: PH is off when TCQ_8ST is active.
+    // MD configuration finalizes tcq_mode after deriving the picture controls.
+    // PH remains disabled for adaptive TCQ sequences.
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
     cm->features.enable_cwp          = cm->seq_params.enable_cwp;
     cm->features.enable_imp_msk_bld  = cm->seq_params.enable_imp_msk_bld;

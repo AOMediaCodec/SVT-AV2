@@ -825,6 +825,14 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
+        // Update frame TCQ mode from picture-level controls
+        AV2_COMMON* tcq_cm = pcs->ppcs->av2_cm;
+        assert(tcq_cm->seq_params.enable_tcq != TCQ_8ST || pcs->tcq_level != 0);
+        tcq_cm->features.tcq_mode =
+            tcq_cm->seq_params.enable_tcq != TCQ_DISABLE && pcs->tcq_level != 0 ? TCQ_8ST : TCQ_DISABLE;
+        tcq_cm->features.allow_parity_hiding =
+            tcq_cm->seq_params.enable_parity_hiding && tcq_cm->features.tcq_mode == TCQ_DISABLE;
+
         pcs->bawp_gop_id       = 0;
         pcs->bawp_gop_usage[0] = pcs->bawp_gop_usage[1] = -1.0;
         if (pcs->prune_bawp_by_gop_usage && should_prune_bawp_by_gop_usage(pcs)) {
