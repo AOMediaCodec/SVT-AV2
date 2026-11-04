@@ -63,6 +63,8 @@ PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenc
 PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 // The 8-bit reference picture of rf (reference_picture16b is its 16-bit copy)
 PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+// The 8-bit reference picture of a TIP reference
+PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 
 void svt_aom_ibc_update_recon16_sb(PictureControlSet* pcs, int sb_origin_x, int sb_origin_y);

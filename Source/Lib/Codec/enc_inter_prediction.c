@@ -200,7 +200,7 @@ PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvRefer
 }
 
 // The 8-bit reference picture of a TIP reference: the ReferenceObject whose avm_ref_buf is ref_buf
-static PictureBufferDesc* get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf) {
+PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf) {
     const ReferenceObject* ref_obj = (const ReferenceObject*)((const uint8_t*)ref_buf -
                                                               offsetof(ReferenceObject, avm_ref_buf));
     return ref_obj->reference_picture;
@@ -1922,7 +1922,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
     // The references (IntraBC: the recon, above)
     for (int ref = 0; ref < (pu->ibc_pred ? 0 : 1 + (pu->is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {
         const PictureBufferDesc* ref_pic = pu->is_tip_pred
-            ? get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
+            ? svt_aom_get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
             : svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
         // The 8-bit views, of the 3 planes: the chroma refinement reads the luma one
         for (int plane = AVM_PLANE_Y; plane <= AVM_PLANE_V; ++plane) {
