@@ -455,8 +455,22 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
         md_update_all_neighbour_arrays(pcs, ctx, pc_tree);
         return;
     }
-    const int sub_blocks = svt_aom_num_av2_partition_subblocks(pc_tree->partition);
+    const AV2_COMMON* cm         = pcs->ppcs->av2_cm;
+    const int         sub_blocks = svt_aom_num_av2_partition_subblocks(pc_tree->partition);
     for (int i = 0; i < sub_blocks; ++i) {
+        int        mi_row_offset;
+        int        mi_col_offset;
+        BLOCK_SIZE subsize;
+        svt_aom_get_av2_partition_subblock_info(
+            i, pc_tree->bsize, pc_tree->partition, &mi_row_offset, &mi_col_offset, &subsize);
+        const int sub_mi_row = pc_tree->mi_row + mi_row_offset;
+        const int sub_mi_col = pc_tree->mi_col + mi_col_offset;
+        // a sub-block fully outside the picture is never searched; restore its 'pseudo coded' mark, which a
+        // shape tested after the winning one may have cleared (the local IntraBC check reads it)
+        if (sub_mi_row >= cm->mi_params.mi_rows || sub_mi_col >= cm->mi_params.mi_cols) {
+            av2_mark_block_as_pseudo_coded(&ctx->av2x->e_mbd, sub_mi_row, sub_mi_col, subsize, cm->sb_size);
+            continue;
+        }
         md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree->split[pc_tree->partition][i]);
     }
 }
