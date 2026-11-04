@@ -121,12 +121,25 @@ void avm_convolve_copy_sse2(const uint8_t* src, ptrdiff_t src_stride, uint8_t* d
             dst += dst_stride;
             h -= 2;
         } while (h);
-    } else {
+    } else if (w == 128) {
         do {
             copy_128(src, dst);
             src += src_stride;
             dst += dst_stride;
             copy_128(src, dst);
+            src += src_stride;
+            dst += dst_stride;
+            h -= 2;
+        } while (h);
+    } else {
+        assert(w == 256);
+        do {
+            copy_128(src, dst);
+            copy_128(src + 128, dst + 128);
+            src += src_stride;
+            dst += dst_stride;
+            copy_128(src, dst);
+            copy_128(src + 128, dst + 128);
             src += src_stride;
             dst += dst_stride;
             h -= 2;
