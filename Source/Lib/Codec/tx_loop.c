@@ -673,12 +673,12 @@ static void av2_compute_cfl_ac_components(PictureControlSet* pcs, ModeDecisionCo
                                      block_size_high[cm->sb_size]);
     if (ctx->cfl_lbd) {
         // 8-bit: the 8-bit luma window
-        const int            luma_stride = (int)ctx->cfl_temp_luma_stride;
-        const uint8_t* const luma_dst    = ctx->cfl_luma8 - ((row_offset * luma_stride + col_offset) << MI_SIZE_LOG2);
+        const uint8_t* const luma_dst =
+            &luma_pd->dst.buf8[-((row_offset * luma_pd->dst.stride8 + col_offset) << MI_SIZE_LOG2)];
         cfl_store_lbd(xd,
                       cfl,
                       luma_dst,
-                      luma_stride,
+                      luma_pd->dst.stride8,
                       0,
                       0,
                       block_size_wide[chroma_bsize],
@@ -691,8 +691,8 @@ static void av2_compute_cfl_ac_components(PictureControlSet* pcs, ModeDecisionCo
                                              is_top_sb_boundary,
                                              block_size_wide[chroma_bsize],
                                              block_size_high[chroma_bsize],
-                                             ctx->cfl_luma8,
-                                             luma_stride);
+                                             luma_pd->dst.buf8,
+                                             luma_pd->dst.stride8);
     } else {
         uint16_t* const luma_dst =
             &luma_pd->dst.buf[-((row_offset * luma_pd->dst.stride + col_offset) << MI_SIZE_LOG2)];
@@ -711,10 +711,20 @@ static void av2_compute_cfl_ac_components(PictureControlSet* pcs, ModeDecisionCo
     cfl_calc_luma_dc(xd, 0, 0, tx_size);
     cfl_compute_parameters_alt(cfl, tx_size);
 
+    // The chroma windows, through the view of the search depth
+    const size_t chroma_win_org = (size_t)CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride + CFL_NBR_CHROMA_MARGIN;
     for (int p = AVM_PLANE_U; p <= AVM_PLANE_V; ++p) {
-        xd->plane[p].dst.buf = ctx->cfl_temp_chroma_recon + CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride +
-            CFL_NBR_CHROMA_MARGIN;
-        xd->plane[p].dst.stride = (int)ctx->cfl_temp_chroma_stride;
+        if (ctx->cfl_lbd) {
+            xd->plane[p].dst.buf8    = ctx->cfl_temp_chroma_recon8 + chroma_win_org;
+            xd->plane[p].dst.stride8 = (int)ctx->cfl_temp_chroma_stride;
+            xd->plane[p].dst.buf     = NULL;
+            xd->plane[p].dst.stride  = 0;
+        } else {
+            xd->plane[p].dst.buf     = ctx->cfl_temp_chroma_recon + chroma_win_org;
+            xd->plane[p].dst.stride  = (int)ctx->cfl_temp_chroma_stride;
+            xd->plane[p].dst.buf8    = NULL;
+            xd->plane[p].dst.stride8 = 0;
+        }
     }
 }
 
@@ -1011,13 +1021,21 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         // av2_cfl_stage_neighbor_luma.
         const int row_dst = (xd->mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base) << MI_SIZE_LOG2;
         const int col_dst = (xd->mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base) << MI_SIZE_LOG2;
-        // Luma is aimed once and stays read-only: uv_intra_comp_only starts the facade at plane 1.
-        xd->plane[0].dst.buf = ctx->cfl_temp_luma_recon + (CFL_NBR_LUMA_MARGIN + row_dst) * ctx->cfl_temp_luma_stride +
+        // Luma is aimed once and stays read-only: uv_intra_comp_only starts the facade at plane 1. The 8-bit search
+        // reads the 8-bit window through the 8-bit view, with no 16-bit destination.
+        const size_t luma_win_org = (size_t)(CFL_NBR_LUMA_MARGIN + row_dst) * ctx->cfl_temp_luma_stride +
             CFL_NBR_LUMA_MARGIN + col_dst;
-        xd->plane[0].dst.stride = (int)ctx->cfl_temp_luma_stride;
-        ctx->cfl_luma8 = lbd ? ctx->cfl_temp_luma_recon8 + (CFL_NBR_LUMA_MARGIN + row_dst) * ctx->cfl_temp_luma_stride +
-                CFL_NBR_LUMA_MARGIN + col_dst
-                             : NULL;
+        if (lbd) {
+            xd->plane[0].dst.buf8    = ctx->cfl_temp_luma_recon8 + luma_win_org;
+            xd->plane[0].dst.stride8 = (int)ctx->cfl_temp_luma_stride;
+            xd->plane[0].dst.buf     = NULL;
+            xd->plane[0].dst.stride  = 0;
+        } else {
+            xd->plane[0].dst.buf     = ctx->cfl_temp_luma_recon + luma_win_org;
+            xd->plane[0].dst.stride  = (int)ctx->cfl_temp_luma_stride;
+            xd->plane[0].dst.buf8    = NULL;
+            xd->plane[0].dst.stride8 = 0;
+        }
         // dst.width/height = frame plane dims: drive the frame-edge sample-repeat clamps, not the window size.
         xd->plane[0].dst.width  = (int)recon_pic->width;
         xd->plane[0].dst.height = (int)recon_pic->height;
