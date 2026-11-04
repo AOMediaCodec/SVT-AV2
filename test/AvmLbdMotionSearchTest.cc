@@ -29,6 +29,8 @@
  *   each instruction set
  * - svt_aom_subtract_block (C, SSE2, AVX2) against avm_highbd_subtract_block_c
  *   at bd = 8
+ * - the AVX2 SAD and 4-way SAD of the AV2-only shapes 4x32, 32x4, 8x64 and
+ *   64x8 (and of 32x8 / 64x16, which share their code) against C
  *
  * Test strategy:
  * Each 8-bit kernel must return exactly what its 16-bit counterpart returns
@@ -1023,6 +1025,93 @@ INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdSubtractTest,
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdSubtractTest,
                          ::testing::Values(SUB_SIZES(
                              SVT_CPU_FLAGS_AVX2, svt_aom_subtract_block_avx2)));
+#endif  // ARCH_X86_64
+
+// --------------------------------- AVX2 SAD of the AV2-only block shapes
+using SadFunc = uint32_t (*)(const uint8_t *src, int src_stride,
+                             const uint8_t *ref, int ref_stride);
+using SadX4dFunc = void (*)(const uint8_t *src, int src_stride,
+                            const uint8_t *const ref[4], int ref_stride,
+                            uint32_t res[4]);
+
+using AvmLbdSadAvx2Param =
+    std::tuple<int, int, SadFunc, SadFunc, SadX4dFunc, SadX4dFunc>;
+
+class AvmLbdSadAvx2Test : public ::testing::TestWithParam<AvmLbdSadAvx2Param> {
+  public:
+    AvmLbdSadAvx2Test()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          sad_c_(TEST_GET_PARAM(2)),
+          sad_avx2_(TEST_GET_PARAM(3)),
+          x4d_c_(TEST_GET_PARAM(4)),
+          x4d_avx2_(TEST_GET_PARAM(5)) {
+    }
+
+    void SetUp() override {
+        if (!(svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2))
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        data_ = new LbdMsData(&rnd_);
+    }
+
+    void TearDown() override {
+        delete data_;
+    }
+
+    void run(bool extreme) {
+        for (int iter = 0; iter < 40; ++iter) {
+            data_->fill(extreme);
+            const int s_off = (iter * 5) % 16;
+            const int stride = kStride - (iter % 3) * 8;
+            const uint8_t *src = data_->src8 + s_off;
+            const uint8_t *ref = data_->ref8 + kStride + 1 + (iter * 3) % 16;
+            ASSERT_EQ(sad_c_(src, stride, ref, stride),
+                      sad_avx2_(src, stride, ref, stride))
+                << width_ << "x" << height_ << " iteration " << iter;
+            const uint8_t *refs[4] = {
+                ref - stride, ref - 1, ref + 1, ref + stride};
+            uint32_t exp[4], got[4] = {1, 1, 1, 1};
+            x4d_c_(src, stride, refs, stride, exp);
+            x4d_avx2_(src, stride, refs, stride, got);
+            for (int k = 0; k < 4; ++k)
+                ASSERT_EQ(exp[k], got[k]) << width_ << "x" << height_ << " x4d "
+                                          << k << " iteration " << iter;
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const SadFunc sad_c_, sad_avx2_;
+    const SadX4dFunc x4d_c_, x4d_avx2_;
+    LbdMsData *data_ = nullptr;
+};
+
+TEST_P(AvmLbdSadAvx2Test, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdSadAvx2Test, ExtremeTest) {
+    run(true);
+}
+
+#ifdef ARCH_X86_64
+#define SAD_AVX2_PARAM(w, h)                     \
+    std::make_tuple(w,                           \
+                    h,                           \
+                    svt_aom_sad##w##x##h##_c,    \
+                    svt_aom_sad##w##x##h##_avx2, \
+                    svt_aom_sad##w##x##h##x4d_c, \
+                    svt_aom_sad##w##x##h##x4d_avx2)
+
+// The AV2-only shapes, and the two kernels whose 4-way SAD shares their code
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdSadAvx2Test,
+    ::testing::Values(SAD_AVX2_PARAM(4, 32), SAD_AVX2_PARAM(32, 4),
+                      SAD_AVX2_PARAM(8, 64), SAD_AVX2_PARAM(64, 8),
+                      SAD_AVX2_PARAM(32, 8), SAD_AVX2_PARAM(64, 16)));
 #endif  // ARCH_X86_64
 
 }  // namespace

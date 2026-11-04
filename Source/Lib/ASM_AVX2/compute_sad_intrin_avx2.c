@@ -3288,6 +3288,10 @@ uint32_t svt_aom_sad4x16_avx2(const uint8_t* src_ptr, int src_stride, const uint
     return compute4x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 16);
 }
 
+uint32_t svt_aom_sad4x32_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
+    return compute4x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 32);
+}
+
 uint32_t svt_aom_sad8x4_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
     return compute8x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 4);
 }
@@ -3302,6 +3306,10 @@ uint32_t svt_aom_sad8x16_avx2(const uint8_t* src_ptr, int src_stride, const uint
 
 uint32_t svt_aom_sad8x32_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
     return compute8x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 32);
+}
+
+uint32_t svt_aom_sad8x64_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
+    return compute8x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 64);
 }
 
 uint32_t svt_aom_sad16x4_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
@@ -3328,6 +3336,10 @@ uint32_t svt_aom_sad32x8_avx2(const uint8_t* src_ptr, int src_stride, const uint
     return compute32x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 8);
 }
 
+uint32_t svt_aom_sad32x4_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
+    return compute32x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 4);
+}
+
 uint32_t svt_aom_sad32x16_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
     return compute32x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 16);
 }
@@ -3342,6 +3354,10 @@ uint32_t svt_aom_sad32x64_avx2(const uint8_t* src_ptr, int src_stride, const uin
 
 uint32_t svt_aom_sad64x16_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
     return compute64x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 16);
+}
+
+uint32_t svt_aom_sad64x8_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
+    return compute64x_m_sad_avx2(src_ptr, src_stride, ref_ptr, ref_stride, 8);
 }
 
 uint32_t svt_aom_sad64x32_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
@@ -3476,6 +3492,11 @@ void svt_aom_sad4x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
     svt_aom_sad4xhx4d_calc_avx2(src, src_stride, ref, ref_stride, res, 16);
 }
 
+void svt_aom_sad4x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                             uint32_t res[4]) {
+    svt_aom_sad4xhx4d_calc_avx2(src, src_stride, ref, ref_stride, res, 32);
+}
+
 SIMD_INLINE void svt_aom_sad8xhx4d_calc_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4],
                                              int ref_stride, uint32_t res[4], uint32_t height) {
     __m128i xmm0;
@@ -3581,6 +3602,11 @@ void svt_aom_sad8x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
     svt_aom_sad8xhx4d_calc_avx2(src, src_stride, ref, ref_stride, res, 32);
 }
 
+void svt_aom_sad8x64x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                             uint32_t res[4]) {
+    svt_aom_sad8xhx4d_calc_avx2(src, src_stride, ref, ref_stride, res, 64);
+}
+
 SIMD_INLINE void svt_aom_sad16xhx4d_calc_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4],
                                               int ref_stride, uint32_t res[4], uint32_t height) {
     __m128i  xmm0;
@@ -3667,8 +3693,8 @@ void svt_aom_sad16x64x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
     svt_aom_sad16xhx4d_calc_avx2(src, src_stride, ref, ref_stride, res, 64);
 }
 
-void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
-                             uint32_t res[4]) {
+static INLINE void sad32xhx4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                                   uint32_t res[4], int height) {
     __m256i        src_reg, ref0_reg, ref1_reg, ref2_reg, ref3_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
     __m256i        sum_mlow, sum_mhigh;
@@ -3683,7 +3709,7 @@ void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
     sum_ref1 = _mm256_set1_epi16(0);
     sum_ref2 = _mm256_set1_epi16(0);
     sum_ref3 = _mm256_set1_epi16(0);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < height; i++) {
         // load src and all refs
         src_reg  = _mm256_loadu_si256((const __m256i*)src);
         ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
@@ -3732,6 +3758,16 @@ void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
         _mm_storeu_si128((__m128i*)(res), sum);
     }
     _mm256_zeroupper();
+}
+
+void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                             uint32_t res[4]) {
+    sad32xhx4d_avx2(src, src_stride, ref, ref_stride, res, 8);
+}
+
+void svt_aom_sad32x4x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                             uint32_t res[4]) {
+    sad32xhx4d_avx2(src, src_stride, ref, ref_stride, res, 4);
 }
 
 void svt_aom_sad32x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
@@ -3873,8 +3909,8 @@ void svt_aom_sad32x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
     sad32x32x4d_avx2(src, src_stride, ref, ref_stride, res);
 }
 
-void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
-                              uint32_t res[4]) {
+static INLINE void sad64xhx4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                                   uint32_t res[4], int height) {
     __m256i        src_reg, srcnext_reg, ref0_reg, ref0next_reg;
     __m256i        ref1_reg, ref1next_reg, ref2_reg, ref2next_reg;
     __m256i        ref3_reg, ref3next_reg;
@@ -3891,7 +3927,7 @@ void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
     sum_ref1 = _mm256_set1_epi16(0);
     sum_ref2 = _mm256_set1_epi16(0);
     sum_ref3 = _mm256_set1_epi16(0);
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < height; i++) {
         // load 64 bytes from src and all refs
         src_reg      = _mm256_loadu_si256((const __m256i*)src);
         srcnext_reg  = _mm256_loadu_si256((const __m256i*)(src + 32));
@@ -3954,6 +3990,16 @@ void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
         _mm_storeu_si128((__m128i*)(res), sum);
     }
     _mm256_zeroupper();
+}
+
+void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                              uint32_t res[4]) {
+    sad64xhx4d_avx2(src, src_stride, ref, ref_stride, res, 16);
+}
+
+void svt_aom_sad64x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
+                             uint32_t res[4]) {
+    sad64xhx4d_avx2(src, src_stride, ref, ref_stride, res, 8);
 }
 
 SIMD_INLINE void sad64x64x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,

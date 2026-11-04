@@ -1802,6 +1802,26 @@ uint32_t svt_aom_sad4x16_avx2(const uint8_t *src_ptr, int src_stride, const uint
 
 void svt_aom_sad4x16x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 
+uint32_t svt_aom_sad4x32_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+
+void svt_aom_sad4x32x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                             uint32_t sad_array[4]);
+
+uint32_t svt_aom_sad32x4_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+
+void svt_aom_sad32x4x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                             uint32_t sad_array[4]);
+
+uint32_t svt_aom_sad8x64_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+
+void svt_aom_sad8x64x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                             uint32_t sad_array[4]);
+
+uint32_t svt_aom_sad64x8_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+
+void svt_aom_sad64x8x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                             uint32_t sad_array[4]);
+
 uint32_t svt_aom_sad4x4_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 
 void svt_aom_sad4x4x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
