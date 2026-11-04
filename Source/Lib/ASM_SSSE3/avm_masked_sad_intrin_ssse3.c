@@ -23,7 +23,6 @@
 
 #include "avm_dsp/x86/masked_sad_intrin_ssse3.h"
 
-#if 0
 // For width a multiple of 16
 static INLINE unsigned int masked_sad_ssse3(const uint8_t *src_ptr,
                                             int src_stride,
@@ -97,8 +96,6 @@ MASKSAD4XN_SSSE3(32)
 MASKSADMXN_SSSE3(32, 4)
 MASKSAD8XN_SSSE3(64)
 MASKSADMXN_SSSE3(64, 8)
-MASKSAD4XN_SSSE3(64)
-MASKSADMXN_SSSE3(64, 4)
 
 static INLINE unsigned int masked_sad_ssse3(const uint8_t *src_ptr,
                                             int src_stride,
@@ -234,7 +231,6 @@ unsigned int avm_masked_sad4xh_ssse3(const uint8_t *src_ptr, int src_stride,
   int32_t sad = _mm_cvtsi128_si32(res);
   return sad;
 }
-#endif
 
 // For width a multiple of 8
 static INLINE unsigned int highbd_masked_sad_ssse3(

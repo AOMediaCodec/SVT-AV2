@@ -307,6 +307,44 @@ void avm_highbd_var_filter_block2d_bil_second_pass(
     output_ptr += output_width;
   }
 }
+
+// The 8-bit twins of the two passes above
+static void var_filter_block2d_bil_first_pass(const uint8_t *src_ptr, uint16_t *output_ptr,
+                                              unsigned int src_pixels_per_line, int pixel_step,
+                                              unsigned int output_height, unsigned int output_width,
+                                              const uint8_t *filter) {
+    unsigned int i, j;
+    for (i = 0; i < output_height; ++i) {
+        for (j = 0; j < output_width; ++j) {
+            output_ptr[j] = ROUND_POWER_OF_TWO((int)src_ptr[0] * filter[0] + (int)src_ptr[pixel_step] * filter[1],
+                                               FILTER_BITS);
+
+            ++src_ptr;
+        }
+
+        // Next row...
+        src_ptr += src_pixels_per_line - output_width;
+        output_ptr += output_width;
+    }
+}
+
+static void var_filter_block2d_bil_second_pass(const uint16_t *src_ptr, uint8_t *output_ptr,
+                                               unsigned int src_pixels_per_line, unsigned int pixel_step,
+                                               unsigned int output_height, unsigned int output_width,
+                                               const uint8_t *filter) {
+    unsigned int i, j;
+
+    for (i = 0; i < output_height; ++i) {
+        for (j = 0; j < output_width; ++j) {
+            output_ptr[j] = ROUND_POWER_OF_TWO((int)src_ptr[0] * filter[0] + (int)src_ptr[pixel_step] * filter[1],
+                                               FILTER_BITS);
+            ++src_ptr;
+        }
+
+        src_ptr += src_pixels_per_line - output_width;
+        output_ptr += output_width;
+    }
+}
 //
 // #define HIGHBD_SUBPIX_VAR(W, H)
 //   uint32_t avm_highbd_8_sub_pixel_variance##W##x##H##_c(
@@ -714,6 +752,24 @@ void avm_highbd_comp_mask_pred_c(uint16_t *comp_pred, const uint16_t *pred,
   }
 }
 
+void avm_comp_mask_pred_c(uint8_t *comp_pred, const uint8_t *pred, int width, int height, const uint8_t *ref,
+                          int ref_stride, const uint8_t *mask, int mask_stride, int invert_mask) {
+    int i, j;
+    for (i = 0; i < height; ++i) {
+        for (j = 0; j < width; ++j) {
+            if (!invert_mask) {
+                comp_pred[j] = AVM_BLEND_A64(mask[j], ref[j], pred[j]);
+            } else {
+                comp_pred[j] = AVM_BLEND_A64(mask[j], pred[j], ref[j]);
+            }
+        }
+        comp_pred += width;
+        pred += width;
+        ref += ref_stride;
+        mask += mask_stride;
+    }
+}
+
 void avm_highbd_comp_mask_upsampled_pred(
     MACROBLOCKD *xd, const struct AV2Common *const cm, int mi_row, int mi_col,
     const MV *const mv, uint16_t *comp_pred, const uint16_t *pred, int width,
@@ -823,6 +879,61 @@ HIGHBD_MASK_SUBPIX_VAR(8, 64)
 HIGHBD_MASK_SUBPIX_VAR(64, 8)
 // HIGHBD_MASK_SUBPIX_VAR(4, 64)
 // HIGHBD_MASK_SUBPIX_VAR(64, 4)
+
+// The 8-bit twin of the 8-bit arm of HIGHBD_MASK_SUBPIX_VAR
+#define MASK_SUBPIX_VAR(W, H)                                                                                  \
+    unsigned int avm_masked_sub_pixel_variance##W##x##H##_c(const uint8_t *src,                                \
+                                                            int            src_stride,                         \
+                                                            int            xoffset,                            \
+                                                            int            yoffset,                            \
+                                                            const uint8_t *ref,                                \
+                                                            int            ref_stride,                         \
+                                                            const uint8_t *second_pred,                        \
+                                                            const uint8_t *msk,                                \
+                                                            int            msk_stride,                         \
+                                                            int            invert_mask,                        \
+                                                            unsigned int  *sse) {                              \
+        uint16_t fdata3[(H + 1) * W];                                                                          \
+        uint8_t  temp2[H * W];                                                                                 \
+        DECLARE_ALIGNED(16, uint8_t, temp3[H * W]);                                                            \
+                                                                                                               \
+        var_filter_block2d_bil_first_pass(src, fdata3, src_stride, 1, H + 1, W, bilinear_filters_2t[xoffset]); \
+        var_filter_block2d_bil_second_pass(fdata3, temp2, W, W, H, W, bilinear_filters_2t[yoffset]);           \
+                                                                                                               \
+        avm_comp_mask_pred_c((temp3), second_pred, W, H, (temp2), W, msk, msk_stride, invert_mask);            \
+                                                                                                               \
+        return svt_aom_variance##W##x##H##_c((temp3), W, ref, ref_stride, sse);                                \
+    }
+
+MASK_SUBPIX_VAR(4, 4)
+MASK_SUBPIX_VAR(4, 8)
+MASK_SUBPIX_VAR(8, 4)
+MASK_SUBPIX_VAR(8, 8)
+MASK_SUBPIX_VAR(8, 16)
+MASK_SUBPIX_VAR(16, 8)
+MASK_SUBPIX_VAR(16, 16)
+MASK_SUBPIX_VAR(16, 32)
+MASK_SUBPIX_VAR(32, 16)
+MASK_SUBPIX_VAR(32, 32)
+MASK_SUBPIX_VAR(32, 64)
+MASK_SUBPIX_VAR(64, 32)
+MASK_SUBPIX_VAR(64, 64)
+MASK_SUBPIX_VAR(64, 128)
+MASK_SUBPIX_VAR(128, 64)
+MASK_SUBPIX_VAR(128, 128)
+MASK_SUBPIX_VAR(128, 256)
+MASK_SUBPIX_VAR(256, 128)
+MASK_SUBPIX_VAR(256, 256)
+MASK_SUBPIX_VAR(4, 16)
+MASK_SUBPIX_VAR(16, 4)
+MASK_SUBPIX_VAR(8, 32)
+MASK_SUBPIX_VAR(32, 8)
+MASK_SUBPIX_VAR(16, 64)
+MASK_SUBPIX_VAR(64, 16)
+MASK_SUBPIX_VAR(4, 32)
+MASK_SUBPIX_VAR(32, 4)
+MASK_SUBPIX_VAR(8, 64)
+MASK_SUBPIX_VAR(64, 8)
 //
 uint64_t avm_mse_wxh_16bit_highbd_c(uint16_t* dst, int dstride, uint16_t* src, int sstride, int w, int h) {
     uint64_t sum = 0;
