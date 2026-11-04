@@ -6796,7 +6796,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->txt_level = 0;
     if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_M1) {
         pcs->txt_level = 2;
     } else {
         pcs->txt_level = 3;
