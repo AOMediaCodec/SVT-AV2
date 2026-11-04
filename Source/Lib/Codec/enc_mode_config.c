@@ -6088,7 +6088,8 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     PdPass pd_pass = ctx->pd_pass;
 
-    int part_level = get_partition_level_default(enc_mode, ppcs->input_resolution);
+    // Partition signals use the frame preset (see FasterPresetCtrls)
+    int part_level = get_partition_level_default(ppcs->enc_mode, ppcs->input_resolution);
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
@@ -6669,6 +6670,70 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
             }
         }
     }
+}
+
+uint8_t svt_aom_get_faster_preset_level_default(EncMode enc_mode) {
+    uint8_t faster_preset_level;
+
+    if (enc_mode <= ENC_M0) {
+        faster_preset_level = 0;
+    } else if (enc_mode <= ENC_M2) {
+        faster_preset_level = 1;
+    } else {
+        faster_preset_level = 0;
+    }
+
+    return faster_preset_level;
+}
+
+static void set_faster_preset_ctrls(FasterPresetCtrls* ctrls, uint8_t faster_preset_level) {
+    switch (faster_preset_level) {
+    case 0:
+        ctrls->enabled = 0;
+        break;
+    case 1:
+        ctrls->enabled              = 1;
+        ctrls->top_layers           = 2;
+        ctrls->use_top              = true;
+        ctrls->top_high_qindex_only = false;
+        ctrls->use_low_qindex       = false;
+        ctrls->low_qindex_th        = 113;
+        ctrls->high_qindex_th       = 135;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+// Return the preset used for the MD/EncDec signals: enc_mode + 1 for the frames selected by FasterPresetCtrls, else enc_mode
+EncMode svt_aom_get_faster_preset_enc_mode(SequenceControlSet* scs, PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs     = pcs->ppcs;
+    const EncMode            enc_mode = ppcs->enc_mode;
+    FasterPresetCtrls*       ctrls    = &pcs->faster_preset_ctrls;
+
+    set_faster_preset_ctrls(ctrls, svt_aom_get_faster_preset_level_default(enc_mode));
+
+    if (!ctrls->enabled || enc_mode >= ENC_M13 || pcs->slice_type == I_SLICE || ppcs->temporal_layer_index == 0 ||
+        ppcs->is_overlay) {
+        return enc_mode;
+    }
+
+    const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
+    const int32_t qindex        = ppcs->frm_hdr.quantization_params.base_q_idx;
+    const bool    low_qindex    = qindex <= ctrls->low_qindex_th + qindex_offset;
+    const bool    high_qindex   = qindex > ctrls->high_qindex_th + qindex_offset;
+    const bool    top_level     = ppcs->temporal_layer_index + ctrls->top_layers > ppcs->hierarchical_levels;
+
+    bool use_next = false;
+    if (ctrls->use_low_qindex && low_qindex) {
+        use_next = true;
+    }
+    if (ctrls->use_top && top_level && (!ctrls->top_high_qindex_only || high_qindex)) {
+        use_next = true;
+    }
+
+    return use_next ? (EncMode)(enc_mode + 1) : enc_mode;
 }
 
 void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, PictureControlSet* pcs) {

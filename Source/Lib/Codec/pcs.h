@@ -195,6 +195,22 @@ typedef struct CdefDirData {
     int32_t var[CDEF_NBLOCKS][CDEF_NBLOCKS];
 } CdefDirData;
 
+typedef struct FasterPresetCtrls {
+    // Use the next (faster) preset for the MD/EncDec signals of the selected inter frames; partition keeps the frame preset
+    bool enabled;
+    // Number of top temporal layers that can use the faster preset; 0 = none, Higher = more frames use it (faster)
+    uint8_t top_layers;
+    // Use the faster preset on the top layers
+    bool use_top;
+    // Use the faster preset on the top layers only when qindex > high_qindex_th
+    bool top_high_qindex_only;
+    // Use the faster preset on all eligible frames when qindex <= low_qindex_th
+    bool use_low_qindex;
+    // 8-bit qindex thresholds (offset by the bit depth)
+    int low_qindex_th;
+    int high_qindex_th;
+} FasterPresetCtrls;
+
 typedef struct PictureControlSet {
     /*!< Pointer to the dtor of the struct*/
     Dctor                      dctor;
@@ -395,6 +411,7 @@ typedef struct PictureControlSet {
     uint8_t dist_based_ref_pruning;
     uint8_t inter_intra_level;
     uint8_t txs_level;
+    FasterPresetCtrls faster_preset_ctrls;
     uint8_t nic_level;
     uint8_t md_me_refinement_level;
     uint8_t md_pme_level;

@@ -375,7 +375,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     const uint8_t max_sb_size = pcs->ppcs->intrabc_ctrls.max_block_size_hash;
     const int      part_lvl    = pcs->scs->allintra ? get_partition_level_allintra(pcs->enc_mode)
         : pcs->scs->static_config.rtc ? get_partition_level_rtc(pcs->enc_mode)
-                                      : get_partition_level_default(pcs->enc_mode, pcs->ppcs->input_resolution);
+                                      : get_partition_level_default(pcs->ppcs->enc_mode, pcs->ppcs->input_resolution);
     PartitionCtrls part_ctrls  = {0};
     set_partition_ctrls(NULL, &part_ctrls, part_lvl, NULL);
     const uint8_t enable_4x4 = part_ctrls.enable_4xN_blocks;
@@ -812,6 +812,8 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         } else if (scs->static_config.rtc) {
             svt_aom_sig_deriv_mode_decision_config_rtc(scs, pcs);
         } else {
+            // MD/EncDec signals may use a faster preset (see FasterPresetCtrls)
+            pcs->enc_mode = svt_aom_get_faster_preset_enc_mode(scs, pcs);
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
