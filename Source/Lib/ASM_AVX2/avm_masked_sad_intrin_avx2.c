@@ -21,7 +21,6 @@
 #include "avm_dsp/x86/synonyms.h"
 #include "avm_dsp/x86/masked_sad_intrin_ssse3.h"
 
-#if 0
 static INLINE unsigned int masked_sad32xh_avx2(
     const uint8_t *src_ptr, int src_stride, const uint8_t *a_ptr, int a_stride,
     const uint8_t *b_ptr, int b_stride, const uint8_t *m_ptr, int m_stride,
@@ -69,7 +68,6 @@ static INLINE unsigned int masked_sad32xh_avx2(
   int32_t sad = _mm256_extract_epi32(res, 0);
   return sad;
 }
-#endif
 
 static INLINE __m256i xx_loadu2_m128i(const void *hi, const void *lo) {
   __m128i a0 = _mm_lddqu_si128((const __m128i *)(lo));
@@ -78,7 +76,6 @@ static INLINE __m256i xx_loadu2_m128i(const void *hi, const void *lo) {
   return _mm256_inserti128_si256(a, a1, 1);
 }
 
-#if 0
 static INLINE unsigned int masked_sad16xh_avx2(
     const uint8_t *src_ptr, int src_stride, const uint8_t *a_ptr, int a_stride,
     const uint8_t *b_ptr, int b_stride, const uint8_t *m_ptr, int m_stride,
@@ -207,9 +204,9 @@ MASKSADMXN_AVX2(4, 32)
 MASKSADMXN_AVX2(32, 4)
 MASKSADMXN_AVX2(8, 64)
 MASKSADMXN_AVX2(64, 8)
-MASKSADMXN_AVX2(4, 64)
-MASKSADMXN_AVX2(64, 4)
-#endif
+MASKSADMXN_AVX2(128, 256)
+MASKSADMXN_AVX2(256, 128)
+MASKSADMXN_AVX2(256, 256)
 
 static INLINE unsigned int highbd_masked_sad8xh_avx2(
     const uint16_t *src_ptr, int src_stride, const uint16_t *a_ptr,

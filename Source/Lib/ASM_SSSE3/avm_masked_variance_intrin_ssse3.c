@@ -26,7 +26,6 @@
 #include "avm_dsp/x86/synonyms.h"
 #include "avm_ports/mem.h"
 
-#if 0
 // For width a multiple of 16
 static void bilinear_filter(const uint8_t *src, int src_stride, int xoffset,
                             int yoffset, uint8_t *dst, int w, int h);
@@ -114,6 +113,9 @@ static void masked_variance4xh(const uint8_t *src_ptr, int src_stride,
     return *sse - (uint32_t)(((int64_t)sum * sum) / (4 * H));                 \
   }
 
+MASK_SUBPIX_VAR_SSSE3(256, 256)
+MASK_SUBPIX_VAR_SSSE3(256, 128)
+MASK_SUBPIX_VAR_SSSE3(128, 256)
 MASK_SUBPIX_VAR_SSSE3(128, 128)
 MASK_SUBPIX_VAR_SSSE3(128, 64)
 MASK_SUBPIX_VAR_SSSE3(64, 128)
@@ -140,8 +142,6 @@ MASK_SUBPIX_VAR_SSSE3(64, 8)
 MASK_SUBPIX_VAR8XH_SSSE3(64)
 MASK_SUBPIX_VAR_SSSE3(32, 4)
 MASK_SUBPIX_VAR4XH_SSSE3(32)
-MASK_SUBPIX_VAR_SSSE3(64, 4)
-MASK_SUBPIX_VAR4XH_SSSE3(64)
 
 static INLINE __m128i filter_block(const __m128i a, const __m128i b,
                                    const __m128i filter) {
@@ -526,7 +526,6 @@ static void masked_variance4xh(const uint8_t *src_ptr, int src_stride,
   *sum_ = _mm_cvtsi128_si32(sum);
   *sse = _mm_cvtsi128_si32(_mm_srli_si128(sum, 4));
 }
-#endif
 
 // For width a multiple of 8
 static void highbd_bilinear_filter(const uint16_t *src, int src_stride,
