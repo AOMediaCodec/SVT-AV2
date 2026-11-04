@@ -5505,6 +5505,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
+        ctrls->cost_band_th         = 0;
         break;
     case 1:
         ctrls->max_up               = 3;
@@ -5520,6 +5521,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
+        ctrls->cost_band_th         = 0;
         break;
     case 2:
         ctrls->max_up               = 2;
@@ -5534,6 +5536,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
+        ctrls->cost_band_th         = 0;
         break;
     case 3:
         ctrls->max_up               = 2;
@@ -5547,6 +5550,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
+        ctrls->cost_band_th         = 0;
         break;
     case 4:
         ctrls->max_up               = 2;
@@ -5560,6 +5564,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 200;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
         break;
     case 5:
         ctrls->max_up               = 2;
@@ -5573,6 +5578,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 200;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
         break;
     case 6:
         ctrls->max_up               = 1;
@@ -5584,6 +5590,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->trust_skip_max_qp    = 200;
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
         break;
     default:
         assert(0);
