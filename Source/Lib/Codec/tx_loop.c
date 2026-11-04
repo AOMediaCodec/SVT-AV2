@@ -182,8 +182,8 @@ static void dump_8bit_block_to_file(const char* prefix,
 }
 #endif
 
-// The TX path reconstructs in place in cand_bf->recon, at the MD bit depth: through the 8-bit views of
-// MACROBLOCKD::lbd_px in 8-bit encodes, through the 16-bit ones in 10-bit encodes
+// The TX path reconstructs in place in cand_bf->recon, at the MD bit depth: through the 8-bit views in
+// 8-bit encodes, through the 16-bit ones in 10-bit encodes
 
 // Copy the prediction of the planes start_plane..end_plane into cand_bf->recon: the luma block, the chroma blocks of
 // the chroma reference
@@ -1260,22 +1260,22 @@ static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     MACROBLOCKD* const xd     = &x->e_mbd;
     const uint32_t     y_w    = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
     const uint32_t     y_h    = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-    const uint64_t     sse    = xd->lbd_px ? svt_spatial_full_distortion_kernel(x->plane[0].src.buf8,
-                                                                                0,
-                                                                                x->plane[0].src.stride8,
-                                                                                xd->plane[0].dst.buf8,
-                                                                                0,
-                                                                                xd->plane[0].dst.stride8,
-                                                                                y_w,
-                                                                                y_h)
-                                           : svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
-                                                                               0,
-                                                                               x->plane[0].src.stride,
-                                                                               (uint8_t*)xd->plane[0].dst.buf,
-                                                                               0,
-                                                                               xd->plane[0].dst.stride,
-                                                                               y_w,
-                                                                               y_h);
+    const uint64_t     sse    = xd->bd == AVM_BITS_8 ? svt_spatial_full_distortion_kernel(x->plane[0].src.buf8,
+                                                                                          0,
+                                                                                          x->plane[0].src.stride8,
+                                                                                          xd->plane[0].dst.buf8,
+                                                                                          0,
+                                                                                          xd->plane[0].dst.stride8,
+                                                                                          y_w,
+                                                                                          y_h)
+                                                     : svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
+                                                                                         0,
+                                                                                         x->plane[0].src.stride,
+                                                                                         (uint8_t*)xd->plane[0].dst.buf,
+                                                                                         0,
+                                                                                         xd->plane[0].dst.stride,
+                                                                                         y_w,
+                                                                                         y_h);
     const uint32_t     rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     return RDCOST(rdmult, x->svt_rdoq_rate[0] + flag_rate, svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md));
 }
@@ -1322,7 +1322,7 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(save_tx_type + r * mi_w, xd->tx_type_map + r * xd->tx_type_map_stride, mi_w * sizeof(TX_TYPE));
     }
     for (int r = 0; r < bh; ++r) {
-        if (xd->lbd_px) {
+        if (xd->bd == AVM_BITS_8) {
             svt_memcpy(ctx->fsc_save_recon8 + r * bw, xd->plane[0].dst.buf8 + r * xd->plane[0].dst.stride8, bw);
         } else {
             svt_memcpy(ctx->fsc_save_recon + r * bw,
@@ -1356,7 +1356,7 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(xd->tx_type_map + r * xd->tx_type_map_stride, save_tx_type + r * mi_w, mi_w * sizeof(TX_TYPE));
     }
     for (int r = 0; r < bh; ++r) {
-        if (xd->lbd_px) {
+        if (xd->bd == AVM_BITS_8) {
             svt_memcpy(xd->plane[0].dst.buf8 + r * xd->plane[0].dst.stride8, ctx->fsc_save_recon8 + r * bw, bw);
         } else {
             svt_memcpy(xd->plane[0].dst.buf + r * xd->plane[0].dst.stride,

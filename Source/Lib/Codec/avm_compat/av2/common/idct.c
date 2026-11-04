@@ -1142,12 +1142,12 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
 }
 
 // av2_inverse_transform_block() into xd->plane[plane].dst at the 4x4 unit (blk_row, blk_col), or
-// av2_inverse_transform_block_lbd() into its 8-bit view when the TX path is 8-bit (MACROBLOCKD::lbd_px)
+// av2_inverse_transform_block_lbd() into its 8-bit view in 8-bit encodes
 void av2_inverse_transform_block_px(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
                                     TX_SIZE tx_size, int blk_row, int blk_col, int eob, int use_ddt,
                                     int reduced_tx_set) {
     const struct buf_2d* const dst = &xd->plane[plane].dst;
-    if (xd->lbd_px) {
+    if (xd->bd == AVM_BITS_8) {
         av2_inverse_transform_block_lbd(xd,
                                         dqcoeff,
                                         plane,

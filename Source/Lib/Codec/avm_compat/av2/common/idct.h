@@ -33,7 +33,7 @@ int av2_get_tx_scale(const TX_SIZE tx_size);
 void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
                                  TX_SIZE tx_size, uint16_t* dst, int stride, int eob, int use_ddt, int reduced_tx_set);
 // av2_inverse_transform_block() into xd->plane[plane].dst at the 4x4 unit (blk_row, blk_col), in the sample format
-// of the TX path (MACROBLOCKD::lbd_px)
+// of the TX path (the 8-bit views in 8-bit encodes)
 void av2_inverse_transform_block_px(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
                                     TX_SIZE tx_size, int blk_row, int blk_col, int eob, int use_ddt,
                                     int reduced_tx_set);

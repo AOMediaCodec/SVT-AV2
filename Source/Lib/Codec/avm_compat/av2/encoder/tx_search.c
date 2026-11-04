@@ -1125,7 +1125,7 @@ static unsigned pixel_dist_lbd(const AV2_COMMON *const cm /*const AV2_COMP *cons
                                  visible_cols);
 }
 
-// 8-bit version of dist_block_px_domain() (MACROBLOCKD::lbd_px)
+// 8-bit version of dist_block_px_domain() (8-bit encodes)
 static INLINE int64_t dist_block_px_domain_lbd(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                                            MACROBLOCK *x,
                                            int plane, int block, int blk_row,
@@ -1171,7 +1171,7 @@ static INLINE int64_t dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP
                                            int plane, int block, int blk_row,
                                            int blk_col, TX_SIZE tx_size) {
   MACROBLOCKD *const xd = &x->e_mbd;
-  if (xd->lbd_px)
+  if (xd->bd == AVM_BITS_8)
     return dist_block_px_domain_lbd(cm, x, plane, block, blk_row, blk_col,
                                     tx_size);
   const struct macroblock_plane *const p = &x->plane[plane];
@@ -1210,7 +1210,7 @@ static INLINE int64_t dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP
 
 // Evaluate U and V distortion jointly for cross chroma component transform
 // search.
-// 8-bit version of joint_uv_dist_block_px_domain() (MACROBLOCKD::lbd_px)
+// 8-bit version of joint_uv_dist_block_px_domain() (8-bit encodes)
 static INLINE int64_t joint_uv_dist_block_px_domain_lbd(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                                                     MACROBLOCK *x, int block,
                                                     int blk_row, int blk_col,
@@ -1296,7 +1296,7 @@ static INLINE int64_t joint_uv_dist_block_px_domain(const AV2_COMMON *cm /*const
                                                     int blk_row, int blk_col,
                                                     TX_SIZE tx_size) {
   MACROBLOCKD *const xd = &x->e_mbd;
-  if (xd->lbd_px)
+  if (xd->bd == AVM_BITS_8)
     return joint_uv_dist_block_px_domain_lbd(cm, x, block, blk_row, blk_col,
                                              tx_size);
   const struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
@@ -4477,7 +4477,7 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
     // here, around dst in the intra window, from the reconstruction of the previous TXs. Everything else
     // was predicted as a whole block before the RD search and is already sitting at dst.
     if (plane == AVM_PLANE_Y && has_tx_part(xd)) {
-      if (xd->lbd_px)
+      if (xd->bd == AVM_BITS_8)
         av2_predict_intra_block_facade_lbd(
             cm, xd, plane, blk_col, blk_row, tx_size, xd->plane[plane].dst.buf8,
             xd->plane[plane].dst.stride8, NULL, 0, NULL, NULL);

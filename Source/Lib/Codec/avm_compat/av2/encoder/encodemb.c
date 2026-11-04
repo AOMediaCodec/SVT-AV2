@@ -275,7 +275,7 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
     uint16_t*                             dst         = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
     uint16_t*                             src         = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
     int16_t*                              src_diff    = &p->src_diff[(blk_row * diff_stride + blk_col) << MI_SIZE_LOG2];
-    if (xd->lbd_px) {
+    if (xd->bd == AVM_BITS_8) {
         svt_aom_subtract_block(tx1d_height,
                                tx1d_width,
                                src_diff,
@@ -318,7 +318,7 @@ void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
   const int bw = block_size_wide[plane_bsize];
   const int bh = block_size_high[plane_bsize];
   const MACROBLOCKD *xd = &x->e_mbd;
-  if (xd->lbd_px) {
+  if (xd->bd == AVM_BITS_8) {
     svt_aom_subtract_block(bh, bw, p->src_diff, bw, p->src.buf8, p->src.stride8,
                            pd->dst.buf8, pd->dst.stride8);
     return;
@@ -1539,7 +1539,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     int       dummy_rate_cost = 0;
 
     if (plane == PLANE_TYPE_Y && !is_inter && has_tx_part(xd)) {
-        if (xd->lbd_px) {
+        if (xd->bd == AVM_BITS_8) {
             av2_predict_intra_block_facade_lbd(
                 cm, xd, plane, blk_col, blk_row, tx_size, pd->dst.buf8, pd->dst.stride8, NULL, 0, NULL, NULL);
         } else {
@@ -1878,10 +1878,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         const int                       cand_stride = pd_y->dst.stride;
         uint16_t* const                 win_org     = md_ctx->intra_win_luma +
             (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
-        // The 8-bit TX path (MACROBLOCKD::lbd_px) codes in the 8-bit views, with the 8-bit window
+        // The TX path of 8-bit encodes codes in the 8-bit views, with the 8-bit window
         uint8_t* const cand_dst8    = pd_y->dst.buf8;
         const int      cand_stride8 = pd_y->dst.stride8;
-        uint8_t* const win_org8     = xd->lbd_px
+        uint8_t* const win_org8     = xd->bd == AVM_BITS_8
                 ? md_ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X
                 : NULL;
 
@@ -1982,7 +1982,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         // Put the reconstruction back to the pd->dst cand buffer.
         if (win_dst) {
             for (int r = 0; r < block_size_high[plane_bsize]; ++r) {
-                if (xd->lbd_px) {
+                if (xd->bd == AVM_BITS_8) {
                     memcpy(&cand_dst8[(size_t)r * cand_stride8],
                            &win_org8[(size_t)r * md_ctx->intra_win_stride],
                            (size_t)block_size_wide[plane_bsize]);
