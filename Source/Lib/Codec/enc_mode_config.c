@@ -2288,6 +2288,19 @@ static bool svt_aom_is_ref_same_size(PictureControlSet* pcs, MV_REFERENCE_FRAME 
         ref_obj->reference_picture->height == pcs->ppcs->frame_height;
 }
 
+// Smallest square block size the references used in the co-located superblock (0 when not available)
+uint16_t svt_aom_get_ref_sb_min_sq_size(PictureControlSet* pcs, uint32_t sb_index) {
+    if (pcs->slice_type == I_SLICE || !svt_aom_is_ref_same_size(pcs, 0)) {
+        return 0;
+    }
+    uint16_t min_sq_size = ((ReferenceObject*)pcs->ref_pic_ptr_array[0]->object_ptr)->sb_min_sq_size[sb_index];
+    if (pcs->slice_type == B_SLICE && svt_aom_is_ref_same_size(pcs, 1)) {
+        min_sq_size = MIN(min_sq_size,
+                          ((ReferenceObject*)pcs->ref_pic_ptr_array[1]->object_ptr)->sb_min_sq_size[sb_index]);
+    }
+    return min_sq_size;
+}
+
 // Return true if the passed dimensions require 8x8 blocks for conformance.
 // The function assumes the max block size is 64x64 because ISLICEs do not use 128x128 blocks,
 // even when enabled at the sequence level. The function is not NSQ aware.
@@ -5488,58 +5501,99 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
 
     switch (depth_refinement_level) {
     case 0:
-        ctrls->max_up   = 0;
-        ctrls->max_down = 0;
+        ctrls->max_up               = 0;
+        ctrls->max_down             = 0;
+        ctrls->trust_skip_min_size  = 0;
+        ctrls->trust_skip_max_qp    = 0;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 0;
         break;
     case 1:
-        ctrls->max_up    = 3;
-        ctrls->max_down  = 3;
-        ctrls->up_th_1   = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->up_th_2   = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->up_th_3   = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->down_th_1 = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->down_th_2 = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->down_th_3 = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->q_weight  = 0;
+        ctrls->max_up               = 3;
+        ctrls->max_down             = 3;
+        ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_2              = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_3              = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_2            = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_3            = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->q_weight             = 0;
+        ctrls->trust_skip_min_size  = 0;
+        ctrls->trust_skip_max_qp    = 0;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 0;
         break;
     case 2:
-        ctrls->max_up    = 2;
-        ctrls->max_down  = 3;
-        ctrls->up_th_1   = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->up_th_2   = 125;
-        ctrls->down_th_1 = DEPTH_REFINE_MAX_DEVIATION_PCT;
-        ctrls->down_th_2 = 100;
-        ctrls->down_th_3 = 50;
-        ctrls->q_weight  = 1;
+        ctrls->max_up               = 2;
+        ctrls->max_down             = 3;
+        ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_2            = 100;
+        ctrls->down_th_3            = 50;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 0;
+        ctrls->trust_skip_max_qp    = 0;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 0;
         break;
     case 3:
-        ctrls->max_up    = 2;
-        ctrls->max_down  = 2;
-        ctrls->up_th_1   = 150;
-        ctrls->up_th_2   = 125;
-        ctrls->down_th_1 = 125;
-        ctrls->down_th_2 = 100;
-        ctrls->q_weight  = 1;
+        ctrls->max_up               = 2;
+        ctrls->max_down             = 2;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 0;
+        ctrls->trust_skip_max_qp    = 0;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 0;
         break;
     case 4:
-        ctrls->max_up    = 2;
-        ctrls->max_down  = 2;
-        ctrls->up_th_1   = 100;
-        ctrls->up_th_2   = 75;
-        ctrls->down_th_1 = 75;
-        ctrls->down_th_2 = 50;
-        ctrls->q_weight  = 1;
+        ctrls->max_up               = 2;
+        ctrls->max_down             = 2;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
         break;
     case 5:
-        ctrls->max_up    = 1;
-        ctrls->max_down  = 1;
-        ctrls->up_th_1   = 75;
-        ctrls->down_th_1 = 50;
-        ctrls->q_weight  = 1;
+        ctrls->max_up               = 2;
+        ctrls->max_down             = 2;
+        ctrls->up_th_1              = 100;
+        ctrls->up_th_2              = 75;
+        ctrls->down_th_1            = 75;
+        ctrls->down_th_2            = 50;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        break;
+    case 6:
+        ctrls->max_up               = 1;
+        ctrls->max_down             = 1;
+        ctrls->up_th_1              = 75;
+        ctrls->down_th_1            = 50;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
         break;
     default:
         assert(0);
         break;
+    }
+
+    if (scs->static_config.qp >= ctrls->trust_skip_max_qp) {
+        ctrls->trust_skip_min_size = 0;
     }
 
     // The weight only ever shrinks a threshold, and it shrinks it hardest at low QP, so refinement is
@@ -5576,18 +5630,20 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     int depth_refinement_level;
     if (enc_mode <= ENC_M0) {
         depth_refinement_level = 2;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         depth_refinement_level = 3;
-    } else {
+    } else if (enc_mode <= ENC_M3) {
         depth_refinement_level = 4;
+    } else {
+        depth_refinement_level = 5;
     }
     // QP-banding
     if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(4, depth_refinement_level) : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
     } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M0) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);

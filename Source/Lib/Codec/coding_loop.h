@@ -46,7 +46,8 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
 // Multi-Pass PD: record PD_PASS_0's decision info in ctx->pd0_info for each
 // 4x4 in the SB. Each entry stores the chosen block and how far PD_PASS_1 may
 // refine around it.
-void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ctx, const PC_TREE* pc_tree);
+void svt_aom_record_pd0_info(PictureControlSet* pcs, const AV2_COMMON* const cm, ModeDecisionContext* ctx,
+                             const PC_TREE* pc_tree);
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);
