@@ -501,6 +501,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c, avm_highbd_convolve_copy_sse2, avm_highbd_convolve_copy_avx2);
     SET_SSE2(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c, avm_highbd_upsampled_pred_sse2);
     SET_SSE2_AVX2(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c, avm_highbd_comp_avg_upsampled_pred_sse2, avm_highbd_comp_avg_upsampled_pred_avx2);
+    SET_SSE2(avm_upsampled_pred, avm_upsampled_pred_c, avm_upsampled_pred_sse2);
+    SET_SSE2_AVX2(avm_comp_avg_upsampled_pred, avm_comp_avg_upsampled_pred_c, avm_comp_avg_upsampled_pred_sse2, avm_comp_avg_upsampled_pred_avx2);
     SET_SSE2(avm_highbd_sad8x8, avm_highbd_sad8x8_c, avm_highbd_sad8x8_sse2);
     SET_SSE2(avm_highbd_sad8x16, avm_highbd_sad8x16_c, avm_highbd_sad8x16_sse2);
     SET_AVX2(avm_highbd_sad16x8, avm_highbd_sad16x8_c, avm_highbd_sad16x8_avx2);
@@ -1448,6 +1450,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c);
     SET_ONLY_C(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c);
+    SET_ONLY_C(avm_upsampled_pred, avm_upsampled_pred_c);
+    SET_ONLY_C(avm_comp_avg_upsampled_pred, avm_comp_avg_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_sad8x8, avm_highbd_sad8x8_c);
     SET_ONLY_C(avm_highbd_sad8x16, avm_highbd_sad8x16_c);
     SET_ONLY_C(avm_highbd_sad16x8, avm_highbd_sad16x8_c);
@@ -2384,6 +2388,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c);
     SET_ONLY_C(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c);
+    SET_ONLY_C(avm_upsampled_pred, avm_upsampled_pred_c);
+    SET_ONLY_C(avm_comp_avg_upsampled_pred, avm_comp_avg_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_sad8x8, avm_highbd_sad8x8_c);
     SET_ONLY_C(avm_highbd_sad8x16, avm_highbd_sad8x16_c);
     SET_ONLY_C(avm_highbd_sad16x8, avm_highbd_sad16x8_c);

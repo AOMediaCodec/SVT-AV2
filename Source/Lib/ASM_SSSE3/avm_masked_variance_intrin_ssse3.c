@@ -11,6 +11,7 @@
  */
 
 /* clang-format off */
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #include <tmmintrin.h>
@@ -1031,7 +1032,6 @@ static void highbd_masked_variance4xh(const uint16_t *src_ptr, int src_stride,
   *sse = (uint32_t)_mm_cvtsi128_si32(_mm_srli_si128(sum, 4));
 }
 
-#if 0
 void avm_comp_mask_pred_ssse3(uint8_t *comp_pred, const uint8_t *pred,
                               int width, int height, const uint8_t *ref,
                               int ref_stride, const uint8_t *mask,
@@ -1072,6 +1072,5 @@ void avm_comp_mask_pred_ssse3(uint8_t *comp_pred, const uint8_t *pred,
     } while (i < height);
   }
 }
-#endif
 
 /* clang-format on */

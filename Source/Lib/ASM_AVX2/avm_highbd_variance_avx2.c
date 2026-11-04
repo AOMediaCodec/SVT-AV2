@@ -291,6 +291,49 @@ void avm_highbd_comp_avg_upsampled_pred_avx2(MACROBLOCKD* xd, const struct AV2Co
     highbd_comp_avg_pred_avx2(comp_pred16, pred, width, height);
 }
 
+// The 8-bit average of the AVX2 comp_avg_upsampled_pred: both predictions are contiguous (stride = width), so the
+// block is averaged as one array, 32 samples at a time, and 16 for the last ones
+static AVM_FORCE_INLINE void comp_avg_pred_avx2(uint8_t* comp_pred, const uint8_t* pred, int width, int height) {
+    /*The total number of pixels must be a multiple of 16 (e.g., 4x4).*/
+    assert(!(width * height & 15));
+    int n = width * height;
+    for (; n >= 32; n -= 32) {
+        const __m256i s0 = _mm256_loadu_si256((const __m256i*)comp_pred);
+        const __m256i p0 = _mm256_loadu_si256((const __m256i*)pred);
+        _mm256_storeu_si256((__m256i*)comp_pred, _mm256_avg_epu8(s0, p0));
+        comp_pred += 32;
+        pred += 32;
+    }
+    if (n) {
+        const __m128i s0 = _mm_loadu_si128((const __m128i*)comp_pred);
+        const __m128i p0 = _mm_loadu_si128((const __m128i*)pred);
+        _mm_storeu_si128((__m128i*)comp_pred, _mm_avg_epu8(s0, p0));
+    }
+}
+
+// The 8-bit twin of the prediction above
+void avm_comp_avg_upsampled_pred_avx2(MACROBLOCKD* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                      const MV* const mv, uint8_t* comp_pred, const uint8_t* pred, int width,
+                                      int height, int subpel_x_q3, int subpel_y_q3, const uint8_t* ref, int ref_stride,
+                                      int bd, int subpel_search, int is_scaled_ref) {
+    avm_upsampled_pred(xd,
+                       cm,
+                       mi_row,
+                       mi_col,
+                       mv,
+                       comp_pred,
+                       width,
+                       height,
+                       subpel_x_q3,
+                       subpel_y_q3,
+                       ref,
+                       ref_stride,
+                       bd,
+                       subpel_search,
+                       is_scaled_ref);
+    comp_avg_pred_avx2(comp_pred, pred, width, height);
+}
+
 // ---------------------------------------------------------------------------
 // The rest of AVM avm_dsp/x86/highbd_variance_avx2.c at c5df8310f, kept so this file holds the whole
 // original and nothing has to be fetched from AVM to revive it. None of it is

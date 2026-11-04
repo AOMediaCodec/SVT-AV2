@@ -18,13 +18,18 @@
  *   avm_highbd_masked_sad<W>x<H>_c at bd = 8
  * - avm_masked_sub_pixel_variance<W>x<H> (C, SSSE3) against
  *   avm_highbd_8_masked_sub_pixel_variance<W>x<H>_c
+ * - avm_comp_mask_pred (C, SSSE3, AVX2) against avm_highbd_comp_mask_pred_c
+ * - avm_upsampled_pred (C, SSE2), avm_comp_avg_upsampled_pred (C, SSE2,
+ *   AVX2) and avm_comp_mask_upsampled_pred against their 16-bit C
+ *   counterparts at bd = 8, with the RTCD of each instruction set (they
+ *   interpolate through the dispatched convolutions)
  *
  * Test strategy:
  * Each 8-bit kernel must return exactly what its 16-bit counterpart returns
  * for the same 8-bit samples (the value the motion search of 8-bit encodes
  * uses today), for every block size of the AV2 encoder, both mask
- * polarities, every sub-pixel offset, on random and extreme (0 / 255 samples,
- * 0 / 64 mask) data.
+ * polarities, every sub-pixel offset and filter length, on random and
+ * extreme (0 / 255 samples, 0 / 64 mask) data.
  *
  ******************************************************************************/
 
@@ -34,7 +39,10 @@
 
 #include "gtest/gtest.h"
 #include "aom_dsp_rtcd.h"
+#include "common_dsp_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
+#include "svt_malloc.h"
 #include "random.h"
 #include "util.h"
 
@@ -340,6 +348,403 @@ INSTANTIATE_TEST_SUITE_P(C, AvmLbdMaskedSubpelVarTest,
 INSTANTIATE_TEST_SUITE_P(SSSE3, AvmLbdMaskedSubpelVarTest,
                          ::testing::Values(MSPV_SIZES(SVT_CPU_FLAGS_SSSE3,
                                                       ssse3)));
+#endif  // ARCH_X86_64
+
+// ------------------------------------------------------- comp_mask_pred
+using HbdCompMaskPredFunc = void (*)(uint16_t *comp_pred, const uint16_t *pred,
+                                     int width, int height, const uint16_t *ref,
+                                     int ref_stride, const uint8_t *mask,
+                                     int mask_stride, int invert_mask);
+using LbdCompMaskPredFunc = void (*)(uint8_t *comp_pred, const uint8_t *pred,
+                                     int width, int height, const uint8_t *ref,
+                                     int ref_stride, const uint8_t *mask,
+                                     int mask_stride, int invert_mask);
+
+using AvmLbdCompMaskPredParam =
+    std::tuple<int, int, uint64_t, LbdCompMaskPredFunc>;
+
+class AvmLbdCompMaskPredTest
+    : public ::testing::TestWithParam<AvmLbdCompMaskPredParam> {
+  public:
+    AvmLbdCompMaskPredTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          tst_func_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        data_ = new LbdMsData(&rnd_);
+    }
+
+    void TearDown() override {
+        delete data_;
+    }
+
+    void run(bool extreme) {
+        static uint8_t out8[kMaxSize * kMaxSize];
+        static uint16_t out16[kMaxSize * kMaxSize];
+        for (int iter = 0; iter < 8; ++iter) {
+            data_->fill(extreme);
+            const int r_off = kStride + (iter * 3) % 16;
+            const int m_stride = (iter & 1) ? width_ : kStride;
+            for (int inv = 0; inv < 2; ++inv) {
+                avm_highbd_comp_mask_pred_c(out16,
+                                            data_->pred16,
+                                            width_,
+                                            height_,
+                                            data_->ref16 + r_off,
+                                            kStride,
+                                            data_->mask,
+                                            m_stride,
+                                            inv);
+                tst_func_(out8,
+                          data_->pred8,
+                          width_,
+                          height_,
+                          data_->ref8 + r_off,
+                          kStride,
+                          data_->mask,
+                          m_stride,
+                          inv);
+                for (int i = 0; i < width_ * height_; ++i)
+                    ASSERT_EQ(out16[i], out8[i])
+                        << width_ << "x" << height_ << " invert " << inv
+                        << " sample " << i;
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdCompMaskPredFunc tst_func_;
+    LbdMsData *data_ = nullptr;
+};
+
+TEST_P(AvmLbdCompMaskPredTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdCompMaskPredTest, ExtremeTest) {
+    run(true);
+}
+
+// The masked compound block sizes (8x8 and up, as the 16-bit SIMD)
+#define COMPOUND_SIZES(P, req, func)                                         \
+    P(8, 8, req, func), P(8, 16, req, func), P(16, 8, req, func),            \
+        P(16, 16, req, func), P(16, 32, req, func), P(32, 16, req, func),    \
+        P(32, 32, req, func), P(32, 64, req, func), P(64, 32, req, func),    \
+        P(64, 64, req, func), P(64, 128, req, func), P(128, 64, req, func),  \
+        P(128, 128, req, func), P(128, 256, req, func),                      \
+        P(256, 128, req, func), P(256, 256, req, func), P(8, 32, req, func), \
+        P(32, 8, req, func), P(16, 64, req, func), P(64, 16, req, func),     \
+        P(8, 64, req, func), P(64, 8, req, func)
+
+#define CMP_PARAM(w, h, req, func) std::make_tuple(w, h, (uint64_t)(req), func)
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdCompMaskPredTest,
+    ::testing::Values(COMPOUND_SIZES(CMP_PARAM, 0, avm_comp_mask_pred_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSSE3, AvmLbdCompMaskPredTest,
+    ::testing::Values(COMPOUND_SIZES(CMP_PARAM, SVT_CPU_FLAGS_SSSE3,
+                                     avm_comp_mask_pred_ssse3)));
+
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdCompMaskPredTest,
+    ::testing::Values(COMPOUND_SIZES(CMP_PARAM, SVT_CPU_FLAGS_AVX2,
+                                     avm_comp_mask_pred_avx2)));
+#endif  // ARCH_X86_64
+
+// ------------------------------------------------ upsampled predictions
+using LbdUpsampledPredFunc = void (*)(
+    struct macroblockd *xd, const struct AV2Common *const cm, int mi_row,
+    int mi_col, const struct mv *const mv, uint8_t *comp_pred, int width,
+    int height, int subpel_x_q3, int subpel_y_q3, const uint8_t *ref,
+    int ref_stride, int bd, int subpel_search, int is_scaled_ref);
+using LbdCompAvgUpsampledPredFunc =
+    void (*)(struct macroblockd *xd, const struct AV2Common *const cm,
+             int mi_row, int mi_col, const struct mv *const mv,
+             uint8_t *comp_pred, const uint8_t *pred, int width, int height,
+             int subpel_x_q3, int subpel_y_q3, const uint8_t *ref,
+             int ref_stride, int bd, int subpel_search, int is_scaled_ref);
+
+// An instruction set: the CPU flags the RTCD is set up with, the flag it
+// needs, and the 8-bit kernels of that level
+struct LbdUpsampledIsa {
+    uint64_t rtcd_flags;
+    uint64_t required;
+    LbdUpsampledPredFunc upsampled;
+    LbdCompAvgUpsampledPredFunc comp_avg;
+};
+
+using AvmLbdUpsampledPredParam = std::tuple<int, int, LbdUpsampledIsa>;
+
+// The reference: the 8-tap filters read 3 rows / columns before the block
+// and 4 after, the SIMD convolutions up to 16 more columns
+static const int kRefBorder = 16;
+static const int kRefStride = kMaxSize + 2 * kRefBorder + 16;
+static const int kRefSize = kRefStride * (kMaxSize + 2 * kRefBorder);
+// The SSE2 prediction stages its intermediate rows in the output buffer, at
+// a stride of MAX_SB_SIZE
+static const int kOutSize = kMaxSize * (kMaxSize + 2 * kRefBorder);
+
+class AvmLbdUpsampledPredTest
+    : public ::testing::TestWithParam<AvmLbdUpsampledPredParam> {
+  public:
+    AvmLbdUpsampledPredTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          isa_(TEST_GET_PARAM(2)) {
+    }
+
+    void SetUp() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        if ((cpu_flags & isa_.required) != isa_.required)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        svt_aom_setup_common_rtcd_internal(cpu_flags & isa_.rtcd_flags);
+        svt_aom_setup_rtcd_internal(cpu_flags & isa_.rtcd_flags);
+        ASSERT_EQ(avm_upsampled_pred, isa_.upsampled);
+        ASSERT_EQ(avm_comp_avg_upsampled_pred, isa_.comp_avg);
+        ref8_ = (uint8_t *)svt_aom_memalign(32, kRefSize);
+        ref16_ = (uint16_t *)svt_aom_memalign(32, kRefSize * sizeof(uint16_t));
+        pred8_ = (uint8_t *)svt_aom_memalign(32, kMaxSize * kMaxSize);
+        pred16_ = (uint16_t *)svt_aom_memalign(
+            32, kMaxSize * kMaxSize * sizeof(uint16_t));
+        mask_ = (uint8_t *)svt_aom_memalign(32, kMaxSize * kMaxSize);
+        out8_ = (uint8_t *)svt_aom_memalign(32, kOutSize);
+        out16_ = (uint16_t *)svt_aom_memalign(32, kOutSize * sizeof(uint16_t));
+        ASSERT_NE(ref8_, nullptr);
+        ASSERT_NE(ref16_, nullptr);
+        ASSERT_NE(pred8_, nullptr);
+        ASSERT_NE(pred16_, nullptr);
+        ASSERT_NE(mask_, nullptr);
+        ASSERT_NE(out8_, nullptr);
+        ASSERT_NE(out16_, nullptr);
+    }
+
+    void TearDown() override {
+        svt_aom_free(ref8_);
+        svt_aom_free(ref16_);
+        svt_aom_free(pred8_);
+        svt_aom_free(pred16_);
+        svt_aom_free(mask_);
+        svt_aom_free(out8_);
+        svt_aom_free(out16_);
+    }
+
+    void fill(bool extreme) {
+        for (int i = 0; i < kRefSize; ++i) {
+            const uint8_t v = (uint8_t)rnd_.random();
+            ref8_[i] = extreme ? ((v & 1) ? 255 : 0) : v;
+            ref16_[i] = ref8_[i];
+        }
+        for (int i = 0; i < kMaxSize * kMaxSize; ++i) {
+            const uint8_t v = (uint8_t)rnd_.random();
+            pred8_[i] = extreme ? ((v & 1) ? 255 : 0) : v;
+            pred16_[i] = pred8_[i];
+            const int m = (int)(rnd_.random() % 65);
+            mask_[i] = (uint8_t)(extreme ? ((m & 1) ? 64 : 0) : m);
+        }
+    }
+
+    void check(const char *what, int ss, int sx, int sy) {
+        for (int i = 0; i < width_ * height_; ++i)
+            ASSERT_EQ(out16_[i], out8_[i])
+                << what << " " << width_ << "x" << height_ << " subpel_search "
+                << ss << " offsets " << sx << "," << sy << " sample " << i;
+    }
+
+    void run(bool extreme) {
+        // The masked compound exists from 8x8 on
+        const bool masked = width_ >= 8 && height_ >= 8;
+        fill(extreme);
+        const int off = kRefBorder * kRefStride + kRefBorder + 3;
+        const uint8_t *ref8 = ref8_ + off;
+        const uint16_t *ref16 = ref16_ + off;
+        for (int ss = USE_2_TAPS; ss <= USE_8_TAPS; ++ss) {
+            for (int sx = 0; sx < 8; ++sx) {
+                for (int sy = 0; sy < 8; ++sy) {
+                    avm_highbd_upsampled_pred_c(NULL,
+                                                NULL,
+                                                0,
+                                                0,
+                                                NULL,
+                                                out16_,
+                                                width_,
+                                                height_,
+                                                sx,
+                                                sy,
+                                                ref16,
+                                                kRefStride,
+                                                8,
+                                                ss,
+                                                0);
+                    isa_.upsampled(NULL,
+                                   NULL,
+                                   0,
+                                   0,
+                                   NULL,
+                                   out8_,
+                                   width_,
+                                   height_,
+                                   sx,
+                                   sy,
+                                   ref8,
+                                   kRefStride,
+                                   8,
+                                   ss,
+                                   0);
+                    check("upsampled", ss, sx, sy);
+
+                    avm_highbd_comp_avg_upsampled_pred_c(NULL,
+                                                         NULL,
+                                                         0,
+                                                         0,
+                                                         NULL,
+                                                         out16_,
+                                                         pred16_,
+                                                         width_,
+                                                         height_,
+                                                         sx,
+                                                         sy,
+                                                         ref16,
+                                                         kRefStride,
+                                                         8,
+                                                         ss,
+                                                         0);
+                    isa_.comp_avg(NULL,
+                                  NULL,
+                                  0,
+                                  0,
+                                  NULL,
+                                  out8_,
+                                  pred8_,
+                                  width_,
+                                  height_,
+                                  sx,
+                                  sy,
+                                  ref8,
+                                  kRefStride,
+                                  8,
+                                  ss,
+                                  0);
+                    check("comp_avg", ss, sx, sy);
+
+                    if (!masked)
+                        continue;
+                    for (int inv = 0; inv < 2; ++inv) {
+                        avm_highbd_comp_mask_upsampled_pred_c(NULL,
+                                                              NULL,
+                                                              0,
+                                                              0,
+                                                              NULL,
+                                                              out16_,
+                                                              pred16_,
+                                                              width_,
+                                                              height_,
+                                                              sx,
+                                                              sy,
+                                                              ref16,
+                                                              kRefStride,
+                                                              mask_,
+                                                              width_,
+                                                              inv,
+                                                              8,
+                                                              ss,
+                                                              0);
+                        avm_comp_mask_upsampled_pred_c(NULL,
+                                                       NULL,
+                                                       0,
+                                                       0,
+                                                       NULL,
+                                                       out8_,
+                                                       pred8_,
+                                                       width_,
+                                                       height_,
+                                                       sx,
+                                                       sy,
+                                                       ref8,
+                                                       kRefStride,
+                                                       mask_,
+                                                       width_,
+                                                       inv,
+                                                       8,
+                                                       ss,
+                                                       0);
+                        check(inv ? "comp_mask inverted" : "comp_mask",
+                              ss,
+                              sx,
+                              sy);
+                    }
+                }
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const LbdUpsampledIsa isa_;
+    uint8_t *ref8_ = nullptr, *pred8_ = nullptr, *mask_ = nullptr;
+    uint8_t *out8_ = nullptr;
+    uint16_t *ref16_ = nullptr, *pred16_ = nullptr, *out16_ = nullptr;
+};
+
+TEST_P(AvmLbdUpsampledPredTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdUpsampledPredTest, ExtremeTest) {
+    run(true);
+}
+
+#define UP_PARAM(w, h, isa) std::make_tuple(w, h, isa)
+
+#define UP_SIZES(isa)                                                          \
+    UP_PARAM(4, 4, isa), UP_PARAM(4, 8, isa), UP_PARAM(8, 4, isa),             \
+        UP_PARAM(8, 8, isa), UP_PARAM(8, 16, isa), UP_PARAM(16, 8, isa),       \
+        UP_PARAM(16, 16, isa), UP_PARAM(16, 32, isa), UP_PARAM(32, 16, isa),   \
+        UP_PARAM(32, 32, isa), UP_PARAM(32, 64, isa), UP_PARAM(64, 32, isa),   \
+        UP_PARAM(64, 64, isa), UP_PARAM(64, 128, isa), UP_PARAM(128, 64, isa), \
+        UP_PARAM(128, 128, isa), UP_PARAM(128, 256, isa),                      \
+        UP_PARAM(256, 128, isa), UP_PARAM(256, 256, isa),                      \
+        UP_PARAM(4, 16, isa), UP_PARAM(16, 4, isa), UP_PARAM(8, 32, isa),      \
+        UP_PARAM(32, 8, isa), UP_PARAM(16, 64, isa), UP_PARAM(64, 16, isa),    \
+        UP_PARAM(4, 32, isa), UP_PARAM(32, 4, isa), UP_PARAM(8, 64, isa),      \
+        UP_PARAM(64, 8, isa)
+
+static const LbdUpsampledIsa kUpIsaC = {
+    0, 0, avm_upsampled_pred_c, avm_comp_avg_upsampled_pred_c};
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdUpsampledPredTest,
+                         ::testing::Values(UP_SIZES(kUpIsaC)));
+
+#ifdef ARCH_X86_64
+// The flags up to the instruction set's own
+static const LbdUpsampledIsa kUpIsaSsse3 = {(SVT_CPU_FLAGS_SSSE3 << 1) - 1,
+                                            SVT_CPU_FLAGS_SSSE3,
+                                            avm_upsampled_pred_sse2,
+                                            avm_comp_avg_upsampled_pred_sse2};
+static const LbdUpsampledIsa kUpIsaAvx2 = {(SVT_CPU_FLAGS_AVX2 << 1) - 1,
+                                           SVT_CPU_FLAGS_AVX2,
+                                           avm_upsampled_pred_sse2,
+                                           avm_comp_avg_upsampled_pred_avx2};
+
+INSTANTIATE_TEST_SUITE_P(SSSE3, AvmLbdUpsampledPredTest,
+                         ::testing::Values(UP_SIZES(kUpIsaSsse3)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdUpsampledPredTest,
+                         ::testing::Values(UP_SIZES(kUpIsaAvx2)));
 #endif  // ARCH_X86_64
 
 }  // namespace
