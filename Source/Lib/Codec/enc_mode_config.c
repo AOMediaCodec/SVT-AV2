@@ -2959,6 +2959,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
         txt_ctrls->skip_tx_search_prev_no_coeff       = 0;
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 0;
+        txt_ctrls->inter_axis_search                  = 0;
         break;
     case 2:
         txt_ctrls->enabled                            = 1;
@@ -2971,8 +2972,22 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
         txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
+        txt_ctrls->inter_axis_search                  = 0;
         break;
     case 3:
+        txt_ctrls->enabled                            = 1;
+        txt_ctrls->skip_tx_search                     = 0;
+        txt_ctrls->eob_adapt_skip_tx_search           = 0;
+        txt_ctrls->skip_tx_search_max_eob             = 0;
+        txt_ctrls->prune_ist_stx_zero_eob             = 1;
+        txt_ctrls->intra_idtx_off                     = 1;
+        txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
+        txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
+        txt_ctrls->inter_axis_search                  = 1;
+        break;
+    case 4:
         txt_ctrls->enabled                            = 1;
         txt_ctrls->skip_tx_search                     = 1;
         txt_ctrls->eob_adapt_skip_tx_search           = 1;
@@ -2983,6 +2998,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
         txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
+        txt_ctrls->inter_axis_search                  = 1;
         break;
     default:
         assert(0);
@@ -6780,7 +6796,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->txt_level = 0;
     if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M0) {
         pcs->txt_level = 2;
     } else {
         pcs->txt_level = 3;

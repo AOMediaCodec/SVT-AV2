@@ -2567,6 +2567,94 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
   return false;
 }
 
+// Reorder tx_type_order so the first-pass axis search types come first.
+// Level 1: types with DCT on either axis. Level 2: types with horizontal DCT.
+// Returns the number of first-pass types.
+static int move_axis_search_pass1_types_to_front(PRIMARY_TX_TYPE *tx_type_order,
+                                                 int search_level) {
+  PRIMARY_TX_TYPE remaining_types[PRIMARY_TX_TYPES];
+  int num_pass1_types = 0, num_remaining_types = 0;
+
+  for (int i = 0; i < PRIMARY_TX_TYPES; i++) {
+    const PRIMARY_TX_TYPE tx_type = tx_type_order[i];
+    if (htx_tab[tx_type] == DCT_1D ||
+        (search_level == 1 && vtx_tab[tx_type] == DCT_1D))
+      tx_type_order[num_pass1_types++] = tx_type;
+    else
+      remaining_types[num_remaining_types++] = tx_type;
+  }
+
+  memcpy(tx_type_order + num_pass1_types, remaining_types,
+         num_remaining_types * sizeof(*remaining_types));
+  return num_pass1_types;
+}
+
+// Return a bitmask of the best num_bases 1D kernels among available_bases,
+// ranked by basis_rd.
+static uint8_t select_best_bases_mask(const int64_t *basis_rd,
+                                      uint8_t available_bases, int num_bases) {
+  int best_basis = -1, second_best_basis = -1;
+
+  for (int k = 0; k < TX_TYPES_1D; k++) {
+    if (!((available_bases >> k) & 1)) continue;
+    if (best_basis < 0 || basis_rd[k] < basis_rd[best_basis]) {
+      second_best_basis = best_basis;
+      best_basis = k;
+    } else if (second_best_basis < 0 ||
+               basis_rd[k] < basis_rd[second_best_basis]) {
+      second_best_basis = k;
+    }
+  }
+
+  return (best_basis >= 0 ? 1 << best_basis : 0) |
+         (num_bases > 1 && second_best_basis >= 0 ? 1 << second_best_basis
+                                                  : 0);
+}
+
+// Build the second-pass type mask of the axis search.
+// Level 1 keeps all combinations of the best two kernels on each axis, plus
+// ADST_ADST. Level 2 keeps the types that use the best vertical kernel.
+static uint16_t build_axis_search_pass2_mask(const int64_t *tx_type_rd,
+                                             uint16_t allowed_types_mask,
+                                             int search_level) {
+  int64_t vertical_basis_rd[TX_TYPES_1D], horizontal_basis_rd[TX_TYPES_1D];
+  uint8_t vertical_basis_mask = 0, horizontal_basis_mask = 0;
+
+  for (int t = 0; t < PRIMARY_TX_TYPES; t++) {
+    if (!(allowed_types_mask & (1 << t))) continue;
+    if (htx_tab[t] == DCT_1D) {
+      vertical_basis_rd[vtx_tab[t]] = tx_type_rd[t];
+      vertical_basis_mask |= 1 << vtx_tab[t];
+    }
+    if (vtx_tab[t] == DCT_1D) {
+      horizontal_basis_rd[htx_tab[t]] = tx_type_rd[t];
+      horizontal_basis_mask |= 1 << htx_tab[t];
+    }
+  }
+
+  if (search_level == 2) {
+    const uint8_t best_vertical_basis_mask =
+        select_best_bases_mask(vertical_basis_rd, vertical_basis_mask, 1);
+    uint16_t pass2_mask = 0;
+    for (int t = 0; t < PRIMARY_TX_TYPES; t++) {
+      if ((best_vertical_basis_mask >> vtx_tab[t]) & 1) pass2_mask |= 1 << t;
+    }
+    return pass2_mask;
+  }
+
+  const uint8_t kept_vertical_basis_mask =
+      select_best_bases_mask(vertical_basis_rd, vertical_basis_mask, 2);
+  const uint8_t kept_horizontal_basis_mask =
+      select_best_bases_mask(horizontal_basis_rd, horizontal_basis_mask, 2);
+  uint16_t pass2_mask = 1 << ADST_ADST;
+  for (int t = 0; t < PRIMARY_TX_TYPES; t++) {
+    if (((kept_vertical_basis_mask >> vtx_tab[t]) & 1) &&
+        ((kept_horizontal_basis_mask >> htx_tab[t]) & 1))
+      pass2_mask |= 1 << t;
+  }
+  return pass2_mask;
+}
+
 typedef struct {
   const AV2_COMMON *cm;
   MACROBLOCK *x;
@@ -2590,6 +2678,8 @@ typedef struct {
   const TXB_CTX *txb_ctx;
   int use_transform_domain_distortion;
   int max_eob;
+  // Best RD per primary type for the axis search; NULL when off.
+  int64_t *axis_type_rd;
 } TxSearchCtx;
 
 // Evaluates one transform type candidate and updates the best candidate.
@@ -2750,6 +2840,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   if (ctx->is_lossless) {
     assert(this_rd_stats.dist == 0);
   }
+  if (ctx->axis_type_rd && rd < ctx->axis_type_rd[primary_tx_type])
+    ctx->axis_type_rd[primary_tx_type] = rd;
 
   if (rd < *best_rd) {
     *best_rd = rd;
@@ -3021,6 +3113,21 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     }
   }
 
+  // Axis search: rank the kernels of one or both axes on a first pass, then
+  // search only around the best ones.
+  const int axis_search =
+      x->txt_ctrls.inter_axis_search && is_inter && plane == AVM_PLANE_Y &&
+      !is_fsc && !is_lossless && !tx_cache_hit &&
+      (txfm_param.tx_set_type == EXT_TX_SET_ALL16 ||
+       txfm_param.tx_set_type == EXT_TX_SET_DTT9_IDTX_1DDCT);
+  int64_t axis_type_rd[PRIMARY_TX_TYPES];
+  int num_pass1_types = 0;
+  if (axis_search) {
+    for (int t = 0; t < PRIMARY_TX_TYPES; t++) axis_type_rd[t] = INT64_MAX;
+    num_pass1_types = move_axis_search_pass1_types_to_front(
+        txk_map, x->txt_ctrls.inter_axis_search);
+  }
+
   const int max_eob = av2_get_max_eob(tx_size);
 
   TxSearchCtx ctx;
@@ -3046,6 +3153,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   ctx.txb_ctx = txb_ctx;
   ctx.use_transform_domain_distortion = use_transform_domain_distortion;
   ctx.max_eob = max_eob;
+  ctx.axis_type_rd = axis_search ? axis_type_rd : NULL;
 
   // For each primary transform type, evaluate the primary trial (stx = 0)
   // first, then its secondary transform (IST) trials.
@@ -3054,6 +3162,9 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
         plane == AVM_PLANE_Y) {
       break;
     }
+    if (axis_search && tx_idx == num_pass1_types)
+      allowed_tx_mask &= build_axis_search_pass2_mask(
+          axis_type_rd, allowed_tx_mask, x->txt_ctrls.inter_axis_search);
 
     PRIMARY_TX_TYPE primary_tx_type = txk_map[tx_idx];
     if (prune_rectangular_tx_type(tx_idx, txfm_param.tx_set_type, plane, is_fsc,
