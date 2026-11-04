@@ -932,7 +932,6 @@ typedef struct ModeDecisionContext {
     uint16_t*         cfl_temp_luma_recon;
     uint8_t*          cfl_temp_luma_recon8; // 8-bit encodes: the CfL windows at 8 bits, same strides
     uint8_t*          cfl_temp_chroma_recon8;
-    const uint8_t*    cfl_luma8; // the 8-bit luma window at the block origin (CfL search at 8 bits)
     bool              cfl_lbd; // the CfL search runs at 8 bits
     uint32_t          cfl_temp_luma_stride;
     uint16_t*         cfl_temp_chroma_recon;

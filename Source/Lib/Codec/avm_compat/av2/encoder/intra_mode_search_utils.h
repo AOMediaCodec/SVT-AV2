@@ -342,9 +342,9 @@ static /*int64_t*/ void intra_model_yrd(/*const AV2_COMP *const cpi*/ const AV2_
 //   return this_rd;
 }
 
-// 8-bit version of intra_model_yrd() (the prediction part): the 64x64 TX units predicted in the 8-bit window dst
-static void intra_model_yrd_lbd(const AV2_COMMON *cm, MACROBLOCK *const x, BLOCK_SIZE bsize,
-                                uint8_t *dst, int dst_stride) {
+// 8-bit version of the above (the prediction part): the 64x64 TX units predicted through the 8-bit view of the luma
+// destination
+static void intra_model_yrd_lbd(const AV2_COMMON *cm, MACROBLOCK *const x, BLOCK_SIZE bsize) {
   // const AV2_COMMON *cm = &cpi->common;
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
@@ -385,8 +385,8 @@ static void intra_model_yrd_lbd(const AV2_COMMON *cm, MACROBLOCK *const x, BLOCK
            row += stepr) {
         for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide);
              col += stepc) {
-          av2_predict_intra_block_facade_lbd(cm, xd, 0, col, row, tx_size, dst,
-                                             dst_stride, NULL, 0, NULL, NULL);
+          av2_predict_intra_block_facade_lbd(cm, xd, 0, col, row, tx_size, xd->plane[0].dst.buf8,
+                                             xd->plane[0].dst.stride8, NULL, 0, NULL, NULL);
         }
       }
     }

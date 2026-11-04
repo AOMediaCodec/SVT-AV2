@@ -548,8 +548,8 @@ void svt_aom_intra_win_stage_luma_lbd(ModeDecisionContext* ctx) {
 
 // Luma prediction of a block larger than 64: predict each 64x64 TX unit in the intra window, using the
 // prediction of the previous units as their neighbours, then copy the block to cand_bf->pred.
-static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
-                                     ModeDecisionCandidateBuffer* cand_bf) {
+static void build_luma_pred_above_64_hbd(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
+                                         ModeDecisionCandidateBuffer* cand_bf) {
     assert(ctx->hbd_md);
     struct macroblockd_plane* const pd         = &xd->plane[AVM_PLANE_Y];
     const BLOCK_SIZE                bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
@@ -559,6 +559,8 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     uint16_t* const win_org = ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
     pd->dst.buf             = win_org;
     pd->dst.stride          = win_stride;
+    pd->dst.buf8            = NULL;
+    pd->dst.stride8         = 0;
     intra_model_yrd(cm, ctx->av2x, bsize);
     const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
     cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
@@ -572,243 +574,364 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
 }
 
-// 8-bit version of build_luma_pred_above_64(): in the 8-bit window, copied to cand_bf->pred
+// 8-bit version of the above: in the 8-bit window, copied to cand_bf->pred
 static void build_luma_pred_above_64_lbd(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
                                          ModeDecisionCandidateBuffer* cand_bf) {
-    const BLOCK_SIZE bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
-    const int        bwidth     = block_size_wide[bsize];
-    const int        bheight    = block_size_high[bsize];
-    const int        win_stride = (int)ctx->intra_win_stride;
-    uint8_t* const   win_org    = ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
-    intra_model_yrd_lbd(cm, ctx->av2x, bsize, win_org, win_stride);
+    struct macroblockd_plane* const pd         = &xd->plane[AVM_PLANE_Y];
+    const BLOCK_SIZE                bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
+    const int                       bwidth     = block_size_wide[bsize];
+    const int                       bheight    = block_size_high[bsize];
+    const int                       win_stride = (int)ctx->intra_win_stride;
+    uint8_t* const win_org = ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
+    pd->dst.buf8           = win_org;
+    pd->dst.stride8        = win_stride;
+    pd->dst.buf            = NULL;
+    pd->dst.stride         = 0;
+    intra_model_yrd_lbd(cm, ctx->av2x, bsize);
     const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
     cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
     cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+
+    uint8_t* const dst8        = cand_bf->pred->buffer[AVM_PLANE_Y];
+    const int32_t  dst8_stride = cand_bf->pred->stride[AVM_PLANE_Y];
     for (int r = 0; r < bheight; ++r) {
-        svt_memcpy(cand_bf->pred->buffer[AVM_PLANE_Y] + r * cand_bf->pred->stride[AVM_PLANE_Y],
-                   win_org + (size_t)r * win_stride,
-                   (size_t)bwidth);
+        svt_memcpy(&dst8[r * dst8_stride], &win_org[(size_t)r * win_stride], (size_t)bwidth);
+    }
+    aim_xd_dst8_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
+}
+
+// Luma prediction in the 8-bit MD, straight into cand_bf->pred: from the 8-bit neighbour arrays, or from the staged
+// 8-bit MRL window for a non-default reference line
+static void build_luma_pred_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                ModeDecisionCandidateBuffer* cand_bf) {
+    const MB_MODE_INFO* const             mbmi = xd->mi[0];
+    const struct macroblockd_plane* const pd   = &xd->plane[AVM_PLANE_Y];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_Y, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = max_txsize_rect_lookup[plane_bsize]; //CHKN TODO: TXS is off now
+    aim_xd_dst8_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
+
+    uint8_t top_neigh_lbd[64 * 2 + 1];
+    uint8_t left_neigh_lbd[64 * 2 + 1];
+    // MRL reads the staged MRL window, the other modes the neighbour arrays (ref == NULL)
+    const uint8_t* ref        = NULL;
+    int            ref_stride = 1;
+    if (mbmi->mrl_index) {
+        if (!ctx->mrl_nbr_staged_lbd) {
+            mrl_stage_neighbor_luma_lbd(ctx);
+            ctx->mrl_nbr_staged_lbd = true;
+        }
+        ref = ctx->mrl_temp_luma_recon8 + (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride +
+            MRL_NBR_LUMA_ALIGN_MARGIN;
+        ref_stride = (int)ctx->mrl_temp_luma_stride;
+    } else {
+        copy_recon_neighbors_lbd(ctx,
+                                 AVM_PLANE_Y,
+                                 ctx->blk_org_x,
+                                 ctx->blk_org_y,
+                                 block_size_wide[plane_bsize],
+                                 block_size_high[plane_bsize],
+                                 top_neigh_lbd,
+                                 left_neigh_lbd);
+    }
+    av2_predict_intra_block_lbd(cm,
+                                xd,
+                                pd->width,
+                                pd->height,
+                                tx_size,
+                                mbmi->mode,
+                                mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP,
+                                mbmi->palette_mode_info.palette_size[0] > 0,
+                                ref,
+                                ref_stride,
+                                cand_bf->pred->buffer[AVM_PLANE_Y],
+                                cand_bf->pred->stride[AVM_PLANE_Y],
+                                0,
+                                0,
+                                AVM_PLANE_Y,
+                                top_neigh_lbd,
+                                left_neigh_lbd);
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
+    cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+}
+
+// Luma prediction in the 10-bit MD, straight into cand_bf->pred, or in the staged MRL window for a non-default
+// reference line, copied to cand_bf->pred
+static void build_luma_pred_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                ModeDecisionCandidateBuffer* cand_bf) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
+
+    // MRLS neighbor staging: only when a non-default reference line is actually in use
+    ctx->mrl_recon_staged = mbmi->mrl_index != 0;
+    if (ctx->mrl_recon_staged) {
+        if (ctx->mrl_nbr_staged_hbd != (int8_t)ctx->hbd_md) {
+            av2_mrl_stage_neighbor_luma(ctx);
+            ctx->mrl_nbr_staged_hbd = (int8_t)ctx->hbd_md;
+        }
+        // Origin uses MRL_NBR_LUMA_ALIGN_MARGIN (not MRL_NBR_LUMA_MARGIN) so dst lands on a
+        // 16-byte boundary -- required by aligned SIMD predictors (e.g. `mova`-based SSE2
+        // V_PRED/H_PRED) that can write here directly when a non-default mrl_index still
+        // resolves to angle 90/180. See MRL_NBR_LUMA_ALIGN_MARGIN's comment in md_process.h.
+        xd->plane[AVM_PLANE_Y].dst.buf = ctx->mrl_temp_luma_recon +
+            (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride + MRL_NBR_LUMA_ALIGN_MARGIN;
+        xd->plane[AVM_PLANE_Y].dst.stride = (int)ctx->mrl_temp_luma_stride;
+    }
+
+    const struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_Y];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_Y, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = max_txsize_rect_lookup[plane_bsize]; //CHKN TODO: TXS is off now
+
+    uint16_t top_neigh_array[(64 * 2 + 1) * 2];
+    uint16_t left_neigh_array[(64 * 2 + 1) * 2];
+    svt_av2_copy_recon_neighbors(ctx,
+                                 AVM_PLANE_Y,
+                                 ctx->blk_org_x,
+                                 ctx->blk_org_y,
+                                 block_size_wide[plane_bsize],
+                                 block_size_high[plane_bsize],
+                                 top_neigh_array,
+                                 left_neigh_array);
+    av2_predict_intra_block_facade(cm, xd, AVM_PLANE_Y, 0, 0, tx_size, top_neigh_array, left_neigh_array);
+
+    // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
+    cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+
+    // The MRL prediction is built in its window: copy it to cand_bf->pred, un-stage the window and re-aim pd->dst at
+    // the candidate prediction
+    if (ctx->mrl_recon_staged) {
+        uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y];
+        const int32_t   dst_stride = cand_bf->pred->stride[AVM_PLANE_Y];
+        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+            svt_memcpy(&dst16[r * dst_stride],
+                       &xd->plane[AVM_PLANE_Y].dst.buf[r * xd->plane[AVM_PLANE_Y].dst.stride],
+                       (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
+        }
+        aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
+        ctx->mrl_recon_staged = false;
+    }
+}
+
+// Chroma prediction in the CfL search of the 8-bit MD: in the staged 8-bit window, copied to cand_bf->pred
+static void build_cfl_window_pred_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                      ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    assert(ctx->cfl_lbd);
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    av2_cfl_stage_neighbor_chroma_lbd(ctx, xd, plane);
+    xd->plane[plane].dst.buf8 = ctx->cfl_temp_chroma_recon8 + CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride +
+        CFL_NBR_CHROMA_MARGIN;
+    xd->plane[plane].dst.stride8 = (int)ctx->cfl_temp_chroma_stride;
+    xd->plane[plane].dst.buf     = NULL;
+    xd->plane[plane].dst.stride  = 0;
+
+    const struct macroblockd_plane* const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = av2_get_tx_size(plane, xd);
+
+    // The intra part of the prediction reads the neighbour arrays, as on the 16-bit path; the CfL / MHCCP
+    // neighbours are read in the windows
+    uint8_t top_neigh_lbd[(64 * 2 + 1) * 2];
+    uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
+    copy_recon_neighbors_lbd(ctx,
+                             plane,
+                             ctx->round_origin_x >> 1,
+                             ctx->round_origin_y >> 1,
+                             block_size_wide[plane_bsize],
+                             block_size_high[plane_bsize],
+                             top_neigh_lbd,
+                             left_neigh_lbd);
+    const struct macroblockd_plane* const pd_y = &xd->plane[AVM_PLANE_Y];
+    av2_predict_intra_block_facade_lbd(cm,
+                                       xd,
+                                       plane,
+                                       0,
+                                       0,
+                                       tx_size,
+                                       pd->dst.buf8,
+                                       pd->dst.stride8,
+                                       pd_y->dst.buf8,
+                                       pd_y->dst.stride8,
+                                       top_neigh_lbd,
+                                       left_neigh_lbd);
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
+    cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
+
+    uint8_t* const dst8        = cand_bf->pred->buffer[plane];
+    const int32_t  dst8_stride = cand_bf->pred->stride[plane];
+    for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+        svt_memcpy(&dst8[r * dst8_stride],
+                   &xd->plane[plane].dst.buf8[r * xd->plane[plane].dst.stride8],
+                   (size_t)tx_size_wide[tx_size]);
+    }
+}
+
+// Chroma prediction in the CfL search of the 10-bit MD: in the staged window, copied to cand_bf->pred (pd->dst stays
+// on the window until the search un-stages it)
+static void build_cfl_window_pred_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                      ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    assert(!ctx->cfl_lbd);
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    av2_cfl_stage_neighbor_chroma(ctx, xd, plane);
+    xd->plane[plane].dst.buf = ctx->cfl_temp_chroma_recon + CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride +
+        CFL_NBR_CHROMA_MARGIN;
+    xd->plane[plane].dst.stride  = (int)ctx->cfl_temp_chroma_stride;
+    xd->plane[plane].dst.buf8    = NULL;
+    xd->plane[plane].dst.stride8 = 0;
+
+    const struct macroblockd_plane* const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = av2_get_tx_size(plane, xd);
+
+    uint16_t top_neigh_array[(64 * 2 + 1) * 2];
+    uint16_t left_neigh_array[(64 * 2 + 1) * 2];
+    svt_av2_copy_recon_neighbors(ctx,
+                                 plane,
+                                 ctx->round_origin_x >> 1,
+                                 ctx->round_origin_y >> 1,
+                                 block_size_wide[plane_bsize],
+                                 block_size_high[plane_bsize],
+                                 top_neigh_array,
+                                 left_neigh_array);
+    av2_predict_intra_block_facade(cm, xd, plane, 0, 0, tx_size, top_neigh_array, left_neigh_array);
+
+    // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
+    cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
+
+    uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
+    const int32_t   dst_stride = cand_bf->pred->stride[plane];
+    for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+        svt_memcpy(&dst16[r * dst_stride],
+                   &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
+                   (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
+    }
+}
+
+// Chroma prediction in the 8-bit MD, straight into cand_bf->pred (the CfL modes are predicted in the CfL window)
+static void build_chroma_pred_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                  ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    assert(mbmi->uv_mode != UV_CFL_PRED);
+    aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
+
+    // The chroma-reference-aware plane block size: for a merged / offset_started chroma-owning block (e.g. a narrow
+    // 4xN/Nx4 block from a 3-way partition), the real chroma area is the full chroma-reference group
+    // (chroma_ref_info.bsize_base), not this leaf's own size.
+    const struct macroblockd_plane* const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = av2_get_tx_size(plane, xd);
+
+    uint8_t top_neigh_lbd[(64 * 2 + 1) * 2];
+    uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
+    copy_recon_neighbors_lbd(ctx,
+                             plane,
+                             ctx->round_origin_x >> 1,
+                             ctx->round_origin_y >> 1,
+                             block_size_wide[plane_bsize],
+                             block_size_high[plane_bsize],
+                             top_neigh_lbd,
+                             left_neigh_lbd);
+    av2_predict_intra_block_facade_lbd(cm,
+                                       xd,
+                                       plane,
+                                       0,
+                                       0,
+                                       tx_size,
+                                       cand_bf->pred->buffer[plane],
+                                       cand_bf->pred->stride[plane],
+                                       NULL,
+                                       0,
+                                       top_neigh_lbd,
+                                       left_neigh_lbd);
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
+    cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
+}
+
+// Chroma prediction in the 10-bit MD, straight into cand_bf->pred
+static void build_chroma_pred_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                  ModeDecisionCandidateBuffer* cand_bf, int plane) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
+
+    // The chroma-reference-aware plane block size: for a merged / offset_started chroma-owning block (e.g. a narrow
+    // 4xN/Nx4 block from a 3-way partition), the real chroma area is the full chroma-reference group
+    // (chroma_ref_info.bsize_base), not this leaf's own size.
+    const struct macroblockd_plane* const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    tx_size     = av2_get_tx_size(plane, xd);
+
+    uint16_t top_neigh_array[(64 * 2 + 1) * 2];
+    uint16_t left_neigh_array[(64 * 2 + 1) * 2];
+    svt_av2_copy_recon_neighbors(ctx,
+                                 plane,
+                                 ctx->round_origin_x >> 1,
+                                 ctx->round_origin_y >> 1,
+                                 block_size_wide[plane_bsize],
+                                 block_size_high[plane_bsize],
+                                 top_neigh_array,
+                                 left_neigh_array);
+    av2_predict_intra_block_facade(cm, xd, plane, 0, 0, tx_size, top_neigh_array, left_neigh_array);
+
+    // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
+    cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
+}
+
+// The intra prediction of the 8-bit MD: every plane at 8 bits, no 16-bit buffer
+static void intra_prediction_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                 ModeDecisionCandidateBuffer* cand_bf, int start_plane, int end_plane) {
+    for (int plane = start_plane; plane < end_plane; ++plane) {
+        if (plane == AVM_PLANE_Y) {
+            if (coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+                assert(ctx->intra_win_luma8);
+                build_luma_pred_above_64_lbd(ctx, cm, xd, cand_bf);
+            } else {
+                build_luma_pred_lbd(ctx, cm, xd, cand_bf);
+            }
+        } else if (ctx->cfl_recon_staged) {
+            build_cfl_window_pred_lbd(ctx, cm, xd, cand_bf, plane);
+        } else {
+            build_chroma_pred_lbd(ctx, cm, xd, cand_bf, plane);
+        }
+    }
+}
+
+// The intra prediction of the 10-bit MD
+static void intra_prediction_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
+                                 ModeDecisionCandidateBuffer* cand_bf, int start_plane, int end_plane) {
+    for (int plane = start_plane; plane < end_plane; ++plane) {
+        if (plane == AVM_PLANE_Y) {
+            if (coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+                build_luma_pred_above_64_hbd(ctx, cm, xd, cand_bf);
+            } else {
+                build_luma_pred_hbd(ctx, cm, xd, cand_bf);
+            }
+        } else if (ctx->cfl_recon_staged) {
+            build_cfl_window_pred_hbd(ctx, cm, xd, cand_bf, plane);
+        } else {
+            build_chroma_pred_hbd(ctx, cm, xd, cand_bf, plane);
+        }
     }
 }
 
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
-    const MB_MODE_INFO* const mbmi = xd->mi[0];
     xd->cfl.subsampling_x                 = cm->seq_params.subsampling_x;
     xd->cfl.subsampling_y                 = cm->seq_params.subsampling_y;
     xd->cfl.use_dc_pred_cache             = 0;
     xd->cfl.dc_pred_is_cached[CFL_PRED_U] = 0;
     xd->cfl.dc_pred_is_cached[CFL_PRED_V] = 0;
-    uint16_t                  top_neigh_array[(64 * 2 + 1) * 2];
-    uint16_t                  left_neigh_array[(64 * 2 + 1) * 2];
-    const int                 is_16bit    = !!ctx->hbd_md;
-    int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
-    int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
-    // The 8-bit MD builds the luma at 8 bits, straight into cand_bf->pred (in the 8-bit window for the blocks larger
-    // than 64), and the chroma modes but CfL at 8 bits, into cand_bf->pred.
-    const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED;
-
-    for (int32_t plane = start_plane; plane < end_plane; ++plane) {
-        if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
-            if (!is_16bit) {
-                assert(ctx->intra_win_luma8);
-                build_luma_pred_above_64_lbd(ctx, cm, xd, cand_bf);
-            } else {
-                build_luma_pred_above_64(ctx, cm, xd, cand_bf);
-            }
-            continue;
-        }
-        // The CfL search at 8 bits: the prediction in the staged 8-bit window, copied to cand_bf->pred
-        if (ctx->cfl_recon_staged && ctx->cfl_lbd && plane != AVM_PLANE_Y) {
-            av2_cfl_stage_neighbor_chroma_lbd(ctx, xd, plane);
-            const int      win_stride = (int)ctx->cfl_temp_chroma_stride;
-            uint8_t* const win        = ctx->cfl_temp_chroma_recon8 + CFL_NBR_CHROMA_MARGIN * win_stride +
-                CFL_NBR_CHROMA_MARGIN;
-            const TX_SIZE uv_tx = av2_get_tx_size(plane, xd);
-            // The intra part of the prediction reads the neighbour arrays, as on the 16-bit path; the CfL / MHCCP
-            // neighbours are read in the windows
-            const struct macroblockd_plane* const pd_uv    = &xd->plane[plane];
-            const BLOCK_SIZE                      uv_bsize = get_mb_plane_block_size(
-                xd, mbmi, plane, pd_uv->subsampling_x, pd_uv->subsampling_y);
-            uint8_t top_neigh_lbd[(64 * 2 + 1) * 2];
-            uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
-            copy_recon_neighbors_lbd(ctx,
-                                     plane,
-                                     ctx->round_origin_x >> 1,
-                                     ctx->round_origin_y >> 1,
-                                     block_size_wide[uv_bsize],
-                                     block_size_high[uv_bsize],
-                                     top_neigh_lbd,
-                                     left_neigh_lbd);
-            av2_predict_intra_block_facade_lbd(cm,
-                                               xd,
-                                               plane,
-                                               0,
-                                               0,
-                                               uv_tx,
-                                               win,
-                                               win_stride,
-                                               ctx->cfl_luma8,
-                                               (int)ctx->cfl_temp_luma_stride,
-                                               top_neigh_lbd,
-                                               left_neigh_lbd);
-            const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
-            cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
-            cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
-            for (int r = 0; r < tx_size_high[uv_tx]; ++r) {
-                svt_memcpy(cand_bf->pred->buffer[plane] + r * cand_bf->pred->stride[plane],
-                           win + r * win_stride,
-                           tx_size_wide[uv_tx]);
-            }
-            continue;
-        }
-        //TODO CHKN: when is the best time to do xd <- cand
-        if (ctx->cfl_recon_staged && plane != AVM_PLANE_Y) {
-            av2_cfl_stage_neighbor_chroma(ctx, xd, plane);
-            xd->plane[plane].dst.buf = ctx->cfl_temp_chroma_recon +
-                CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride + CFL_NBR_CHROMA_MARGIN;
-            xd->plane[plane].dst.stride = (int)ctx->cfl_temp_chroma_stride;
-        } else if (is_16bit) {
-            aim_xd_dst16_to_cand_pred(xd, cand_bf, plane);
-        } else {
-            aim_xd_dst8_to_cand_pred(xd, cand_bf, plane);
-        }
-
-        // MRLS neighbor staging: luma only, and only when a non-default reference line is
-        // actually in use. The 8-bit luma prediction stages its own 8-bit copy.
-        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0) && is_16bit;
-        if (ctx->mrl_recon_staged) {
-            if (ctx->mrl_nbr_staged_hbd != (int8_t)ctx->hbd_md) {
-                av2_mrl_stage_neighbor_luma(ctx);
-                ctx->mrl_nbr_staged_hbd = (int8_t)ctx->hbd_md;
-            }
-            // Origin uses MRL_NBR_LUMA_ALIGN_MARGIN (not MRL_NBR_LUMA_MARGIN) so dst lands on a
-            // 16-byte boundary -- required by aligned SIMD predictors (e.g. `mova`-based SSE2
-            // V_PRED/H_PRED) that can write here directly when a non-default mrl_index still
-            // resolves to angle 90/180. See MRL_NBR_LUMA_ALIGN_MARGIN's comment in md_process.h.
-            xd->plane[plane].dst.buf = ctx->mrl_temp_luma_recon +
-                (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride + MRL_NBR_LUMA_ALIGN_MARGIN;
-            xd->plane[plane].dst.stride = (int)ctx->mrl_temp_luma_stride;
-        }
-
-        // Use the chroma-reference-aware plane block size (get_mb_plane_block_size(), via
-        // get_bsize_base()) for BOTH the tx size lookup and the prediction extent below - for a
-        // merged/offset_started chroma-owning block (e.g. a narrow 4xN/Nx4 block from a 3-way
-        // partition), the real chroma area is the full chroma-reference group
-        // (chroma_ref_info.bsize_base), not this leaf's own size. For luma this is equivalent to
-        // this block's own size (no merging happens for luma).
-        const struct macroblockd_plane* const pd          = &xd->plane[plane];
-        const int                             ss_x        = pd->subsampling_x;
-        const int                             ss_y        = pd->subsampling_y;
-        const BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
-        TX_SIZE                               tx_size;
-        if (plane == AVM_PLANE_Y) {
-            const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
-            tx_size                   = max_tx_size; //CHKN TODO: TXS is off now
-        } else {
-            tx_size = av2_get_tx_size(plane, xd);
-        }
-
-        const int bwidth    = block_size_wide[plane_bsize];
-        const int bheight   = block_size_high[plane_bsize];
-        const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
-        const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
-
-        if (plane == AVM_PLANE_Y && !is_16bit) {
-            uint8_t top_neigh_lbd[64 * 2 + 1];
-            uint8_t left_neigh_lbd[64 * 2 + 1];
-            // MRL reads the staged MRL window, the other modes the neighbour arrays (ref == NULL)
-            const uint8_t* ref        = NULL;
-            int            ref_stride = 1;
-            if (mbmi->mrl_index) {
-                if (!ctx->mrl_nbr_staged_lbd) {
-                    mrl_stage_neighbor_luma_lbd(ctx);
-                    ctx->mrl_nbr_staged_lbd = true;
-                }
-                ref = ctx->mrl_temp_luma_recon8 + (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride +
-                    MRL_NBR_LUMA_ALIGN_MARGIN;
-                ref_stride = (int)ctx->mrl_temp_luma_stride;
-            } else {
-                copy_recon_neighbors_lbd(
-                    ctx, AVM_PLANE_Y, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
-            }
-            av2_predict_intra_block_lbd(cm,
-                                        xd,
-                                        pd->width,
-                                        pd->height,
-                                        tx_size,
-                                        mbmi->mode,
-                                        mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP,
-                                        mbmi->palette_mode_info.palette_size[0] > 0,
-                                        ref,
-                                        ref_stride,
-                                        cand_bf->pred->buffer[AVM_PLANE_Y],
-                                        cand_bf->pred->stride[AVM_PLANE_Y],
-                                        0,
-                                        0,
-                                        AVM_PLANE_Y,
-                                        top_neigh_lbd,
-                                        left_neigh_lbd);
-            const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
-            cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
-            cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
-            continue;
-        }
-
-        if (plane != AVM_PLANE_Y && chroma_lbd) {
-            uint8_t top_neigh_lbd[(64 * 2 + 1) * 2];
-            uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
-            copy_recon_neighbors_lbd(ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
-
-            av2_predict_intra_block_facade_lbd(cm,
-                                               xd,
-                                               plane,
-                                               0,
-                                               0,
-                                               tx_size,
-                                               cand_bf->pred->buffer[plane],
-                                               cand_bf->pred->stride[plane],
-                                               NULL,
-                                               0,
-                                               top_neigh_lbd,
-                                               left_neigh_lbd);
-
-            const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
-            cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
-            cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
-            continue;
-        }
-
-        // The 16-bit path: 10-bit encodes only (the 8-bit MD takes the 8-bit branches above)
-        assert(is_16bit);
-        svt_av2_copy_recon_neighbors(
-            ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_array, left_neigh_array);
-
-        int blk_col = 0; //0 for no TU splitting - this function continues to be TXS-OFF path
-        int blk_row = 0; //0 for no TU splitting
-
-        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
-
-        // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
-        const int wtxb                                         = get_tx_partition_idx(xd->mi[0], plane);
-        cand_bf->cand->mbmi.is_wide_angle[plane > 0][wtxb]     = xd->mi[0]->is_wide_angle[plane > 0][wtxb];
-        cand_bf->cand->mbmi.mapped_intra_mode[plane > 0][wtxb] = xd->mi[0]->mapped_intra_mode[plane > 0][wtxb];
-
-        // The CfL and MRL predictions are built in their windows: copy them to cand_bf->pred, the other modes
-        // predicted straight into it
-        if ((ctx->cfl_recon_staged && plane != AVM_PLANE_Y) || ctx->mrl_recon_staged) {
-            uint16_t* const dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
-            const int32_t   dst_stride = cand_bf->pred->stride[plane];
-            for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-                svt_memcpy(&dst16[r * dst_stride],
-                           &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
-                           (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
-            }
-        }
-        if (ctx->mrl_recon_staged) {
-            // Un-stage the window; re-aim pd->dst at the candidate prediction.
-            aim_xd_dst16_to_cand_pred(xd, cand_bf, AVM_PLANE_Y);
-            ctx->mrl_recon_staged = false;
-        }
+    const int start_plane                 = ctx->uv_intra_comp_only ? 1 : 0;
+    const int end_plane                   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
+    if (ctx->hbd_md) {
+        intra_prediction_hbd(ctx, cm, xd, cand_bf, start_plane, end_plane);
+    } else {
+        intra_prediction_lbd(ctx, cm, xd, cand_bf, start_plane, end_plane);
     }
 }
