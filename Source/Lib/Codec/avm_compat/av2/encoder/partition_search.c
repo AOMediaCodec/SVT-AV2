@@ -6353,7 +6353,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 
     int64_t rec_dist = dlk_rd_plane_sse(
         src->y_buffer, src->y_stride, x0, y0, blk_rec->y_buffer, blk_rec->y_stride, w, h, hbd);
-    if (pc_tree->chroma_ref_info.is_chroma_ref) {
+    if (pc_tree->chroma_ref_info.is_chroma_ref && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
         const CHROMA_REF_INFO* cri  = &blk_ptr->mbmi.chroma_ref_info;
         const BLOCK_SIZE       bs_uv = get_plane_block_size(cri->bsize_base, 1, 1);
         const int              cx    = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> 1;

@@ -591,51 +591,53 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         set_offsets(cm, xd, mbmi_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
         // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
 
-        const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
-        const int8_t             ref_type = rf[0];
-        if (has_second_drl(mbmi)) {
-            memcpy(xd->ref_mv_stack[rf[0]],
-                   blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
-                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
-            xd->ref_mv_count[rf[0]] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
+        if (!ctx->shut_fast_rate) {
+            const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
+            const int8_t             ref_type = rf[0];
+            if (has_second_drl(mbmi)) {
+                memcpy(xd->ref_mv_stack[rf[0]],
+                       blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
+                       sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
+                xd->ref_mv_count[rf[0]] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
 
-            memcpy(xd->ref_mv_stack[rf[1]],
-                   blk_ptr->mbmi_ext_frame.ref_mv_stack[1],
-                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[1]));
-            xd->ref_mv_count[rf[1]] = blk_ptr->mbmi_ext_frame.ref_mv_count[1];
-        } else {
-            memcpy(xd->ref_mv_stack[ref_type],
-                   blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
-                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
-            xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
-        }
+                memcpy(xd->ref_mv_stack[rf[1]],
+                       blk_ptr->mbmi_ext_frame.ref_mv_stack[1],
+                       sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[1]));
+                xd->ref_mv_count[rf[1]] = blk_ptr->mbmi_ext_frame.ref_mv_count[1];
+            } else {
+                memcpy(xd->ref_mv_stack[ref_type],
+                       blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
+                       sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
+                xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
+            }
 
-        memcpy(xd->warp_param_stack[ref_type],
-               blk_ptr->mbmi_ext_frame.warp_param_stack,
-               sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
-        xd->valid_num_warp_candidates[ref_type] = AVMMAX(
-            1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
+            memcpy(xd->warp_param_stack[ref_type],
+                   blk_ptr->mbmi_ext_frame.warp_param_stack,
+                   sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
+            xd->valid_num_warp_candidates[ref_type] = AVMMAX(
+                1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
 
-        if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
-            assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
-        }
-        if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
-            assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
-        }
-        xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
-        if (is_inter_block(mbmi, xd->tree_type) && cm->seq_params.enable_refmvbank) {
-            av2_update_ref_mv_bank(cm, xd, 1, mbmi);
-        } else {
-            decide_rmb_unit_update_count(cm, xd, mbmi);
-        }
-        xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
-        if (is_inter_block(mbmi, xd->tree_type)) {
-            av2_update_warp_param_bank(cm,
-                                       xd,
+            if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
+                assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
+            }
+            if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
+                assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
+            }
+            xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
+            if (is_inter_block(mbmi, xd->tree_type) && cm->seq_params.enable_refmvbank) {
+                av2_update_ref_mv_bank(cm, xd, 1, mbmi);
+            } else {
+                decide_rmb_unit_update_count(cm, xd, mbmi);
+            }
+            xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+            if (is_inter_block(mbmi, xd->tree_type)) {
+                av2_update_warp_param_bank(cm,
+                                           xd,
 #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-                                       0,
+                                           0,
 #endif // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-                                       mbmi);
+                                           mbmi);
+            }
         }
     }
 

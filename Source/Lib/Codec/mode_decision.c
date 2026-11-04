@@ -6381,7 +6381,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                        (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
 #endif
 
-        {
+
+        if (!ctx->shut_fast_rate) {
             MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;
             MB_MODE_INFO* const     mbmi           = &blk_ptr->mbmi;
             MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame = &blk_ptr->mbmi_ext_frame;

@@ -476,6 +476,7 @@ typedef struct PictureControlSet {
     bool lossless[MAX_SEGMENTS];
     bool mimic_only_tx_4x4;
     // Deblock-aware NONE cost in the partition search (avm enable_deblock_for_partition_search)
+    // 0: OFF, 1: PD_PASS_1, 2: PD_PASS_0 and PD_PASS_1
     uint8_t md_dlk_rd;
 } PictureControlSet;
 

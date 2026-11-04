@@ -1022,6 +1022,8 @@ typedef struct ModeDecisionContext {
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)
     uint8_t shut_fast_rate;
+    // Multi-Pass PD: PD_PASS_0 level (0: regular)
+    uint8_t pd0_level;
     // Control subres_step per mds
     uint8_t md_allow_intrabc;
     uint8_t md_palette_level;

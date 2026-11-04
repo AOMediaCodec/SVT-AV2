@@ -936,7 +936,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             pcs->pic_bypass_encdec = scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT ? 0 : pcs->pic_bypass_encdec;
         }
         // Deblock-aware partition search: needs the frame deblocked (DLF on) to be meaningful
-        pcs->md_dlk_rd = svt_av2_get_md_dlk_rd(pcs->enc_mode) && pcs->ppcs->dlf_ctrls.enabled;
+        pcs->md_dlk_rd = pcs->ppcs->dlf_ctrls.enabled ? svt_av2_get_md_dlk_rd(pcs->enc_mode) : 0;
         if (pcs->md_dlk_rd) {
             svt_av2_dlf_init_for_md(pcs);
         }

@@ -3989,7 +3989,7 @@ static void set_comp_mv_search_controls(ModeDecisionContext* ctx, uint8_t comp_m
 }
 
 uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
-    return enc_mode <= ENC_M2;
+    return enc_mode <= ENC_M3 ? 2 : 0;
 }
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
@@ -5648,6 +5648,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const int32_t sq_qp     = scs->static_config.qp;
     const uint8_t sc_class1 = pcs->ppcs->sc_class1;
 
+    // Multi-Pass PD: set pd0_level.
+    ctx->pd0_level = 1;
+
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
     if (sc_class1) {
@@ -6104,6 +6107,23 @@ static void set_intra_uneven_4way_recur_depth(const PictureControlSet* pcs, Mode
     }
 }
 
+
+static uint8_t get_pd0_skip_mode_injection(uint8_t pd0_level) {
+    return pd0_level <= 1 ? 1 : 0;
+}
+
+static uint8_t get_pd0_tip_injection(uint8_t pd0_level) {
+    return pd0_level <= 1 ? 1 : 0;
+}
+
+static uint8_t get_pd0_shut_fast_rate(uint8_t pd0_level) {
+    return pd0_level <= 1 ? 0 : 1;
+}
+
+static uint8_t get_pd0_inter_frame_intra(uint8_t pd0_level) {
+    return pd0_level == 0 ? 1 : 0;
+}
+
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode          = pcs->enc_mode;
     PictureParentControlSet* ppcs              = pcs->ppcs;
@@ -6118,6 +6138,13 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
+    // PD_PASS_0 of inter frames without intra
+    const bool pd0_no_intra = pd_pass == PD_PASS_0 && pcs->slice_type != I_SLICE &&
+        !get_pd0_inter_frame_intra(ctx->pd0_level);
+    // 4x4 has no inter candidate
+    if (pd0_no_intra) {
+        ctx->part_ctrls.enable_4xN_blocks = 0;
+    }
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -6130,11 +6157,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
 
     ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
-    ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
+    ctx->skip_mode_injection = pd_pass == PD_PASS_0 ? get_pd0_skip_mode_injection(ctx->pd0_level) : 1;
     ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
     ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
-    // M0: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
-    ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_M0) ? 0 : 1;
+    ctx->tip_injection       = pd_pass == PD_PASS_0 ? get_pd0_tip_injection(ctx->pd0_level) : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
@@ -6200,11 +6226,19 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_rate_est_ctrls(ctx, rate_est_level);
 
     ctx->approx_inter_rate = pcs->approx_inter_rate;
-    ctx->shut_fast_rate    = false;
+    ctx->shut_fast_rate = pd_pass == PD_PASS_0 && pcs->slice_type != I_SLICE ? get_pd0_shut_fast_rate(ctx->pd0_level)
+                                                                             : 0;
 
     uint8_t intra_level                = pd_pass == PD_PASS_0 ? MAX_INTRA_LEVEL - 1 : pcs->intra_level;
     uint8_t dist_based_ang_intra_level = pcs->dist_based_ang_intra_level;
+    if (pd0_no_intra) {
+        intra_level = 0;
+    }
     set_intra_ctrls(pcs, ctx, intra_level, dist_based_ang_intra_level);
+    // PD_PASS_0 outputs no recon: without intra, no intra neighbour recon either
+    if (pd0_no_intra) {
+        ctx->skip_intra = 1;
+    }
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level = SSIM_LVL_0;
@@ -6224,6 +6258,13 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
+    // PD_PASS_0 of inter frames without intra
+    const bool pd0_no_intra = pd_pass == PD_PASS_0 && pcs->slice_type != I_SLICE &&
+        !get_pd0_inter_frame_intra(ctx->pd0_level);
+    // 4x4 has no inter candidate
+    if (pd0_no_intra) {
+        ctx->part_ctrls.enable_4xN_blocks = 0;
+    }
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -6237,7 +6278,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
 
-    ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
+    ctx->skip_mode_injection = pd_pass == PD_PASS_0 ? get_pd0_skip_mode_injection(ctx->pd0_level) : 1;
     ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
     ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
     ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
@@ -6303,11 +6344,19 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_rate_est_ctrls(ctx, rate_est_level);
 
     ctx->approx_inter_rate = pcs->approx_inter_rate;
-    ctx->shut_fast_rate    = false;
+    ctx->shut_fast_rate = pd_pass == PD_PASS_0 && pcs->slice_type != I_SLICE ? get_pd0_shut_fast_rate(ctx->pd0_level)
+                                                                             : 0;
 
     uint8_t intra_level                = pd_pass == PD_PASS_0 ? MAX_INTRA_LEVEL - 1 : pcs->intra_level;
     uint8_t dist_based_ang_intra_level = pcs->dist_based_ang_intra_level;
+    if (pd0_no_intra) {
+        intra_level = 0;
+    }
     set_intra_ctrls(pcs, ctx, intra_level, dist_based_ang_intra_level);
+    // PD_PASS_0 outputs no recon: without intra, no intra neighbour recon either
+    if (pd0_no_intra) {
+        ctx->skip_intra = 1;
+    }
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level = SSIM_LVL_0;
