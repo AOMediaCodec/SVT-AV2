@@ -433,12 +433,89 @@ static void highbd_set_var_fns(avm_bit_depth_t bit_depth) {
 static avm_variance_fn_ptr_t svt_avm_vfp_by_bsize_bits8[BLOCK_SIZES_ALL];
 static avm_variance_fn_ptr_t svt_avm_vfp_by_bsize_bits10[BLOCK_SIZES_ALL];
 
+// The 8-bit table. SVT's 8-bit SAD, 4-way SAD and variance kernels and the 8-bit masked kernels return the 8-bit
+// scale of the bits8 table above as they are, so the rows hold the dispatched kernels themselves.
+#define LBD_BFP_WRAPPER(WIDTH, HEIGHT)                                                              \
+    svt_avm_vfp_lbd_by_bsize[BLOCK_##WIDTH##X##HEIGHT].sdf    = svt_aom_sad##WIDTH##x##HEIGHT;      \
+    svt_avm_vfp_lbd_by_bsize[BLOCK_##WIDTH##X##HEIGHT].vf     = svt_aom_variance##WIDTH##x##HEIGHT; \
+    svt_avm_vfp_lbd_by_bsize[BLOCK_##WIDTH##X##HEIGHT].sdx4df = svt_aom_sad##WIDTH##x##HEIGHT##x4d;
+
+#define LBD_MBFP_WRAPPER(WIDTH, HEIGHT)                                                         \
+    svt_avm_vfp_lbd_by_bsize[BLOCK_##WIDTH##X##HEIGHT].msdf = avm_masked_sad##WIDTH##x##HEIGHT; \
+    svt_avm_vfp_lbd_by_bsize[BLOCK_##WIDTH##X##HEIGHT].msvf = avm_masked_sub_pixel_variance##WIDTH##x##HEIGHT;
+
+static avm_variance_fn_ptr_lbd_t svt_avm_vfp_lbd_by_bsize[BLOCK_SIZES_ALL];
+
+// The 8-bit twin of the AVM_BITS_8 case of highbd_set_var_fns(), on the same block sizes
+static void lbd_set_var_fns(void) {
+    LBD_BFP_WRAPPER(64, 16)
+    LBD_BFP_WRAPPER(16, 64)
+    LBD_BFP_WRAPPER(32, 8)
+    LBD_BFP_WRAPPER(8, 32)
+    LBD_BFP_WRAPPER(16, 4)
+    LBD_BFP_WRAPPER(4, 16)
+    LBD_BFP_WRAPPER(32, 16)
+    LBD_BFP_WRAPPER(16, 32)
+    LBD_BFP_WRAPPER(64, 32)
+    LBD_BFP_WRAPPER(32, 64)
+    LBD_BFP_WRAPPER(32, 32)
+    LBD_BFP_WRAPPER(64, 64)
+    LBD_BFP_WRAPPER(16, 16)
+    LBD_BFP_WRAPPER(16, 8)
+    LBD_BFP_WRAPPER(8, 16)
+    LBD_BFP_WRAPPER(8, 8)
+    LBD_BFP_WRAPPER(8, 4)
+    LBD_BFP_WRAPPER(4, 8)
+    LBD_BFP_WRAPPER(4, 4)
+    LBD_BFP_WRAPPER(128, 128)
+    LBD_BFP_WRAPPER(128, 64)
+    LBD_BFP_WRAPPER(64, 128)
+    LBD_BFP_WRAPPER(64, 8)
+    LBD_BFP_WRAPPER(8, 64)
+    LBD_BFP_WRAPPER(32, 4)
+    LBD_BFP_WRAPPER(4, 32)
+    LBD_BFP_WRAPPER(128, 256)
+    LBD_BFP_WRAPPER(256, 128)
+    LBD_BFP_WRAPPER(256, 256)
+
+    LBD_MBFP_WRAPPER(256, 256)
+    LBD_MBFP_WRAPPER(256, 128)
+    LBD_MBFP_WRAPPER(128, 256)
+    LBD_MBFP_WRAPPER(128, 128)
+    LBD_MBFP_WRAPPER(128, 64)
+    LBD_MBFP_WRAPPER(64, 128)
+    LBD_MBFP_WRAPPER(64, 64)
+    LBD_MBFP_WRAPPER(64, 32)
+    LBD_MBFP_WRAPPER(32, 64)
+    LBD_MBFP_WRAPPER(32, 32)
+    LBD_MBFP_WRAPPER(32, 16)
+    LBD_MBFP_WRAPPER(16, 32)
+    LBD_MBFP_WRAPPER(16, 16)
+    LBD_MBFP_WRAPPER(8, 16)
+    LBD_MBFP_WRAPPER(16, 8)
+    LBD_MBFP_WRAPPER(8, 8)
+    LBD_MBFP_WRAPPER(4, 8)
+    LBD_MBFP_WRAPPER(8, 4)
+    LBD_MBFP_WRAPPER(4, 4)
+    LBD_MBFP_WRAPPER(64, 16)
+    LBD_MBFP_WRAPPER(16, 64)
+    LBD_MBFP_WRAPPER(32, 8)
+    LBD_MBFP_WRAPPER(8, 32)
+    LBD_MBFP_WRAPPER(16, 4)
+    LBD_MBFP_WRAPPER(4, 16)
+    LBD_MBFP_WRAPPER(64, 8)
+    LBD_MBFP_WRAPPER(8, 64)
+    LBD_MBFP_WRAPPER(32, 4)
+    LBD_MBFP_WRAPPER(4, 32)
+}
+
 void svt_aom_set_avm_var_fns(void) {
     svt_avm_fn_ptr = svt_avm_vfp_by_bsize_bits8;
     highbd_set_var_fns(AVM_BITS_8);
     svt_avm_fn_ptr = svt_avm_vfp_by_bsize_bits10;
     highbd_set_var_fns(AVM_BITS_10);
     svt_avm_fn_ptr = NULL;
+    lbd_set_var_fns();
 }
 
 const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize, avm_bit_depth_t bit_depth) {
@@ -454,6 +531,20 @@ const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize, avm_bit_depth_t b
     }
     const avm_variance_fn_ptr_t* vfp_by_bsize = bit_depth == AVM_BITS_8 ? svt_avm_vfp_by_bsize_bits8
                                                                        : svt_avm_vfp_by_bsize_bits10;
+    assert(vfp_by_bsize[bsize].vf != NULL);
+    if (vfp_by_bsize[bsize].vf == NULL) {
+        return NULL;
+    }
+    return &vfp_by_bsize[bsize];
+}
+
+// The 8-bit twin of svt_get_avm_vfp(): one table, at the 8-bit scale
+const avm_variance_fn_ptr_lbd_t* svt_get_avm_vfp_lbd(BLOCK_SIZE bsize) {
+    assert(bsize < BLOCK_SIZES_ALL);
+    if (bsize >= BLOCK_SIZES_ALL) {
+        return NULL;
+    }
+    const avm_variance_fn_ptr_lbd_t* vfp_by_bsize = svt_avm_vfp_lbd_by_bsize;
     assert(vfp_by_bsize[bsize].vf != NULL);
     if (vfp_by_bsize[bsize].vf == NULL) {
         return NULL;

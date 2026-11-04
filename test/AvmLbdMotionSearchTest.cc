@@ -23,6 +23,12 @@
  *   AVX2) and avm_comp_mask_upsampled_pred against their 16-bit C
  *   counterparts at bd = 8, with the RTCD of each instruction set (they
  *   interpolate through the dispatched convolutions)
+ * - the 8-bit kernel table of the motion search (svt_get_avm_vfp_lbd: SAD,
+ *   variance, 4-way SAD, masked SAD, masked sub-pixel variance) against the
+ *   16-bit one at bd = 8 (svt_get_avm_vfp), entry by entry, with the RTCD of
+ *   each instruction set
+ * - svt_aom_subtract_block (C, SSE2, AVX2) against avm_highbd_subtract_block_c
+ *   at bd = 8
  *
  * Test strategy:
  * Each 8-bit kernel must return exactly what its 16-bit counterpart returns
@@ -42,6 +48,7 @@
 #include "common_dsp_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
+#include "av2/encoder/encoder_utils.h"
 #include "svt_malloc.h"
 #include "random.h"
 #include "util.h"
@@ -745,6 +752,277 @@ INSTANTIATE_TEST_SUITE_P(SSSE3, AvmLbdUpsampledPredTest,
                          ::testing::Values(UP_SIZES(kUpIsaSsse3)));
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdUpsampledPredTest,
                          ::testing::Values(UP_SIZES(kUpIsaAvx2)));
+#endif  // ARCH_X86_64
+
+// ------------------------------------------------ the 8-bit kernel table
+using AvmLbdVfpParam = std::tuple<int, int, BLOCK_SIZE, uint64_t>;
+
+class AvmLbdVfpTest : public ::testing::TestWithParam<AvmLbdVfpParam> {
+  public:
+    AvmLbdVfpTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          bsize_(TEST_GET_PARAM(2)),
+          rtcd_flags_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        // The flags up to the instruction set's own
+        const uint64_t required = (rtcd_flags_ + 1) >> 1;
+        if ((cpu_flags & required) != required)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        // The tables are filled at the end of the RTCD setup
+        svt_aom_setup_common_rtcd_internal(cpu_flags & rtcd_flags_);
+        svt_aom_setup_rtcd_internal(cpu_flags & rtcd_flags_);
+        data_ = new LbdMsData(&rnd_);
+    }
+
+    void TearDown() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        svt_aom_setup_common_rtcd_internal(cpu_flags);
+        svt_aom_setup_rtcd_internal(cpu_flags);
+        delete data_;
+    }
+
+    void run(bool extreme) {
+        const avm_variance_fn_ptr_lbd_t *lbd = svt_get_avm_vfp_lbd(bsize_);
+        const avm_variance_fn_ptr_t *hbd = svt_get_avm_vfp(bsize_, AVM_BITS_8);
+        ASSERT_NE(lbd, nullptr);
+        ASSERT_NE(hbd, nullptr);
+        for (int iter = 0; iter < 8; ++iter) {
+            data_->fill(extreme);
+            // The source block aligned as in the encoder (the 16-bit SSE2
+            // kernels read it aligned), the references at any position
+            const int r_off = kStride + 1 + (iter * 3) % 16;
+            const uint8_t *src8 = data_->src8;
+            const uint16_t *src16 = data_->src16;
+            const uint8_t *ref8 = data_->ref8 + r_off;
+            const uint16_t *ref16 = data_->ref16 + r_off;
+
+            ASSERT_EQ(hbd->sdf(src16, kStride, ref16, kStride),
+                      lbd->sdf(src8, kStride, ref8, kStride))
+                << "sdf " << width_ << "x" << height_;
+
+            unsigned int sse16 = 0, sse8 = 1;
+            ASSERT_EQ(hbd->vf(src16, kStride, ref16, kStride, &sse16),
+                      lbd->vf(src8, kStride, ref8, kStride, &sse8))
+                << "vf " << width_ << "x" << height_;
+            ASSERT_EQ(sse16, sse8) << "vf sse " << width_ << "x" << height_;
+
+            // The 4 references of a search step: around the centre
+            const uint8_t *refs8[4] = {
+                ref8 - kStride, ref8 - 1, ref8 + 1, ref8 + kStride};
+            const uint16_t *refs16[4] = {
+                ref16 - kStride, ref16 - 1, ref16 + 1, ref16 + kStride};
+            unsigned int sad16[4], sad8[4] = {1, 1, 1, 1};
+            hbd->sdx4df(src16, kStride, refs16, kStride, sad16);
+            lbd->sdx4df(src8, kStride, refs8, kStride, sad8);
+            for (int k = 0; k < 4; ++k)
+                ASSERT_EQ(sad16[k], sad8[k])
+                    << "sdx4df " << k << " " << width_ << "x" << height_;
+
+            for (int inv = 0; inv < 2; ++inv) {
+                ASSERT_EQ(hbd->msdf(src16,
+                                    kStride,
+                                    ref16,
+                                    kStride,
+                                    data_->pred16,
+                                    data_->mask,
+                                    kStride,
+                                    inv),
+                          lbd->msdf(src8,
+                                    kStride,
+                                    ref8,
+                                    kStride,
+                                    data_->pred8,
+                                    data_->mask,
+                                    kStride,
+                                    inv))
+                    << "msdf " << width_ << "x" << height_;
+                const int xo = iter, yo = (iter * 3) & 7;
+                ASSERT_EQ(hbd->msvf(src16,
+                                    kStride,
+                                    xo,
+                                    yo,
+                                    ref16,
+                                    kStride,
+                                    data_->pred16,
+                                    data_->mask,
+                                    kStride,
+                                    inv,
+                                    &sse16),
+                          lbd->msvf(src8,
+                                    kStride,
+                                    xo,
+                                    yo,
+                                    ref8,
+                                    kStride,
+                                    data_->pred8,
+                                    data_->mask,
+                                    kStride,
+                                    inv,
+                                    &sse8))
+                    << "msvf " << width_ << "x" << height_;
+                ASSERT_EQ(sse16, sse8)
+                    << "msvf sse " << width_ << "x" << height_;
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const BLOCK_SIZE bsize_;
+    const uint64_t rtcd_flags_;
+    LbdMsData *data_ = nullptr;
+};
+
+TEST_P(AvmLbdVfpTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdVfpTest, ExtremeTest) {
+    run(true);
+}
+
+#define VFP_PARAM(w, h, flags) \
+    std::make_tuple(w, h, BLOCK_##w##X##h, (uint64_t)(flags))
+
+// Every block size of the 16-bit table
+#define VFP_SIZES(flags)                                                    \
+    VFP_PARAM(4, 4, flags), VFP_PARAM(4, 8, flags), VFP_PARAM(8, 4, flags), \
+        VFP_PARAM(8, 8, flags), VFP_PARAM(8, 16, flags),                    \
+        VFP_PARAM(16, 8, flags), VFP_PARAM(16, 16, flags),                  \
+        VFP_PARAM(16, 32, flags), VFP_PARAM(32, 16, flags),                 \
+        VFP_PARAM(32, 32, flags), VFP_PARAM(32, 64, flags),                 \
+        VFP_PARAM(64, 32, flags), VFP_PARAM(64, 64, flags),                 \
+        VFP_PARAM(64, 128, flags), VFP_PARAM(128, 64, flags),               \
+        VFP_PARAM(128, 128, flags), VFP_PARAM(128, 256, flags),             \
+        VFP_PARAM(256, 128, flags), VFP_PARAM(256, 256, flags),             \
+        VFP_PARAM(4, 16, flags), VFP_PARAM(16, 4, flags),                   \
+        VFP_PARAM(8, 32, flags), VFP_PARAM(32, 8, flags),                   \
+        VFP_PARAM(16, 64, flags), VFP_PARAM(64, 16, flags),                 \
+        VFP_PARAM(4, 32, flags), VFP_PARAM(32, 4, flags),                   \
+        VFP_PARAM(8, 64, flags), VFP_PARAM(64, 8, flags)
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdVfpTest, ::testing::Values(VFP_SIZES(0)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdVfpTest,
+                         ::testing::Values(VFP_SIZES((SVT_CPU_FLAGS_SSE2 << 1) -
+                                                     1)));
+INSTANTIATE_TEST_SUITE_P(
+    SSSE3, AvmLbdVfpTest,
+    ::testing::Values(VFP_SIZES((SVT_CPU_FLAGS_SSSE3 << 1) - 1)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdVfpTest,
+                         ::testing::Values(VFP_SIZES((SVT_CPU_FLAGS_AVX2 << 1) -
+                                                     1)));
+#endif  // ARCH_X86_64
+
+// ------------------------------------------------------- subtract_block
+using LbdSubtractFunc = void (*)(int rows, int cols, int16_t *diff,
+                                 ptrdiff_t diff_stride, const uint8_t *src,
+                                 ptrdiff_t src_stride, const uint8_t *pred,
+                                 ptrdiff_t pred_stride);
+
+using AvmLbdSubtractParam = std::tuple<int, int, uint64_t, LbdSubtractFunc>;
+
+class AvmLbdSubtractTest
+    : public ::testing::TestWithParam<AvmLbdSubtractParam> {
+  public:
+    AvmLbdSubtractTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          tst_func_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        data_ = new LbdMsData(&rnd_);
+    }
+
+    void TearDown() override {
+        delete data_;
+    }
+
+    void run(bool extreme) {
+        static int16_t diff16[kMaxSize * kMaxSize];
+        static int16_t diff8[kMaxSize * kMaxSize];
+        for (int iter = 0; iter < 8; ++iter) {
+            data_->fill(extreme);
+            const int s_off = (iter * 5) % 16;
+            const int p_stride = (iter & 1) ? width_ : kStride;
+            avm_highbd_subtract_block_c(height_,
+                                        width_,
+                                        diff16,
+                                        width_,
+                                        data_->src16 + s_off,
+                                        kStride,
+                                        data_->pred16,
+                                        p_stride,
+                                        8);
+            tst_func_(height_,
+                      width_,
+                      diff8,
+                      width_,
+                      data_->src8 + s_off,
+                      kStride,
+                      data_->pred8,
+                      p_stride);
+            ASSERT_EQ(
+                0, memcmp(diff16, diff8, width_ * height_ * sizeof(diff8[0])))
+                << width_ << "x" << height_ << " iteration " << iter;
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdSubtractFunc tst_func_;
+    LbdMsData *data_ = nullptr;
+};
+
+TEST_P(AvmLbdSubtractTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdSubtractTest, ExtremeTest) {
+    run(true);
+}
+
+#define SUB_PARAM(w, h, req, func) std::make_tuple(w, h, (uint64_t)(req), func)
+
+// The TPL blocks and the other sizes up to 128 wide (the SIMD kernels stop
+// there)
+#define SUB_SIZES(req, func)                                          \
+    SUB_PARAM(4, 4, req, func), SUB_PARAM(8, 8, req, func),           \
+        SUB_PARAM(16, 16, req, func), SUB_PARAM(32, 32, req, func),   \
+        SUB_PARAM(64, 64, req, func), SUB_PARAM(128, 128, req, func), \
+        SUB_PARAM(8, 4, req, func), SUB_PARAM(4, 8, req, func),       \
+        SUB_PARAM(16, 8, req, func), SUB_PARAM(8, 16, req, func),     \
+        SUB_PARAM(32, 16, req, func), SUB_PARAM(16, 32, req, func),   \
+        SUB_PARAM(64, 16, req, func), SUB_PARAM(16, 64, req, func),   \
+        SUB_PARAM(128, 64, req, func)
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdSubtractTest,
+    ::testing::Values(SUB_SIZES(0, svt_aom_subtract_block_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdSubtractTest,
+                         ::testing::Values(SUB_SIZES(
+                             SVT_CPU_FLAGS_SSE2, svt_aom_subtract_block_sse2)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdSubtractTest,
+                         ::testing::Values(SUB_SIZES(
+                             SVT_CPU_FLAGS_AVX2, svt_aom_subtract_block_avx2)));
 #endif  // ARCH_X86_64
 
 }  // namespace

@@ -33,6 +33,10 @@ void svt_aom_set_avm_var_fns(void);
 // distortions are comparable across bit depths.
 const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize, avm_bit_depth_t bit_depth);
 
+// The 8-bit twin of svt_get_avm_vfp(): the same kernels on 8-bit samples (the 8-bit scale), or NULL if `bsize`
+// is out of range or the entry is not populated. Filled by svt_aom_set_avm_var_fns() too.
+const avm_variance_fn_ptr_lbd_t* svt_get_avm_vfp_lbd(BLOCK_SIZE bsize);
+
 /* clang-format on */
 
 #ifdef __cplusplus
