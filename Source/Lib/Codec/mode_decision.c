@@ -5932,8 +5932,9 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.interp_filters             = av1_broadcast_interp_filter(BILINEAR);
 
         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
+        // IntraBC is signaled on the luma/shared tree only; the decoder keeps the chroma flag at 0
         cand->mbmi.use_intrabc[PLANE_TYPE_Y]  = 1;
-        cand->mbmi.use_intrabc[PLANE_TYPE_UV] = 1;
+        cand->mbmi.use_intrabc[PLANE_TYPE_UV] = 0;
         cand->mbmi.mode                       = DC_PRED;
         cand->mbmi.uv_mode                    = UV_DC_PRED;
         cand->mbmi.ref_frame[0]               = INTRA_FRAME;
