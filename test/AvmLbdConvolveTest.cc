@@ -36,6 +36,8 @@
  *   16-bit C counterparts at bd = 8
  * - the 8-bit destination inverse transforms (inv_txfm_lbd, the lossless WHT,
  *   IDTX and DPCM paths) against their 16-bit C counterparts at bd = 8
+ * - the 8-bit block copy avm_convolve_copy (SSE2, AVX2) against its C version
+ *   for every width up to 256
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -2257,6 +2259,82 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdInvTxfmTest,
                              (uint64_t)SVT_CPU_FLAGS_AVX2, inv_txfm_lbd_avx2,
                              av2_lossless_inv_idtx_add_lbd_avx2,
                              inv_txfm_avx2)));
+#endif  // ARCH_X86_64
+
+// The 8-bit block copy: SSE2 / AVX2 against C, every width up to 256 (the
+// SIMD kernels store aligned rows from 16 wide on: aligned destination with a
+// stride multiple of 16)
+using LbdCopyFunc = void (*)(const uint8_t *src, ptrdiff_t src_stride,
+                             uint8_t *dst, ptrdiff_t dst_stride, int w, int h);
+
+using AvmLbdCopyParam = std::tuple<int, int, uint64_t, LbdCopyFunc>;
+
+class AvmLbdCopyTest : public ::testing::TestWithParam<AvmLbdCopyParam> {
+  public:
+    AvmLbdCopyTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          tst_func_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run() {
+        static const int kStride = 256 + 32;
+        alignas(32) static uint8_t src[kStride * 256];
+        alignas(32) static uint8_t ref[kStride * 256];
+        alignas(32) static uint8_t dst[kStride * 256];
+        for (int iter = 0; iter < 4; ++iter) {
+            for (int i = 0; i < kStride * 256; ++i) {
+                src[i] = (uint8_t)rnd_.random();
+                ref[i] = dst[i] = (uint8_t)rnd_.random();
+            }
+            const int off = iter * 5;
+            avm_convolve_copy_c(
+                src + off, kStride, ref, kStride, width_, height_);
+            tst_func_(src + off, kStride, dst, kStride, width_, height_);
+            // The samples right of the block too: nothing written there
+            ASSERT_EQ(0, memcmp(ref, dst, sizeof(dst)))
+                << width_ << "x" << height_ << " iteration " << iter;
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdCopyFunc tst_func_;
+};
+
+TEST_P(AvmLbdCopyTest, MatchTest) {
+    run();
+}
+
+#define COPY_SIZES(req, func)                             \
+    std::make_tuple(2, 2, (uint64_t)(req), func),         \
+        std::make_tuple(4, 4, (uint64_t)(req), func),     \
+        std::make_tuple(8, 8, (uint64_t)(req), func),     \
+        std::make_tuple(16, 16, (uint64_t)(req), func),   \
+        std::make_tuple(32, 32, (uint64_t)(req), func),   \
+        std::make_tuple(64, 64, (uint64_t)(req), func),   \
+        std::make_tuple(128, 128, (uint64_t)(req), func), \
+        std::make_tuple(128, 256, (uint64_t)(req), func), \
+        std::make_tuple(256, 128, (uint64_t)(req), func), \
+        std::make_tuple(256, 256, (uint64_t)(req), func)
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdCopyTest,
+                         ::testing::Values(COPY_SIZES(SVT_CPU_FLAGS_SSE2,
+                                                      avm_convolve_copy_sse2)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdCopyTest,
+                         ::testing::Values(COPY_SIZES(SVT_CPU_FLAGS_AVX2,
+                                                      avm_convolve_copy_avx2)));
 #endif  // ARCH_X86_64
 
 }  // namespace
