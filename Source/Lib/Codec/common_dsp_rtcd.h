@@ -160,6 +160,10 @@ void gdf_compensation_unit_c(uint16_t *rec_pnt, const int rec_stride, int16_t *e
 void gdf_compensation_unit_avx2(uint16_t *rec_pnt, const int rec_stride, int16_t *err_pnt, const int err_stride, const int err_shift, const int scale, const int pxl_max, const int blk_height, const int blk_width);
 RTCD_EXTERN void(*gdf_compensation_unit)(uint16_t *rec_pnt, const int rec_stride, int16_t *err_pnt, const int err_stride, const int err_shift, const int scale, const int pxl_max, const int blk_height, const int blk_width);
 
+void gdf_rdo_error_unit_c(const uint16_t *rec_pnt, const int rec_stride, const uint16_t *org_pnt, const int org_stride, const int16_t *err_pnt, const int err_stride, const int err_shift, const int pxl_max, const int blk_height, const int blk_width, int64_t *rec_err, int64_t *flg_err);
+void gdf_rdo_error_unit_avx2(const uint16_t *rec_pnt, const int rec_stride, const uint16_t *org_pnt, const int org_stride, const int16_t *err_pnt, const int err_stride, const int err_shift, const int pxl_max, const int blk_height, const int blk_width, int64_t *rec_err, int64_t *flg_err);
+RTCD_EXTERN void(*gdf_rdo_error_unit)(const uint16_t *rec_pnt, const int rec_stride, const uint16_t *org_pnt, const int org_stride, const int16_t *err_pnt, const int err_stride, const int err_shift, const int pxl_max, const int blk_height, const int blk_width, int64_t *rec_err, int64_t *flg_err);
+
 void av2_txb_init_levels_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av2_txb_init_levels_sse4_1(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av2_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);

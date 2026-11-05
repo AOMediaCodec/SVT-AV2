@@ -171,6 +171,93 @@ void gdf_compensation_unit_avx2(uint16_t* rec_pnt, const int rec_stride, int16_t
     }
 }
 
+// Sum of the four int64 lanes
+static INLINE int64_t gdf_hadd_epi64(const __m256i v) {
+    const __m128i s = _mm_add_epi64(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
+    return _mm_cvtsi128_si64(s) + _mm_extract_epi64(s, 1);
+}
+
+// Adds the eight non-negative int32 lanes of v (a row's partial sums) to the four int64 lanes of acc
+static INLINE __m256i gdf_acc_epu32(__m256i acc, const __m256i v) {
+    acc = _mm256_add_epi64(acc, _mm256_cvtepu32_epi64(_mm256_castsi256_si128(v)));
+    return _mm256_add_epi64(acc, _mm256_cvtepu32_epi64(_mm256_extracti128_si256(v, 1)));
+}
+
+// See gdf_rdo_error_unit_c(). 32-bit lanes, as in the C code (scale x error does not fit 16 bits); the row sums fit
+// 32 unsigned bits for unit widths up to 128 (GDF_TEST_BLK_SIZE) at the GDF input precision.
+void gdf_rdo_error_unit_avx2(const uint16_t* rec_pnt, const int rec_stride, const uint16_t* org_pnt,
+                             const int org_stride, const int16_t* err_pnt, const int err_stride, const int err_shift,
+                             const int pxl_max, const int blk_height, const int blk_width, int64_t* rec_err,
+                             int64_t* flg_err) {
+    const int     err_shift_half = err_shift > 0 ? 1 << (err_shift - 1) : 0;
+    const int     j_avx2         = blk_width & ~7;
+    const __m256i zero_reg       = _mm256_setzero_si256();
+    const __m256i half_reg       = _mm256_set1_epi32(err_shift_half);
+    const __m256i pxl_max_reg    = _mm256_set1_epi32(pxl_max);
+    const __m128i shift_reg      = _mm_cvtsi32_si128(err_shift);
+    __m256i       rec_acc        = zero_reg;
+    __m256i       flg_acc[GDF_RDO_SCALE_NUM];
+    int64_t       rec_tail = 0, flg_tail[GDF_RDO_SCALE_NUM] = {0};
+    for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+        flg_acc[s] = zero_reg;
+    }
+    for (int i = 0; i < blk_height; i++) {
+        __m256i rec_row = zero_reg;
+        __m256i flg_row[GDF_RDO_SCALE_NUM];
+        for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+            flg_row[s] = zero_reg;
+        }
+        for (int j = 0; j < j_avx2; j += 8) {
+            const __m256i rec_reg = _mm256_cvtepu16_epi32(_mm_loadu_si128((const __m128i*)(rec_pnt + j)));
+            const __m256i org_reg = _mm256_cvtepu16_epi32(_mm_loadu_si128((const __m128i*)(org_pnt + j)));
+            const __m256i err_reg = _mm256_cvtepi16_epi32(_mm_loadu_si128((const __m128i*)(err_pnt + j)));
+            if (rec_err) {
+                const __m256i d = _mm256_sub_epi32(rec_reg, org_reg);
+                rec_row         = _mm256_add_epi32(rec_row, _mm256_mullo_epi32(d, d));
+            }
+            __m256i v = zero_reg;
+            for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+                v = _mm256_add_epi32(v, err_reg); // (s + 1) x error
+                // sign(v) x ((|v| + half) >> err_shift): the C rounding, symmetric around zero
+                __m256i r  = _mm256_srl_epi32(_mm256_add_epi32(_mm256_abs_epi32(v), half_reg), shift_reg);
+                r          = _mm256_sign_epi32(r, v);
+                r          = _mm256_min_epi32(_mm256_max_epi32(_mm256_add_epi32(r, rec_reg), zero_reg), pxl_max_reg);
+                r          = _mm256_sub_epi32(r, org_reg);
+                flg_row[s] = _mm256_add_epi32(flg_row[s], _mm256_mullo_epi32(r, r));
+            }
+        }
+        rec_acc = gdf_acc_epu32(rec_acc, rec_row);
+        for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+            flg_acc[s] = gdf_acc_epu32(flg_acc[s], flg_row[s]);
+        }
+        for (int j = j_avx2; j < blk_width; j++) {
+            if (rec_err) {
+                const int64_t d = rec_pnt[j] - org_pnt[j];
+                rec_tail += d * d;
+            }
+            for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+                int32_t v = (s + 1) * err_pnt[j];
+                if (v > 0) {
+                    v = (v + err_shift_half) >> err_shift;
+                } else {
+                    v = -(((-v) + err_shift_half) >> err_shift);
+                }
+                v = CLIP(v + rec_pnt[j], 0, pxl_max) - org_pnt[j];
+                flg_tail[s] += (int64_t)v * v;
+            }
+        }
+        rec_pnt += rec_stride;
+        org_pnt += org_stride;
+        err_pnt += err_stride;
+    }
+    if (rec_err) {
+        *rec_err += gdf_hadd_epi64(rec_acc) + rec_tail;
+    }
+    for (int s = 0; s < GDF_RDO_SCALE_NUM; s++) {
+        flg_err[s] += gdf_hadd_epi64(flg_acc[s]) + flg_tail[s];
+    }
+}
+
 // Load weight register in the shape of [alpha[k]_sample[i],
 // alpha[k]_sample[i+1], .., alpha[k]_sample[i+15]]:
 //     difference between each sample i-th to the center sample is to be clipped
