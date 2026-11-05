@@ -2230,7 +2230,7 @@ uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf
         return config_enable_gdf > 0;
     }
     if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M4) {
             return 1;
         } else {
             return 0;
@@ -3404,7 +3404,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
 
 uint8_t svt_aom_get_implicit_ref_level_default(EncMode enc_mode) {
     uint8_t implicit_ref_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M4) {
         implicit_ref_level = 1;
     } else {
         implicit_ref_level = 2;
