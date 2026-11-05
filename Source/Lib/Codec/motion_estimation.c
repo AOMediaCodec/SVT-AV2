@@ -1050,7 +1050,7 @@ void hme_level_2(MeContext*         me_ctx, // ME context Ptr, used to get/updat
     return;
 }
 
-uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x, uint32_t sb_origin_y,
+uint32_t check_zz_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x, uint32_t sb_origin_y,
                          uint32_t sb_width, uint32_t sb_height, int16_t* x_search_center, int16_t* y_search_center,
                          uint32_t zz_sad)
 
@@ -1059,7 +1059,7 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
     uint64_t hme_mv_cost, zero_mv_cost, search_center_cost;
     int16_t  org_x         = (int16_t)sb_origin_x;
     int16_t  org_y         = (int16_t)sb_origin_y;
-    uint32_t subsample_sad = 1;
+    uint32_t subsample_sad = me_ctx->me_search_method == SUB_SAD_SEARCH;
     int16_t  pad_width     = (int16_t)BLOCK_SIZE_64 - 1;
     int16_t  pad_height    = (int16_t)BLOCK_SIZE_64 - 1;
 
@@ -1239,8 +1239,8 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
             }
         } else {
             uint8_t hme_is_accuarte = 1;
-            if ((x_search_center != 0 || y_search_center != 0) && (me_ctx->is_ref == true)) {
-                best_hme_sad = check_00_center(ref_pic_ptr,
+            if ((x_search_center != 0 || y_search_center != 0) && me_ctx->check_hme_mv_center) {
+                best_hme_sad = check_zz_center(ref_pic_ptr,
                                                me_ctx,
                                                b64_origin_x,
                                                b64_origin_y,
@@ -1508,7 +1508,7 @@ static uint32_t get_zz_sad(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, ui
     uint32_t zero_mv_sad;
     int16_t  org_x         = (int16_t)sb_origin_x;
     int16_t  org_y         = (int16_t)sb_origin_y;
-    uint32_t subsample_sad = 1;
+    uint32_t subsample_sad = me_ctx->me_search_method == SUB_SAD_SEARCH;
 
     int32_t search_region_index = org_x + (org_y)*ref_pic_ptr->y_stride;
 

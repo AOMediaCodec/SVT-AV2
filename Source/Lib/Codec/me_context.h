@@ -242,6 +242,7 @@ typedef struct MeContext {
     uint32_t zz_sad[INTER_REFS_PER_FRAME];
     uint32_t me_early_exit_th;
     uint32_t me_safe_limit_zz_th;
+    bool     check_hme_mv_center; // compare the HME search center against (0,0)
     uint32_t tf_tot_vert_blks; //total vertical motion blocks in TF
     uint32_t tf_tot_horz_blks; //total horizontal motion blocks in TF
     uint32_t b64_width;

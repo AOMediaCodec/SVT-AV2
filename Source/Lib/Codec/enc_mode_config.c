@@ -675,10 +675,20 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     me_ctx->enable_hme_level0_flag = pcs->enable_hme_level0_flag;
     me_ctx->enable_hme_level1_flag = pcs->enable_hme_level1_flag;
     me_ctx->enable_hme_level2_flag = pcs->enable_hme_level2_flag;
-    // HME Search Method
-    me_ctx->hme_search_method = SUB_SAD_SEARCH;
-    me_ctx->me_search_method  = SUB_SAD_SEARCH;
-
+	// HME Search Method
+	if (enc_mode <= ENC_MR) {
+		me_ctx->hme_search_method = FULL_SAD_SEARCH;
+	}
+	else {
+		me_ctx->hme_search_method = SUB_SAD_SEARCH;
+	}
+	// ME Search Method
+	if (enc_mode <= ENC_M1) {
+		me_ctx->me_search_method = FULL_SAD_SEARCH;
+	}
+	else {
+		me_ctx->me_search_method = SUB_SAD_SEARCH;
+	}
     me_ctx->reduce_hme_l0_sr_th_min = 0;
     me_ctx->reduce_hme_l0_sr_th_max = 0;
     // Set pre-hme level
@@ -748,7 +758,13 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     }
     svt_aom_set_mv_based_sa_ctrls(me_ctx, mv_sa_adj_level);
 
-    uint8_t me_8x8_var_lvl = 2;
+    uint8_t me_8x8_var_lvl;
+    if (enc_mode <= ENC_MR) {
+        me_8x8_var_lvl = 0;
+    } else {
+        me_8x8_var_lvl = 2;
+    }
+     
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
     if (enc_mode <= ENC_M0) {
         me_ctx->prune_me_candidates_th = 0;
@@ -779,6 +795,11 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     }
 
     me_ctx->me_safe_limit_zz_th = scs->mrp_ctrls.safe_limit_nref == 1 ? scs->mrp_ctrls.safe_limit_zz_th : 0;
+    if (enc_mode <= ENC_M1) {
+        me_ctx->check_hme_mv_center = true;
+    } else {
+        me_ctx->check_hme_mv_center = pcs->is_ref ? true : false;
+    }
 
 #if OPT_ME_STATIC_B64
     // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold,
@@ -834,6 +855,7 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx) {
     me_ctx->sc_class_me_boost           = 0;
     me_ctx->me_early_exit_th            = pcs->tf_ctrls.hme_me_level <= 1 ? 0 : BLOCK_SIZE_64 * BLOCK_SIZE_64 * 4;
     me_ctx->me_safe_limit_zz_th         = 0;
+    me_ctx->check_hme_mv_center         = true;
     me_ctx->reduce_hme_l0_sr_th_min     = 0;
     me_ctx->reduce_hme_l0_sr_th_max     = 0;
     me_ctx->prev_me_stage_based_exit_th = pcs->tf_ctrls.hme_me_level <= 1 ? 0 : BLOCK_SIZE_64 * BLOCK_SIZE_64 * 4;
