@@ -505,7 +505,6 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, int prune_qp_c
     const int pxl_max             = (1 << cm->cur_frame->buf.bit_depth) - 1;
     const int pxl_shift           = GDF_TEST_INP_PREC - AVMMIN(cm->cur_frame->buf.bit_depth, GDF_TEST_INP_PREC);
     const int err_shift           = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - cm->cur_frame->buf.bit_depth;
-    const int err_shift_half_pow2 = err_shift > 0 ? 1 << (err_shift - 1) : 0;
 
     int ref_dst_idx = gdf_get_ref_dst_idx(cm);
     int qp_idx_base = gdf_get_qp_idx_base(cm);
@@ -650,31 +649,33 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, int prune_qp_c
                                                        cm->gdf_info.err_stride,
                                                        pxl_shift,
                                                        ref_dst_idx);
+                                    int64_t flg_err[GDF_RDO_SCALE_NUM] = {0};
+                                    gdf_rdo_error_unit(rec_pnt + i_min * rec_stride + j_min,
+                                                       rec_stride,
+                                                       org_pnt + i_min * org_stride + j_min,
+                                                       org_stride,
+                                                       cm->gdf_info.err_ptr,
+                                                       cm->gdf_info.err_stride,
+                                                       err_shift,
+                                                       pxl_max,
+                                                       i_max - i_min,
+                                                       j_max - j_min,
+                                                       qp_idx == qp_idx_start ? &rec_pic_error[blk_idx] : NULL,
+                                                       flg_err);
+                                    for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+                                        flg_pic_error[scale_idx][qp_idx][blk_idx] += flg_err[scale_idx];
+                                    }
+                                    continue;
                                 }
+                                // A unit GDF does not process: every scale takes the running unfiltered error (avm)
                                 for (int i = i_min; i < i_max; i++) {
                                     for (int j = j_min; j < j_max; j++) {
-                                        int rec_loc = i * rec_stride + j;
-                                        int org_loc = i * org_stride + j;
-                                        int err_loc = (i - i_min) * cm->gdf_info.err_stride + (j - j_min);
-
                                         if (qp_idx == qp_idx_start) {
-                                            int64_t tmp_err = rec_pnt[rec_loc] - org_pnt[org_loc];
+                                            int64_t tmp_err = rec_pnt[i * rec_stride + j] - org_pnt[i * org_stride + j];
                                             rec_pic_error[blk_idx] += tmp_err * tmp_err;
                                         }
-
                                         for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
-                                            if (!use_gdf_local) {
-                                                flg_pic_error[scale_idx][qp_idx][blk_idx] += rec_pic_error[blk_idx];
-                                                continue;
-                                            }
-                                            int32_t tmp_val = (scale_idx + 1) * cm->gdf_info.err_ptr[err_loc];
-                                            if (tmp_val > 0) {
-                                                tmp_val = (tmp_val + err_shift_half_pow2) >> err_shift;
-                                            } else {
-                                                tmp_val = -(((-tmp_val) + err_shift_half_pow2) >> err_shift);
-                                            }
-                                            tmp_val = CLIP(tmp_val + rec_pnt[rec_loc], 0, pxl_max) - org_pnt[org_loc];
-                                            flg_pic_error[scale_idx][qp_idx][blk_idx] += (int64_t)tmp_val * tmp_val;
+                                            flg_pic_error[scale_idx][qp_idx][blk_idx] += rec_pic_error[blk_idx];
                                         }
                                     }
                                 }

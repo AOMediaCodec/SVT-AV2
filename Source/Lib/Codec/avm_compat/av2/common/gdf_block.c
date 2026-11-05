@@ -509,6 +509,36 @@ void gdf_compensation_unit_c(uint16_t* rec_pnt, const int rec_stride, int16_t* e
     }
 }
 
+// GDF RD search: the squared errors against the source of one unit after compensation with the expected coding error
+// at each of the GDF_RDO_SCALE_NUM scales (1 .. GDF_RDO_SCALE_NUM), added to flg_err[], and, when rec_err is not NULL,
+// of the unit as it is, added to *rec_err
+void gdf_rdo_error_unit_c(const uint16_t* rec_pnt, const int rec_stride, const uint16_t* org_pnt, const int org_stride,
+                          const int16_t* err_pnt, const int err_stride, const int err_shift, const int pxl_max,
+                          const int blk_height, const int blk_width, int64_t* rec_err, int64_t* flg_err) {
+    const int err_shift_half = err_shift > 0 ? 1 << (err_shift - 1) : 0;
+    for (int i = 0; i < blk_height; i++) {
+        for (int j = 0; j < blk_width; j++) {
+            if (rec_err) {
+                const int64_t d = rec_pnt[j] - org_pnt[j];
+                *rec_err += d * d;
+            }
+            for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+                int32_t v = (scale_idx + 1) * err_pnt[j];
+                if (v > 0) {
+                    v = (v + err_shift_half) >> err_shift;
+                } else {
+                    v = -(((-v) + err_shift_half) >> err_shift);
+                }
+                v = CLIP(v + rec_pnt[j], 0, pxl_max) - org_pnt[j];
+                flg_err[scale_idx] += (int64_t)v * v;
+            }
+        }
+        rec_pnt += rec_stride;
+        org_pnt += org_stride;
+        err_pnt += err_stride;
+    }
+}
+
 #define GDF_NORM_IDX(_va)                                                                  \
     ((((_va) > 0) ? (((gdf_idx_scale) * (_va) + (gdf_shift_half)) >> (gdf_shift))          \
                   : (-(((gdf_idx_scale) * (-(_va)) + (gdf_shift_half)) >> (gdf_shift)))) - \
