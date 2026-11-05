@@ -1066,8 +1066,10 @@ uint8_t svt_aom_get_ccso_level_allintra(EncMode enc_mode) {
     return 0;
 #endif
     uint8_t ccso_lvl;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         ccso_lvl = 1;
+    } else if (enc_mode <= ENC_M3) {
+        ccso_lvl = 2;
     } else {
         ccso_lvl = 0;
     }
@@ -1850,7 +1852,11 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
             intrabc_level = 3;
         }
     } else {
-        intrabc_level = 0;
+        if (enc_mode <= ENC_M1) {
+            intrabc_level = 3;
+        } else {
+            intrabc_level = 0;
+        }
     }
 
     set_intrabc_level(pcs, intrabc_level);
@@ -3072,8 +3078,13 @@ uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode) {
-    (void)enc_mode;
     uint8_t cctx_level = 0;
+
+    if (enc_mode <= ENC_M3) {
+        cctx_level = 1;
+    } else {
+        cctx_level = 0;
+    }
     return cctx_level;
 }
 
@@ -3135,13 +3146,26 @@ uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode) {
     return txs_level;
 }
 
-uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode) {
+uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t txs_level;
 
     if (enc_mode <= ENC_MR) {
         txs_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        txs_level = 2;
+    } else if (enc_mode <= ENC_M2) {
+        txs_level = 5;
     } else {
         txs_level = 0;
+    }
+    // QP-banding
+    if (seq_qp_mod && !(enc_mode <= ENC_MR)) {
+        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        if (qp <= 120 + qp_bd_offset) {
+            txs_level = 0;
+        } else if (qp <= 135 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+        }
     }
 
     return txs_level;
@@ -7365,6 +7389,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     const ResolutionRange    input_resolution = ppcs->input_resolution;
     const uint8_t            fast_decode      = scs->static_config.fast_decode;
     FrameHeader*             frm_hdr          = &ppcs->frm_hdr;
+    const int32_t            sq_qp            = scs->static_config.qp;
 
     //MFMV
     mfmv_controls(pcs, 0);
@@ -7472,7 +7497,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->dist_based_ref_pruning = 0;
 
     //set the txs level
-    pcs->txs_level = svt_aom_get_txs_level_allintra(enc_mode);
+    pcs->txs_level = svt_aom_get_txs_level_allintra(
+        enc_mode, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
 
     // Set tx_mode for the frame header
     frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
