@@ -1522,8 +1522,10 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     if (sc_class1) {
         if (enc_mode <= ENC_MR) {
             intrabc_level = 1;
-        } else if (enc_mode <= ENC_M2) {
+        } else if (enc_mode <= ENC_M0) {
             intrabc_level = is_islice ? 2 : is_base ? 4 : 5;
+        } else if (enc_mode <= ENC_M2) {
+            intrabc_level = is_islice ? 2 : is_base ? 4 : 0;
         } else if (enc_mode <= ENC_M3) {
             intrabc_level = is_islice ? 3 : is_base ? 5 : 0;
         } else {
