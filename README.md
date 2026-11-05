@@ -1,73 +1,164 @@
-# Scalable Video Technology for AV2 (SVT-AV2 Encoder)
+# Scalable Video Technology for AV2 (SVT-AV2)
 
-The Scalable Video Technology for AV2 (SVT-AV2 Encoder) is an
-AV2-compliant software encoder library. The work on the SVT-AV2 encoder
-targets the development of a production-quality AV2-encoder with performance
-levels applicable to a wide range of applications, from premium VOD to
-real-time and live encoding/transcoding.
+SVT-AV2 is an open-source software encoder for AV2, the video coding format of
+the Alliance for Open Media (AOMedia). It consists of the encoder library
+`SvtAv2Enc` and the command-line application `SvtAv2EncApp`.
 
-The SVT-AV2 project is an Alliance for Open Media Software Implementation
-Working Group project.
+SVT-AV2 is derived from [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1). The
+encoder architecture, picture analysis, motion estimation and rate control come
+from SVT-AV1. The AV2 coding tools are ported from libavm, the AV2 reference
+software.
 
-The canonical URL for this project is at <https://github.com/AOMediaCodec/SVT-AV2>
+The canonical URL for this project is <https://github.com/AOMediaCodec/SVT-AV2>.
 
-## License
+## Status
 
-SVT-AV2 is licensed under the BSD-3-clause clear license and the Alliance for
-Open Media Patent License 1.0. See [LICENSE](LICENSE.md) and [PATENTS](PATENTS.md)
-for details.
+SVT-AV2 is a pre-release research encoder (version 0.1.0). The output, the
+command-line options and the library API can change between commits. It is not
+meant for production use yet.
+
+- **Bitstream:** AV2, checked against libavm `research-v15.0.0`, the AV2
+  reference decoder. The decoder must reproduce the encoder reconstruction
+  bit-exactly.
+- **Presets:** MR (-1), M0, M1, M2 and M3. The default is M3. Presets above 3
+  are mapped to M3 with a warning.
+- **Prediction structures:** random access (the default) is supported. Low
+  delay and all intra are experimental. Real-time mode (`--rtc`) is rejected.
+- **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two
+  passes. CBR is only available with low delay.
+- **Input:** 8-bit or 10-bit 4:2:0, as raw YUV or Y4M.
+- **Output:** IVF (default) or raw OBUs.
+- **Not supported yet:** film grain synthesis, HDR metadata, color description
+  signaling, resize and reference scaling, switch frames, lossless coding and
+  segmentation (`--aq-mode 1`). The encoder rejects these options; see
+  [Parameters](Docs/Parameters.md#not-supported-yet).
+
+[AV2 Feature Support](Docs/AV2-Feature-Support.md) lists which AV2 coding tools
+the encoder uses at each preset.
+
+## Build
+
+SVT-AV2 builds with CMake on Linux, macOS and Windows, on x86-64 and AArch64.
+x86-64 builds also need NASM.
+
+```bash
+cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release
+cmake --build Build --parallel
+```
+
+The library and `SvtAv2EncApp` are written to `Bin/Release`. See the
+[Build Guide](Docs/Build-Guide.md) for each platform, the build scripts and the
+build options.
+
+## Quick start
+
+Encode a Y4M file with the default settings (preset M3, CRF at q-index 140 for
+8-bit input):
+
+```bash
+./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf
+```
+
+Choose the preset and the quality. `--crf` takes a q-index (0-255 for 8-bit
+input); lower values give higher quality and larger files:
+
+```bash
+./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf --preset 2 --crf 120
+```
+
+Raw YUV input needs the frame size, and the bit depth if it is not 8:
+
+```bash
+./Bin/Release/SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 -b output.ivf
+```
+
+To check a configuration without encoding, add `--check-config`. The encoder
+prints its warnings and errors and exits with code 0 if the configuration is
+accepted.
+
+The [user guide](Docs/svt-av2_encoder_user_guide.md) covers rate control, GOP
+settings and the other common options.
+
+## Decode and verify
+
+Build `avmdec`, the AV2 reference decoder, from libavm `research-v15.0.0`:
+
+```bash
+git clone --depth 1 --branch research-v15.0.0 https://gitlab.com/AOMediaCodec/avm.git avm
+cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
+    -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
+cmake --build avm-build --target avmdec
+```
+
+Decode to Y4M:
+
+```bash
+avm-build/avmdec -o decoded.y4m output.ivf
+```
+
+To verify an encode, write the encoder reconstruction with `-o` and compare it
+with the raw output of the decoder. The two files must be identical:
+
+```bash
+./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf -o recon.yuv
+avm-build/avmdec --rawvideo -o decoded.yuv output.ivf
+cmp recon.yuv decoded.yuv
+```
+
+dav2d can also decode SVT-AV2 output, but its AV2 support is experimental.
+
+Upstream FFmpeg does not support SVT-AV2 yet. `ffmpeg_plugin/` has a patch
+series for FFmpeg n9.0 that adds an AV2 codec ID, AV2 in the IVF muxer and
+demuxer, and a `libsvtav2` encoder; CI builds it together with `libsvtav1`.
+See [its README](ffmpeg_plugin/README.md). There is no GStreamer, HandBrake or
+libavif support.
 
 ## Documentation
 
 **Guides**
 - [System Requirements](Docs/System-Requirements.md)
-- [How to run SVT-AV2 within ffmpeg](Docs/Ffmpeg.md)
-- [Standalone Encoder Usage](Docs/svt-av2_encoder_user_guide.md)
-- [List of All Parameters](Docs/Parameters.md)
 - [Build Guide](Docs/Build-Guide.md)
-- [ARM Build Guide](Docs/ARM-Build-Guide.md)
+- [Arm Build Guide](Docs/ARM-Build-Guide.md)
+- [Encoder User Guide](Docs/svt-av2_encoder_user_guide.md)
+- [Parameters](Docs/Parameters.md)
+- [Common Questions](Docs/CommonQuestions.md)
 
-**Common Questions/Issues**
-- [Why build with LTO?](Docs/CommonQuestions.md#why-build-with-lto)
-- [Why build with PGO?](Docs/CommonQuestions.md#why-build-with-pgo)
-- [What presets do](Docs/CommonQuestions.md#what-presets-do)
-- [Scene change detection](Docs/CommonQuestions.md#scene-change-detection)
-- [GOP size selection](Docs/CommonQuestions.md#gop-size-selection)
-- [Threading and efficiency](Docs/CommonQuestions.md#threading-and-efficiency)
-- [Practical advice about grain synthesis](Docs/CommonQuestions.md#practical-advice-about-grain-synthesis)
-- [Improving decoding performance](Docs/CommonQuestions.md#improving-decoding-performance)
-- [Tuning for animation](Docs/CommonQuestions.md#tuning-for-animation)
-- [8 vs. 10-bit encoding](Docs/CommonQuestions.md#8-or-10-bit-encoding)
-- [HDR and SDR video](Docs/CommonQuestions.md#hdr-and-sdr)
-- [Options that give the best encoding bang-for-buck](Docs/CommonQuestions.md#options-that-give-the-best-encoding-bang-for-buck)
-- [Multi-pass encoding](Docs/CommonQuestions.md#multi-pass-encoding)
-- [CBR, VBR, and CRF modes](Docs/CommonQuestions.md#bitrate-control-modes)
-
-**Presentations**
-- [Big Apple Video 2019](https://www.youtube.com/watch?v=lXqOaYNo8m0)
-- [Video @ Scale 2021](https://atscaleconference.com/videos/highly-efficient-svt-av2-based-solutions-for-vod-applications/?contact-form-id=124119&contact-form-sent=163268&contact-form-hash=d4bb3fd420fae91cd39c11bdb69f970a05a152a9&_wpnonce=bba8096d24#contact-form-124119)
-- [ICIP 2024](https://aomedia.org/docs/Software_Implementation_Working_Group_Update_ICIP2024.pdf)
-
-**Papers and Blogs**
-- [Netflix Blog 2020](https://netflixtechblog.com/svt-av2-an-open-source-av1-encoder-and-decoder-ad295d9b5ca2)
-- [SPIE 2020](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11510/1151021/The-SVT-AV2-encoder--overview-features-and-speed-quality/10.1117/12.2569270.full)
-- [SPIE 2021](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11842/118420T/Towards-much-better-SVT-AV2-quality-cycles-tradeoffs-for-VOD/10.1117/12.2595598.full)
-- [SVT-AV2 - Tech Blog 2022](https://networkbuilders.intel.com/blog/svt-av2-enables-highly-efficient-large-scale-video-on-demand-vod-services)
-- [SPIE 2022](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/12226/122260S/Enhancing-SVT-AV2-with-LCEVC-to-improve-quality-cycles-trade/10.1117/12.2633882.full)
-- [Adaptive Steaming Common Test Conditions](https://aomedia.org/docs/SIWG-D001o.pdf)
-- [ICIP 2023](https://arxiv.org/abs/2307.05208)
-- [SPIE 2024](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/13137/131370W/Benchmarking-hardware-and-software-encoder-quality-and-performance/10.1117/12.3031754.full)
-
-**Awards**
-- [IBC 2025 Innovation Award - Content Everywhere](https://aomedia.org/blog%20posts/SVT-AV2-Wins-IBC-2025-Innovation-Award-in-Content-Everywhere-Category/)
-
-**Design Documents**
+**Design**
 - [Encoder Design](Docs/svt-av2-encoder-design.md)
 - [AV2 Feature Support](Docs/AV2-Feature-Support.md)
-- [Parameters](Docs/Parameters.md)
+- [Technical appendices](Docs/README.md#technical-appendices), one per coding tool
 
-**Technical Appendices**
-- See the [documentation index](Docs/README.md#technical-appendices) for the appendix on each coding tool.
+**Contributing**
+- [Contribution Guide](Docs/Contribute.md)
+- [Coding Conventions](Docs/CodingConventions.md) and [Code Style](STYLE.md)
 
-**How Can I Contribute?**
-- [SVT-AV2 Contribution Guide](Docs/Contribute.md)
+## SVT-AV1 background
+
+SVT-AV2 builds on SVT-AV1. SVT-AV1 was founded by Intel in partnership with
+Netflix and was
+[adopted](https://aomedia.org/press%20releases/aomedia-software-implementation-working-group-to-bring-av1-to-more-video-platforms/)
+by the AOMedia Software Implementation Working Group in August 2020. The
+following material describes SVT-AV1, not SVT-AV2.
+
+**Presentations**
+- [Big Apple Video 2019: SVT-AV1 Overview, Latest Performance Results and Roadmap](https://www.youtube.com/watch?v=lXqOaYNo8m0)
+- [Video @ Scale 2021: Highly-Efficient SVT-AV1-based Solutions for VOD Applications](https://atscaleconference.com/videos/highly-efficient-svt-av1-based-solutions-for-vod-applications/)
+- [ICIP 2024: AOMedia Software Implementation Working Group Update (PDF)](https://aomedia.org/docs/Software_Implementation_Working_Group_Update_ICIP2024.pdf)
+
+**Papers and blogs**
+- [Netflix Tech Blog 2020: SVT-AV1: an open-source AV1 encoder and decoder](https://netflixtechblog.com/svt-av1-an-open-source-av1-encoder-and-decoder-ad295d9b5ca2)
+- [SPIE 2020: The SVT-AV1 encoder: overview, features and speed-quality tradeoffs](https://doi.org/10.1117/12.2569270)
+- [SPIE 2021: Towards much better SVT-AV1 quality-cycles tradeoffs for VOD applications](https://doi.org/10.1117/12.2595598)
+- [SPIE 2022: Enhancing SVT-AV1 with LCEVC to improve quality-cycles trade-offs and enhance sustainability of VOD transcoding](https://doi.org/10.1117/12.2633882)
+- [AOMedia SIWG: Adaptive Streaming Common Test Conditions (PDF)](https://aomedia.org/docs/SIWG-D001o.pdf)
+- [ICIP 2023: Encoder Complexity Control in SVT-AV1 by Speed-Adaptive Preset Switching](https://arxiv.org/abs/2307.05208)
+- [SPIE 2024: Benchmarking hardware and software encoder quality and performance](https://doi.org/10.1117/12.3031754)
+
+**Awards**
+- [IBC 2025 Innovation Award, Content Everywhere category: SVT-AV1](https://aomedia.org/blog%20posts/SVT-AV1-Wins-IBC-2025-Innovation-Award-in-Content-Everywhere-Category/)
+
+## License
+
+SVT-AV2 is licensed under the BSD 3-Clause Clear License and the Alliance for
+Open Media Patent License 1.0. See [LICENSE](LICENSE.md) and
+[PATENTS](PATENTS.md).

@@ -5,12 +5,16 @@
 ## Guides
 - [System Requirements](System-Requirements.md)
 - [Build Guide](Build-Guide.md)
-- [Standalone Encoder Usage](svt-av2_encoder_user_guide.md)
+- [Arm Build Guide](ARM-Build-Guide.md)
+- [Encoder User Guide](svt-av2_encoder_user_guide.md)
 - [Parameters](Parameters.md)
-- [How to run SVT-AV2 within ffmpeg](Ffmpeg.md)
+- [Common Questions](CommonQuestions.md)
+- [FFmpeg patches (libsvtav2)](../ffmpeg_plugin/README.md)
+
+## Contributing
 - [Contribution Guide](Contribute.md)
 - [Coding Conventions](CodingConventions.md)
-- [Common Questions/Issues](CommonQuestions.md)
+- [Code Style](../STYLE.md)
 
 ## Design
 - [Encoder Design](svt-av2-encoder-design.md)

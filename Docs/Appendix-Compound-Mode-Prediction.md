@@ -220,8 +220,8 @@ AVM prediction applies the rule to every eligible average block
 ### Distance-weighted compound removed
 
 `CONFIG_REMOVE_DIST_WTD_COMP` (`svt_av2_debug_macros.h`) is 1. It removes
-`MD_COMP_DIST` from the MD compound types and forces
-`order_hint_info.enable_jnt_comp` = 0. The `enable_jnt_comp`,
+`MD_COMP_DIST` from the MD compound types. The SVT-AV1
+`order_hint_info.enable_jnt_comp` field has been removed. The
 `fwd_offset`/`bwd_offset` and `use_dist_wtd_comp_avg` fields remain in the
 code; the macro comment marks them for removal.
 
@@ -233,9 +233,8 @@ The compound tools have no command line token.
 
 | **Flag** | **Level** | **Values** | **Description** | **Where set** |
 | --- | --- | --- | --- | --- |
-| `enable_masked_compound` | Sequence | 0, 1 | 1 when the inter compound level is nonzero. | `av2_fill_sequence_header_defaults()`, `svt_aom_sig_deriv_pre_analysis_scs()` |
+| `enable_masked_compound` | Sequence | 0, 1 | 1 when the inter compound level is nonzero. | `av2_fill_sequence_header_defaults()` |
 | `seq_enabled_motion_modes[INTERINTRA]` | Sequence | 0, 1 | Set when the inter-intra level is nonzero (not in all intra or RTC). | `av2_fill_sequence_header_defaults()` |
-| `seq_header.enable_interintra_compound` | Sequence (SVT) | 0, 1 | Gates the per-picture inter-intra level. | `svt_aom_sig_deriv_pre_analysis_scs()` |
 | `enable_cwp` | Sequence | 0, 1 | 1 when the CWP level is nonzero. | `av2_fill_sequence_header_defaults()` |
 | `enable_imp_msk_bld` | Sequence | 0, 1 | `svt_aom_get_imp_msk_bld_level()`. | `av2_fill_sequence_header_defaults()` |
 | `num_same_ref_compound` | Sequence | 0 | Same-reference compound off. | `av2_fill_sequence_header_defaults()` |
@@ -293,13 +292,19 @@ The MD controls are set per partitioning pass in
 | MR | 1 | 1 | 2 | 1 | 1 |
 | M0 | 1 | 2 | 0 | 2 | 1 |
 | M1 | 1 | 2 | 0 | 2 | 1 |
-| M2, M3 | 1 | 3 | 0 | 0 | 1 |
+| M2 | 1 | 3 | 0 | 0 | 1 |
+| M3 | 0 | 0 | 0 | 0 | 1 |
+
+At M3, inter compound level 0 keeps only the average compound candidates:
+`inj_comp_modes()` is not called, so no difference-weighted or wedge
+candidate is built. Inter-intra level 0 injects no inter-intra candidate.
 
 The sequence header follows these levels:
 
 - `enable_cwp` = 1 at MR only;
-- `enable_masked_compound` = 1 at all supported presets;
-- inter-intra is enabled at all supported presets.
+- `enable_masked_compound` = 1 at MR to M2, 0 at M3;
+- inter-intra (`seq_enabled_motion_modes[INTERINTRA]`) is enabled at MR to
+  M2, and disabled at M3.
 
 The levels do not depend on the bit depth. 8-bit encodes run the masked
 compound, inter-intra and CWP searches at 8 bits.
@@ -321,17 +326,18 @@ Low delay uses the same levels. All intra uses no inter tools.
 Sequence header (5.4.6,
 [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
 
-| **Syntax element** | **MR** | **M0-M3** |
-| --- | --- | --- |
-| `seq_enabled_motion_modes[INTERINTRA]` | 1 | 1 |
-| `enable_masked_compound` | 1 | 1 |
-| `num_same_ref_compound` (2 bits) | 0 | 0 |
-| `enable_cwp` | 1 | 0 |
-| `enable_imp_msk_bld` | 1 | 1 |
+| **Syntax element** | **MR** | **M0-M2** | **M3** |
+| --- | --- | --- | --- |
+| `seq_enabled_motion_modes[INTERINTRA]` | 1 | 1 | 0 |
+| `enable_masked_compound` | 1 | 1 | 0 |
+| `num_same_ref_compound` (2 bits) | 0 | 0 | 0 |
+| `enable_cwp` | 1 | 0 | 0 |
+| `enable_imp_msk_bld` | 1 | 1 | 1 |
 
 At frame level, `frame_enabled_motion_modes` keeps `INTERINTRA` on every
-inter frame. When warped motion is off for the frame, it is reduced to
-simple translation plus `INTERINTRA` (`svt_aom_sig_deriv_mode_decision_config_default()`).
+inter frame when the sequence enables it (MR to M2). When warped motion is
+off for the frame, it is reduced to simple translation plus `INTERINTRA` if
+the sequence enables it (`svt_aom_sig_deriv_mode_decision_config_default()`).
 
 Block level, written by `entropy_coding.c`:
 
@@ -372,6 +378,7 @@ Block level, written by `entropy_coding.c`:
   The average and masked versions of the same MVs are never both fully
   evaluated in the later MD stages.
 - CWP is searched at MR only, and only for `NEAR_NEARMV`.
+- At M3 masked compound and inter-intra are off in the sequence header.
 - Same-reference compound is off (`num_same_ref_compound` = 0).
 
 ## References

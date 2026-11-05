@@ -2,6 +2,10 @@
 
 # SVT-AV2 Coding Conventions
 
+This page describes how symbols and files are named. Formatting rules are in
+the [code style guide](../STYLE.md); `.clang-format` in the repository root is
+the reference.
+
 ## Symbol Naming Prefixes
 
 SVT-AV2 uses the following naming conventions for symbols in the public
@@ -27,8 +31,8 @@ Internal symbols (not part of the public API) follow different conventions:
   `SystemResource`).
 - Internal utility macros use the `SVT_` prefix (e.g. `SVT_MALLOC`, `SVT_FREE`,
   `SVT_CREATE_THREAD`), matching the public API convention.
-- Internal lookup tables use the `svt_` prefix (e.g. `svt_size_group_lookup`,
-  `svt_tx_size_wide_unit`) to avoid collisions with libaom symbols.
+- Internal lookup tables use the `svt_` prefix (e.g. `svt_tx_size_wide_unit`,
+  `svt_tx_size_high_unit`) to avoid collisions with libaom symbols.
 
 Internal symbols are not guaranteed to be stable across releases.
 

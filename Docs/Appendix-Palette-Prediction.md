@@ -77,8 +77,14 @@ the class of the last I picture (`pd_process.c: perform_sc_detection()`). `--tun
 `--scm 2` (`enc_handle.c`).
 
 Per picture, `svt_aom_sig_deriv_multi_processes_default()`
-(`enc_mode_config.c`) sets `palette_level` and the frame flag
-`allow_screen_content_tools = (palette_level != 0) || allow_intrabc`.
+(`enc_mode_config.c`; `svt_aom_sig_deriv_multi_processes_allintra()` in all
+intra) sets `palette_level` and the frame flag
+`allow_screen_content_tools = (palette_level != 0) || allow_intrabc`. The
+entropy coder may later clear `allow_intrabc` when no block uses IntraBC
+(see the [IntraBC appendix](Appendix-Intra-Block-Copy.md)), but it does not
+change `allow_screen_content_tools`. At the supported presets the palette
+level is nonzero in every screen content picture, so the flag only depends
+on `sc_class1`.
 
 ### Candidate injection
 

@@ -79,8 +79,9 @@ pictures can run in parallel. The steps are:
 is searched for the picture (`seq_header.cdef_level` and `pcs->cdef_level`
 non-zero). When CDEF is off for a picture, CCSO is off too, and later frames
 cannot reuse its parameters. <!-- REVIEW: CCSO is independent of CDEF in the spec; is this coupling intended? -->
-When CDEF is searched but not applied, because nothing reads the recon (see
-the CDEF appendix), CCSO is searched on a copy without CDEF.
+When CDEF is searched and CCSO is enabled for the picture, CDEF is always
+applied before the CCSO search (see the CDEF appendix), so CCSO is searched
+on the post-CDEF samples, also on non-reference pictures.
 
 ### Search
 
@@ -155,6 +156,7 @@ CCSO has no command line token.
 | `ccso_param_reuse`              | Picture                      | Evaluates `reuse_ccso` / `sb_reuse_ccso` from the references.                                                       |
 | `ccso_reuse_bo_class_stats`     | Picture                      | Reuses the 64-band statistics for coarser band counts.                                                               |
 | `ccso_max_band_candidates`      | Picture                      | Maximum number of band-count candidates per plane (0: no limit).                                                    |
+| `skip_top_layers`               | Picture                      | No CCSO on this many top temporal layers (0 at all supported presets).                                               |
 | `SHUT_CCSO`                     | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                                    |
 
 ## 3. Optimization of the algorithm
@@ -167,11 +169,16 @@ than M3 are mapped to M3.
 
 ##### Table 2. CCSO levels.
 
-| **Level** | **enabled** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** |
-| ---       | ---         | ---                   | ---             | ---             | ---                      | ---                     |
-| 0         | 0           | -                     | -               | -               | -                        | -                       |
-| 1         | 1           | 1                     | 1               | 1               | 1                        | 32                      |
-| 2         | 1           | 2                     | 1               | 1               | 1                        | 32                      |
+| **Level** | **enabled** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** | **skip_top_layers** |
+| ---       | ---         | ---                   | ---             | ---             | ---                      | ---                     | ---                 |
+| 0         | 0           | -                     | -               | -               | -                        | -                       | -                   |
+| 1         | 1           | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
+| 2         | 1           | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
+
+`skip_top_layers` N > 0 turns CCSO off on the top N temporal layers
+(`svt_aom_set_ccso_ctrls()` clears the controls when
+`temporal_layer_index + N > hierarchical_levels`). It is only non-zero at
+level 3, which is used above M3.
 
 ##### Table 3. CCSO level per preset.
 
@@ -184,7 +191,9 @@ Other rules:
 
 - In all intra, `enable_ccso` is 0 in the sequence header from M0 on.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.
-- CCSO is also off on any picture where CDEF is off (section 2).
+- CCSO is also off on any picture where CDEF is off (section 2), and on a
+  picture coded as TIP output without a normal encode (TIP-first, see
+  [Appendix-TIP.md](Appendix-TIP.md)).
 - The levels do not depend on the bit depth. All the CCSO work is done on
   16-bit samples.
 

@@ -98,6 +98,11 @@ When `dlf_ctrls.enabled` is set, the kernel runs these steps:
    picture (16 to 8 bits when needed).
 4. `svt_aom_dlf_free_shadows()` releases the copies.
 
+`md_config_process.c` clears `dlf_ctrls.enabled` for a picture that is coded
+as TIP output without a normal encode (TIP-first, see
+[Appendix-TIP.md](Appendix-TIP.md)), since a TIP output frame has no in-loop
+filters.
+
 When DLF is disabled, `cm->lf` is cleared, so that the frame header signals
 deblocking off.
 

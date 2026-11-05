@@ -2,39 +2,41 @@
 
 # System Requirements
 
-## Operating System
+## Operating systems
 
-The SVT-AV2 Encoder has been validated to run on Windows and Linux 64-bit
-operating systems and the list below represents the specific OS configurations
-that the encoder application and library were tested and validated on:
+SVT-AV2 is built in continuous integration on:
 
-- __Windows (64-bit):__
-  - Windows Server 2016
-- __Linux (64-bit):__
-  - Ubuntu 16.04 Server LTS
-  - Ubuntu 18.04 Server LTS
-  - Ubuntu 20.04 Server LTS
-- __Other Unix-like (64-bit):__
-  - MacOS
+- Linux (x86-64), with GCC and Clang.
+- macOS (Apple Silicon and x86-64), with Apple Clang.
+- Windows (x86-64), with Visual Studio 2019 and with MinGW-w64 GCC.
 
-## Hardware
+Other 64-bit platforms with a C99 compiler and CMake may work but are not
+tested. 32-bit targets are not supported. See the [Build Guide](Build-Guide.md)
+and the [Arm Build Guide](ARM-Build-Guide.md).
 
-The SVT-AV2 Encoder library primarily supports the x86 architecture with handwritten
-simd assembly code, however, the encoder can be compiled and run on any architecture
-that a valid C99 compiler can target, with varying limited support for non-x86 CPUs.
+## CPU
 
-- __CPU Requirements__
+The encoder runs on any 64-bit CPU through its C code, and has SIMD code for:
 
-  In order to achieve the performance targeted by the SVT-AV2 Encoder, a modern
-  x86-64 CPU is highly recommended with at least AVX2 support when running the
-  encoder, however, simd support is extended all the way back to sse2.
+- **x86-64:** SSE2, SSSE3, SSE4.1, AVX2 and AVX-512.
+- **AArch64:** Neon (including DotProd and I8MM), SVE and SVE2.
 
-- __RAM Requirements__
+The fastest code that the CPU supports is selected at run time; `--asm` limits
+it (see [Parameters](Parameters.md#encoder-global-options)). The supported
+presets (MR to M3) are slow; a CPU with AVX2, or an AArch64 CPU with Neon, and
+many cores is recommended.
 
-  The SVT-AV2 Encoder will adapt itself to the system on which it is being run,
-  albeit only to a slight degree. The memory requirements for encoding will
-  depend primarily on the number of cores the encoder will target (`--lp`),
-  the input resolution and bit-depth (`-h`, `-w`, and `--input-depth`), look
-  ahead distance (`--lookahead`), and hierarchical levels (`--hierarchical-levels`).
-  The encoder will display an error if the system lacks enough RAM prior to the
-  start of the encode.
+## Threads
+
+`--lp` selects the level of parallelism (0 to 6). It is not a thread count.
+0, the default, picks a level from the number of cores. The
+[encoder design](svt-av2-encoder-design.md#5-parallelism) gives the number of
+threads at each level.
+
+## Memory
+
+Memory use depends on the resolution, the bit depth (`--input-depth`), the
+preset, the lookahead (`--lookahead`), the number of hierarchical levels
+(`--hierarchical-levels`) and the level of parallelism (`--lp`), which together
+set the number of pictures in flight. At presets MR and M0, an encode of a small
+clip can use more than 1 GB. Lower `--lp` to reduce memory use.

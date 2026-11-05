@@ -123,11 +123,14 @@ When `pcs->enable_restoration` is set, the steps are:
    back to the recon picture. Before filtering, it copies the frame filters
    into every RU that uses them, as the decoder does. The apply runs only when
    the recon is needed: the picture is a reference, recon output or statistics
-   are on, or TIP direct output is possible.
+   are on, TIP direct output is possible, or the sequence enables GDF (the GDF
+   search reads the LR output).
 4. GDF search and apply (see the GDF appendix). The shadows are then freed.
 
 When LR is off for the picture, `frame_restoration_type` is set to
-`RESTORE_NONE` for all planes.
+`RESTORE_NONE` for all planes. A picture coded as TIP output without a normal
+encode (TIP-first, see [Appendix-TIP.md](Appendix-TIP.md)) has LR and GDF
+off.
 
 **Tune VQ.** With `--tune 0`, `md_config_process.c` turns LR off for frames
 detected as noisy (`is_noise_level`).
@@ -197,9 +200,9 @@ CDFs (`svt_av2_fill_lr_rates()`) and from the coefficient bit counts.
 
 | **Flag**                                                | **Level (Sequence/Picture)** | **Description**                                                                                                                                                       |
 | ---                                                     | ---                          | ---                                                                                                                                                                   |
-| --enable-restoration (`enable_restoration_filtering`)   | Sequence                     | -1: preset based (default). 0: off. 1: on where the preset allows it. It cannot enable LR where the WN level of every layer is 0 (for example at 8K and above). |
+| --enable-restoration (`enable_restoration_filtering`)   | Sequence                     | -1: preset based (default). 0: off. 1: on where the preset allows it. It cannot enable LR where the WN level is 0 (for example at 8K and above), and does not change the layers skipped by `skip_top_layers`. |
 | `seq_header.enable_restoration`                         | Sequence                     | Set in `enc_mode_config.c` from `svt_aom_get_enable_restoration_default()` / `_allintra()`. Also forced to 0 when the width or height is below 64.            |
-| `pcs->enable_restoration`                               | Picture                      | 1 when the WN level of the picture is non-zero.                                                                                                                       |
+| `pcs->enable_restoration`                               | Picture                      | `wn_filter_ctrls.enabled`: 1 when the WN level is non-zero and the picture is not in the layers skipped by `skip_top_layers`.                                        |
 | `wn_filter_ctrls`                                       | Picture                      | Search options (Table 2), set by `svt_aom_set_wn_filter_ctrls()`.                                                                                                     |
 | `lr_tools_disable_mask`                                 | Sequence                     | Luma 0 (all tools). Chroma: PC-Wiener disabled.                                                                                                                       |
 | `SHUT_RESTORATION`                                      | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it disables LR at the sequence level.                                                                              |
@@ -208,14 +211,16 @@ CDFs (`svt_av2_fill_lr_rates()`) and from the coefficient bit counts.
 
 ##### Table 2. WN levels (`wn_filter_ctrls`).
 
-| **Level** | **enabled** | **search_chroma** | **refine_iters** | **forced_ru_size** | **reduce_ru_size_by_pyr (+drop_low)** | **fast_frame_filter_opt** | **skip_frame_filter_rounding** |
-| ---       | ---         | ---               | ---              | ---                | ---                                   | ---                       | ---                            |
-| 0         | 0           | -                 | -                | -                  | -                                     | -                         | -                              |
-| 1         | 1           | 1                 | 1                | 0 (all sizes)      | 0                                     | 0                         | 0                              |
-| 2         | 1           | 1                 | 0                | 0 (all sizes)      | 1                                     | 1                         | 0                              |
-| 3         | 1           | 1                 | 0                | 128                | 1                                     | 1                         | 0                              |
-| 4         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              |
-| 5         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              |
+| **Level** | **enabled** | **search_chroma** | **refine_iters** | **forced_ru_size** | **reduce_ru_size_by_pyr (+drop_low)** | **fast_frame_filter_opt** | **skip_frame_filter_rounding** | **skip_top_layers** |
+| ---       | ---         | ---               | ---              | ---                | ---                                   | ---                       | ---                            | ---                 |
+| 0         | 0           | -                 | -                | -                  | -                                     | -                         | -                              | -                   |
+| 1         | 1           | 1                 | 1                | 0 (all sizes)      | 0                                     | 0                         | 0                              | 0                   |
+| 2         | 1           | 1                 | 0                | 0 (all sizes)      | 1                                     | 1                         | 0                              | 0                   |
+| 3         | 1           | 1                 | 0                | 128                | 1                                     | 1                         | 0                              | 0                   |
+| 4         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   |
+| 5         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   |
+
+Level 6 (`skip_top_layers` = 3, otherwise as level 5) is only used above M3.
 
 The signals mean:
 
@@ -227,6 +232,11 @@ The signals mean:
   retries on subsets of RUs.
 - **`skip_frame_filter_rounding`**: skip
   `optimize_frame_filters_with_rounding()`.
+- **`skip_top_layers`**: no LR on the top N temporal layers. When
+  `temporal_layer_index + N > hierarchical_levels` (and
+  `hierarchical_levels` > 0), `svt_aom_set_wn_filter_ctrls()` clears all the
+  controls, so LR is off for the picture. With N = 1 only the highest layer
+  is skipped.
 - **`reduce_ru_size_by_pyr`**: drop the largest RU size at pyramid level 3 and
   above, and the smallest at level 5 and above (with `drop_low`). This option
   has no effect in the current code, because `cm->current_frame.pyramid_level`
@@ -244,8 +254,8 @@ The RU size range (`set_restoration_unit_size()`):
 
 | **Configuration**                                        | **MR** | **M0** | **M1** | **M2** | **M3** |
 | ---                                                      | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay, not the highest temporal layer | 1     | 4      | 4      | 5      | 5      |
-| Random access / low delay, highest temporal layer        | 1      | 4      | 4      | 0      | 0      |
+| Random access / low delay                                | 1      | 4      | 4      | 5      | 5      |
+| LR on the highest temporal layer (random access / low delay) | Yes | Yes   | Yes    | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 1) |
 | All intra                                                | 3      | 3      | 3      | 3      | 3      |
 
 The levels come from `svt_aom_get_wn_filter_level_default()` and

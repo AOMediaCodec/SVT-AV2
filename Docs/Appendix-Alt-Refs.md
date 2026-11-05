@@ -285,7 +285,7 @@ recommended to review the section of the code implementing this feature.
 
 ## References
 
-<a name = "ref-1"> </a>
+<a name="ref-1"></a>
 \[1\] Tai, Shen-Chuan, and Shih-Ming Yang. "A fast method for image
 noise estimation using Laplacian operator and adaptive edge detection."
 In *2008 3rd International Symposium on Communications, Control and

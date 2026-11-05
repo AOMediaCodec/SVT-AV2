@@ -38,7 +38,8 @@ Current scope:
   (`SVT_AV2_MAX_SUPPORTED_PRESET` in `Source/API/svt_av2_enc.h`).
 - Random access is the supported prediction structure. Low delay and all intra
   work and are conformant but experimental. Real-time mode is not supported.
-- 8-bit and 10-bit 4:2:0 input.
+- 8-bit and 10-bit 4:2:0 input. Mode decision runs at the input bit depth
+  ([bit depth](#bit-depth)).
 - The output is checked against libavm: the reference decoder must reproduce the
   encoder reconstruction bit-exactly (`test/param_check`).
 
@@ -140,8 +141,8 @@ flowchart TD
 | Mode decision / EncDec | `svt_aom_mode_decision_kernel()`, `enc_dec_process.c`, `md_process.c`, `product_coding_loop.c` | N (segments) | Partition and mode search, transform and quantization, reconstruction, in superblock waves. |
 | Deblocking filter | `svt_aom_dlf_kernel()`, `dlf_process.c` | N | Deblocking filter level search and filtering. |
 | CDEF | `svt_aom_cdef_kernel()`, `cdef_process.c` | N (segments) | CDEF search and filtering, then the CCSO search. |
-| Restoration | `svt_aom_rest_kernel()`, `rest_process.c` | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost. |
-| Entropy coding | `svt_aom_entropy_coding_kernel()`, `ec_process.c` | N (tiles) | Writes the tile data with the AV2 entropy coder. |
+| Restoration | `svt_aom_rest_kernel()`, `rest_process.c` | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost at MR. |
+| Entropy coding | `svt_aom_entropy_coding_kernel()`, `ec_process.c` | N (tiles) | Writes the tile data with the AV2 entropy coder, searches the primary reference frame, and decides TIP output (with the TIP output cost search at M0-M3). |
 | Packetization | `svt_aom_packetization_kernel()`, `packetization_process.c` | 1 | Writes the frame headers and OBUs, restores display order, and outputs packets. |
 
 The thread and buffer counts are set in
@@ -197,6 +198,18 @@ Memory scales with the number of pictures in flight, which grows with the
 lookahead and the level of parallelism. At presets MR and M0 an encode of a small
 clip can use more than 1 GB.
 
+Each mode decision thread has a mode decision context
+(`svt_aom_mode_decision_context_ctor()`, `md_process.c`). The candidate
+buffers and most superblock-sized scratch buffers are sized from the sequence
+superblock size, not from the 256x256 maximum. The candidate predictions are
+at the MD bit depth (8-bit samples for 8-bit input). The transform outputs
+(reconstruction, quantized and dequantized coefficients) are not kept per
+candidate: MDS3 uses two shared sets, a scratch set and the set of the current
+best candidate (`share_cand_tx_sets`), except with `--tune` 2 (SSIM) and 3
+(IQ), which keep one set per candidate. The coefficient and final block
+buffers of the PCS are sized from the frame superblock layouts of the sequence
+(`pcs.c`).
+
 ## 6. Inter-process communication and data structures
 
 ### System resource manager
@@ -220,7 +233,7 @@ its pool when the last one releases it.
 | `PictureParentControlSet` (PPCS) | `pcs.h` | One per input picture, from resource coordination to the end of coding: frame type, temporal layer, reference lists, motion estimation results, TPL statistics, picture-level tool levels, and the libavm `AV2_COMMON` state of the picture. |
 | `PictureControlSet` (PCS) | `pcs.h` | Allocated by the picture manager when a picture starts coding: per-superblock state, neighbor arrays for MD, CDEF/CCSO/restoration state, entropy coder contexts. |
 | `PictureBufferDesc` | `pic_buffer_desc.h` | A picture buffer: plane pointers, strides, borders. Used for input pictures, references and reconstructions. |
-| `ReferenceObject` | `reference_object.h` | A reconstructed reference picture with its 8-bit and 16-bit copies, motion field and the libavm reference buffer used for MV projection and TIP. |
+| `ReferenceObject` | `reference_object.h` | A reconstructed reference picture (`reference_picture`, at the input bit depth) with its 16-bit copy (`reference_picture16b`), motion field and the libavm reference buffer used for MV projection and TIP. |
 | Results objects (`*_results.c`) | | Small messages that carry a picture (and a segment index) from one process to the next. |
 
 ## 7. Prediction structure and reference management
@@ -285,12 +298,16 @@ intra, and with `--aq-mode 0` (`get_tpl()`).
    feed the TPL model, which propagates block importance backwards through the
    lookahead ([TPL](Appendix-TPL.md)).
 6. **Picture manager.** The picture waits until its references are
-   reconstructed, then gets a PCS.
+   reconstructed, then gets a PCS. With implicit references it also waits for
+   every picture in the DPB slots, and with TIP-first for the previous picture
+   of the same temporal layer ([TIP](Appendix-TIP.md)).
 7. **Rate control.** The picture q-index is computed
    ([rate control](Appendix-Rate-Control.md)).
 8. **Mode decision configuration.** Superblock q-indexes (TPL-based delta q,
    variance boost), rate tables and CDF initialization, the TIP frame, and the
-   picture-level tool levels.
+   picture-level tool levels. The TIP-first search runs here: a picture coded
+   as TIP output this way skips mode decision, the in-loop filters and the
+   tile data.
 9. **Mode decision and encoding.** For each superblock: PD_PASS_0 prunes the
    partition tree, then PD_PASS_1 searches partitions, prediction modes,
    transform types and sizes through MDS0 to MDS3, and the chosen blocks are
@@ -301,8 +318,9 @@ intra, and with `--aq-mode 0` (`get_tpl()`).
     ([CDEF](Appendix-CDEF.md)) followed by CCSO ([CCSO](Appendix-CCSO.md)) in the
     CDEF process, then loop restoration
     ([restoration](Appendix-Restoration-Filter.md)) and GDF ([GDF](Appendix-GDF.md))
-    in the restoration process. The restoration process also computes the cost
-    of coding the picture as a TIP output frame. The filtered picture becomes the
+    in the restoration process. At MR the restoration process also computes the
+    cost of coding the picture as a TIP output frame; at M0-M3 that search runs
+    at entropy coding, with early termination. The filtered picture becomes the
     reference.
 11. **Entropy coding.** The tile data is written with the AV2 multi-symbol
     arithmetic coder ([entropy coding](Appendix-Entropy-Coding.md)).
@@ -313,6 +331,108 @@ intra, and with `--aq-mode 0` (`get_tpl()`).
 SVT-AV2 emits `OBU_TEMPORAL_DELIMITER`, `OBU_SEQUENCE_HEADER` (with every key
 frame), `OBU_CLOSED_LOOP_KEY` and `OBU_REGULAR_TILE_GROUP`. Pictures are output
 with the implicit output model, so no show-existing-frame OBUs are needed.
+
+### Bit depth
+
+A 10-bit input picture is stored as its 8 most significant bits
+(`enhanced_pic`) and, in a separate buffer, its 2 least significant bits
+(section 3). The stages before mode decision work as follows:
+
+- Open-loop motion estimation, global motion and screen content detection use
+  8-bit samples: the 8 most significant bits of a 10-bit picture.
+- Temporal filtering packs a 10-bit picture into 16-bit buffers before
+  filtering ([ALT-REF](Appendix-Alt-Refs.md)).
+- TPL loads each block into 16-bit buffers, from the 8-bit source or, for
+  10-bit input, from a 16-bit luma copy of the source (`prepare_tpl_source()`),
+  and runs the AVM kernels at the input bit depth ([TPL](Appendix-TPL.md)).
+
+Mode decision configuration builds a 16-bit copy of the source picture for
+every picture, at both bit depths (`prepare_input_picture16b()`,
+`pcs->input_frame16bit`).
+
+**Mode decision runs at the input bit depth.** `pcs->hbd_md` is 0 for 8-bit
+input and 1 for 10-bit input (`enable_hbd_mode_decision`,
+`svt_aom_sig_deriv_multi_processes_default()` in `enc_mode_config.c`). There
+is no 8-bit mode decision of 10-bit input. These parts of MD follow the bit
+depth:
+
+| MD part | 8-bit input (`hbd_md` = 0) | 10-bit input (`hbd_md` = 1) |
+|---------|----------------------------|-----------------------------|
+| Candidate prediction and reconstruction (`cand_bf->pred`, `cand_bf->recon`) | 8-bit | 16-bit |
+| Intra prediction, CfL and MHCCP | `intra_prediction_lbd()`, the `_lbd` AVM functions | `intra_prediction_hbd()`, the AVM functions |
+| Inter prediction, including OPFL, RefineMV, warp, BAWP, TIP and IntraBC | `inter_pu_prediction_lbd()`, `av2_enc_build_inter_predictor_lbd()`, from the 8-bit references (`svt_aom_get_ref_pic8_buffer()`, `svt_aom_get_tip_ref_pic8_buffer()`) and, for IntraBC, the 8-bit reconstruction | `inter_pu_prediction_hbd()`, `av2_enc_build_inter_predictor()`, from the 16-bit references and reconstruction |
+| Interpolation filter search | `av2_interpolation_filter_search_lbd()` | `av2_interpolation_filter_search()` |
+| ME and PME sub-pel searches (`md_subpel_search()`) | `av2_find_best_sub_pixel_tree_lbd()` | `av2_find_best_sub_pixel_tree()` |
+| MVD sign derivation search | 8-bit prediction and model RD | 16-bit prediction and model RD |
+| Inter-intra and CWP searches | 8-bit | 16-bit |
+| Masked compound search | 8-bit with `use_8bit_search` for blocks up to 128 wide, 16-bit otherwise | 16-bit |
+| Transform, quantization and distortion | 8-bit (`xd->bd` = 8) | 16-bit |
+| Palette | Searched | Not searched |
+
+These parts of an 8-bit encode still work on 16-bit samples:
+
+- The AVM motion searches that MD sets up with `svt2_setup_subpel_ms_params()`
+  (`mode_decision.c`): the compound, JMVD and AMVD motion searches and the warp
+  searches (`av2_refine_warped_mv()`, `av2_pick_warp_delta()`). They read
+  `input_frame16bit` and the 16-bit references
+  (`svt_aom_get_ref_pic16b_buffer()`).
+- The IntraBC hash and block vector searches, and the sub-pel block vector
+  refinement on a 16-bit copy of the reconstruction
+  ([intra block copy](Appendix-Intra-Block-Copy.md)).
+- The TIP frame, built at 16 bits, and the TIP output frame cost
+  ([TIP](Appendix-TIP.md)).
+- TPL (above), and the in-loop filters: deblocking, CDEF, CCSO, loop
+  restoration and GDF work on 16-bit copies of the picture.
+
+Each reference picture (`ReferenceObject`) has a 16-bit copy
+(`reference_picture16b`), which the 16-bit searches and the 10-bit MD read.
+An 8-bit encode also keeps the 8-bit picture (`reference_picture`), which the
+8-bit MD reads.
+
+**The 8-bit and the 16-bit MD share one skeleton.** They run the same control
+flow and differ only in the sample buffers:
+
+- `struct buf_2d` (`avm_compat/av2/common/blockd.h`) has a 16-bit pointer
+  (`buf`, `buf0`, `stride`) and an 8-bit view (`buf8`, `stride8`). At the
+  start of each block, `setup_src_planes()` (`adaptive_mv_pred.c`) points the
+  source of `MACROBLOCK` at `input_frame16bit` and, in the 8-bit MD, its 8-bit
+  views at `enhanced_pic`. The 8-bit MD reaches the destination
+  (`xd->plane[].dst`) and the references (`pre[]`) through the 8-bit views and
+  leaves the 16-bit pointers NULL. The 10-bit MD does the opposite
+  (`aim_xd_dst8_to_cand_pred()` and `aim_xd_dst16_to_cand_pred()` in
+  `md_process.h`).
+- `svt_aom_inter_pu_prediction_av2()` (`enc_inter_prediction.c`) derives the
+  block parameters once (`InterPuParams`: planes, IntraBC, TIP, IFS, BAWP
+  staging) and calls `inter_pu_prediction_lbd()` or
+  `inter_pu_prediction_hbd()`. Both run the same steps: aim the destination at
+  `cand_bf->pred`, save the IntraBC block area of the reconstruction, set the
+  references, stage the BAWP window and the inter-intra neighbors, run IFS,
+  build the prediction, copy back the BAWP and IntraBC results, and apply the
+  IntraBC morph prediction.
+- `svt2_build_av2_intra_prediction()` (`enc_intra_prediction.c`) calls
+  `intra_prediction_lbd()` or `intra_prediction_hbd()`. Both run the same
+  steps for each plane: luma blocks larger than 64x64 in the intra window,
+  other luma blocks, chroma in the CfL window, other chroma.
+- The transform path (`tx_loop.c`, and the AVM code in `tx_search.c` and
+  `encodemb.c`) is one code path. It reconstructs in place in
+  `cand_bf->recon`, and selects the 8-bit views when `xd->bd` is 8.
+- `md_subpel_search()` (`product_coding_loop.c`) sets the 8-bit or the 16-bit
+  reference and calls `av2_find_best_sub_pixel_tree_lbd()` or
+  `av2_find_best_sub_pixel_tree()` (`avm_compat/av2/encoder/mcomp2.c`). The
+  8-bit function is a twin of the AVM search that reads the 8-bit views with
+  an 8-bit kernel table (`var_params.vfp_lbd`, from `svt_get_avm_vfp_lbd()` in
+  `encoder_utils.c`). The table holds the SVT 8-bit SAD, 4-way SAD and
+  variance kernels and the 8-bit masked SAD and masked sub-pixel variance
+  kernels. The 8-bit twin also supports the averaged and masked compound
+  predictions, but the compound searches do not use it.
+
+The 8-bit motion search kernels added for this path (the upsampled, averaged
+and masked sub-pixel predictions, the masked SAD and masked sub-pixel
+variance, and the SAD and 4-way SAD of the 4x32, 32x4, 8x64 and 64x8 blocks)
+have a C version and SSE2, SSSE3 or AVX2 versions. Arm builds use the C
+versions. The kernels are tested by `test/AvmLbdMotionSearchTest.cc`, and the
+SSE2 and AVX2 8-bit block copies of 256-wide blocks by
+`test/AvmLbdConvolveTest.cc`.
 
 ## 9. Presets and feature levels
 
