@@ -569,7 +569,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_adaptive_mvd        = !p->single_picture_header_flag && seq_amvd_level;
     const uint8_t seq_jmvd_level  = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                  ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
-                                                  : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode);
+                                                  : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode, 1);
     p->enable_joint_mvd           = seq_jmvd_level ? 1 : 0;
     p->force_screen_content_tools = 2; /* adaptive */
     p->force_integer_mv           = 2; /* adaptive */

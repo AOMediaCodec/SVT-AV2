@@ -228,6 +228,7 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
                                  ResolutionRange input_resolution) {
     const EncMode enc_mode = pcs->enc_mode;
     const bool    rtc_tune = scs->static_config.rtc;
+    const bool    is_base  = pcs->temporal_layer_index == 0;
     // Set the min and max ME search area
     if (rtc_tune) {
         if ((!scs->use_flat_ipp && enc_mode <= ENC_M9) || (scs->use_flat_ipp && enc_mode <= ENC_M10)) {
@@ -267,9 +268,12 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
     } else if (enc_mode <= ENC_MR) {
         me_ctx->me_sa.sa_min = (SearchArea){96, 96};
         me_ctx->me_sa.sa_max = (SearchArea){256, 256};
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         me_ctx->me_sa.sa_min = (SearchArea){84, 84};
         me_ctx->me_sa.sa_max = (SearchArea){224, 224};
+    } else if (enc_mode <= ENC_M1) {
+        me_ctx->me_sa.sa_min = is_base ? (SearchArea){84, 84} : (SearchArea){24, 24};
+        me_ctx->me_sa.sa_max = is_base ? (SearchArea){224, 224} : (SearchArea){88, 88};
     } else if (enc_mode <= ENC_M4) {
         me_ctx->me_sa.sa_min = (SearchArea){24, 24};
         me_ctx->me_sa.sa_max = (SearchArea){88, 88};
@@ -747,8 +751,10 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         me_ctx->prune_me_candidates_th = 0;
+    } else if (enc_mode <= ENC_M1) {
+        me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
     } else {
         me_ctx->prune_me_candidates_th = 65;
     }
@@ -1617,8 +1623,10 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
+    } else if (enc_mode <= ENC_M1) {
+        cdef_search_level = is_base ? 2 : 3;
     } else {
         cdef_search_level = 3;
     }
@@ -3275,7 +3283,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     } else if (enc_mode <= ENC_M0) {
         wm_level = is_base ? 3 : is_not_last_layer ? 2 : 4;
     } else if (enc_mode <= ENC_M1) {
-        wm_level = is_base ? 3 : 5;
+        wm_level = is_base ? 3 : is_not_last_layer ? 6 : 0;
     } else if (enc_mode <= ENC_M4) {
         wm_level = is_not_last_layer ? 6 : 0;
     } else {
@@ -3940,13 +3948,15 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
     }
 }
 
-uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t jmvd_level;
 
     if (enc_mode <= ENC_MR) {
         jmvd_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         jmvd_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        jmvd_level = is_base ? 2 : 0;
     } else {
         jmvd_level = 0;
     }
@@ -6843,7 +6853,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->fsc_level            = svt_aom_get_fsc_level_default(enc_mode);
     // Set flexible MV resolution level
     pcs->flex_mv_level        = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
-    pcs->jmvd_level           = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->jmvd_level           = svt_aom_get_jmvd_level_default(enc_mode, is_base);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_default(enc_mode);
     pcs->amvd_level           = svt_aom_get_amvd_level_default(enc_mode);
 
@@ -6993,16 +7003,20 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base);
 
     // Set the level for MD ME refinement
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         pcs->md_me_refinement_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        pcs->md_me_refinement_level = is_base ? 1 : 3;
     } else {
         pcs->md_me_refinement_level = 3;
     }
     // Set the level for PME search
     if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         pcs->md_pme_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        pcs->md_pme_level = is_base ? 2 : 3;
     } else if (enc_mode <= ENC_M5) {
         pcs->md_pme_level = 3;
     } else if (enc_mode <= ENC_M10) {
