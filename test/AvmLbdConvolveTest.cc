@@ -2264,6 +2264,7 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdInvTxfmTest,
 // The 8-bit block copy: SSE2 / AVX2 against C, every width up to 256 (the
 // SIMD kernels store aligned rows from 16 wide on: aligned destination with a
 // stride multiple of 16)
+#ifdef ARCH_X86_64
 using LbdCopyFunc = void (*)(const uint8_t *src, ptrdiff_t src_stride,
                              uint8_t *dst, ptrdiff_t dst_stride, int w, int h);
 
@@ -2328,7 +2329,6 @@ TEST_P(AvmLbdCopyTest, MatchTest) {
         std::make_tuple(256, 128, (uint64_t)(req), func), \
         std::make_tuple(256, 256, (uint64_t)(req), func)
 
-#ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdCopyTest,
                          ::testing::Values(COPY_SIZES(SVT_CPU_FLAGS_SSE2,
                                                       avm_convolve_copy_sse2)));
