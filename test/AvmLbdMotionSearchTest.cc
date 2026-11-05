@@ -1028,6 +1028,7 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdSubtractTest,
 #endif  // ARCH_X86_64
 
 // --------------------------------- AVX2 SAD of the AV2-only block shapes
+#ifdef ARCH_X86_64
 using SadFunc = uint32_t (*)(const uint8_t *src, int src_stride,
                              const uint8_t *ref, int ref_stride);
 using SadX4dFunc = void (*)(const uint8_t *src, int src_stride,
@@ -1097,7 +1098,6 @@ TEST_P(AvmLbdSadAvx2Test, ExtremeTest) {
     run(true);
 }
 
-#ifdef ARCH_X86_64
 #define SAD_AVX2_PARAM(w, h)                     \
     std::make_tuple(w,                           \
                     h,                           \
