@@ -327,6 +327,8 @@ static uint8_t get_tpl_params_level(int8_t enc_mode) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M3) {
         tpl_params_level = 2;
+    } else if (enc_mode <= ENC_M4) {
+        tpl_params_level = 3;
     } else if (enc_mode <= ENC_M7) {
         tpl_params_level = 4;
     } else {
