@@ -4426,6 +4426,27 @@ static bool get_pd0_block_info(const AV2_COMMON* const cm, const ModeDecisionCon
 
 // Multi-Pass PD: derive the partitions allowed by PD_PASS_0's decision.
 // Returns partition_allowed unchanged if no PD_PASS_0 constraint applies.
+// Square-only: NONE on a non-square block, VERT on a square block that can use HORZ (both reach the same four
+// squares), or a shared-tree split into blocks with a side of 4, which the bitstream cannot split further and so
+// would be coded as rectangles
+static bool sq_only_rejects(const ModeDecisionContext* ctx, const PC_TREE* pc_tree, PARTITION_TYPE partition,
+                            const bool partition_allowed[ALL_PARTITION_TYPES], int allowed_part_count) {
+    if (!ctx->part_ctrls.use_sq_only || allowed_part_count <= 1) {
+        return false;
+    }
+    const BLOCK_SIZE bsize  = pc_tree->bsize;
+    const bool       square = block_size_wide[bsize] == block_size_high[bsize];
+    if (partition == PARTITION_NONE) {
+        return !square;
+    }
+    if (partition == PARTITION_VERT && square && partition_allowed[PARTITION_HORZ]) {
+        return true;
+    }
+    const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
+    return pc_tree->tree_type == SHARED_PART && subsize != BLOCK_INVALID &&
+        MIN(block_size_wide[subsize], block_size_high[subsize]) <= 4;
+}
+
 static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                   const bool partition_allowed[ALL_PARTITION_TYPES], int allowed_part_count,
                                   bool pd0_partition_allowed[ALL_PARTITION_TYPES]) {
@@ -4475,7 +4496,9 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
         }
     } else if (width <= min_width && height <= min_height) {
         // The block is already at or below the minimum size.
-        forced_partition = PARTITION_NONE;
+        forced_partition = ctx->part_ctrls.use_sq_only && width != height
+            ? (width > height ? PARTITION_VERT : PARTITION_HORZ)
+            : PARTITION_NONE;
     } else {
         // Inside the allowed range: do not split below the minimum size.
         can_split_width  = width > min_width;
@@ -4489,7 +4512,8 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
         pd0_partition_allowed[partition] = partition_allowed[partition] && subsize != BLOCK_INVALID &&
             (forced_partition != PARTITION_INVALID ? partition == forced_partition
                                                    : (block_size_wide[subsize] == width || can_split_width) &&
-                     (block_size_high[subsize] == height || can_split_height));
+                     (block_size_high[subsize] == height || can_split_height)) &&
+            !sq_only_rejects(ctx, pc_tree, partition, partition_allowed, allowed_part_count);
         count += pd0_partition_allowed[partition];
     }
 
@@ -4604,6 +4628,9 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
                                          int pd0_allowed_part_count, int max_recursion_depth,
                                          PARTITION_TYPE prev_partition) {
     if (!partition_allowed[partition]) {
+        return false;
+    }
+    if (sq_only_rejects(ctx, pc_tree, partition, partition_allowed, allowed_part_count)) {
         return false;
     }
     // a block with no recursion depth left may only be coded whole
