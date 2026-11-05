@@ -901,6 +901,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
         ctrls->avm_fast_frame_filter_opt          = 0;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->skip_top_layers                    = 0;
         break;
     case 1:
         ctrls->enabled                            = 1;
@@ -911,6 +912,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
         ctrls->avm_fast_frame_filter_opt          = 0;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->skip_top_layers                    = 0;
         break;
     case 2:
         ctrls->enabled                            = 1;
@@ -921,6 +923,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->skip_top_layers                    = 0;
         break;
     case 3:
         ctrls->enabled                            = 1;
@@ -931,6 +934,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->skip_top_layers                    = 0;
         break;
     case 4:
         ctrls->enabled                            = 1;
@@ -941,6 +945,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->skip_top_layers                    = 0;
         break;
     case 5:
         ctrls->enabled                            = 1;
@@ -951,10 +956,27 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 1;
+        ctrls->skip_top_layers                    = 1;
+        break;
+    case 6:
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 256;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
+        ctrls->avm_skip_frame_filter_rounding     = 1;
+        ctrls->skip_top_layers                    = 3;
         break;
     default:
         assert(0);
         break;
+    }
+    // No search on the top skip_top_layers temporal layers
+    if (ctrls->skip_top_layers && ppcs->hierarchical_levels &&
+        ppcs->temporal_layer_index + ctrls->skip_top_layers > ppcs->hierarchical_levels) {
+        *ctrls = (WnFilterCtrls){0};
     }
 }
 
@@ -972,6 +994,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
         ctrls->ccso_reuse_bo_class_stats = 1;
         ctrls->ccso_max_band_candidates  = 32;
+        ctrls->skip_top_layers           = 0;
         break;
     case 2:
         ctrls->enabled                   = 1; // CCSO on
@@ -980,10 +1003,25 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
         ctrls->ccso_reuse_bo_class_stats = 1;
         ctrls->ccso_max_band_candidates  = 32;
+        ctrls->skip_top_layers           = 0;
+        break;
+    case 3:
+        ctrls->enabled                   = 1; // CCSO on
+        ctrls->ccso_early_termination    = 2; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats = 1;
+        ctrls->ccso_max_band_candidates  = 8;
+        ctrls->skip_top_layers           = 2;
         break;
     default:
         assert(0);
         break;
+    }
+    // No search on the top skip_top_layers temporal layers
+    if (ctrls->skip_top_layers && ppcs->hierarchical_levels &&
+        ppcs->temporal_layer_index + ctrls->skip_top_layers > ppcs->hierarchical_levels) {
+        *ctrls = (CcsoCtrls){0};
     }
 }
 
@@ -1014,6 +1052,8 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
         ccso_lvl = 1;
     } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 2;
+    } else if (enc_mode <= ENC_M4) {
+        ccso_lvl = 3;
     } else {
         ccso_lvl = 0;
     }
@@ -1051,7 +1091,7 @@ uint8_t svt_aom_get_ccso_level_rtc(EncMode enc_mode) {
 
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
     uint8_t cfl_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M4) {
         cfl_level = 1;
     } else {
         cfl_level = 0;
@@ -1070,7 +1110,7 @@ uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
 }
 
 // Returns the level for Wiener restoration filter
-static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution, bool is_not_last_layer) {
+static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution) {
     uint8_t wn_filter_lvl = 0;
 
     if (enc_mode <= ENC_MR) {
@@ -1078,7 +1118,9 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
     } else if (enc_mode <= ENC_M1) {
         wn_filter_lvl = 4;
     } else if (enc_mode <= ENC_M3) {
-        wn_filter_lvl = is_not_last_layer ? 5 : 0;
+        wn_filter_lvl = 5;
+    } else if (enc_mode <= ENC_M4) {
+        wn_filter_lvl = 6;
     } else {
         wn_filter_lvl = 0;
     }
@@ -1600,7 +1642,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         svt_aom_derive_input_resolution(&init_input_resolution,
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
-        wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution, is_not_last_layer);
+        wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution);
     }
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
@@ -1617,7 +1659,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
-    pcs->enable_restoration = (wn > 0);
+    pcs->enable_restoration = pcs->wn_filter_ctrls.enabled;
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2125,14 +2167,7 @@ uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_e
         return config_enable_restoration;
     }
 
-    uint8_t wn = 0;
-    for (int is_ref = 0; is_ref < 2; is_ref++) {
-        wn = svt_aom_get_wn_filter_level_default(enc_mode, input_resolution, is_ref);
-        if (wn) {
-            break;
-        }
-    }
-    return (wn > 0);
+    return svt_aom_get_wn_filter_level_default(enc_mode, input_resolution) > 0;
 }
 
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
@@ -3015,7 +3050,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode) {
     uint8_t cctx_level;
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M4) {
         cctx_level = 1;
     } else {
         cctx_level = 0;
@@ -3211,7 +3246,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
         wm_level = is_base ? 3 : is_not_last_layer ? 2 : 4;
     } else if (enc_mode <= ENC_M1) {
         wm_level = is_base ? 3 : 5;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M4) {
         wm_level = is_not_last_layer ? 6 : 0;
     } else {
         wm_level = 0;
@@ -3253,7 +3288,7 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     uint8_t tip_level = 0;
     if (enc_mode <= ENC_MR) {
         tip_level = 2;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M4) {
         tip_level = 3;
     } else {
         tip_level = 4;
@@ -3459,7 +3494,7 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
         sdp_level = 2;
     } else if (enc_mode <= ENC_M1) {
         sdp_level = 4;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M4) {
         sdp_level = 1;
     } else {
         sdp_level = 0;
@@ -4690,7 +4725,7 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, boo
     if (enc_mode <= ENC_M1) {
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M4) {
         intra_level                = 2;
         dist_based_ang_intra_level = is_base ? 0 : 1;
     } else if (enc_mode <= ENC_M5) {
@@ -5711,7 +5746,7 @@ int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resoluti
         part_level = 5;
     } else if (enc_mode <= ENC_M2) {
         part_level = 6;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M4) {
         part_level = 7;
     } else if (enc_mode <= ENC_M5) {
         part_level = 8;
