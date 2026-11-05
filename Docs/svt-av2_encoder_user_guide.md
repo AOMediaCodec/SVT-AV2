@@ -1,165 +1,322 @@
 [Top level](../README.md)
 
-See also, the [list of all parameters](Parameters.md)
+# SVT-AV2 Encoder User Guide
 
-# Scalable Video Technology for AV2 Encoder (SVT-AV2 Encoder) User Guide
+This guide explains how to encode with the sample application `SvtAv2EncApp`
+(`SvtAv2EncApp.exe` on Windows), and how to decode and verify its output. The
+[Parameters](Parameters.md) page lists every option, with its range, default and
+configuration file key. To build the encoder, see the [Build Guide](Build-Guide.md).
 
-## Introduction
+SVT-AV2 is a pre-release research encoder. The supported configurations are
+described in [Scope](Parameters.md#scope); the encoder rejects options that are
+not supported yet (see [Not supported yet](Parameters.md#not-supported-yet)).
 
-This document describes how to use the Scalable Video Technology for AV2
-Encoder (SVT-AV2). In particular, this user guide describes how to run the
-sample application with the respective dynamically linked library.
+## Contents
 
-## Sample Application Guide
+- [Basic usage](#basic-usage)
+- [Input](#input)
+- [Output](#output)
+- [Presets](#presets)
+- [Rate control](#rate-control)
+- [GOP and prediction structure](#gop-and-prediction-structure)
+- [Other common options](#other-common-options)
+- [Configuration files and parameter strings](#configuration-files-and-parameter-strings)
+- [Checking a configuration](#checking-a-configuration)
+- [Decoding and verifying](#decoding-and-verifying)
+- [Examples](#examples)
+- [Appendix A](#appendix-a)
 
-This section describes how to run the sample encoder application that uses the
-SVT-AV2 Encoder library. It describes the input video format, the command line
-input parameters and the resulting outputs.
+## Basic usage
 
-### Input Video Format
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf
+```
 
-The SVT-AV2 Encoder supports the following input formats:
+This encodes the whole input at the default settings: preset M3, random access,
+CRF rate control at q-index 140 (8-bit input). The encoder prints a progress
+line and a summary at the end. Run `SvtAv2EncApp --help` for the list of
+options.
+
+## Input
+
+SVT-AV2 encodes 8-bit and 10-bit 4:2:0 video.
+
+| Input | What the encoder needs |
+|-------|------------------------|
+| Y4M file (`.y4m`) | Nothing else: the frame size, frame rate and bit depth are read from the header. |
+| Raw YUV file | `-w` and `-h` (frame size), `--fps-num` and `--fps-denom` (frame rate, default 60 fps), and `--input-depth 10` for 10-bit input. |
+
+Raw YUV files are planar 4:2:0: the Y plane, then the U plane, then the V plane,
+for each frame. 8-bit input uses one byte per sample (`yuv420p`):
 
 _8-bit yuv420p_\
 ![8-bit yuv420p](img/8bit_yuv420p.svg "8-bit yuv420p")
 
+10-bit input uses two bytes per sample, little-endian, with the value in the
+low 10 bits (`yuv420p10le`):
+
 _10-bit yuv420p10le_\
 ![10-bit yuv420p10le](img/10bit_yuv420p.svg "10-bit yuv420p10le")
 
-### Compressed 10-bit format
+The output has the same bit depth as the input.
 
-In order to reduce the size of the input original YUV file, the SVT-AV2 Encoder
-uses a compressed 10-bit format allowing the software to achieve a higher speed
-and channel density levels. The conversion between the 10-bit yuv420p10le and
-the compressed 10-bit format is a lossless operation and is performed using the
-following steps.
+Related options:
 
-#### Unpack the 10-bit picture
+- `-n` encodes only the first `n` frames. If `n` is larger than the number of
+  frames in the input, the encoder loops back to the first frame.
+- `--skip` skips frames at the start of the input.
+- `-i stdin` (or `-i -`) reads from a pipe. For example, to encode any file that
+  FFmpeg can decode:
 
-This step consists of separating the 10 bit video samples into 8 bit and 2 bit
-planes so that each 10-bit picture will be represented as two separate pictures
-as shown in the figure below. As a result of the operation, the 2 least
-significant bits of the 10 bits will be written into a full byte.
+  ```bash
+  ffmpeg -i input.mp4 -pix_fmt yuv420p -f yuv4mpegpipe - | SvtAv2EncApp -i stdin -b output.ivf
+  ffmpeg -i input.mp4 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | SvtAv2EncApp -i stdin -b output.ivf
+  ```
 
-_10-bit yuv420p10le unpacked_\
-![10-bit yuv420p10le unpacked](img/10bit_unpacked.svg "10-bit yuv420p10le unpacked")
+  The second command produces a 10-bit encode. Two-pass encoding is not
+  possible from a pipe.
 
-#### Compress the 2 bit Plane
+## Output
 
-The unpacking steps separates the 10bits into a group of 8 bits and a group of
-2 bits, where the 2 bits are stored in a byte. In this step, every group of
-consecutive 4 bytes, each containing 2bits from the unpacking step, are
-compressed into one byte. As a result, each 10bit picture will be represented
-as two separate pictures as shown in the figure below.
+- `-b file` writes the bitstream. A `.obu` extension writes raw OBUs (Open
+  Bitstream Units) without a container; any other name writes IVF. `--ivf` and
+  `--obu` select the format explicitly and override the extension.
+  `-b stdout` (or `-b -`) writes to a pipe. Without `-b`, no bitstream is
+  written.
+- `-o file` writes the reconstructed pictures, as raw planar YUV in display
+  order, in the same layout as the input (two bytes per sample for 10-bit).
+  This is what a conformant decoder must output; see
+  [Decoding and verifying](#decoding-and-verifying).
+- `--enable-stat-report 1` prints the PSNR and SSIM of the encode at the end.
+  Add `--stat-file file` to also write the values for each picture.
 
-_10-bit yuv420p10le compressed_\
-![10-bit yuv420p10le compressed](img/10bit_packed.svg "10-bit yuv420p10le compressed")
+## Presets
 
-### Running the encoder
+`--preset` trades encoding speed against compression efficiency. Lower presets
+are slower and give smaller files at the same quality.
 
-This section describes how to run the sample encoder application
-`svtav2.exe` (on Windows\*) or `svtav2` (on Linux\*) from the
-command line, including descriptions of the most commonly used input parameters
-and outputs.
+| Preset | Notes |
+|--------|-------|
+| `-1` (MR) | Research preset, slowest, highest quality. |
+| `0` to `2` | M0 to M2. |
+| `3` | M3, the default and the fastest supported preset. |
+| `4` and above | Mapped to M3 with a warning. |
 
-The sample application typically takes the following command line parameters:
+With all intra coding, preset MR is mapped to M0. The coding tools used at each
+preset are listed in [AV2 Feature Support](AV2-Feature-Support.md).
 
-`-c filename` **[Optional]**
+## Rate control
 
-A text file that contains encoder parameters such as input file name,
-quantization parameter etc. Refer to the comments in the Config/Sample.cfg for
-specific details. The list of encoder parameters are also listed below. Note
-that command line parameters take precedence over the parameters included in
-the configuration file when there is a conflict.
+The q-index scale is 0-255 for 8-bit input and -48-255 for 10-bit input. Lower
+values give higher quality. The default q-index is 140 for 8-bit and 188 for
+10-bit input.
 
-`-i filename` **[Required]**
+### CRF (default)
 
-A YUV file (e.g. 8 bit 4:2:0 planar) containing the video sequence that will be
-encoded. The dimensions of each image are specified by `-w` and `-h` as
-indicated below.
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --crf 120
+```
 
-`-b filename` **[Optional]**
+`--crf` sets the q-index and selects CRF mode: the encoder adapts the
+quantization to the content, with adaptive quantization (`--aq-mode 2`, the
+default) and the temporal dependency model, for a roughly constant quality.
 
-The resulting encoded bit stream file in binary format. If none specified, no
-output bit stream will be produced by the encoder.
+### CQP
 
-The output format can be selected with `--ivf` (default) for IVF container or
-`--obu` for raw OBU (Open Bitstream Units) without container framing. The
-format is also auto-detected from the file extension: `.ivf` produces IVF
-output, `.obu` produces raw OBU output. Explicit `--ivf`/`--obu` flags
-override extension-based auto-detection.
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --cqp 120
+```
 
-`-w integer` **[Required]**
+`--cqp` sets the q-index and turns adaptive quantization off (`--aq-mode 0`):
+each picture uses the q-index plus an offset that depends on its position in
+the prediction structure, not on the content. It is the same as
+`--rc 0 --aq-mode 0 -q 120`. `--use-fixed-qindex-offsets`,
+`--qindex-offsets` and `--key-frame-qindex-offset` override the offsets per
+temporal layer.
 
-The width of each input image in units of picture luma pixels, e.g. 1920
+`-q` and `--qp` set the q-index without changing the rate control mode.
 
-`-h integer` **[Required]**]
+### Capped CRF
 
-The height of each input image in units of picture luma pixels, e.g. 1080
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --crf 120 --mbr 2000
+```
 
-`-n integer` **[Optional]**
+`--mbr` (kbps) caps the bitrate of a CRF encode. `--mbr-overshoot-pct` sets
+how much the rate may exceed the cap (default 50%).
 
-The number of frames of the sequence to encode. e.g. 100. If the input frame
-count is larger than the number of frames in the input video, the encoder will
-loopback to the first frame when it is done.
+### VBR, one pass
 
-`--keyint integer` **[Optional]**
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000
+```
 
-The keyint defines the display order location at which the encoder would insert
-a keyframe. It is recommended to use a value that is (a multiple of the mini
-GOP size `(default 16)) + 1` so that the keyframe does not break a mini GOP
-formation. When using forward frame, it is recommended that the keyint value is
-placed at a multiple of mini-gop size. The mini-gop size is measured by `1 <<
-hierarchical-levels`.
+`--rc 1` selects VBR and `--tbr` sets the target bitrate in kbps.
+`--undershoot-pct`, `--overshoot-pct`, `--min-qp`, `--max-qp` and
+`--gop-constraint-rc` tune it; see [Parameters](Parameters.md#rate-control-options).
+VBR needs a finite GOP (`--keyint` greater than 0, or the default).
 
-svtav2 only: optionally accepts a `s` suffix to indicate to use `keyint *
-frame-rate` as the keyint value. e.g. `--keyint 5s` for 5 seconds
+### VBR, two passes
 
-`--rc integer` **[Optional]**
+The first pass collects statistics that the second pass uses to distribute
+the bits. In one command:
 
-The rc token sets the bitrate control encoding mode [0: Constant QP OR Constant
-Rate Factor, 1: Variable Bitrate, 2: Constant Bitrate].
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000 --passes 2 --stats stats.log
+```
 
-With `--rc` set to 0, CQP (fixed qp offsets regardless of the content) mode is
-enabled using `--aq-mode 0`, else CRF mode (default) will be used. If `--crf`
-is set, then aq-mode will be forced to 2, however, if `-q`/`--qp` is set, then
-the encoder will use whatever is set for aq-mode.
+Or as two commands:
 
-If a qp/crf value is not specified, a default value is assigned (35).
+```bash
+SvtAv2EncApp -i input.y4m --rc 1 --tbr 2000 --pass 1 --stats stats.log
+SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000 --pass 2 --stats stats.log
+```
 
-### Sample command lines
+Two-pass encoding needs VBR, random access and closed GOPs (`--irefresh-type 2`,
+the default), and a file input rather than a pipe. CRF is always one pass.
 
-Here are some sample encode command lines
+### CBR
 
-#### 1 pass CRF at maximum speed for a 1920x1080 input
-`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 -b output.ivf`
+CBR (`--rc 2`) is only available with low delay (`--pred-struct 1`), which is
+experimental.
 
-#### 1 pass VBR 1000 Kbps at medium speed for a 1920x1080 input
-`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 5 -b output.ivf`
+## GOP and prediction structure
 
-#### Multi-pass VBR 1000 Kbps at maximum quality for a 1920x1080 input
-Single command line :
+- `--keyint` sets the distance between key frames, in frames. Append `s` to give
+  it in seconds, for example `--keyint 5s`. The default, `-2`, is about 5
+  seconds. `-1` (CRF only) inserts no key frame after the first.
+- `--irefresh-type` selects closed GOPs with key frames (`2`, the default) or
+  open GOPs with forward key frames (`1`).
+- `--force-key-frames` inserts key frames at given frames (`100f`) or times
+  (`4.5s`), as a comma-separated list. It is not available with VBR.
+- `--hierarchical-levels` sets the depth of the hierarchical prediction
+  structure; the mini-GOP has `2^levels` pictures. By default the encoder
+  chooses it, and with `--enable-dg 1` (default) it adapts the mini-GOP size to
+  the content.
+- `--pred-struct` selects the prediction structure: `2` random access (default,
+  supported), `1` low delay (experimental), `0` all intra (experimental).
+  `--keyint 1` and `--avif 1` also select all intra coding.
 
-`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --passes 2 --stats stat_file.stat -b output.ivf`
+The encoder does not insert key frames at scene changes; `--scd 1` is rejected.
+Mode decision adapts to scene changes inside the GOP.
 
-or
+## Other common options
 
-Multiple command lines :
+- `--lp` sets the level of parallelism; see [Appendix A.1](#a1-level-of-parallelism).
+- `--tune` selects what the encoder optimizes for: `1` PSNR (default), `0`
+  visual quality, and, with CRF only, `2` SSIM, `3` image quality (all intra or
+  low delay only), `4` MS-SSIM and `5` VMAF. The
+  [rules between options](Parameters.md#rules-between-options) list the other
+  restrictions.
+- `--enable-variance-boost 1` gives more bits to low-variance (flat) areas.
+- `--tile-rows` and `--tile-columns` split the picture into tiles (log2 of the
+  number of tile rows and columns). Tiles allow parallel decoding and cost some
+  compression efficiency.
+- `--progress 0` turns off the progress output; `--progress 2` prints more
+  detail.
 
-`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 1 --stats stat_file.stat`
-`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 2 --stats stat_file.stat`
-`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 3 --stats stat_file.stat -b output.ivf`
+## Configuration files and parameter strings
 
-#### 1 pass CRF at maximum speed for a 1920x1080 input with full range video signal
-`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-range full -b output.ivf`
+Options can also be given:
 
-#### 1 pass CRF at maximum speed for a 1920x1080 input with colorimetry set to BT.709
+- In a configuration file passed with `-c file`, one `Key : value` per line.
+  [Parameters](Parameters.md) gives the key of each option, and
+  [Config/Sample.cfg](../Config/Sample.cfg) is an example.
+- As `--svtav2-params key=value:key=value`, where each key is a long option name
+  without the leading dashes, for example `--svtav2-params preset=2:crf=120`.
 
-`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-primaries bt709 --transfer-characteristics bt709 --matrix-coefficients bt709 -b output.ivf`
+## Checking a configuration
 
-#### 1 pass CRF with raw OBU output (no IVF container)
-`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 -b output.obu`
+Add `--check-config` to validate the options without encoding:
 
-or equivalently using the `--obu` flag:
+```bash
+SvtAv2EncApp -i input.y4m --rc 1 --tbr 2000 --passes 2 --check-config
+```
 
-`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 --obu -b output.ivf`
+The encoder prints the warnings and errors it would print for the encode, then
+exits. The exit code is 0 if the configuration is accepted. The input file
+must exist and be readable. With `--passes 2`, only the first pass is
+checked. Warnings show the values the encoder changes, for example a preset
+above 3 mapped to M3.
+
+## Decoding and verifying
+
+The AV2 reference decoder is `avmdec`, from libavm. SVT-AV2 is checked against
+libavm `research-v15.0.0`. To build it:
+
+```bash
+git clone --depth 1 --branch research-v15.0.0 https://gitlab.com/AOMediaCodec/avm.git avm
+cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
+    -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
+cmake --build avm-build --target avmdec
+```
+
+`avmdec` reads IVF and raw OBU files. It writes Y4M by default, or raw YUV with
+`--rawvideo`:
+
+```bash
+avm-build/avmdec -o decoded.y4m output.ivf
+avm-build/avmdec --rawvideo -o decoded.yuv output.ivf
+```
+
+`--md5` prints the MD5 of the decoded pictures instead of writing them, and
+`--summary` prints the decoding speed.
+
+To verify an encode, compare the encoder reconstruction with the decoder output.
+They must be identical:
+
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf -o recon.yuv
+avm-build/avmdec --rawvideo -o decoded.yuv output.ivf
+cmp recon.yuv decoded.yuv
+```
+
+[test/param_check](../test/param_check/README.md) runs this check for every
+value of every option, and `test/param_check/build_decoders.sh` builds the
+pinned decoders.
+
+dav2d can also decode SVT-AV2 output, but its AV2 support is experimental.
+
+## Examples
+
+CRF at preset M2:
+
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --preset 2 --crf 120
+```
+
+10-bit raw input, 1920x1080 at 30 fps, preset MR:
+
+```bash
+SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 --input-depth 10 --preset -1 --crf 160 -b output.ivf
+```
+
+Two-pass VBR at 1000 kbps with a key frame every 2 seconds:
+
+```bash
+SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 1000 --passes 2 --keyint 2s
+```
+
+Raw OBU output with the reconstruction:
+
+```bash
+SvtAv2EncApp -i input.y4m -b output.obu -o recon.yuv
+```
+
+## Appendix A
+
+### A.1 Level of parallelism
+
+`--lp` (0 to 6) selects one of six thread configurations; it is not a thread
+count. 0, the default, picks a level from the number of cores. Lower levels use
+fewer threads and less memory. The
+[encoder design](svt-av2-encoder-design.md#5-parallelism) lists the number of
+threads of each process at each level.
+
+### A.2 Color description and HDR metadata
+
+`SvtAv2EncApp --color-help` lists the values of `--color-primaries`,
+`--transfer-characteristics`, `--matrix-coefficients`, `--color-range` and
+`--chroma-sample-position`. These options are accepted but not signaled in the
+bitstream yet: the encoder ignores them with a warning. `--mastering-display`
+and `--content-light` (HDR metadata) are rejected.

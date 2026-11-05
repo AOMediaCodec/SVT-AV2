@@ -142,6 +142,22 @@ one transform block:
    the search state. On a hit only the cached winner and DCT_DCT are evaluated.
    The cache is reset at each superblock (`av2_tx_cache_new_scope()`) so the
    output does not depend on threading.
+6. **Inter axis search** (`inter_axis_search`). For inter luma blocks that use
+   the 16-type set (`EXT_TX_SET_ALL16`) or the 12-type set
+   (`EXT_TX_SET_DTT9_IDTX_1DDCT`), and are not FSC, lossless or a cache hit,
+   the search runs in two passes:
+    - `move_axis_search_pass1_types_to_front()` moves the types with DCT on
+      either axis to the front of the search order (level 2: only the types
+      with a horizontal DCT). These types are evaluated first, and the best RD
+      cost of each type (primary or IST trial) is recorded.
+    - Before the first remaining type, `build_axis_search_pass2_mask()` ranks
+      the 1D kernels: each vertical kernel by the cost of the type that pairs it
+      with a horizontal DCT, and each horizontal kernel by the cost of the type
+      that pairs it with a vertical DCT. At level 1 the allowed mask keeps only
+      the types built from the two best vertical and the two best horizontal
+      kernels, plus ADST_ADST. At level 2 it keeps the types that use the best
+      vertical kernel. The remaining types outside this mask are not
+      evaluated.
 
 DDT needs no search: `replace_adst_by_ddt()` selects the DDT kernels for inter
 blocks in the forward and inverse transforms.
@@ -212,16 +228,17 @@ values below are for the default random access path (low delay without
 
 ##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
 
-| **Signal**                         | **Level 1** | **Level 2** | **Description**                                                                        |
-| ---                                | ---         | ---         | ---                                                                                    |
-| enabled                            | 1           | 1           | TX type search in MDS3.                                                                |
-| prune_ist_stx_zero_eob             | 0           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.              |
-| skip_tx_search_prev_no_coeff       | 0           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.               |
-| prune_tx_rd_eval_sec_tx_sse        | 0           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost. |
-| skip_pixel_dist_calc_using_tx_dist | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
-| use_tx_result_cache_qidx_th        | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).               |
-| intra_idtx_off                     | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                  |
-| skip_tx_search                     | 0           | 0           | Level 3 only (presets above M3).                                                       |
+| **Signal**                         | **Level 1** | **Level 2** | **Level 3** | **Description**                                                                        |
+| ---                                | ---         | ---         | ---         | ---                                                                                    |
+| enabled                            | 1           | 1           | 1           | TX type search in MDS3.                                                                |
+| prune_ist_stx_zero_eob             | 0           | 1           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.              |
+| skip_tx_search_prev_no_coeff       | 0           | 1           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.               |
+| prune_tx_rd_eval_sec_tx_sse        | 0           | 1           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost. |
+| skip_pixel_dist_calc_using_tx_dist | 1           | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
+| use_tx_result_cache_qidx_th        | 210         | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).               |
+| intra_idtx_off                     | 1           | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                  |
+| inter_axis_search                  | 0           | 0           | 1           | Inter luma axis search (step 6 above). Level 2 of the axis search is not used by any TX type search level. |
+| skip_tx_search                     | 0           | 0           | 0           | Level 4 only (presets above M3).                                                       |
 
 ##### Table 5. TX partition search levels (`set_txs_controls()`).
 
@@ -230,7 +247,7 @@ values below are for the default random access path (low delay without
 | Intra TX partition search               | All frames | Base layer | Base layer | Base layer | Base layer | Off |
 | intra_prune_tx_part_rd_eval             | 0     | 4     | 2     | 1     | 1     | 0     |
 | restrict_tx_partition_type_search       | 0     | 0     | 0     | 1     | 2     | 2     |
-| txb_split_cap                           | 0     | 0     | 1     | 1     | 1     | 1     |
+| txb_split_cap                           | 0     | 0     | 0     | 0     | 0     | 1     |
 | prune_inter_tx_part_rd_eval             | 0     | 0     | 1     | 1     | 1     | 1     |
 | prune_tx_part_stationarity              | 0     | 0     | 2     | 2     | 2     | 2     |
 | adaptive_tx_partition_type_search_idx   | 0     | 5     | 5     | 5     | 5     | 5     |
@@ -259,18 +276,24 @@ values below are for the default random access path (low delay without
 
 | **Level**           | **MR** | **M0** | **M1**                    | **M2** | **M3** |
 | ---                 | ---    | ---    | ---                       | ---    | ---    |
-| txt_level           | 1      | 2      | 2                         | 2      | 2      |
-| txs_level           | 1      | 2      | 2 (base), 3 (other layers)| 5      | 6      |
+| txt_level           | 1      | 2      | 2                         | 3      | 3      |
+| txs_level           | 1      | 2      | 2 (base), 3 (other layers)| 5      | 0      |
 | cctx_level          | 1      | 1      | 1                         | 1      | 1      |
 | IST in sequence     | On     | On     | On                        | On     | On     |
+
+At M3 `txs_level` is 0 for every frame: there is no TX partition search,
+`tx_mode` is `TX_MODE_LARGEST` (every block uses its largest transform size),
+and `reduced_tx_part_set` is 1 in the sequence header. TXS level 6 is no
+longer used by any supported preset.
 
 QP banding in `svt_aom_get_txs_level_default()` (not at MR): when the sequence
 q-index is 120 or lower, `txs_level` is 0 for every frame, so `tx_mode` is
 `TX_MODE_LARGEST` and `reduced_tx_part_set` is 1. Otherwise, frames with base
 q-index of 113 or lower use at least level 4, and frames with base q-index of
-135 or lower use at least level 3. The thresholds are on the 8-bit scale (+48
-at 10-bit). 8-bit encodes run the transform and quantization path at 8 bits
-(`MACROBLOCKD::lbd_px`); 10-bit encodes run it at 10 bits.
+135 or lower use at least level 3 (a level of 0, as at M3, stays 0). The
+thresholds are on the 8-bit scale (+48 at 10-bit). 8-bit encodes run the
+transform and quantization path at 8 bits (the 8-bit views `buf_2d::buf8`,
+used when `MACROBLOCKD::bd` is 8); 10-bit encodes run it at 10 bits.
 
 ## 4. Signaling
 
@@ -279,9 +302,9 @@ at 10-bit). 8-bit encodes run the transform and quantization path at 8 bits
 | enable_intra_ist, enable_inter_ist | Sequence header                         | 1, 1 (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`) |
 | enable_chroma_dctonly           | Sequence header                            | 0                                                                                  |
 | enable_inter_ddt                | Sequence header                            | 1                                                                                  |
-| reduced_tx_part_set             | Sequence header                            | 0, or 1 when the sequence TXS level is 0                                           |
+| reduced_tx_part_set             | Sequence header                            | 1 when the sequence TXS level is 0 (always at M3; at M0-M2 only with QP banding), else 0 |
 | enable_cctx                     | Sequence header                            | 1 (random access, MR to M3); 0 for all intra                                       |
-| tx_mode_select                  | Frame header                               | 1 when `txs_level` is not 0                                                        |
+| tx_mode_select                  | Frame header                               | 1 when `txs_level` is not 0 (0 at M3)                                              |
 | reduced_tx_set                  | Frame header                               | 0                                                                                  |
 | tx_do_partition, tx_partition_type, tx_2or3_partition_type | Block           | `write_tx_partition()` (`entropy_coding.c`)                                        |
 | is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                             |
@@ -297,6 +320,7 @@ The per-transform-block elements are written from `av2_write_sig_txtype()`
 | ---                                                                                                      | ---                                                                                            |
 | `avm_compat/av2/encoder/tx_search.c` (`search_tx_type()`, `get_tx_mask()`, `select_tx_partition_type()`, `choose_tx_size_type_from_rd()`, `search_cctx_type()`, `av2_pick_recursive_tx_size_type_yrd()`) | libavm `av2/encoder/tx_search.c`; speed features read from `TxtControls`/`TxsControls` instead of `cpi->sf`. |
 | Stationarity prune, `tx_part_reuse_level`, `svt_av2_pick_intra_tx_partition()`, early-MDS TXS settings | SVT-AV2 additions in `tx_search.c` and `product_coding_loop.c`.                              |
+| Inter axis search (`move_axis_search_pass1_types_to_front()`, `select_best_bases_mask()`, `build_axis_search_pass2_mask()`) | SVT-AV2 addition in `tx_search.c` (not in libavm research-v15.0.0).                         |
 | `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after research-v15.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
 | `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm research-v15.0.0).                                             |
 | `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.              |

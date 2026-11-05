@@ -42,7 +42,7 @@ The per-preset search levels are in each tool's appendix.
 | Uneven 4-way partitions (HORZ_4A/4B, VERT_4A/4B) | 5.20.3.2 | `enable_uneven_4way_partitions` | Yes | MR, M0 | At M0 only up to 240p. | [Mode decision](Appendix-Mode-Decision.md) |
 | Maximum PB aspect ratio | 5.4.3 | `max_pb_aspect_ratio_log2_minus_1` | Yes | MR-M3 | 8:1 at MR and M0, 4:1 at M1-M3. | [Mode decision](Appendix-Mode-Decision.md) |
 | Semi-decoupled partitioning (SDP), intra frames | 5.4.3, 6.4.3 | `enable_sdp` | Yes | MR-M3 | | [Mode decision](Appendix-Mode-Decision.md) |
-| Extended SDP, inter frames | 5.20.3.1 | `enable_extended_sdp` | Yes | MR | | [Mode decision](Appendix-Mode-Decision.md) |
+| Extended SDP, inter frames | 5.20.3.1 | `enable_extended_sdp` | Yes | MR, M0, M1 | | [Mode decision](Appendix-Mode-Decision.md) |
 | Backwards reference update (BRU) | 5.18.2, 5.20.5.2 | `enable_bru` | No | - | | |
 
 ### 1.2 Intra prediction
@@ -51,7 +51,7 @@ The per-preset search levels are in each tool's appendix.
 |------|------|-------------|--------|---------|-------|-----|
 | Directional, smooth, Paeth and DC modes, angle deltas, mode list coding | 5.20.5.5 | always on | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
 | Wide-angle intra prediction | 7.13.2.7 | always on | Yes | MR-M3 | Implicit. | [Intra](Appendix-Intra-Prediction.md) |
-| Intra edge filter | 7.13.2.17 | `enable_intra_edge_filter` | No | - | Disabled in the sequence header until a mismatch is debugged. | [Intra](Appendix-Intra-Prediction.md) |
+| Intra edge filter | 7.13.2.17 | `enable_intra_edge_filter` | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
 | Multiple reference line selection (MRLS) | 5.20.5.5 | `enable_mrls` | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
 | Intra bi-prediction (IBP) | 7.13.2.9 | `enable_ibp` | Yes | MR-M3 | Implicit. | [Intra](Appendix-Intra-Prediction.md) |
 | Data-driven intra prediction (DIP) | 5.20.7.9 | `enable_dip` | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
@@ -67,7 +67,7 @@ The per-preset search levels are in each tool's appendix.
 | Up to 7 active references out of 8 slots, single and compound | 5.20.7.10 | `explicit_ref_frame_map`, `num_total_refs` | Yes | MR-M3 | Implicit (decoder-ranked) map when the ranking matches the encoder's list, explicit otherwise. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Dynamic reference list (DRL) and DRL reordering | 5.20.7.8 | `disable_drl_reorder`, `constrain_drl_reorder` | Yes | MR-M3 | Reordering always on. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Reference MV bank | 5.20.4.1 | `enable_refmvbank` | Yes | MR-M1 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
-| Temporal MV projection (TMVP) | 7.9 | `enable_ref_frame_mvs` | Yes | MR-M3 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
+| Temporal MV projection (TMVP) | 7.9 | `enable_ref_frame_mvs` | Yes | MR-M3 | Adaptive per frame above 360p at M0-M3. | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | MV trajectory | 7.9.2 | `enable_mv_traj` | Yes | MR-M3 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Adaptive MVD (AMVD) | 5.20.7.21 | `enable_adaptive_mvd` | Yes | MR | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
 | Joint MVD (JOINT_NEWMV) | 5.20.7.6 | `enable_joint_mvd` | Yes | MR-M1 | | [MV prediction](Appendix-MV-Prediction-and-Coding.md) |
@@ -78,17 +78,17 @@ The per-preset search levels are in each tool's appendix.
 | Local warp (LOCALWARP) | 5.20.7.14 | `seq_enabled_motion_modes` | Yes | MR-M3 | | [Warped motion](Appendix-Local-Warped-Motion.md) |
 | Warp delta, WARPMV / WARP_NEWMV (DELTAWARP), 6-parameter delta | 5.20.7.6-7 | `seq_enabled_motion_modes`, `enable_six_param_warp_delta` | Yes | MR-M3 | | [Warped motion](Appendix-Local-Warped-Motion.md) |
 | Extended warp (EXTENDWARP) | 7.13.3.20 | `seq_enabled_motion_modes` | Yes | MR-M3 | | [Warped motion](Appendix-Local-Warped-Motion.md) |
-| Inter-intra (smooth and wedge) | 5.20.7.15 | `seq_enabled_motion_modes` | Yes | MR-M3 | | [Compound](Appendix-Compound-Mode-Prediction.md) |
-| Masked compound (wedge, difference weighted) | 5.20.7.16 | `enable_masked_compound` | Yes | MR-M3 | | [Compound](Appendix-Compound-Mode-Prediction.md) |
+| Inter-intra (smooth and wedge) | 5.20.7.15 | `seq_enabled_motion_modes` | Yes | MR-M2 | | [Compound](Appendix-Compound-Mode-Prediction.md) |
+| Masked compound (wedge, difference weighted) | 5.20.7.16 | `enable_masked_compound` | Yes | MR-M2 | | [Compound](Appendix-Compound-Mode-Prediction.md) |
 | Compound weighted prediction (CWP) | 5.20.7.6 | `enable_cwp` | Yes | MR | | [Compound](Appendix-Compound-Mode-Prediction.md) |
 | Implicit mask blending | 7.13.3.13 | `enable_imp_msk_bld` | Yes | MR-M3 | | [Compound](Appendix-Compound-Mode-Prediction.md) |
 | Same-reference compound | 5.20.7.6 | `num_same_ref_compound` | No | - | Set to 0; enabling it did not improve BD-rate. | [Compound](Appendix-Compound-Mode-Prediction.md) |
 | Block adaptive weighted prediction (BAWP) | 7.13.3.25 | `enable_bawp` | Yes | MR-M1 | | [BAWP](Appendix-BAWP.md) |
-| Optical flow refinement | 7.13.3.8 | `enable_opfl_refine` | Yes | MR-M3 | | [Optical flow](Appendix-Optical-Flow-and-MV-Refinement.md) |
+| Optical flow refinement | 7.13.3.8 | `enable_opfl_refine` | Yes | MR-M3 | REFINE_SWITCHABLE at MR-M2, REFINE_ALL at M3 (`use_optflow` not coded). | [Optical flow](Appendix-Optical-Flow-and-MV-Refinement.md) |
 | Decoder-side MV refinement | 7.13.3.6 | `enable_refinemv` | Yes | MR-M3 | | [Optical flow](Appendix-Optical-Flow-and-MV-Refinement.md) |
 | Temporally interpolated prediction (TIP), as a reference | 7.10 | `enable_tip` | Yes | MR-M3 | | [TIP](Appendix-TIP.md) |
 | TIP hole fill, TIP with MV refinement | 7.10.3 | `enable_tip_hole_fill`, `enable_tip_refinemv` | Yes | MR-M3 | | [TIP](Appendix-TIP.md) |
-| TIP as an output frame (TIP OBUs) | 5.18.2 | `disable_tip_output` | Partial | MR-M3 | Searched per frame against the regular coding of the frame; it was not selected on the test clips, so no TIP OBUs were observed. | [TIP](Appendix-TIP.md) |
+| TIP as an output frame (TIP OBUs) | 5.18.2 | `disable_tip_output` | Partial | MR-M3 | Searched per frame against the regular coding of the frame, or before the normal encode (TIP-first) when the previous frame of the same temporal layer was TIP output. On the `test/param_check` clips (code of 2026-10-29), TIP output was never selected. | [TIP](Appendix-TIP.md) |
 | TIP explicit QP | 5.18.2 | `enable_tip_explicit_qp` | No | - | | [TIP](Appendix-TIP.md) |
 | Switchable interpolation filters | 5.18.5.1 | `is_filter_switchable` | Yes | MR-M3 | | [Interpolation filter search](Appendix-Compliant-Subpel-Interpolation-Filter-Search.md) |
 | Reference picture resampling (scaled references) | 7.13.3.17 | `frame_size_override_flag` | No | - | Reference scaling (`--resize-mode`) is rejected. | |
@@ -98,7 +98,7 @@ The per-preset search levels are in each tool's appendix.
 | Tool | Spec | Enable flag | Status | Presets | Notes | Doc |
 |------|------|-------------|--------|---------|-------|-----|
 | Transform sizes 4x4 to 64x64, including 4:1 and 16:1 shapes | 5.18.8.1 | `TxMode` | Yes | MR-M3 | | [TX search](Appendix-TX-Search.md) |
-| Transform partitioning (split, horizontal, vertical, 4-way, 5-way) | 5.20.6.3 | `reduced_tx_part_set` | Yes | MR-M3 | Full partition set, reduced set when the sequence q-index is 120 or lower. | [TX search](Appendix-TX-Search.md) |
+| Transform partitioning (split, horizontal, vertical, 4-way, 5-way) | 5.20.6.3 | `reduced_tx_part_set` | Yes | MR-M2 | Full partition set, reduced set when the sequence q-index is 120 or lower. Off at M3 (`TX_MODE_LARGEST`, reduced set). | [TX search](Appendix-TX-Search.md) |
 | Primary transforms (DCT, ADST, FDST, IDTX) | 5.20.8.2 | always on | Yes | MR-M3 | | [TX search](Appendix-TX-Search.md) |
 | Data-dependent transform (DDT) for inter | 7.15.2 | `enable_inter_ddt` | Yes | MR-M3 | | [TX search](Appendix-TX-Search.md) |
 | Intra and inter secondary transform (IST) | 7.15.3 | `enable_intra_ist`, `enable_inter_ist` | Yes | MR-M3 | | [TX search](Appendix-TX-Search.md) |
@@ -141,8 +141,8 @@ The per-preset search levels are in each tool's appendix.
 
 | Tool | Spec | Enable flag | Status | Presets | Notes | Doc |
 |------|------|-------------|--------|---------|-------|-----|
-| Screen content tools and integer MV, chosen per frame | 5.18.3.3 | `seq_force_screen_content_tools`, `seq_force_integer_mv` | Yes | MR-M3 | Adaptive (value 2), driven by `--scm`. | [Screen content detection](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md) |
-| IntraBC, global and local | 5.18.3.4 | `allow_intrabc` | Partial | MR-M3 | Screen content only. | [IntraBC](Appendix-Intra-Block-Copy.md) |
+| Screen content tools and integer MV, chosen per frame | 5.18.3.3 | `seq_choose_screen_content_tools`, `seq_choose_integer_mv` | Yes | MR-M3 | Adaptive (`force_screen_content_tools` and `force_integer_mv` = 2 in the encoder), driven by `--scm`. | [Screen content detection](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md) |
+| IntraBC, global and local | 5.18.3.4 | `allow_intrabc` | Partial | MR-M3 | Screen content only. Global and local on I pictures; local only on inter pictures (all temporal layers at MR and M0, base layer only at M1-M3). `allow_intrabc` is cleared when no block uses it (single tile). | [IntraBC](Appendix-Intra-Block-Copy.md) |
 | Morphological prediction for IntraBC | 7.13.3.26 | `enable_bawp` | Partial | MR-M1 | Intra frames of screen content only. | [IntraBC](Appendix-Intra-Block-Copy.md) |
 
 ## 2. High-level and system features
@@ -237,7 +237,6 @@ completeness; see [Parameters](Parameters.md) for the options.
 ## 4. Not supported yet: summary
 
 Core coding tools:
-- Intra edge filter (disabled pending a fix)
 - BRU (backwards reference update)
 - Same-reference compound
 - TIP explicit QP

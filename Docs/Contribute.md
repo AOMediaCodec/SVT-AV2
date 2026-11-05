@@ -2,34 +2,32 @@
 
 # How to Contribute to SVT-AV2
 
-We welcome community contributions to the SVT-AV2 Encoder. Thank
-you for your time! By contributing to the project, you agree to the license,
-patent and copyright terms in the AOM License and Patent License and to the
-release of your contribution under these terms. See [LICENSE](../LICENSE.md) and
-[PATENTS](../PATENTS.md) for details.
+We welcome contributions to SVT-AV2. By contributing to the project, you agree
+to the license, patent and copyright terms of the AOMedia license and patent
+license, and to the release of your contribution under these terms. See
+[LICENSE](../LICENSE.md) and [PATENTS](../PATENTS.md).
 
 ## Contributor agreement
 
-You will be required to execute the appropriate [contributor agreement](http://aomedia.org/license/)
-to ensure that the AOMedia Project has the right to distribute your changes.
+You must sign the appropriate
+[contributor agreement](https://aomedia.org/license/) so that AOMedia has the
+right to distribute your changes.
 
 ## Contribution process
 
-- Follow the [coding guidelines](../STYLE.md) and the [contributing guidelines](../CONTRIBUTING.md)
+- Follow the [contributing guidelines](../CONTRIBUTING.md), the
+  [code style](../STYLE.md) and the [coding conventions](CodingConventions.md).
+- Check that your change builds; see the [Build Guide](Build-Guide.md).
+- Run the unit tests (`-DBUILD_TESTING=ON`) and check that the encoder output
+  still decodes with the AV2 reference decoder, as described in the
+  [user guide](svt-av2_encoder_user_guide.md#decoding-and-verifying).
+- If you change an option, keep [Parameters](Parameters.md) and
+  [test/param_check](../test/param_check/README.md) in sync with the code.
+- Submit a pull request on GitHub for review.
 
-- Validate that your changes do not break a build
+## Reporting bugs
 
-- Perform smoke tests and ensure they pass
-
-- Submit a pull request for review to the maintainer
-
-## How to Report Bugs and Provide Feedback
-
-Use the [Issues](https://gitlab.com/AOMediaCodec/SVT-AV2/issues) tab on GitLab.
-To avoid duplicate issues, please make sure you go through the existing issues
-before logging a new one. You can find previously asked questions
-[here](https://gitlab.com/AOMediaCodec/SVT-AV2/-/issues?sort=created_date&state=all&label_name[]=question).
-
-## IRC
-
-`#svt` on Libera.chat. Join via [Libera Webchat](https://web.libera.chat/?channel=#svt) or use your favorite IRC client.
+Use the [issue tracker](https://github.com/AOMediaCodec/SVT-AV2/issues). Search
+the existing issues before opening a new one. Include the command line, the
+encoder version (`SvtAv2EncApp --version`), the platform, and, if possible, a
+short input that shows the problem.

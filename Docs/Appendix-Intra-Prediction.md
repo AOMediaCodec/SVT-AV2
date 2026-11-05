@@ -240,10 +240,15 @@ The independent chroma mode search inherited from SVT-AV1
   `enable_ibp` is 1. The directional weights are initialized by
   `init_ibp_info()` when a picture control set is created
   (`pcs.c: init_av2_cm_data()`).
-- The intra edge filter code is present (`get_intra_edge_info()` and
-  `svt_av2_filter_intra_edge_high_c()` in `recon_intra.c`), but it is never
-  run because the sequence header sets `enable_intra_edge_filter` to 0
-  (section 4).
+- The intra edge filter needs no encoder decision. `get_intra_edge_info()`
+  (`recon_intra.c`) sets `disable_edge_filter` from
+  `enable_intra_edge_filter`, which is 1 (section 4). The 16-bit and 8-bit
+  predictors filter the above and left samples of directional blocks with
+  `mrl_index` 0 (`intra_edge_filter_strength()`,
+  `filter_intra_edge_corner_high()` / `_lbd()`,
+  `svt_av2_filter_intra_edge_high()` and `svt_av2_filter_intra_edge()`, C,
+  SSE4.1 and NEON). The TPL intra prediction (`src_ops_process.c`) also
+  follows the flag.
 
 ### Rate estimation and entropy coding
 
@@ -263,7 +268,7 @@ There is no command line option for these tools. They are set per preset.
 
 | **Signal** | **Level / values** | **Description** | **Where set** |
 | --- | --- | --- | --- |
-| `enable_intra_edge_filter` | Sequence, 0 | Intra edge filter. Forced to 0. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
+| `enable_intra_edge_filter` | Sequence, 1 | Intra edge filter. Always 1. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
 | `enable_mrls` | Sequence, 0/1 | 1 when `svt_aom_get_mrls_level_default()` is nonzero. | `av2_fill_sequence_header_defaults()` |
 | `enable_ibp` | Sequence, 1 | IBP. Always 1. | `av2_fill_sequence_header_defaults()` |
 | `enable_intra_dip` | Sequence, 0/1 | Writes `enable_dip`. 1 when the DIP level of the coding mode is nonzero. | `av2_fill_sequence_header_defaults()` |
@@ -346,7 +351,7 @@ after MDS0.
 | `mrls_level` | 2 | 3 | 3 | 3 | 3 |
 | `dip_level` | 1 | 1 | 1 | 1 | 1 |
 | `enable_mrls` / `enable_ibp` / `enable_dip` | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 |
-| `enable_intra_edge_filter` | 0 | 0 | 0 | 0 | 0 |
+| `enable_intra_edge_filter` | 1 | 1 | 1 | 1 | 1 |
 
 ##### Table 6. Levels per supported preset (all intra, experimental).
 
@@ -370,7 +375,7 @@ on 8-bit samples (`_lbd` paths), 10-bit encodes on 16-bit samples.
 | **Syntax element** | **Level** | **Value written by SVT-AV2** |
 | --- | --- | --- |
 | `enable_dip` | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M3 (all intra: MR to M2) |
-| `enable_intra_edge_filter` | Sequence | 0 |
+| `enable_intra_edge_filter` | Sequence | 1 (all presets and coding modes) |
 | `enable_mrls` | Sequence | 1 at MR to M3 |
 | `enable_ibp` | Sequence | 1 |
 | `y_mode_set`, `y_mode_index`, `y_mode_offset`, `y_second_mode` | Block ([5.20.5.5](https://av2.aomedia.org/v1.0.0/index.html#read_intra_y_mode_syntax)) | Index of the selected joint mode in the block mode list |
@@ -400,12 +405,6 @@ have no syntax.
 
 ## Notes
 
-- The intra edge filter is off: `av2_fill_sequence_header_defaults()` sets
-  `enable_intra_edge_filter` = 0 with the comment "Temporarily disabled until
-  debugged". The commit that disabled it is titled "Temporarily disable intra
-  edge filter due to bad tradeoffs". The legacy
-  `scs->seq_header.enable_intra_edge_filter` set in
-  `svt_aom_sig_deriv_pre_analysis_scs()` is not read by the AV2 path.
 - The chroma intra mode is not searched in the shared tree: it follows the
   luma mode, and only CfL/MHCCP are tested against it.
 - Lossless DPCM intra modes (`use_dpcm_y`, `use_dpcm_uv`) are not searched.

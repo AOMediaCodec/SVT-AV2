@@ -78,14 +78,20 @@ the reconstructed references in `product_coding_loop.c`:
   around the MV predictors, then calls `md_subpel_search(SPEL_PME, ...)`
   with `md_subpel_pme_ctrls`.
 
-`md_subpel_search()` wires the 16-bit reference
-(`svt_aom_get_ref_pic16b_buffer()`) and the 16-bit source
-(`pcs->input_frame16bit`), fills the AVM search parameters with
+`md_subpel_search()` points the search at the reference of the block at the
+bit depth of the encode: the 8-bit reference (`svt_aom_get_ref_pic8_buffer()`)
+for 8-bit encodes, the 16-bit reference (`svt_aom_get_ref_pic16b_buffer()`)
+for 10-bit encodes. The 8-bit and 16-bit source views of the block are set at
+the start of the block (`setup_src_planes()`, on `ppcs->enhanced_pic` and
+`pcs->input_frame16bit`). It fills the AVM search parameters with
 `av2_make_default_subpel_ms_params()` (`avm_compat/av2/encoder/mcomp2.c`),
-then overrides three of them from the SVT control: `forced_stop`
-(`max_precision`), `iters_per_step` and `var_params.subpel_search_type`.
-It aligns the start MV with the phase of the reference MV
-(`get_phase_from_mv()`) and runs `av2_find_best_sub_pixel_tree()`.
+which also sets the 8-bit kernel table (`var_params.vfp_lbd`,
+`svt_get_avm_vfp_lbd()`), then overrides three of them from the SVT control:
+`forced_stop` (`max_precision`), `iters_per_step` and
+`var_params.subpel_search_type`. It aligns the start MV with the phase of the
+reference MV (`get_phase_from_mv()`) and runs
+`av2_find_best_sub_pixel_tree_lbd()` when `xd->bd` is 8,
+`av2_find_best_sub_pixel_tree()` otherwise.
 
 `av2_find_best_sub_pixel_tree()` is the AVM iterative tree search:
 
@@ -101,19 +107,25 @@ It aligns the start MV with the phase of the reference MV
    frame precision, an `EIGHTH_PEL` stop gives 2 rounds.
 
 Each tested position costs the variance of the residual
-(`upsampled_pref_error()`, through `avm_highbd_upsampled_pred()`) plus the
+(`upsampled_pref_error()`, through `avm_highbd_upsampled_pred()`; in the 8-bit search `upsampled_pref_error_lbd()`, through `avm_upsampled_pred()`) plus the
 MV rate (`mv_cost_params`). The prediction kernel is
 `av2_get_filter(subpel_search_type)`: `USE_8_TAPS` is the 8-tap regular
 filter, `USE_4_TAPS` the 4-tap regular filter and `USE_2_TAPS` bilinear.
 
-The sub-pel search always runs on 16-bit buffers, for 8-bit and 10-bit
-encodes.
+`av2_find_best_sub_pixel_tree_lbd()` is the same search on the 8-bit views
+(`buf8`, `stride8`) with the 8-bit kernels. Each helper has an 8-bit twin
+(`upsampled_setup_center_error_lbd()`, `first_level_check_lbd()`,
+`second_level_check_v2_lbd()`, `check_better_lbd()`). So 8-bit encodes run
+the ME and PME sub-pel searches at 8 bits, and 10-bit encodes at 16 bits.
 
-Other MD searches call the same AVM function with the AVM defaults of
+The compound, JMVD and AMVD searches of MD (`motion_search_facade.c`) call
+the 16-bit AVM search with the AVM defaults of
 `av2_make_default_subpel_ms_params()` (8-tap, 1/8-pel stop, 2 iterations per
-step): the MVD sign derivation search (`svt2_setup_subpel_ms_params()` in
-`mode_decision.c`), and the warp, IntraBC and TPL searches. They are
-described in their own appendices.
+step), set up by `svt2_setup_subpel_ms_params()` (`mode_decision.c`), at both
+bit depths. The MVD sign derivation search uses `svt2_setup_subpel_ms_params()`
+only for its MV limits (`av2_is_subpelmv_in_range()`) and does not run a
+sub-pel search. The warp, IntraBC and TPL searches are described in their own
+appendices.
 
 ### 2.2 Interpolation filter search (IFS)
 
@@ -160,20 +172,26 @@ by `set_default_interp_filters()` (`md_stage_0()` in
 
 ### 2.3 8-bit and 16-bit paths
 
-- **8-bit encodes** (`!hbd_md`, 8-bit input, `!need_hbd_comp_mds3`) predict
-  at 8 bits into `cand_bf->pred`. IFS runs
+- **8-bit encodes** (`hbd_md` = 0, 8-bit input) predict at 8 bits into
+  `cand_bf->pred` (`inter_pu_prediction_lbd()`). IFS runs
   `av2_interpolation_filter_search_lbd()`: same algorithm, with 8-bit
   predictions (`av2_enc_build_inter_predictor_lbd()`), the 8-bit source
-  (`ppcs->enhanced_pic`) and `model_rd_for_sb_with_curvfit_lbd()`. The 8-bit
+  views of the block (`x->plane[].src.buf8`, on `ppcs->enhanced_pic`) and `model_rd_for_sb_with_curvfit_lbd()`. The 8-bit
   convolution goes through `av2_convolve_2d_facade_lbd()`
   (`avm_compat/av2/common/convolve2.c`), which calls the SVT-AV1 derived
   `svt_av2_convolve_*` / `svt_av2_jnt_convolve_*` kernels (C, SSE2, AVX2,
   AVX-512, NEON).
-- **10-bit encodes** predict into the 16-bit `pred_buf16` with
+- **10-bit encodes** (`hbd_md` = 1) predict at 16 bits straight into
+  `cand_bf->pred` (`inter_pu_prediction_hbd()`) with
   `av2_enc_build_inter_predictor()` and run
   `av2_interpolation_filter_search()`. The convolution uses the AVM
   `av2_highbd_convolve_*_sr` kernels (C, SSSE3, AVX2).
-- The sub-pel search (section 2.1) uses 16-bit buffers in both cases.
+- The ME and PME sub-pel searches (section 2.1) follow the encode:
+  `av2_find_best_sub_pixel_tree_lbd()` on 8-bit buffers for 8-bit encodes,
+  `av2_find_best_sub_pixel_tree()` on 16-bit buffers for 10-bit encodes. The
+  other AVM sub-pel searches of MD (compound, JMVD, AMVD) use 16-bit buffers
+  in both cases. See the [bit depth section of the design
+  document](svt-av2-encoder-design.md#bit-depth).
 
 ### 2.4 Control tokens/flags
 
@@ -297,7 +315,9 @@ it is 1/4 pel, which removes the 1/8-pel round.
 | `avm_compat/av2/encoder/mcomp2.c`: `av2_make_default_subpel_ms_params()`, `av2_find_best_sub_pixel_tree()`, `first_level_check()`, `second_level_check_v2()`, `upsampled_pref_error()` | libavm `av2/encoder/mcomp.c`. `AV2_COMP` replaced by `AV2_COMMON`; speed-feature fields are fixed to the libavm defaults. |
 | `avm_compat/avm_dsp/variance.c`: `avm_highbd_upsampled_pred_c()` | libavm `avm_dsp/variance.c`. |
 | `avm_bitstream.c`: `write_frame_interp_filter()`; `entropy_coding.c`: `write_mb_interp_filter()` | libavm `av2/encoder/bitstream.c`. |
-| `product_coding_loop.c`: `md_subpel_search()`, `read_refine_me_mvs()`, `pme_search()` | SVT-AV1 structure, adapted in SVT-AV2 to call the libavm sub-pel search on 16-bit buffers. |
+| `product_coding_loop.c`: `md_subpel_search()`, `read_refine_me_mvs()`, `pme_search()` | SVT-AV1 structure, adapted in SVT-AV2 to call the libavm sub-pel search (10-bit encodes) or its 8-bit twin (8-bit encodes). |
+| `avm_compat/av2/encoder/mcomp2.c`: `av2_find_best_sub_pixel_tree_lbd()` and the other `*_lbd()` functions | SVT-AV2 original (8-bit versions of the libavm functions). |
+| `avm_compat/avm_dsp/variance.c`: `avm_upsampled_pred_c()`, `avm_comp_avg_upsampled_pred_c()`, `avm_comp_mask_upsampled_pred()`; `avm_compat/av2/encoder/encoder_utils.c`: `svt_get_avm_vfp_lbd()` | SVT-AV2 original (8-bit versions). |
 | `enc_inter_prediction.c`: `svt_aom_inter_pu_prediction_av2()` | SVT-AV2 original (wires the MD buffers to the libavm prediction and IFS). |
 | `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()` | SVT-AV1, with SVT-AV2 preset levels. |
 

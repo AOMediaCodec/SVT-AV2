@@ -174,9 +174,11 @@ The steps for a picture are:
       fills `cm->cdef_info`.
 3. **Apply.** `enc_cdef.c: svt_av2_cdef_frame()` applies CDEF to the recon copy
    with `cdef.c: av2_cdef_frame()` and writes it back to the recon. This
-   happens only when at least one strength is non-zero and the reconstruction
-   is needed: the picture is a reference, loop restoration is on for the
-   picture, or recon output or statistics are requested.
+   happens only when at least one strength is non-zero and the CDEF output is
+   read: the picture is a reference, a later in-loop filter search reads it
+   (CCSO is enabled for the picture, loop restoration is on for the picture,
+   or the sequence enables GDF), TIP direct output is possible, or recon
+   output or statistics are requested.
 4. CCSO runs next (see the CCSO appendix). The shadows are then freed, the
    post-CDEF stripe boundaries for loop restoration and GDF are saved, and one
    restoration task is posted per restoration segment.
@@ -197,6 +199,11 @@ not used at any level:
 
 **Tune VQ.** With `--tune 0`, `md_config_process.c` turns CDEF off for frames
 detected as noisy (`is_noise_level`).
+
+**TIP-first.** `md_config_process.c` also turns CDEF (and CCSO) off for a
+picture that is coded as TIP output without a normal encode (see
+[Appendix-TIP.md](Appendix-TIP.md)), since a TIP output frame has no in-loop
+filters.
 
 ### Control tokens/flags
 
@@ -289,7 +296,7 @@ recommended to review the section of the code implementing this feature.
 
 ## References
 
-<a name = "ref-1"> </a>
+<a name="ref-1"></a>
 \[1\] Steiner Midtskogen and Jean-Marc Valin, The AV1 Constrained
 Directional Enhancement Filter (CDEF), 2017.
 

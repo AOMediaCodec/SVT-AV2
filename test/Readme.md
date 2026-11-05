@@ -2,10 +2,10 @@
 
 ## Table of Contents
 
-1. [Introduction](#Introduction)
-2. [Build and Run the Tests](#Build-the-tests)
-3. [Test Results Summary](#Test-Results)
-4. [FAQ](#FAQ)
+1. [Introduction](#introduction)
+2. [Build and Run the Tests](#build-and-run-tests)
+3. [Test Results Summary](#test-results-summary)
+4. [FAQ](#faq)
 
 ## Introduction
 

@@ -69,23 +69,34 @@ so the template samples are available.
 
 ### Frame setup
 
-- `svt_aom_sig_deriv_multi_processes_default()` (`enc_mode_config.c`) sets
-  `intrabc_level` from the preset, the picture type and the screen content
-  class (`sc_class1`, see the
+- `svt_aom_sig_deriv_multi_processes_default()` (`enc_mode_config.c`, random
+  access and low delay) and `svt_aom_sig_deriv_multi_processes_allintra()`
+  (all intra) set `intrabc_level` from the preset, the picture type, the
+  temporal layer and the screen content class (`sc_class1`, see the
   [palette appendix](Appendix-Palette-Prediction.md#screen-content-gating)).
-  `set_intrabc_level()` fills `IntrabcCtrls` and sets `allow_intrabc`,
-  `allow_global_intrabc` and `allow_local_intrabc`. For inter frames, global
-  is then forced to 0 and local to 1. `enable_intra_bawp` (morph) is
-  `allow_intrabc && enable_bawp`.
+  `set_intrabc_level()` fills `IntrabcCtrls`. The frame flags are then set
+  outside the levels: `allow_intrabc` = `IntrabcCtrls.enabled`,
+  `allow_global_intrabc` = `allow_intrabc` on I pictures (0 on inter
+  pictures, all pictures in all intra), `allow_local_intrabc` =
+  `allow_intrabc`, and `max_bvp_drl_bits` = `def_max_bvp_drl_bits`.
+  `enable_intra_bawp` (morph) is `allow_intrabc && enable_bawp`.
 - `md_config_process.c: generate_ibc_data()` builds the frame hash table when
-  `allow_intrabc` is set. On the 16-bit source picture (`input_frame16bit`),
-  it computes two 24-bit CRC hashes for each 2x2 block, then combines them
-  into 4x4 to 32x32 (`max_block_size_hash`) block hashes
+  `allow_intrabc` is set and `max_block_size_hash` is nonzero. On the 16-bit
+  source picture (`input_frame16bit`), it computes two 24-bit CRC hashes for
+  each 2x2 block, then combines them into 4x4 to 32x32
+  (`max_block_size_hash`) block hashes
   (`av2_generate_block_2x2_hash_value()`, `av2_generate_block_hash_value()`)
   and adds every position to the table
-  (`av2_add_to_hash_map_by_row_with_precal_data()`). 4x4 hashes are added
-  only when the partition level allows 4xN blocks. The table is destroyed in
-  `packetization_process.c`.
+  (`av2_add_to_hash_map_by_row_with_precal_data()`) for the sizes from
+  `min_block_size_hash` up. 4x4 hashes are added only when the partition
+  level also allows 4xN blocks. The table is destroyed in
+  `packetization_process.c` whenever it was built, even if the entropy coder
+  has since cleared `allow_intrabc` (see below).
+- `ec_process.c: reset_entropy_coding_picture()`: in single-tile frames, if
+  no block of the frame uses IntraBC (`use_intrabc` of the luma or chroma
+  tree), `allow_intrabc`, `allow_global_intrabc` and `allow_local_intrabc`
+  are reset to 0 before the frame header is written, so the blocks do not
+  code `use_intrabc`. `allow_screen_content_tools` is not changed.
 - The BV cost tables are filled by `svt_av2_fill_dv_costs()`
   (`avm_compat/av2/encoder/rd.c`) at the frame level and per superblock.
 
@@ -93,9 +104,11 @@ so the template samples are available.
 
 `generate_md_stage_0_cand()` (`mode_decision.c`) calls
 `inject_intra_bc_candidates()` when `md_allow_intrabc` is set and
-`av2_allow_intrabc()` (`recon_intra.h`) accepts the block. On inter frames,
-the search is skipped when `inter_skip_dist_th` is nonzero and the best ME or
-PME distortion per sample of the block is below it.
+`av2_allow_intrabc()` (`recon_intra.h`) accepts the block (luma or shared
+tree, both dimensions at most 64 except 64x64, and on inter frames not in an
+intra region of extended SDP). On inter frames, the search is skipped when
+`inter_skip_dist_th` is nonzero and the best ME or PME distortion per sample
+of the block is below it.
 
 `intra_bc_search()` (`mode_decision.c`):
 
@@ -113,18 +126,24 @@ PME distortion per sample of the block is below it.
      its left that fit in the 4 x 64x64 local buffer, above or left of the
      block.
    Each zone gives an integer BV window (`mv_limits`).
-3. **Hash search.** For square blocks of 8x8 and larger,
-   `av2_intrabc_hash_search()` looks up the block hash in the frame table and
-   keeps the cheapest match that passes `av2_is_dv_valid()` and lies in the
-   window.
-4. **Full-pixel search.** If the hash search finds nothing,
-   `av2_full_pixel_search()` runs an n-step diamond search (`NSTEP`) from
-   `dv_ref`, followed by an exhaustive mesh search with `mesh_patterns` when
-   the residual variance exceeds `exhaustive_mesh_thresh` (scaled by the
-   block size). The mesh is skipped when the diamond result is within
-   `mesh_search_mv_diff_threshold` full pels of the start. Blocks smaller
-   than 8 in either dimension skip the hash and the mesh (diamond only). The
-   result must pass `av2_is_dv_valid()`.
+3. **Hash search.** For square blocks with a width of at least
+   `min_block_size_hash` (4x4 to 32x32 at all levels),
+   `av2_intrabc_hash_search()` looks up the hash of the source block in the
+   frame table and keeps the cheapest match (variance plus BV rate,
+   `get_mvpred_var_cost()`) that passes `av2_is_dv_valid()` and lies in the
+   window. Non-square blocks have no hash search.
+4. **Full-pixel search.** On a hash miss, or also after a hash hit when
+   `hash_hit_search` is nonzero, `av2_full_pixel_search()` runs an n-step
+   diamond search (`NSTEP`) from `dv_ref`, followed by an exhaustive mesh
+   search with `mesh_patterns` (+-range full pels around the diamond
+   result) when the residual variance exceeds `exhaustive_mesh_thresh`
+   (scaled by the block size). The mesh is skipped when the diamond result
+   is within `mesh_search_mv_diff_threshold` full pels of the start (0: never
+   skipped for this reason). A 4-row block wider than `mesh_max_w_h4`, or a
+   4-column block taller than `mesh_max_h_w4`, skips the mesh (diamond only).
+   The result must pass `av2_is_dv_valid()`, and is dropped if it equals the
+   hash BV. With `hash_hit_search` = 1, only the cheaper of the hash and the
+   diamond/mesh BVs (by search cost) is kept; with 2, both are kept.
 5. **Emit.** `ibc_emit_candidate()` picks the DRL predictor of the BV with
    `av2_pick_ref_bv()` (dropped if no predictor is in range) and adds the
    integer candidate. When the BV precision is active (`force_integer_mv` is
@@ -132,18 +151,30 @@ PME distortion per sample of the block is below it.
    (`av2_refine_low_precision_intraBC_dv()`) on the 16-bit reconstruction,
    picks its predictor (`av2_pick_ref_bv_subpel()`) and adds it if it differs
    from the integer BV.
-6. **Predictor-only candidates.** Each valid nonzero entry of the BV stack
+6. **Ranking.** Each searched BV (one per hash or diamond/mesh result, with
+   its quarter-pel variant) is ranked by its search cost (1 = cheapest).
+   `search_cands_level` keeps only the best 4 - `search_cands_level` of them
+   (0: all).
+7. **Predictor-only candidates.** Each valid nonzero entry of the BV stack
    (up to `max_bvp_drl_bits` + 1) that is not already a candidate is added
    with `intrabc_mode` = 1.
 
-The hash and full-pixel searches compare the source block with the source
-picture. The candidates are then predicted from the reconstruction in MD.
+The hash table and the hash of the current block are computed on the source.
+The match cost of the hash search and the diamond and mesh searches compare
+the 16-bit source block with the 16-bit reconstruction of the current
+picture (`recon_pic_16bit`; for 8-bit encodes it is a 16-bit copy of the
+8-bit reconstruction, allocated when `--scm` is not 0, see below). The
+search therefore uses the same samples that MD predicts the candidates
+from. The source picture is the reference only if no 16-bit reconstruction
+is available.
 
 `inject_intra_bc_candidates()` turns each BV (at most 16) into a
 `CAND_CLASS_4` candidate (`DC_PRED`, `INTRA_FRAME`, bilinear filter, BV, DRL
-index, precision, `intrabc_mode`). When
-`av2_allow_intrabc_morph_pred()` is true and `is_bv_valid_for_morph()`
-accepts the BV, a second candidate with `morph_pred` = 1 is added.
+index, precision, `intrabc_mode`). `use_intrabc` is set for the luma tree
+only; the chroma flag stays 0, as in the decoder. When
+`av2_allow_intrabc_morph_pred()` is true, `ibc_morph_allowed()` accepts the
+candidate for `morph_cands_level`, and `is_bv_valid_for_morph()` accepts
+the BV, a second candidate with `morph_pred` = 1 is added.
 
 ### Mode decision
 
@@ -151,12 +182,38 @@ accepts the BV, a second candidate with `morph_pred` = 1 is added.
   (`enc_inter_prediction.c`). The reference is the in-progress
   reconstruction of the current picture: the 8-bit recon for 8-bit encodes,
   the 16-bit recon for 10-bit encodes.
-- For 8-bit encodes, the 16-bit copy used by the sub-pel refinement and the
-  morph template (`recon_pic_16bit`) is updated once per finished superblock
-  (`svt_aom_ibc_update_recon16_sb()`, called from `enc_dec_process.c`) and
-  for the 1-sample template around each block
+- For 8-bit encodes, the 16-bit copy used by the full-pel and sub-pel
+  searches and the morph template (`recon_pic_16bit`) is updated once per
+  finished superblock (`svt_aom_ibc_update_recon16_sb()`, called from
+  `enc_dec_process.c`) and for the 1-sample template around each block
   (`svt_aom_ibc_get_recon_ref16()`).
-  <!-- REVIEW: local IntraBC BVs can point into the current superblock, which is not yet copied to recon_pic_16bit for 8-bit encodes. The sub-pel refinement of such BVs then reads stale samples. The final MD cost uses the 8-bit recon, so this only affects which sub-pel BV is proposed. Confirm this is acceptable. -->
+  <!-- REVIEW: the mesh search checks av2_is_dv_valid() at each position, but the NSTEP diamond does not (the libavm checks are commented out in mcomp2.c). Since the full-pel search reads the reconstruction (e71bcbae5), diamond steps into the current superblock or into not yet coded areas of the window read samples that are not final (for 8-bit encodes, not yet copied to recon_pic_16bit). The final BV is dropped if invalid, so this only affects the search result, not conformance. Confirm this is intended. -->
+- **BVs into the current superblock.** MD does not reconstruct the blocks in
+  the decoder order, so `av2_is_dv_valid()` (`mvref_common.h`) has an
+  SVT-AV2 restriction: a local BV accepted by `av2_is_dv_in_local_range()`
+  is only valid if its reference block ends in a superblock column to the
+  left of the current one or in a superblock row above it, i.e. in a
+  finished superblock. Every search result, sub-pel refinement
+  (`is_sub_pel_bv_valid()`) and predictor-only candidate goes through this
+  check, so no candidate reads samples of the current superblock that are
+  not final. The restriction is lifted when `xd->ibc_cur_sb` is 1: then
+  every BV accepted by `av2_is_dv_in_local_range()` is valid, including the
+  coded blocks of the current superblock. `svt_aom_init_sb_data()`
+  (`product_coding_loop.c`) sets `ibc_cur_sb` per superblock when the MD
+  reconstruction is final: `allow_intrabc` and `allow_local_intrabc`,
+  EncDec bypassed (`bypass_encdec`), PD pass 1, no fixed partition, a
+  16-bit reconstruction buffer, and MD at the bit depth of the encode. Each
+  block MD commits is then written to the reconstruction
+  (`copy_blk_recon_to_recon_pic()`) and, for 8-bit MD, copied to
+  `recon_pic_16bit` (`svt_aom_ibc_update_recon16_blk()`). At the supported
+  presets EncDec is not bypassed (`svt_aom_get_bypass_encdec_default()`:
+  up to M3 for 8-bit, up to M7 for 10-bit; `..._allintra()`: up to M3), so
+  `ibc_cur_sb` is 0 at MR to M3.
+- `md_update_all_neighbour_arrays_recursive()` restores the pseudo-coded
+  mark (`av2_mark_block_as_pseudo_coded()`) of the sub-blocks that lie fully
+  outside the picture, which a partition shape tested after the winning one
+  may have cleared. The local range check reads these marks, and without
+  this the encoder could choose a BV that the decoder finds invalid.
 - Morph candidates are predicted with `apply_ibc_morph_pred()` /
   `apply_ibc_morph_pred_lbd()`, which call `av2_build_morph_pred()` /
   `av2_build_morph_pred_lbd()` (`avm_compat/av2/common/reconinter.c`).
@@ -182,39 +239,67 @@ option of the AV1-era documentation does not exist.
 | **Signal** | **Level / values** | **Description** | **Where set** |
 | --- | --- | --- | --- |
 | `--scm` | Command line, 0 to 2 | Screen content mode. IntraBC is only used in pictures with `sc_class1` = 1. | `enc_settings.c`, `enc_handle.c` |
-| `intrabc_level` | Picture, 0 to 4 | Sets `IntrabcCtrls` and the frame flags. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_intrabc_level()` |
-| `allow_intrabc` | Frame, 0/1 | `IntrabcCtrls.enabled`. | `svt_aom_sig_deriv_multi_processes_default()` |
-| `allow_global_intrabc` | Frame, 0/1 | 1 in intra frames when IntraBC is on, 0 in inter frames. | same as above |
-| `allow_local_intrabc` | Frame, 0/1 | 1 when IntraBC is on. | same as above |
-| `max_bvp_drl_bits` | Frame, 3 | Equal to `def_max_bvp_drl_bits` (3). Not changed per frame. | `set_intrabc_level()`, `av2_fill_sequence_header_defaults()` |
-| `enable_intra_bawp` | Frame, 0/1 | Morph prediction allowed: `allow_intrabc && enable_bawp`. | `svt_aom_sig_deriv_multi_processes_default()` |
+| `intrabc_level` | Picture, 0 to 5 | Sets `IntrabcCtrls` (Table 2). | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `svt_aom_sig_deriv_multi_processes_allintra()`, `set_intrabc_level()` |
+| `allow_intrabc` | Frame, 0/1 | `IntrabcCtrls.enabled`. Reset to 0 by the entropy coder when no block of a single-tile frame uses IntraBC. | `svt_aom_sig_deriv_multi_processes_default()` / `_allintra()`, `ec_process.c: reset_entropy_coding_picture()` |
+| `allow_global_intrabc` | Frame, 0/1 | `allow_intrabc` in I pictures (all pictures in all intra), 0 in inter frames. | same as above |
+| `allow_local_intrabc` | Frame, 0/1 | `allow_intrabc`. | same as above |
+| `max_bvp_drl_bits` | Frame, 3 | Equal to `def_max_bvp_drl_bits` (3). Not changed per frame. | `svt_aom_sig_deriv_multi_processes_default()` / `_allintra()`, `av2_fill_sequence_header_defaults()` |
+| `enable_intra_bawp` | Frame, 0/1 | Morph prediction allowed: `allow_intrabc && enable_bawp`. | `svt_aom_sig_deriv_multi_processes_default()` / `_allintra()` |
 | `cur_frame_force_integer_mv` | Frame, 0 | Always 0, so quarter-pel BVs are allowed. | `resource_coordination_process.c` |
 | `md_allow_intrabc` | Block (MD context) | `allow_intrabc`, or 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()` |
+| `ibc_cur_sb` | Superblock (MD context, copied to `xd`) | Local BVs may point into the coded blocks of the current superblock. 0 at MR to M3 (EncDec not bypassed). | `product_coding_loop.c: svt_aom_init_sb_data()` |
 
 ## 3. Optimization of the algorithm
 
+The `IntrabcCtrls` fields (`pcs.h`):
+
+- `max_block_size_hash`, `min_block_size_hash`: largest and smallest block
+  sizes in the hash table and in the hash search (0 for the largest turns
+  the hash off).
+- `hash_hit_search`: after a hash hit, 0 stops; 1 also runs the diamond and
+  mesh search and keeps the cheaper BV by search cost; 2 also runs it and
+  keeps both.
+- `mesh_max_w_h4`, `mesh_max_h_w4`: largest width of a 4-row block and
+  largest height of a 4-column block that may run the mesh (32: all).
+- `exhaustive_mesh_thresh`, `mesh_search_mv_diff_threshold`,
+  `mesh_patterns`: mesh trigger, mesh skip, and mesh range and interval
+  (section 2).
+- `search_cands_level`: searched BVs sent to MD, ranked by search cost
+  (0: all, 1, 2, 3: best 3, 2, 1).
+- `morph_cands_level`: candidates that also get a morph copy (0: all; 1, 2:
+  the best 2 or 1 searched BVs and the predictor-only candidates; 3:
+  predictor-only candidates; 4: predictor-only candidates of DRL index 0
+  and 1; 5: none).
+- `inter_skip_dist_th`: skip the search on inter frames when the best ME or
+  PME distortion per sample is below it (0: never skip).
+
 ##### Table 2. IntraBC levels (`set_intrabc_level()`).
 
-| **Level** | **max_block_size_hash** | **exhaustive_mesh_thresh** | **mesh_search_mv_diff_threshold** | **mesh_patterns (range, interval)** | **inter_skip_dist_th** |
-| --- | --- | --- | --- | --- | --- |
-| 0 | IntraBC off | | | | |
-| 1 | 32 | 1 << 20 | 16 | (128, 1), (128, 1) | 0 |
-| 2 | 32 | 1 << 20 | 16 | (64, 1), (64, 1) | 0 |
-| 3 | 32 | 1 << 20 | 16 | (64, 1), (64, 1) | 64 |
-| 4 | 32 | 1 << 20 | 16 | (64, 1), (64, 1) | 128 |
+| **Level** | **Hash sizes (min_block_size_hash to max_block_size_hash)** | **hash_hit_search** | **mesh_max_w_h4 / mesh_max_h_w4** | **mesh_patterns (range, interval)** | **mesh_search_mv_diff_threshold** | **inter_skip_dist_th** |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | IntraBC off | | | | | |
+| 1 | 4 to 32 | 1 | 32 / 32 | (256, 1), (256, 1) | 0 | 0 |
+| 2 | 4 to 32 | 0 | 8 / 32 | (128, 1), (128, 1) | 0 | 0 |
+| 3 | 4 to 32 | 0 | 8 / 32 | (64, 1), (64, 1) | 16 | 0 |
+| 4 | 4 to 32 | 0 | 8 / 32 | (64, 1), (64, 1) | 16 | 64 |
+| 5 | 4 to 32 | 0 | 8 / 32 | (64, 1), (64, 1) | 16 | 96 |
 
-`inter_skip_dist_th` only applies to inter frames.
+All levels use `exhaustive_mesh_thresh` = 1 << 20, `search_cands_level` = 0
+and `morph_cands_level` = 0. `inter_skip_dist_th` only applies to inter
+frames. At levels 2 to 5, 4-row blocks wider than 8 (16x4 and wider) skip
+the mesh.
 
 ##### Table 3. IntraBC level per supported preset (pictures with `sc_class1` = 1).
 
 | **Mode / picture** | **MR** | **M0** | **M1** | **M2** | **M3** |
 | --- | --- | --- | --- | --- | --- |
-| Random access / low delay, I picture | 1 | 1 | 2 | 2 | 2 |
-| Random access / low delay, inter picture, base layer | 3 | 3 | 3 | 3 | 4 |
-| Random access / low delay, inter picture, other layers | 0 | 0 | 0 | 0 | 0 |
-| All intra (experimental) | 1 | 1 | 2 | 2 | 2 |
+| Random access / low delay, I picture | 1 | 2 | 2 | 2 | 3 |
+| Random access / low delay, inter picture, base layer | 1 | 4 | 4 | 4 | 5 |
+| Random access / low delay, inter picture, other layers | 1 | 5 | 0 | 0 | 0 |
+| All intra (experimental) | 2 | 2 | 3 | 3 | 3 |
 
-Pictures with `sc_class1` = 0 use level 0.
+Pictures with `sc_class1` = 0 use level 0. In all intra, MR is mapped to M0
+(`enc_handle.c`), so level 1 is not used.
 
 ##### Table 4. Morph prediction per supported preset.
 
@@ -239,8 +324,8 @@ The levels do not depend on the bit depth. 10-bit encodes predict from the
 | `enable_bawp` | Sequence | 1 at MR to M1 (random access / low delay), else 0 |
 | `seq_choose_screen_content_tools`, `seq_choose_integer_mv` | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax)) | 1, 1 |
 | `allow_screen_content_tools`, `force_integer_mv` | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0 \|\| allow_intrabc`; 0 |
-| `allow_intrabc` | Frame ([5.18.3.4](https://av2.aomedia.org/v1.0.0/index.html#intrabc_params_syntax)) | `intrabc_level != 0` |
-| `allow_global_intrabc`, `allow_local_intrabc` | Frame (intra frames only) | 1, 1 |
+| `allow_intrabc` | Frame ([5.18.3.4](https://av2.aomedia.org/v1.0.0/index.html#intrabc_params_syntax)) | `intrabc_level != 0`, or 0 when no block of a single-tile frame uses IntraBC |
+| `allow_global_intrabc`, `allow_local_intrabc` | Frame (intra frames only, when `allow_intrabc` is 1) | 1, 1 (inter frames infer 0, 1) |
 | `use_intrabc` | Block ([5.20.5.3](https://av2.aomedia.org/v1.0.0/index.html#intra_frame_mode_info_syntax)) | From MD |
 | `intrabc_mode`, `intrabc_drl_mode`, `intrabc_precision`, BV difference, `morph_pred` | Block ([5.20.5.4](https://av2.aomedia.org/v1.0.0/index.html#read_intra_bc_syntax)) | From MD |
 
@@ -255,22 +340,27 @@ because `allow_frame_max_bvp_drl_bits` is 0.
 | `Source/Lib/Codec/avm_compat/av2/encoder/mcomp2.c`: `av2_intrabc_hash_search()`, `av2_full_pixel_search()`, `av2_pick_ref_bv()`, `av2_refine_low_precision_intraBC_dv()`, `av2_intrabc_mv_bit_cost()`, `av2_get_intrabc_drl_idx_cost()` | libavm `av2/encoder/mcomp.c`. SVT-AV2 change: `prune_mesh_search` (`mesh_search_mv_diff_threshold`) also applies to IntraBC. |
 | `Source/Lib/Codec/avm_compat/av2/encoder/rdopt.c: av2_pick_ref_bv_subpel()` | libavm `av2/encoder/rdopt.c` |
 | `Source/Lib/Codec/avm_compat/av2/encoder/hash_motion.c`, `hash_motion.h`, `hash.c`, `hash.h` | libavm `av2/encoder/hash_motion.*`, `hash.*` |
-| `Source/Lib/Codec/avm_compat/av2/common/mvref_common.c`, `mvref_common.h` (`av2_find_mv_refs()`, `av2_is_dv_valid()`, `is_bv_valid_for_morph()`) | libavm `av2/common/mvref_common.*` |
+| `Source/Lib/Codec/avm_compat/av2/common/mvref_common.c`, `mvref_common.h` (`av2_find_mv_refs()`, `av2_is_dv_valid()`, `av2_is_dv_in_local_range()`, `is_bv_valid_for_morph()`) | libavm `av2/common/mvref_common.*`. SVT-AV2 change in `av2_is_dv_valid()`: local BVs restricted to finished superblocks unless `xd->ibc_cur_sb` (encoder-only field added to `MACROBLOCKD` in `blockd.h`). |
 | `Source/Lib/Codec/avm_compat/av2/encoder/encodemv.c: av2_find_best_ref_mv_from_stack()` | libavm `av2/encoder/encodemv.c` |
 | `Source/Lib/Codec/avm_compat/av2/common/reconinter.c`: `av2_build_morph_pred()`, `is_intraBC_bv_precision_active()` | libavm `av2/common/reconinter.c`; `av2_build_morph_pred_lbd()` is an SVT-AV2 addition |
 | `Source/Lib/Codec/avm_compat/av2/encoder/rd.c: svt_av2_fill_dv_costs()` | libavm `av2/encoder/rd.c` (`av2_fill_dv_costs()`) |
 | `Source/Lib/Codec/entropy_coding.c: write_intrabc_info()`, `avm_bitstream.c: write_intrabc_params()`, `write_screen_content_params()` | Ported from libavm `av2/encoder/bitstream.c` |
-| `Source/Lib/Codec/mode_decision.c`: `intra_bc_search()`, `inject_intra_bc_candidates()`, `ibc_pick_ref_bv()`, `ibc_pick_subpel_candidate()`, `ibc_emit_candidate()` | SVT-AV2 original, built on the SVT-AV1 IntraBC search structure (zones x directions, hash then diamond) and calling the libavm functions above |
+| `Source/Lib/Codec/mode_decision.c`: `intra_bc_search()`, `inject_intra_bc_candidates()`, `ibc_pick_ref_bv()`, `ibc_pick_subpel_candidate()`, `ibc_emit_candidate()`, `ibc_morph_allowed()` | SVT-AV2 original, built on the SVT-AV1 IntraBC search structure (zones x directions, hash then diamond) and calling the libavm functions above. The search on the reconstruction, `hash_hit_search`, the sub-8x8 mesh limits, and the candidate ranking (`search_cands_level`, `morph_cands_level`) are SVT-AV2. |
 | `Source/Lib/Codec/md_config_process.c: generate_ibc_data()` | SVT-AV1 function, rewritten for the libavm hash functions |
-| `Source/Lib/Codec/enc_inter_prediction.c`: `svt_aom_ibc_update_recon16_sb()`, `svt_aom_ibc_get_recon_ref16()`, `apply_ibc_morph_pred*()` | SVT-AV2 original |
+| `Source/Lib/Codec/enc_inter_prediction.c`: `svt_aom_ibc_update_recon16_sb()`, `svt_aom_ibc_update_recon16_blk()`, `svt_aom_ibc_get_recon_ref16()`, `apply_ibc_morph_pred*()` | SVT-AV2 original |
+| `Source/Lib/Codec/product_coding_loop.c`: `ibc_cur_sb` in `svt_aom_init_sb_data()`, the per-block copy in `copy_blk_recon_to_recon_pic()` / `update_ctx_na_from_blk()`, the pseudo-coded fix in `md_update_all_neighbour_arrays_recursive()` | SVT-AV2 original |
+| `Source/Lib/Codec/ec_process.c: reset_entropy_coding_picture()` (reset of `allow_intrabc` when unused) | SVT-AV2 original |
 | `Source/Lib/Codec/inter_prediction.c: svt_aom_find_ref_dv()`, `av1me.c: svt_av2_set_mv_search_range()` | SVT-AV1 |
 | `Source/Lib/Codec/rd_cost.c: get_intrabc_info_rate()` | SVT-AV2 code following `read_intrabc_info()` and the libavm IntraBC rate terms |
-| `Source/Lib/Codec/enc_mode_config.c: set_intrabc_level()` | SVT-AV1 framework; the AV2 frame flags and `inter_skip_dist_th` are SVT-AV2 |
+| `Source/Lib/Codec/enc_mode_config.c: set_intrabc_level()` | SVT-AV1 framework; the levels, the controls added for AV2 (`min_block_size_hash`, `hash_hit_search`, `mesh_max_w_h4`, `mesh_max_h_w4`, `search_cands_level`, `morph_cands_level`, `inter_skip_dist_th`) and the AV2 frame flags set after it are SVT-AV2 |
 
 ## Notes
 
 - IntraBC is only used in screen content pictures (`sc_class1` = 1).
-- Inter frame IntraBC is only searched in base layer pictures.
+- Inter frame IntraBC (local only) is searched in all inter pictures at MR
+  and M0, and in base layer inter pictures only at M1 to M3.
+- At MR to M3, local BVs never point into the current superblock
+  (`ibc_cur_sb` = 0).
 - The AV1-era figures of this appendix (256-pixel delay, call graph) do not
   describe AV2 and were removed.
 

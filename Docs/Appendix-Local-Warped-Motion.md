@@ -252,15 +252,17 @@ Warped motion has no command line token.
 | 2         | 1          | 1              | 1          | 1         | 1          | 16             | square     | 4            | 1               | 1             | 1 / 1                      | 2              | 0                    | 0                     |
 | 3         | 1          | 1              | 1          | 1         | 1          | 16             | square     | 4            | 1               | 1             | 1 / 1                      | 2              | 1                    | 0                     |
 | 4         | 1          | 1              | 1          | 1         | 1          | 8              | diamond    | 1            | 1               | 1             | 1 / 1                      | 2              | 1                    | 1                     |
-| 5         | 1          | 1              | 1          | 1         | 0          | 8              | diamond    | 0            | 0               | 1             | 1 / 1                      | 2              | 1                    | 1                     |
-| 6         | 1          | 1              | 1          | 0         | 0          | 8              | diamond    | 0            | 0               | 0             | 1 / 1                      | 2              | 1                    | 1                     |
+| 5         | 1          | 1              | 1          | 1         | 1          | 8              | diamond    | 0            | 0               | 1             | 1 / 1                      | 2              | 1                    | 1                     |
+| 6         | 1          | 1              | 1          | 1         | 1          | 8              | diamond    | 0            | 0               | 0             | 1 / 1                      | 2              | 1                    | 1                     |
 | 7         | 1          | 1              | 1          | 0         | 0          | 4              | diamond    | 0            | 0               | 0             | 1 / 1                      | 2              | 1                    | 1                     |
 | 8         | 0          | 1              | 1          | 0         | 0          | 0              | diamond    | 0            | 0               | 0             | 1 / 1                      | 2              | 1                    | 1                     |
 
 `early_term_warp_delta_refine_th_perc` is 95 at levels 1 to 8, and
 `fast_warp_delta_decoupled_search` is 0 at all levels. Since the pyramid
 level is at least 1, a non-zero `winner_min_pyr` defers the delta search on
-every layer. Level 8 is not used by the default path.
+every layer. Level 8 is not used by the default path. At level 6 (M2 and M3)
+`six_param_warp_delta` is 0, so `WARP_DELTA` candidates are injected only
+where `get_default_six_param_flag()` infers a four-parameter model.
 
 ### 3.2 Levels per preset
 

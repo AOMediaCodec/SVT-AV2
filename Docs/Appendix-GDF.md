@@ -66,7 +66,9 @@ restoration and GDF on the whole picture. GDF is single-threaded per picture,
 and several pictures can run in parallel.
 
 LR and GDF are gated separately: LR on `pcs->enable_restoration`, GDF on the
-sequence flag `enable_gdf`. When either one runs, the steps are:
+sequence flag `enable_gdf` (except on a picture coded as TIP output without a
+normal encode, TIP-first, see [Appendix-TIP.md](Appendix-TIP.md)). When either
+one runs, the steps are:
 
 1. `enc_rest.c: svt_aom_lr_build_shadows()` builds the 16-bit copies of the
    post-CDEF/CCSO recon and of the source, which LR and GDF share.
@@ -83,9 +85,10 @@ sequence flag `enable_gdf`. When either one runs, the steps are:
 4. `enc_gdf.c: svt_av2_gdf_search()` runs `gdf.c: gdf_optimizer()` against
    the source. The recon is the restored luma copy. The stripe boundaries
    saved after DLF and CDEF are passed in through `gdf_bridge_boundaries()`.
-   When the LR apply was skipped (see below), the copy has no LR applied, but
-   the GDF parameters are still searched and signaled from it.
-   <!-- REVIEW: GDF (and CCSO) decisions on non-reference pictures are made on a recon that lacks LR (or CDEF); intended speed trade-off? -->
+   The GDF search always sees the output of the previous filters, also on
+   non-reference pictures: the CDEF process applies CDEF whenever the
+   sequence enables GDF, and the restoration process applies LR whenever it
+   runs GDF (see the CDEF and Restoration appendices).
 5. `enc_gdf.c: svt_av2_gdf_frame()` applies `gdf.c: gdf_filter_frame()` to the
    luma copy and writes it back to the recon picture. It is skipped when
    nothing reads the recon: the picture is not a reference, recon output and

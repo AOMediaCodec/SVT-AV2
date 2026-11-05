@@ -144,6 +144,11 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
   (`allow_global_intrabc` = 0).
 - **Motion estimation**: HME level 2 is enabled up to M2 (instead of MR
   only), and `sc_class_me_boost` is set (`svt_aom_sig_deriv_me()`).
+- **Partition search**: the multi-pass PD depth refinement level is 2 at MR
+  to M2 and 3 at M3, instead of 2 at MR and M0, 3 at M1 and M2 and 4 at M3,
+  before the QP-banding adjustment (`svt_aom_sig_deriv_enc_dec_common()`).
+  The deblocking-aware partition search is not used (`dlk_rd_allowed()`,
+  `product_coding_loop.c`).
 - **Rate control**: screen content rate model in `svt_av2_rc_bits_per_mb()`
   (lower bits per block), lower key frame q-index in CQP
   (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
@@ -164,22 +169,23 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 
 ##### Table 2. Screen content settings at the supported presets (random access and low delay, `sc_class1` = 1).
 
-| **Preset** | **Detection** | **Palette level** | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC, other frames** |
+| **Preset** | **Detection** | **Palette level** | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC level, other inter frames** |
 | --- | --- | --- | --- | --- | --- |
-| MR | Full | 1 | 1 | 3 | Off |
-| M0 | Full | 1 | 1 | 3 | Off |
-| M1 | Full | 1 | 2 | 3 | Off |
-| M2 | Full | 1 | 2 | 3 | Off |
-| M3 | Fast | 1 | 2 | 4 | Off |
+| MR | Full | 1 | 1 | 1 | 1 |
+| M0 | Full | 1 | 2 | 4 | 5 |
+| M1 | Full | 1 | 2 | 4 | Off |
+| M2 | Full | 1 | 2 | 4 | Off |
+| M3 | Fast | 1 | 3 | 5 | Off |
 
 Palette level 1 is the most thorough palette search (all frames). IntraBC
-levels (`set_intrabc_level()`): level 1 uses a 128-wide mesh search, levels 2
-to 4 a 64-wide mesh; levels 3 and 4 skip IntraBC in inter frames when the
-per-pixel ME distortion of the block is below 64 and 128
+levels (`set_intrabc_level()`): the mesh range is 256 at level 1, 128 at
+level 2 and 64 at levels 3 to 5; level 1 also runs the diamond and mesh
+search after a hash hit; levels 4 and 5 skip IntraBC in inter frames when
+the per-pixel ME distortion of the block is below 64 and 96
 (`mode_decision.c`). See [Appendix-Palette-Prediction.md](Appendix-Palette-Prediction.md)
 and [Appendix-Intra-Block-Copy.md](Appendix-Intra-Block-Copy.md).
 
-In all intra coding (experimental): IntraBC level 1 at M0 and 2 at M1 to M3,
+In all intra coding (experimental): IntraBC level 2 at M0 and 3 at M1 to M3,
 palette level 1 (MR is mapped to M0 in all intra).
 
 ## 4. Signaling
@@ -194,7 +200,8 @@ The anti-aliasing aware detector is SVT-AV1 heritage; libavm has no
 equivalent. SVT-AV2 made it the `--scm 2` default, removed the older detector
 and the extra classes (leaving `sc_class1` and the unused `sc_class2`), and set
 the palette and IntraBC levels of section 3 for the AV2 tools (for example
-IntraBC in base layer inter frames).
+local IntraBC in inter frames) and the screen content partition search
+settings of section 2.5.
 
 ## Notes
 

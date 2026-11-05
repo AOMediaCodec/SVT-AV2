@@ -193,6 +193,10 @@ The reference structure is set in the picture decision process
   single-layer `INTER_FRAME`s at the full frame size, outside bridge frames.
   When `cm->implicit_ref_frame_map` is 0, the frame header sends the explicit
   map.
+- The ranking reads the `base_q_idx` and the size of every DPB slot picture.
+  With implicit references on, the picture manager therefore starts a picture
+  only once all its DPB slot pictures are available, not only its references,
+  so the reference list does not depend on thread timing.
 - Short refresh frame flags (`enable_short_refresh_frame_flags`) are on for
   random access with closed GOPs (`--irefresh-type 2`), except flat IPP and
   all intra (`av2_fill_sequence_header_defaults()`). Each frame then refreshes
@@ -360,7 +364,8 @@ Notes on the search:
     +1 or -1 step, as AVM's `av2_adjust_mvs_for_derive_sign()`.
 
   Each valid position is costed with a luma prediction, the curve-fit model
-  RD (`model_rd_for_sb_with_curvfit()`) and the MV rate without the derived
+  RD (`model_rd_for_sb_with_curvfit()`, or `model_rd_for_sb_with_curvfit_lbd()`
+  on an 8-bit prediction in 8-bit encodes) and the MV rate without the derived
   sign. The candidate is dropped when no valid position exists. In practice
   the tool only acts on flexible-MV-resolution candidates, since it needs a
   block precision below quarter-pel.
@@ -477,7 +482,7 @@ tools, and rtc is not supported.
 | MRP level (Table 1)                           | 1                         | 2                         | 2                         | 2                         | 2                         |
 | Implicit reference level                      | 1                         | 1                         | 1                         | 1                         | 1                         |
 | Reference pruning level (base / non-base)     | 0                         | 2 / 3                     | 2 / 3                     | 2 / 3                     | 2 / 3                     |
-| MFMV level                                    | 1                         | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   |
+| MFMV level                                    | 1                         | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 5 (> 360p)   |
 | Reference MV bank (`enable_refmvbank`)        | 1                         | 1                         | 1                         | 0                         | 0                         |
 | AMVD level                                    | 1                         | 0                         | 0                         | 0                         | 0                         |
 | JMVD level                                    | 1                         | 2                         | 2                         | 0                         | 0                         |
@@ -502,9 +507,15 @@ path:
 
 - 10-bit MD runs fully at 16 bits (`hbd_md` = 1). 8-bit MD builds the
   predictions with the 8-bit kernels.
-- The AVM motion searches called from MD (compound, JMVD, AMVD, MVD sign
-  derivation, warp) always read the 16-bit copies of the source and the
-  references (`input_frame16bit`, `svt_aom_get_ref_pic16b_buffer()`).
+- The ME and PME sub-pel searches (`md_subpel_search()`) and the MVD sign
+  derivation search run at the MD bit depth. 8-bit encodes use
+  `av2_find_best_sub_pixel_tree_lbd()`, and build the MVD sign search
+  predictions and model RD at 8 bits (`av2_enc_build_inter_predictor_lbd()`,
+  `model_rd_for_sb_with_curvfit_lbd()`). The other AVM motion searches called
+  from MD (compound, JMVD, AMVD, warp) read the 16-bit copies of the source
+  and the references (`input_frame16bit`, `svt_aom_get_ref_pic16b_buffer()`)
+  at both bit depths (see
+  [svt-av2-encoder-design.md](svt-av2-encoder-design.md#bit-depth)).
 - The frame MV precision thresholds use the raw `base_q_idx` (see the
   REVIEW note in section 2.4).
 
