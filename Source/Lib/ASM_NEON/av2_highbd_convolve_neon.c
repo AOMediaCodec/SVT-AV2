@@ -21,23 +21,21 @@ static inline uint16x8_t highbd_convolve6_8_x(const int16x8_t s[6], const int16x
     const int16x4_t x_filter_0_3 = vget_low_s16(x_filter);
     const int16x4_t x_filter_4_7 = vget_high_s16(x_filter);
 
-    // This shim allows us to do only one rounding shift instead of two.
-    int32x4_t sum0 = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[0]), x_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[1]), x_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[2]), x_filter_0_3, 3);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[4]), x_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[5]), x_filter_4_7, 2);
+    // The four edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s[0], x_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[5], x_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[1], x_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[4], x_filter_4_7, 1);
 
     // This shim allows us to do only one rounding shift instead of two.
-    int32x4_t sum1 = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[0]), x_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[1]), x_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[2]), x_filter_0_3, 3);
+    const int32x4_t offset = vdupq_n_s32(1 << (ROUND0_BITS - 1));
+    int32x4_t       sum0   = vmlal_lane_s16(offset, vget_low_s16(s[2]), x_filter_0_3, 3);
+    sum0                   = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_4_7, 0);
+    sum0                   = vaddw_s16(sum0, vget_low_s16(edge_sum));
+
+    int32x4_t sum1 = vmlal_lane_s16(offset, vget_high_s16(s[2]), x_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[3]), x_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[4]), x_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[5]), x_filter_4_7, 2);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
     uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS), vqrshrun_n_s32(sum1, FILTER_BITS));
     return vminq_u16(res, max);
@@ -92,33 +90,31 @@ static inline uint16x4_t highbd_convolve4_4_x(const int16x4_t s[4], const int16x
     return vmin_u16(res, max);
 }
 
-static inline uint16x8_t highbd_convolve8_8_x(const int16x8_t s[8], const int16x8_t x_filter, const uint16x8_t max) {
-    const int16x4_t x_filter_0_3 = vget_low_s16(x_filter);
-    const int16x4_t x_filter_4_7 = vget_high_s16(x_filter);
+static inline uint16x8_t highbd_convolve8_8_x(const int16x8_t s[8], const int16x8_t half_x_filter,
+                                              const uint16x8_t max) {
+    const int16x4_t x_filter_0_3 = vget_low_s16(half_x_filter);
+    const int16x4_t x_filter_4_7 = vget_high_s16(half_x_filter);
 
-    // This shim allows us to do only one rounding shift instead of two.
-    int32x4_t sum0 = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[0]), x_filter_0_3, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[1]), x_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[2]), x_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_0_3, 3);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[4]), x_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[5]), x_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[6]), x_filter_4_7, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[7]), x_filter_4_7, 3);
+    // The edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s[0], x_filter_0_3, 0);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[1], x_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[2], x_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[5], x_filter_4_7, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[6], x_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[7], x_filter_4_7, 3);
 
-    // This shim allows us to do only one rounding shift instead of two.
-    int32x4_t sum1 = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[0]), x_filter_0_3, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[1]), x_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[2]), x_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[3]), x_filter_0_3, 3);
+    // Halve the rounding shim since we halved the filter coefficients.
+    const int32x4_t offset = vdupq_n_s32(1 << (ROUND0_BITS - 2));
+    int32x4_t       sum0   = vmlal_lane_s16(offset, vget_low_s16(s[3]), x_filter_0_3, 3);
+    sum0                   = vmlal_lane_s16(sum0, vget_low_s16(s[4]), x_filter_4_7, 0);
+    sum0                   = vaddw_s16(sum0, vget_low_s16(edge_sum));
+
+    int32x4_t sum1 = vmlal_lane_s16(offset, vget_high_s16(s[3]), x_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[4]), x_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[5]), x_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[6]), x_filter_4_7, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[7]), x_filter_4_7, 3);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
-    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS), vqrshrun_n_s32(sum1, FILTER_BITS));
+    // We halved the convolution filter values so -1 from the right shift.
+    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS - 1), vqrshrun_n_s32(sum1, FILTER_BITS - 1));
     return vminq_u16(res, max);
 }
 
@@ -150,9 +146,10 @@ static inline void highbd_convolve_x_sr_neon(const uint16_t* src_ptr, int src_st
             h -= 4;
         } while (h != 0);
     } else {
-        const uint16x8_t max      = vdupq_n_u16((1 << bd) - 1);
-        const int16x8_t  x_filter = vld1q_s16(x_filter_ptr);
-        int              height   = h;
+        const uint16x8_t max = vdupq_n_u16((1 << bd) - 1);
+        // Halve the even coefficients to keep the eight-tap edge sum in 16 bits.
+        const int16x8_t half_x_filter = vshrq_n_s16(vld1q_s16(x_filter_ptr), 1);
+        int             height        = h;
 
         do {
             int            width = w;
@@ -166,10 +163,10 @@ static inline void highbd_convolve_x_sr_neon(const uint16_t* src_ptr, int src_st
                 load_s16_8x8(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3], &s2[4], &s2[5], &s2[6], &s2[7]);
                 load_s16_8x8(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3], &s3[4], &s3[5], &s3[6], &s3[7]);
 
-                uint16x8_t d0 = highbd_convolve8_8_x(s0, x_filter, max);
-                uint16x8_t d1 = highbd_convolve8_8_x(s1, x_filter, max);
-                uint16x8_t d2 = highbd_convolve8_8_x(s2, x_filter, max);
-                uint16x8_t d3 = highbd_convolve8_8_x(s3, x_filter, max);
+                uint16x8_t d0 = highbd_convolve8_8_x(s0, half_x_filter, max);
+                uint16x8_t d1 = highbd_convolve8_8_x(s1, half_x_filter, max);
+                uint16x8_t d2 = highbd_convolve8_8_x(s2, half_x_filter, max);
+                uint16x8_t d3 = highbd_convolve8_8_x(s3, half_x_filter, max);
 
                 store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
 
@@ -234,19 +231,19 @@ static inline uint16x8_t highbd_convolve6_8_y(const int16x8_t s0, const int16x8_
     const int16x4_t y_filter_0_3 = vget_low_s16(y_filter);
     const int16x4_t y_filter_4_7 = vget_high_s16(y_filter);
 
-    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s0), y_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s1), y_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s2), y_filter_0_3, 3);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s3), y_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s4), y_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s5), y_filter_4_7, 2);
+    // The edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s0, y_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s5, y_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s1, y_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s4, y_filter_4_7, 1);
 
-    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s0), y_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s1), y_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s2), y_filter_0_3, 3);
+    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s2), y_filter_0_3, 3);
+    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s3), y_filter_4_7, 0);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
+
+    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s2), y_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s3), y_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s4), y_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s5), y_filter_4_7, 2);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
     uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, COMPOUND_ROUND1_BITS),
                                   vqrshrun_n_s32(sum1, COMPOUND_ROUND1_BITS));
@@ -349,31 +346,30 @@ static inline uint16x4_t highbd_convolve8_4_y(const int16x4_t s0, const int16x4_
 
 static inline uint16x8_t highbd_convolve8_8_y(const int16x8_t s0, const int16x8_t s1, const int16x8_t s2,
                                               const int16x8_t s3, const int16x8_t s4, const int16x8_t s5,
-                                              const int16x8_t s6, const int16x8_t s7, const int16x8_t y_filter,
+                                              const int16x8_t s6, const int16x8_t s7, const int16x8_t half_y_filter,
                                               const uint16x8_t max) {
-    const int16x4_t y_filter_0_3 = vget_low_s16(y_filter);
-    const int16x4_t y_filter_4_7 = vget_high_s16(y_filter);
+    const int16x4_t y_filter_0_3 = vget_low_s16(half_y_filter);
+    const int16x4_t y_filter_4_7 = vget_high_s16(half_y_filter);
 
-    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s0), y_filter_0_3, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s1), y_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s2), y_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s3), y_filter_0_3, 3);
+    // The edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s0, y_filter_0_3, 0);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s1, y_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s2, y_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s5, y_filter_4_7, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s6, y_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s7, y_filter_4_7, 3);
+
+    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s3), y_filter_0_3, 3);
     sum0           = vmlal_lane_s16(sum0, vget_low_s16(s4), y_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s5), y_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s6), y_filter_4_7, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s7), y_filter_4_7, 3);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
 
-    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s0), y_filter_0_3, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s1), y_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s2), y_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s3), y_filter_0_3, 3);
+    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s3), y_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s4), y_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s5), y_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s6), y_filter_4_7, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s7), y_filter_4_7, 3);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
-    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, COMPOUND_ROUND1_BITS),
-                                  vqrshrun_n_s32(sum1, COMPOUND_ROUND1_BITS));
+    // We halved the convolution filter values so -1 from the right shift.
+    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, COMPOUND_ROUND1_BITS - 1),
+                                  vqrshrun_n_s32(sum1, COMPOUND_ROUND1_BITS - 1));
     return vminq_u16(res, max);
 }
 
@@ -413,7 +409,9 @@ static inline void highbd_convolve_y_sr_8tap_neon(const uint16_t* src_ptr, int s
             h -= 4;
         } while (h != 0);
     } else {
-        const uint16x8_t max = vdupq_n_u16((1 << bd) - 1);
+        // Halve the even coefficients to keep the eight-tap edge sum in 16 bits.
+        const int16x8_t  half_y_filter = vshrq_n_s16(y_filter, 1);
+        const uint16x8_t max           = vdupq_n_u16((1 << bd) - 1);
 
         do {
             int            height = h;
@@ -428,10 +426,10 @@ static inline void highbd_convolve_y_sr_8tap_neon(const uint16_t* src_ptr, int s
                 int16x8_t s7, s8, s9, s10;
                 load_s16_8x4(s, src_stride, &s7, &s8, &s9, &s10);
 
-                uint16x8_t d0 = highbd_convolve8_8_y(s0, s1, s2, s3, s4, s5, s6, s7, y_filter, max);
-                uint16x8_t d1 = highbd_convolve8_8_y(s1, s2, s3, s4, s5, s6, s7, s8, y_filter, max);
-                uint16x8_t d2 = highbd_convolve8_8_y(s2, s3, s4, s5, s6, s7, s8, s9, y_filter, max);
-                uint16x8_t d3 = highbd_convolve8_8_y(s3, s4, s5, s6, s7, s8, s9, s10, y_filter, max);
+                uint16x8_t d0 = highbd_convolve8_8_y(s0, s1, s2, s3, s4, s5, s6, s7, half_y_filter, max);
+                uint16x8_t d1 = highbd_convolve8_8_y(s1, s2, s3, s4, s5, s6, s7, s8, half_y_filter, max);
+                uint16x8_t d2 = highbd_convolve8_8_y(s2, s3, s4, s5, s6, s7, s8, s9, half_y_filter, max);
+                uint16x8_t d3 = highbd_convolve8_8_y(s3, s4, s5, s6, s7, s8, s9, s10, half_y_filter, max);
 
                 store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
 
@@ -730,19 +728,19 @@ static inline uint16x8_t highbd_convolve6_8_2d_h(const int16x8_t s[6], const int
     const int16x4_t x_filter_0_3 = vget_low_s16(x_filter);
     const int16x4_t x_filter_4_7 = vget_high_s16(x_filter);
 
-    int32x4_t sum0 = vmlal_lane_s16(offset, vget_low_s16(s[0]), x_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[1]), x_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[2]), x_filter_0_3, 3);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[4]), x_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[5]), x_filter_4_7, 2);
+    // The edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s[0], x_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[5], x_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[1], x_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[4], x_filter_4_7, 1);
 
-    int32x4_t sum1 = vmlal_lane_s16(offset, vget_high_s16(s[0]), x_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[1]), x_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[2]), x_filter_0_3, 3);
+    int32x4_t sum0 = vmlal_lane_s16(offset, vget_low_s16(s[2]), x_filter_0_3, 3);
+    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_4_7, 0);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
+
+    int32x4_t sum1 = vmlal_lane_s16(offset, vget_high_s16(s[2]), x_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[3]), x_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[4]), x_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[5]), x_filter_4_7, 2);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
     uint16x4_t res0 = vqrshrun_n_s32(sum0, ROUND0_BITS);
     uint16x4_t res1 = vqrshrun_n_s32(sum1, ROUND0_BITS);
@@ -820,31 +818,30 @@ static inline uint16x4_t highbd_convolve4_4_2d_h(const int16x4_t s[4], const int
     return vqrshrun_n_s32(sum, ROUND0_BITS);
 }
 
-static inline uint16x8_t highbd_convolve8_8_2d_h(const int16x8_t s[8], const int16x8_t x_filter,
-                                                 const int32x4_t offset) {
-    const int16x4_t x_filter_0_3 = vget_low_s16(x_filter);
-    const int16x4_t x_filter_4_7 = vget_high_s16(x_filter);
+static inline uint16x8_t highbd_convolve8_8_2d_h(const int16x8_t s[8], const int16x8_t half_x_filter,
+                                                 const int32x4_t half_offset) {
+    const int16x4_t x_filter_0_3 = vget_low_s16(half_x_filter);
+    const int16x4_t x_filter_4_7 = vget_high_s16(half_x_filter);
 
-    int32x4_t sum0 = vmlal_lane_s16(offset, vget_low_s16(s[0]), x_filter_0_3, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[1]), x_filter_0_3, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[2]), x_filter_0_3, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[3]), x_filter_0_3, 3);
+    // The edge products and their partial sums fit in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s[0], x_filter_0_3, 0);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[1], x_filter_0_3, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[2], x_filter_0_3, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[5], x_filter_4_7, 1);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[6], x_filter_4_7, 2);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s[7], x_filter_4_7, 3);
+
+    int32x4_t sum0 = vmlal_lane_s16(half_offset, vget_low_s16(s[3]), x_filter_0_3, 3);
     sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[4]), x_filter_4_7, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[5]), x_filter_4_7, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[6]), x_filter_4_7, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s[7]), x_filter_4_7, 3);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
 
-    int32x4_t sum1 = vmlal_lane_s16(offset, vget_high_s16(s[0]), x_filter_0_3, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[1]), x_filter_0_3, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[2]), x_filter_0_3, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[3]), x_filter_0_3, 3);
+    int32x4_t sum1 = vmlal_lane_s16(half_offset, vget_high_s16(s[3]), x_filter_0_3, 3);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[4]), x_filter_4_7, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[5]), x_filter_4_7, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[6]), x_filter_4_7, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s[7]), x_filter_4_7, 3);
+    sum1           = vaddw_high_s16(sum1, edge_sum);
 
-    uint16x4_t res0 = vqrshrun_n_s32(sum0, ROUND0_BITS);
-    uint16x4_t res1 = vqrshrun_n_s32(sum1, ROUND0_BITS);
+    // We halved the convolution filter values so -1 from the right shift.
+    uint16x4_t res0 = vqrshrun_n_s32(sum0, ROUND0_BITS - 1);
+    uint16x4_t res1 = vqrshrun_n_s32(sum1, ROUND0_BITS - 1);
 
     return vcombine_u16(res0, res1);
 }
@@ -895,8 +892,10 @@ static inline void highbd_convolve_2d_sr_horiz_neon(const uint16_t* src_ptr, int
             d += dst_stride;
         } while (--h != 0);
     } else {
-        const int16x8_t x_filter = vld1q_s16(x_filter_ptr);
-        int             height   = h;
+        // Halve the even coefficients and the bias to preserve the intermediate result.
+        const int16x8_t half_x_filter   = vshrq_n_s16(vld1q_s16(x_filter_ptr), 1);
+        const int32x4_t half_offset_s32 = vdupq_n_s32(offset >> 1);
+        int             height          = h;
 
         do {
             int            width = w;
@@ -910,10 +909,10 @@ static inline void highbd_convolve_2d_sr_horiz_neon(const uint16_t* src_ptr, int
                 load_s16_8x8(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3], &s2[4], &s2[5], &s2[6], &s2[7]);
                 load_s16_8x8(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3], &s3[4], &s3[5], &s3[6], &s3[7]);
 
-                uint16x8_t d0 = highbd_convolve8_8_2d_h(s0, x_filter, offset_s32);
-                uint16x8_t d1 = highbd_convolve8_8_2d_h(s1, x_filter, offset_s32);
-                uint16x8_t d2 = highbd_convolve8_8_2d_h(s2, x_filter, offset_s32);
-                uint16x8_t d3 = highbd_convolve8_8_2d_h(s3, x_filter, offset_s32);
+                uint16x8_t d0 = highbd_convolve8_8_2d_h(s0, half_x_filter, half_offset_s32);
+                uint16x8_t d1 = highbd_convolve8_8_2d_h(s1, half_x_filter, half_offset_s32);
+                uint16x8_t d2 = highbd_convolve8_8_2d_h(s2, half_x_filter, half_offset_s32);
+                uint16x8_t d3 = highbd_convolve8_8_2d_h(s3, half_x_filter, half_offset_s32);
 
                 store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
 
@@ -935,7 +934,7 @@ static inline void highbd_convolve_2d_sr_horiz_neon(const uint16_t* src_ptr, int
                 int16x8_t s0[8];
                 load_s16_8x8(s + 0 * src_stride, 1, &s0[0], &s0[1], &s0[2], &s0[3], &s0[4], &s0[5], &s0[6], &s0[7]);
 
-                uint16x8_t d0 = highbd_convolve8_8_2d_h(s0, x_filter, offset_s32);
+                uint16x8_t d0 = highbd_convolve8_8_2d_h(s0, half_x_filter, half_offset_s32);
                 vst1q_u16(d, d0);
 
                 s += 8;
