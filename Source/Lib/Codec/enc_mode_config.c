@@ -4026,7 +4026,7 @@ static void set_comp_mv_search_controls(ModeDecisionContext* ctx, uint8_t comp_m
 }
 
 uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
-    return enc_mode <= ENC_M2;
+    return enc_mode <= ENC_M1;
 }
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
@@ -5707,10 +5707,10 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         }
     }
     // QP-banding
-    if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M2 && !rtc_tune && !allintra &&
+    if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
-    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M2) && !rtc_tune && !allintra &&
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
     }
@@ -5744,7 +5744,7 @@ int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resoluti
         part_level = input_resolution <= INPUT_SIZE_240p_RANGE ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
         part_level = 5;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M3) {
         part_level = 6;
     } else if (enc_mode <= ENC_M4) {
         part_level = 7;
@@ -6536,7 +6536,7 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
 
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     uint8_t avg_cdf_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         avg_cdf_level = 1;
     } else {
         avg_cdf_level = 0;
