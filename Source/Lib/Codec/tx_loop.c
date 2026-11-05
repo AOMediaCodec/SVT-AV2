@@ -539,9 +539,9 @@ static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionCont
     // Block's own reconstructed luma (coded before chroma, in cand_bf->recon) -> the window interior.
     const uint16_t* const blk_recon        = (const uint16_t*)cand_bf->recon->y_buffer;
     const uint32_t        blk_recon_stride = cand_bf->recon->y_stride;
-    const BLOCK_SIZE      luma_bsize      = get_bsize_base(xd, xd->mi[0], PLANE_TYPE_Y);
-    const int             blk_width_luma  = block_size_wide[luma_bsize];
-    const int             blk_height_luma = block_size_high[luma_bsize];
+    const BLOCK_SIZE      luma_bsize       = get_bsize_base(xd, xd->mi[0], PLANE_TYPE_Y);
+    const int             blk_width_luma   = block_size_wide[luma_bsize];
+    const int             blk_height_luma  = block_size_high[luma_bsize];
     if (xd->tree_type == CHROMA_PART) {
         // SDP chroma tree: the co-located luma is the final luma-tree recon, already in the recon picture (the whole
         // luma tree of the SB is coded first).
@@ -661,16 +661,16 @@ static void av2_compute_cfl_ac_components(PictureControlSet* pcs, ModeDecisionCo
     cfl->subsampling_y       = cm->seq_params.subsampling_y;
 
     // Build ac_buf_q3 once for plane U (plane-independent), mirroring the facade prelude -- no throwaway chroma predict.
-    const int                       plane        = AVM_PLANE_U;
-    const TX_SIZE                   tx_size      = av2_get_tx_size(plane, xd);
-    const BLOCK_SIZE                chroma_bsize = get_bsize_base(xd, mbmi, PLANE_TYPE_UV);
-    const int                       mi_row       = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
-    const int                       mi_col       = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
-    const int                       row_offset   = mi_row - mbmi->chroma_ref_info.mi_row_chroma_base;
-    const int                       col_offset   = mi_col - mbmi->chroma_ref_info.mi_col_chroma_base;
-    struct macroblockd_plane* const luma_pd      = &xd->plane[AVM_PLANE_Y];
-    const int is_top_sb_boundary = !((mbmi->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) %
-                                     block_size_high[cm->sb_size]);
+    const int                       plane              = AVM_PLANE_U;
+    const TX_SIZE                   tx_size            = av2_get_tx_size(plane, xd);
+    const BLOCK_SIZE                chroma_bsize       = get_bsize_base(xd, mbmi, PLANE_TYPE_UV);
+    const int                       mi_row             = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int                       mi_col             = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int                       row_offset         = mi_row - mbmi->chroma_ref_info.mi_row_chroma_base;
+    const int                       col_offset         = mi_col - mbmi->chroma_ref_info.mi_col_chroma_base;
+    struct macroblockd_plane* const luma_pd            = &xd->plane[AVM_PLANE_Y];
+    const int                       is_top_sb_boundary = !((mbmi->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) %
+                                                           block_size_high[cm->sb_size]);
     if (ctx->cfl_lbd) {
         // 8-bit: the 8-bit luma window
         const uint8_t* const luma_dst =
@@ -1173,7 +1173,6 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mbmi->mh_dir = best_mh_dir;
     }
 
-
     if (winner == CAND_NON_CFL) {
         // Restore the original non-CFL chroma mode-info (cand->mbmi/block_mi were never modified).
         mbmi->uv_mode         = non_cfl_uv_mode;
@@ -1367,6 +1366,87 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
 }
 
+/*
+Chroma intra mode search: used by the SDP chroma tree / intra-region chroma block and by shared-tree intra
+candidates. Every mode of the chroma mode list of xd->mi[0] is predicted and costed with a chroma transform RD
+(uv_txfm_rd()) plus its mode rate; a chroma mode uses the luma angle delta when it is same as the luma mode, 0 otherwise. The
+best mode is set in xd->mi[0] and its prediction built.
+use_cache: the coefficient rate and distortion of a mode do not depend on the luma candidate, so they are computed once
+per block (ctx->uv_rd_*) and only the mode rate (which depends on the luma mode) is calculated per candidate.
+*/
+static void svt_av2_pick_uv_intra_mode(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                       ModeDecisionCandidateBuffer* cand_bf, bool use_cache) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* const    mbmi       = xd->mi[0];
+    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    const BLOCK_SIZE       uv_bsize   = get_mb_plane_block_size(
+        xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+    // cache index: the luma FSC mode also selects the chroma transform (IDTX)
+    const int fsc = mbmi->fsc_mode[PLANE_TYPE_Y] ? 1 : 0;
+    const int hbd = ctx->hbd_md ? 1 : 0;
+
+    uint8_t uv_intra_mode_list[UV_INTRA_MODES];
+    get_uv_intra_mode_set(mbmi, uv_intra_mode_list);
+    uint64_t best_cost = UINT64_MAX;
+    int      best_idx  = 0;
+    for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
+        mbmi->uv_mode_idx                = (uint8_t)idx;
+        mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
+        mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode
+            ? mbmi->angle_delta[PLANE_TYPE_Y]
+            : 0;
+        const int a                      = mbmi->angle_delta[PLANE_TYPE_UV] + MAX_ANGLE_DELTA;
+        uint64_t  dist                   = 0;
+        int       rate                   = 0;
+        if (use_cache && ctx->uv_rd_valid[mbmi->uv_mode][a][fsc][hbd]) {
+            rate = ctx->uv_rd_rate[mbmi->uv_mode][a][fsc][hbd];
+            dist = ctx->uv_rd_dist[mbmi->uv_mode][a][fsc][hbd];
+        } else {
+            svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+            uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rate, NULL);
+            if (use_cache) {
+                ctx->uv_rd_rate[mbmi->uv_mode][a][fsc][hbd]  = rate;
+                ctx->uv_rd_dist[mbmi->uv_mode][a][fsc][hbd]  = dist;
+                ctx->uv_rd_valid[mbmi->uv_mode][a][fsc][hbd] = true;
+            }
+        }
+        rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        const uint64_t cost = RDCOST(rdmult, rate, dist);
+        if (cost < best_cost) {
+            best_cost = cost;
+            best_idx  = idx;
+        }
+    }
+    mbmi->uv_mode_idx                = (uint8_t)best_idx;
+    mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[best_idx];
+    mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode ? mbmi->angle_delta[PLANE_TYPE_Y]
+                                                                                       : 0;
+    svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+}
+
+// Wrapper for chroma intra mode search
+static void av2_search_uv_mode(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                               ModeDecisionCandidateBuffer* cand_bf) {
+    AV2_COMMON* const   cm              = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* const mbmi            = xd->mi[0];
+    const bool          saved_comp_only = ctx->uv_intra_comp_only;
+    ctx->uv_intra_comp_only             = true;
+    // the CfL flag is part of the rate of every chroma mode
+    xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
+    set_cctx_coeff_buffers(ctx, ctx->av2x, cand_bf);
+    svt_av2_pick_uv_intra_mode(pcs, ctx, xd, cand_bf, true);
+
+    ModeDecisionCandidate* const cand         = cand_bf->cand;
+    cand->mbmi.uv_mode                        = mbmi->uv_mode;
+    cand->mbmi.uv_mode_idx                    = mbmi->uv_mode_idx;
+    cand->mbmi.angle_delta[PLANE_TYPE_UV]     = mbmi->angle_delta[PLANE_TYPE_UV];
+    cand->block_mi.uv_mode                    = (UvPredictionMode)mbmi->uv_mode;
+    cand->block_mi.angle_delta[PLANE_TYPE_UV] = mbmi->angle_delta[PLANE_TYPE_UV];
+    cand_bf->fast_chroma_rate                 = intra_uv_mode_rate(cm, xd, mbmi, &ctx->md_rate_est_ctx->mode_costs);
+    ctx->uv_intra_comp_only                   = saved_comp_only;
+}
+
 // The luma and the chroma are coded at the MD bit depth, in place in cand_bf->recon
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
@@ -1396,6 +1476,12 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
     if (fsc_search_allowed(pcs, ctx, xd->mi[0])) {
         fsc_search(pcs, ctx, cand_bf, y_optimize_b);
+    }
+
+    // Chroma intra mode search: every chroma mode, then CfL / MHCCP below
+    if (ctx->uv_mode_search_ctrls.enabled && ctx->mds_do_chroma && ctx->has_uv && ctx->md_stage == MD_STAGE_3 &&
+        xd->tree_type == SHARED_PART && !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id)) {
+        av2_search_uv_mode(pcs, ctx, xd, cand_bf);
     }
 
     ctx->chroma_complexity = COMPONENT_LUMA;
@@ -1598,7 +1684,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
     uint32_t      rdmult   = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int32_t is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc) ? true : false;
-    cand_bf->full_dist                            = 0;
+    cand_bf->full_dist     = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     // The prediction is in cand_bf->pred, only IFS, chroma and a luma built without optical flow predict again
     if (is_inter_mode(cand->mbmi.mode)) {
@@ -1944,42 +2030,15 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     xd->tx_type_map_stride         = mi_size_wide[mbmi->sb_type[PLANE_TYPE_UV]];
     mbmi->skip_txfm[PLANE_TYPE_UV] = 0;
 
-    const BLOCK_SIZE uv_bsize = get_mb_plane_block_size(
-        xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
     // The chroma tree is coded at the MD bit depth in cand_bf->recon , as the chroma of the shared tree
 
     // 1. Chroma intra modes (UV_CFL_PRED is not in the list; it is signalled separately)
     ctx->uv_intra_comp_only = true;
     ctx->mds_do_chroma      = true;
-    uint8_t uv_intra_mode_list[UV_INTRA_MODES];
-    get_uv_intra_mode_set(mbmi, uv_intra_mode_list);
-    uint64_t best_cost = UINT64_MAX;
-    int      best_idx  = 0;
-    for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
-        mbmi->uv_mode_idx                = (uint8_t)idx;
-        mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
-        mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode
-            ? mbmi->angle_delta[PLANE_TYPE_Y]
-            : 0;
-        svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
-        uint64_t dist = 0;
-        int      rate = 0;
-        uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rate, NULL);
-        rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-        const uint64_t cost = RDCOST(rdmult, rate, dist);
-        if (cost < best_cost) {
-            best_cost = cost;
-            best_idx  = idx;
-        }
-    }
-    mbmi->uv_mode_idx                = (uint8_t)best_idx;
-    mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[best_idx];
-    mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode ? mbmi->angle_delta[PLANE_TYPE_Y]
-                                                                                       : 0;
+    svt_av2_pick_uv_intra_mode(pcs, ctx, xd, cand_bf, false);
     if (cctx_on) {
         svt_aom_set_blk_cctx_type(xd, 0, 0, CCTX_NONE);
     }
-    svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
     svt_memcpy(&cand_bf->cand->mbmi, mbmi, sizeof(MB_MODE_INFO));
 
     // 2. CfL / MHCCP against the best chroma mode

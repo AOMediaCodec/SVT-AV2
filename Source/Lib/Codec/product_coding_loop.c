@@ -141,8 +141,8 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
     const bool       has_luma        = pc_tree->tree_type != CHROMA_PART;
 
-    PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
-    PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
+    PARTITION_CONTEXT  above   = partition_context_lookup[bsize].above;
+    PARTITION_CONTEXT  left    = partition_context_lookup[bsize].left;
     NeighborArrayUnit* part_na = has_luma ? ctx->leaf_partition_na : ctx->leaf_partition_na_chroma;
     // The chroma block of an extended-SDP intra region in inter frames is not a partition-tree node and has no partition
     // context of its own.
@@ -492,7 +492,7 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
     const uint32_t input_origin_index = loc->input_origin_index;
 
     BLOCK_SIZE bsize = ctx->blk_geom->bsize;
-    uint32_t  input_idx, pred_idx, res_idx;
+    uint32_t   input_idx, pred_idx, res_idx;
 
     int16_t* res_ptr   = (int16_t*)cand_bf->residual->y_buffer;
     int32_t* coeff_ptr = (int32_t*)ctx->tx_coeffs->y_buffer;
@@ -935,7 +935,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array_base[highest_cost_index];
             ModeDecisionCandidate*       cand = cand_bf->cand = &fast_candidate_array[cand_idx];
             // The buffer now holds a different candidate, so it carries no searched TX partition
-            cand_bf->valid_tx_part = false;
+            cand_bf->valid_tx_part      = false;
             cand_bf->prev_luma_no_coeff = false;
             cand_bf->pred_without_opfl  = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
@@ -1154,11 +1154,11 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
         uint32_t me_sb_y            = (ctx->blk_org_y / me_sb_size);
         // ME data is tracked per b64 unit; mask selects this block's b64 position within the coding SB
         // (sb_mask covers a 2x2 b64 grid for SB128, 4x4 for SB256).
-        uint32_t sb_mask = (block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)] / me_sb_size) - 1;
-        ctx->me_sb_addr             = me_sb_x + me_sb_y * me_pic_width_in_sb;
-        ctx->geom_offset_x          = (me_sb_x & sb_mask) * me_sb_size;
-        ctx->geom_offset_y          = (me_sb_y & sb_mask) * me_sb_size;
-        ctx->me_block_offset        = svt_aom_get_me_block_offset(
+        uint32_t sb_mask     = (block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)] / me_sb_size) - 1;
+        ctx->me_sb_addr      = me_sb_x + me_sb_y * me_pic_width_in_sb;
+        ctx->geom_offset_x   = (me_sb_x & sb_mask) * me_sb_size;
+        ctx->geom_offset_y   = (me_sb_y & sb_mask) * me_sb_size;
+        ctx->me_block_offset = svt_aom_get_me_block_offset(
             ctx->blk_org_x, ctx->blk_org_y, ctx->blk_geom->bsize, pcs->ppcs->enable_me_8x8, pcs->ppcs->enable_me_16x16);
     } else {
         ctx->me_sb_addr = ctx->sb_ptr->index;
@@ -2193,9 +2193,9 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
-    ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
-                               (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
-    ctx->mds_skip_opfl      = pcs->ppcs->scs->opfl_ctrls.md_start_stage > MD_STAGE_2;
+    ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS2 ||
+                          (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
+    ctx->mds_skip_opfl = pcs->ppcs->scs->opfl_ctrls.md_start_stage > MD_STAGE_2;
     // The rough stage of the TX partition search: inter only, with the multiway partitions
     // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
@@ -2266,11 +2266,11 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 
     // If IFS is set to a previous MD stage, but that MD stage is bypassed, perform IFS in MDS3 instead
-    ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS3 ||
-                               (ctx->ifs_ctrls.level == IFS_MDS1 &&
-                                (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
-                               (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
-    ctx->mds_skip_opfl      = false;
+    ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS3 ||
+                          (ctx->ifs_ctrls.level == IFS_MDS1 &&
+                           (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
+                          (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
+    ctx->mds_skip_opfl = false;
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
@@ -2433,10 +2433,10 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
         memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
-        cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
-        cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
-        cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
-        cand_array[uv_mode_total_count].transform_type_uv                  = svt_aom_get_intra_uv_tx_type(
+        cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
+        cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
+        cand_array[uv_mode_total_count].block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+        cand_array[uv_mode_total_count].transform_type_uv     = svt_aom_get_intra_uv_tx_type(
             cand_array[uv_mode_total_count].block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
         if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
             cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
@@ -2583,13 +2583,13 @@ the following main parts:
 static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBufferDesc* input_pic,
                                             uint32_t input_cb_origin_in_index, uint32_t input_cr_origin_in_index,
                                             uint32_t cu_chroma_origin_index, ModeDecisionContext* ctx) {
-    PictureParentControlSet* ppcs              = pcs->ppcs;
-    FrameHeader*             frm_hdr           = &ppcs->frm_hdr;
-    uint32_t                 full_lambda       = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const CHROMA_REF_INFO*   cri_uv            = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BLOCK_SIZE         bsize_base_uv     = cri_uv->bsize_base;
-    const BLOCK_SIZE         plane_bsize_uv    = get_plane_block_size(bsize_base_uv, 1, 1);
-    const TxSize             tx_size_uv        = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
+    PictureParentControlSet* ppcs           = pcs->ppcs;
+    FrameHeader*             frm_hdr        = &ppcs->frm_hdr;
+    uint32_t                 full_lambda    = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    const CHROMA_REF_INFO*   cri_uv         = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
+    const BLOCK_SIZE         bsize_base_uv  = cri_uv->bsize_base;
+    const BLOCK_SIZE         plane_bsize_uv = get_plane_block_size(bsize_base_uv, 1, 1);
+    const TxSize             tx_size_uv     = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
     uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -2640,7 +2640,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
-                cand_array[uv_mode_total_count].transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+                cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
                 memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
                 cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
@@ -3381,6 +3381,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
     }
     product_coding_loop_init_fast_loop(pcs, ctx);
+    // Chroma intra mode search: the chroma RD of each chroma mode is computed once per block
+    memset(ctx->uv_rd_valid, 0, sizeof(ctx->uv_rd_valid));
 
     ctx->ind_uv_avail = 0;
     // Search for the best independent intra chroma mode if search is enabled to be done before MDS0
@@ -3697,8 +3699,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
         ctx->rdoq_ctrls.skip_uv      = 0;
         ctx->rdoq_ctrls.dct_dct_only = 0;
     }
-    const bool lossless               = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
-    ctx->mds_do_ifs                   = false;
+    const bool lossless = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
+    ctx->mds_do_ifs     = false;
     disable_mds_txs(ctx);
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
@@ -4332,11 +4334,11 @@ void svt_aom_record_pd0_info(PictureControlSet* pcs, const AV2_COMMON* const cm,
 // (64x64 and above), else NULL
 static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree, const PARTITION_TREE* ptree_luma,
                                   bool partition_allowed[ALL_PARTITION_TYPES]) {
-    const BLOCK_SIZE bsize  = pc_tree->bsize;
-    const int        mi_row = pc_tree->mi_row;
-    const int        mi_col = pc_tree->mi_col;
-    const int        ssx    = cm->seq_params.subsampling_x;
-    const int        ssy    = cm->seq_params.subsampling_y;
+    const BLOCK_SIZE bsize     = pc_tree->bsize;
+    const int        mi_row    = pc_tree->mi_row;
+    const int        mi_col    = pc_tree->mi_col;
+    const int        ssx       = cm->seq_params.subsampling_x;
+    const int        ssy       = cm->seq_params.subsampling_y;
     const TREE_TYPE  tree_type = pc_tree->tree_type;
 
     PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
@@ -4961,8 +4963,8 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
         pc_tree->region_luma->is_region_root            = 1;
         pc_tree->region_luma->extended_sdp_allowed_flag = 0;
     }
-    PC_TREE* const luma   = pc_tree->region_luma;
-    luma->region_ref      = pc_tree;
+    PC_TREE* const luma = pc_tree->region_luma;
+    luma->region_ref    = pc_tree;
     // the luma budget, a percentage of the normal tree cost (at 100 exact: chroma costs are not negative); only when
     // the luma follows the normal tree, so that both have the same blocks
     luma->region_budget   = pcs->scs->sdp_ctrls.region_cost_bound && pcs->scs->sdp_ctrls.region_follow_tree
@@ -5049,8 +5051,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // single pass, so the PD_PASS_0 decision (of the luma tree) does not apply to it.
     const bool use_pd0_info = ctx->pd_pass == PD_PASS_1 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON &&
         !chroma_tree;
-    bool       pd0_partition_allowed[ALL_PARTITION_TYPES];
-    int        pd0_allowed_part_count = 0;
+    bool pd0_partition_allowed[ALL_PARTITION_TYPES];
+    int  pd0_allowed_part_count = 0;
     if (use_pd0_info) {
         pd0_allowed_part_count = pd0_allowed_partitions(
             pcs, ctx, pc_tree, partition_allowed, allowed_part_count, pd0_partition_allowed);
@@ -5112,9 +5114,9 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             allowed_part_count = 1;
         }
     }
-    const uint32_t  full_lambda = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
-    PARTITION_TYPE  best_partition            = PARTITION_INVALID;
-    bool            first_shape_tested        = false;
+    const uint32_t  full_lambda        = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
+    PARTITION_TYPE  best_partition     = PARTITION_INVALID;
+    bool            first_shape_tested = false;
     REF_MV_BANK     ref_mv_bank_before_shapes = ctx->av2x->e_mbd.ref_mv_bank;
     WARP_PARAM_BANK warp_bank_before_shapes   = ctx->av2x->e_mbd.warp_param_bank;
     // Private neighbour-array scratch slot for THIS recursion frame. Must be depth-indexed (not a
@@ -5221,8 +5223,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 }
             }
             if (pc_tree->parent && pc_tree->parent->rdc.valid) {
-                int64_t        parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
-                const int      th                    = (i == 0)
+                int64_t   parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
+                const int th                    = (i == 0)
                     ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
                                                                        : ctx->part_ctrls.parent_depth_split_cost_th)
                     : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000
@@ -5335,7 +5337,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             }
         }
 
-        first_shape_tested = true;
+        first_shape_tested       = true;
         part_cost[partition]     = partition_cost;
         part_complete[partition] = valid_partition;
 
