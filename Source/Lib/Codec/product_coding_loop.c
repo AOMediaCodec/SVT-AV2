@@ -4686,15 +4686,18 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT])) {
         // partition rates should only be non-zero when both partitions are allowed
         assert(partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT]);
-        if (partition == PARTITION_HORZ &&
-            partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
-                partition_rates[PARTITION_VERT] * 100) {
+        const bool skip_horz = partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
+            partition_rates[PARTITION_VERT] * 100;
+        const bool skip_vert = partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th >
+            partition_rates[PARTITION_HORZ] * 100;
+        // A threshold above 100 can skip both; a block that cannot be coded whole then keeps the cheaper one
+        const bool keep_one = skip_horz && skip_vert && ctx->pd_pass == PD_PASS_1 && !partition_allowed[PARTITION_NONE];
+        const PARTITION_TYPE kept = partition_rates[PARTITION_HORZ] <= partition_rates[PARTITION_VERT] ? PARTITION_HORZ
+                                                                                                       : PARTITION_VERT;
+        if (partition == PARTITION_HORZ && skip_horz && !(keep_one && kept == PARTITION_HORZ)) {
             return false;
         }
-
-        if (partition == PARTITION_VERT &&
-            partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th >
-                partition_rates[PARTITION_HORZ] * 100) {
+        if (partition == PARTITION_VERT && skip_vert && !(keep_one && kept == PARTITION_VERT)) {
             return false;
         }
     }

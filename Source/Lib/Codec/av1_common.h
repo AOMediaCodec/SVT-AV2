@@ -38,6 +38,7 @@ typedef struct WnFilterCtrls {
     bool     avm_reduce_ru_size_by_pyr_drop_low;
     bool     avm_fast_frame_filter_opt;
     bool     avm_skip_frame_filter_rounding; // 1: skip the WIENER_NONSEP frame filter rounding refinement
+    uint8_t  skip_top_layers; // no search on this many top temporal layers (0: search every layer)
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {
@@ -47,6 +48,7 @@ typedef struct CcsoCtrls {
     bool    ccso_param_reuse; // 1: reuse CCSO parameters from a signaled reference frame
     bool    ccso_reuse_bo_class_stats; // 1: gather BO stats once at the finest band count, sum for coarser ones
     int     ccso_max_band_candidates; // stop the plane search after this many band candidates, 0: no limit
+    uint8_t skip_top_layers; // no search on this many top temporal layers (0: search every layer)
 } CcsoCtrls;
 
 typedef struct GdfCtrls {
