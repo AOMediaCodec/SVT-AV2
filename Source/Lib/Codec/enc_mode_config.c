@@ -5702,6 +5702,29 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
         break;
+    case 7:
+        ctrls->max_up               = 1;
+        ctrls->max_down             = 1;
+        ctrls->up_th_1              = 40;
+        ctrls->down_th_1            = 20;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 100;
+        break;
+    case 8:
+        ctrls->max_up               = 0;
+        ctrls->max_down             = 1;
+        ctrls->down_th_1            = 10;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 400;
+        break;
     default:
         assert(0);
         break;
@@ -5769,7 +5792,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
     } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
+        const int low_qp_level = enc_mode <= ENC_M3 ? 6 : 8;
+        depth_refinement_level = depth_refinement_level ? MAX(low_qp_level, depth_refinement_level)
+                                                        : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
