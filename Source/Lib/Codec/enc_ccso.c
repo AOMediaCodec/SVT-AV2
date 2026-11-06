@@ -214,12 +214,8 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     // 3. Search + apply CCSO
     CcsoInfo* cur_frame_ccso_info = &av2cm->cur_frame->ccso_info;
 
-    const int     full_lambda            = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
-    const uint8_t ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
-    const bool    ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
-    const bool    ccso_param_reuse       = pcs->ppcs->ccso_ctrls.ccso_param_reuse;
-    const bool    ccso_reuse_bo_stats    = pcs->ppcs->ccso_ctrls.ccso_reuse_bo_class_stats;
-    const int     ccso_max_band_cands    = pcs->ppcs->ccso_ctrls.ccso_max_band_candidates;
+    const int        full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
+    const CcsoCtrls* ccso_ctrls  = &pcs->ppcs->ccso_ctrls;
     ccso_search(av2cm,
                 xd,
                 &recon16,
@@ -229,11 +225,15 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 rec_uv,
                 org_uv,
                 (bool)frm_hdr->error_resilient_mode,
-                ccso_early_termination,
-                ccso_luma_bypass,
-                ccso_param_reuse,
-                ccso_reuse_bo_stats,
-                ccso_max_band_cands,
+                ccso_ctrls->ccso_param_reuse,
+                ccso_ctrls->ccso_reuse_bo_class_stats,
+                ccso_ctrls->ccso_eo_band_mask,
+                ccso_ctrls->ccso_terminate_search_luma_pass_count,
+                ccso_ctrls->ccso_terminate_search_chroma_pass_count,
+                ccso_ctrls->ccso_ranked_search,
+                ccso_ctrls->ccso_early_termination,
+                ccso_ctrls->ccso_luma_bypass,
+                ccso_ctrls->ccso_max_band_candidates,
                 &pcs->ccso_ctx);
 
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);
