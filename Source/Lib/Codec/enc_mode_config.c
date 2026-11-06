@@ -994,31 +994,43 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->enabled = 0; // CCSO off
         break;
     case 1:
-        ctrls->enabled                   = 1; // CCSO on
-        ctrls->ccso_early_termination    = 1; // enable CCSO search early termination
-        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
-        ctrls->ccso_reuse_bo_class_stats = 1;
-        ctrls->ccso_max_band_candidates  = 32;
-        ctrls->skip_top_layers           = 0;
+        ctrls->enabled                                 = 1; // CCSO on
+        ctrls->ccso_early_termination                  = 1; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats               = 1;
+        ctrls->ccso_max_band_candidates                = 32;
+        ctrls->skip_top_layers                         = 0;
+        ctrls->ccso_ranked_search                      = 0;
+        ctrls->ccso_terminate_search_luma_pass_count   = 0;
+        ctrls->ccso_terminate_search_chroma_pass_count = 0;
+        ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
     case 2:
-        ctrls->enabled                   = 1; // CCSO on
-        ctrls->ccso_early_termination    = 2; // enable CCSO search early termination
-        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
-        ctrls->ccso_reuse_bo_class_stats = 1;
-        ctrls->ccso_max_band_candidates  = 32;
-        ctrls->skip_top_layers           = 0;
+        ctrls->enabled                                 = 1; // CCSO on
+        ctrls->ccso_early_termination                  = 2; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats               = 1;
+        ctrls->ccso_max_band_candidates                = 32;
+        ctrls->skip_top_layers                         = 0;
+        ctrls->ccso_ranked_search                      = 0;
+        ctrls->ccso_terminate_search_luma_pass_count   = 0;
+        ctrls->ccso_terminate_search_chroma_pass_count = 0;
+        ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
     case 3:
-        ctrls->enabled                   = 1; // CCSO on
-        ctrls->ccso_early_termination    = 2; // enable CCSO search early termination
-        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
-        ctrls->ccso_reuse_bo_class_stats = 1;
-        ctrls->ccso_max_band_candidates  = 8;
-        ctrls->skip_top_layers           = 2;
+        ctrls->enabled                                 = 1; // CCSO on
+        ctrls->ccso_early_termination                  = 2; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats               = 1;
+        ctrls->ccso_max_band_candidates                = 8;
+        ctrls->skip_top_layers                         = 2;
+        ctrls->ccso_ranked_search                      = 0;
+        ctrls->ccso_terminate_search_luma_pass_count   = 0;
+        ctrls->ccso_terminate_search_chroma_pass_count = 0;
+        ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
     default:
         assert(0);

@@ -49,6 +49,17 @@ typedef struct CcsoCtrls {
     bool    ccso_reuse_bo_class_stats; // 1: gather BO stats once at the finest band count, sum for coarser ones
     int     ccso_max_band_candidates; // stop the plane search after this many band candidates, 0: no limit
     uint8_t skip_top_layers; // no search on this many top temporal layers (0: search every layer)
+    // 1: search the parameters in the ranked order of AVM 32383acba (uses the pass counts and the edge offset band
+    // mask), 0: search them in nested loops (uses ccso_early_termination, ccso_luma_bypass and
+    // ccso_max_band_candidates, and needs ccso_eo_band_mask = 15)
+    bool ccso_ranked_search;
+    // Stop the ranked CCSO parameter search after this many consecutive passes without rd cost gain, 0: search
+    // every pass
+    int ccso_terminate_search_luma_pass_count;
+    int ccso_terminate_search_chroma_pass_count;
+    // Bit mask of the edge offset max_band_log2 values searched for every edge offset pass (band offset passes are
+    // not affected)
+    int ccso_eo_band_mask;
 } CcsoCtrls;
 
 typedef struct GdfCtrls {
