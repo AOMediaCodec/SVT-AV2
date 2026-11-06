@@ -24,7 +24,7 @@ The parameters that are most frequently changed from one encode to another are
   presets will result in an output with better quality for a given file size, but
   will take longer to encode. Higher presets can result in a very fast encode,
   but will make some compromises on visual quality for a given crf value.
-* `-g` (in ffmpeg) or `keyint` (in SvtAv2EncApp). These parameters govern how
+* `-g` (in ffmpeg) or `keyint` (in svtav2). These parameters govern how
   many frames will pass before the encoder will add a key frame. Key frames include
   all information about a single image. Other (delta) frames store only
   differences between one frame and another. Key frames are necessary for seeking
@@ -120,6 +120,6 @@ to SVT-AV2 (or if you want to use a specific version of SVT-AV2 rather than the 
 of ffmpeg), you can use ffmpeg to decode the video and pipe the result to the standalone app
 for encoding. Then you can add the audio and video into a final file.
 
-    ffmpeg -i infile.mkv -map 0:v:0 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | SvtAv2EncApp -i stdin --preset 5 --keyint 240 --input-depth 10 --crf 32 --film-grain 8 --tune 0 -b outfile.ivf
+    ffmpeg -i infile.mkv -map 0:v:0 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | svtav2 -i stdin --preset 5 --keyint 240 --input-depth 10 --crf 32 --film-grain 8 --tune 0 -b outfile.ivf
     ffmpeg -i outfile.ivf -i infile.mkv -map 0:v -map 1:a:0 -c:v copy -c:a copy outfile.mkv
 

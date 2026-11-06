@@ -26,9 +26,9 @@ Before building, please consider **enabling** link-time optimizations (LTO), whi
 
   For the binaries to operate properly on your system, the following conditions have to be met:
   - On any of the Windows* Operating Systems listed in the OS requirements section, install Visual Studio* 2015/2017/2019
-  - Once the installation is complete, copy the binaries to a location making sure that both the sample application `SvtAv2EncApp.exe` and library `SvtAv2Enc.dll` are in the same folder.
+  - Once the installation is complete, copy the binaries to a location making sure that both the sample application `svtav2.exe` and library `svtav2.dll` are in the same folder.
   - Open the command prompt window at the chosen location and run the sample application to encode: `SvtAV2EncApp.exe -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
-  - Sample application supports reading from pipe. E.g. `ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | SvtAv2EncApp.exe -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]`
+  - Sample application supports reading from pipe. E.g. `ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | svtav2.exe -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]`
 
 ## Linux* Operating Systems (64-bit)
 
@@ -66,10 +66,10 @@ Note - a Dockerfile is provided to build the encoder into a tiny Alpine Linux Do
   For the binaries to operate properly on your system, the following conditions have to be met:
 
   - On any of the Linux* Operating Systems listed above, copy the binaries under a location of your choice.
-  - Change the permissions on the sample application `SvtAV2EncApp` executable by running the command: `chmod +x SvtAv2EncApp`
+  - Change the permissions on the sample application `SvtAV2EncApp` executable by running the command: `chmod +x svtav2`
   - cd into your chosen location
-  - Run the sample application to encode: `./SvtAv2EncApp -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
-  - Sample application supports reading from pipe. E.g. `ffmpeg -i [in.mp4] -map 0:v:0 -pix_fmt yuv420p -f yuv4mpegpipe -strict -1 - | ./SvtAv2EncApp -i stdin -n [number_of_frames_to_encode] -b [out.ivf]`
+  - Run the sample application to encode: `./svtav2 -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
+  - Sample application supports reading from pipe. E.g. `ffmpeg -i [in.mp4] -map 0:v:0 -pix_fmt yuv420p -f yuv4mpegpipe -strict -1 - | ./svtav2 -i stdin -n [number_of_frames_to_encode] -b [out.ivf]`
 
 # SVT-AV2 ffmpeg plugin installation
 

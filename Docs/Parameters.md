@@ -38,7 +38,7 @@ To use the `--svtav2-params` option, the syntax is `--svtav2-params option1=valu
 An example is:
 
 ```bash
-SvtAv2EncApp \
+svtav2 \
   -i input.y4m \
   -b output.ivf \
   --svtav2-params \
@@ -175,7 +175,7 @@ list.
 An example command line is:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf --rc 0 -q 160 --hierarchical-levels 4 --use-fixed-qindex-offsets 1 --key-frame-qindex-offset -5 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24,0]
+svtav2 -i in.y4m -b out.ivf --rc 0 -q 160 --hierarchical-levels 4 --use-fixed-qindex-offsets 1 --key-frame-qindex-offset -5 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24,0]
 ```
 
 For this command line on an 8-bit input, corresponding qindex values are:
@@ -210,13 +210,13 @@ user specified quantization matrix level range (from `MinQmLevel` to `MaxQmLevel
 An example command line is:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15
+svtav2 -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15
 ```
 
 Another example with chroma QM min/max specified:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15 --chroma-qm-min 4 --chroma-qm-max 8
+svtav2 -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15 --chroma-qm-min 4 --chroma-qm-max 8
 ```
 
 ### Recode loop level table
@@ -245,7 +245,7 @@ When both AQ mode 1 (variance base adaptive QP) and ROI are enabled, segment QP 
 An example command line is:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
+svtav2 -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 ```
 
 ### Multi-pass Options
@@ -270,7 +270,7 @@ SvtAv2EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 
 | **Configuration file parameter** | **Command line**      | **Range**       | **Default**       | **Description**                                                                                                                                              |
 |----------------------------------|-----------------------|-----------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Keyint**                       | --keyint              | [-2-`(2^31)-1`] | -2                | GOP size (frames), use `s` suffix for seconds (SvtAv2EncApp only) [-2: ~5 seconds, -1: "infinite" only for CRF, 0: == -1]                                    |
+| **Keyint**                       | --keyint              | [-2-`(2^31)-1`] | -2                | GOP size (frames), use `s` suffix for seconds (svtav2 only) [-2: ~5 seconds, -1: "infinite" only for CRF, 0: == -1]                                    |
 | **IntraRefreshType**             | --irefresh-type       | [1-2]           | 2                 | Intra refresh type [1: FWD Frame (Open GOP), 2: KEY Frame (Closed GOP)]                                                                                      |
 | **SceneChangeDetection**         | --scd                 | [0-1]           | 0                 | Scene change detection control                                                                                                                               |
 | **Lookahead**                    | --lookahead           | [-1,0-120]      | -1                | Number of frames in the future to look ahead, beyond minigop, temporal filtering, and rate control [-1: auto]                                                |
@@ -297,7 +297,7 @@ SvtAv2EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 | **ScreenContentMode**            | --scm                  | [0-2]          | 2           | Set screen content detection level [0: None, 1: Block Copy + Palette, 2: content adaptive (anti-alias aware)]                                                         |
 | **FilmGrain**                    | --film-grain           | [0-50]         | 0           | Enable film grain [0: off, 1-50: level of denoising for film grain]                                                                                                   |
 | **FilmGrainDenoise**             | --film-grain-denoise   | [0-1]          | 0           | Apply denoising when film grain is ON, default is 0 [0: no denoising, film grain data sent in frame header, 1: level of denoising is set by the film-grain parameter] |
-| **FGSTable**                     | --fgs-table            | any string     | None        | Path to a file containing a pre-generated film grain table for grain synthesis, only available through SvtAv2Enc interface                                            |
+| **FGSTable**                     | --fgs-table            | any string     | None        | Path to a file containing a pre-generated film grain table for grain synthesis, only available through svtav2 interface                                            |
 | **SuperresMode**                 | --superres-mode        | [0-4]          | 0           | Enable super-resolution mode, refer to the super-resolution section below for more info                                                                               |
 | **SuperresDenom**                | --superres-denom       | [8-16]         | 8           | Super-resolution denominator, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                                         |
 | **SuperresKfDenom**              | --superres-kf-denom    | [8-16]         | 8           | Super-resolution denominator for key frames, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                          |
@@ -395,7 +395,7 @@ parallel, leading to greater fps but larger memory use. If `LevelOfParallelism` 
 set, the amount of parallelism (threads/memory) will be decided by the encoder based
 on the machine's core count.
 
-`SvtAv2EncApp.exe -i in.yuv -w 3840 -h 2160 --lp 4`
+`svtav2.exe -i in.yuv -w 3840 -h 2160 --lp 4`
 
 The --lp level does not indicate the number of threads targeted, nor does it
 constrain the encoder to run on a certain number of logical processors. The
@@ -423,8 +423,8 @@ to pin execution to desired threads.
 
 Example:
 
-`taskset --cpu-list 0-3  ./SvtAv2EncApp --preset 4 -q 32  --keyint  200  -i input1.y4m -b svt_1.bin  --lp 3`
-`taskset --cpu-list 4-7  ./SvtAv2EncApp --preset 4 -q 32  --keyint  200  -i input2.y4m -b svt_2.bin  --lp 3`
+`taskset --cpu-list 0-3  ./svtav2 --preset 4 -q 32  --keyint  200  -i input1.y4m -b svt_1.bin  --lp 3`
+`taskset --cpu-list 4-7  ./svtav2 --preset 4 -q 32  --keyint  200  -i input2.y4m -b svt_2.bin  --lp 3`
 
 This example will ensure that the first encode will run on the first 4 cores and the second encode will run on the second 4 cores.
 In this example, if CPU utilization is not saturated for `--lp 3` for these cores, higher levels of `--lp` could be employed for more
@@ -517,7 +517,7 @@ Invalid values will be clipped accordingly.
 Examples:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf \
+svtav2 -i in.y4m -b out.ivf \
     --mastering-display "G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)" \
     --content-light 100,50 \
     --color-primaries bt2020 \

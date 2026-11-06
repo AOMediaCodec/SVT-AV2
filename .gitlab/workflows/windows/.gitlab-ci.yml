@@ -94,10 +94,10 @@ Win64 Unit Tests:
 Win64 Enc Test:
   extends: .windows-test-base
   script:
-    - ./Bin/Release/SvtAv2EncApp.exe --preset 2 -i "$env:SVT_ENCTEST_FILENAME" -n 17 -b "test-pr-Windows-Release-${env:SVT_ENCTEST_BITNESS}bit-m2.ivf"
-    - ./Bin/Release/SvtAv2EncApp.exe --preset 8 -i "$env:SVT_ENCTEST_FILENAME" -n 120 -b "test-pr-Windows-Release-${env:SVT_ENCTEST_BITNESS}bit-m8.ivf"
-    - ./Bin/Debug/SvtAv2EncApp.exe --preset 2 -i "$env:SVT_ENCTEST_FILENAME" -n 17 -b "test-pr-Windows-Debug-${env:SVT_ENCTEST_BITNESS}bit-m2.ivf"
-    - ./Bin/Debug/SvtAv2EncApp.exe --preset 8 -i "$env:SVT_ENCTEST_FILENAME" -n 120 -b "test-pr-Windows-Debug-${env:SVT_ENCTEST_BITNESS}bit-m8.ivf"
+    - ./Bin/Release/svtav2.exe --preset 2 -i "$env:SVT_ENCTEST_FILENAME" -n 17 -b "test-pr-Windows-Release-${env:SVT_ENCTEST_BITNESS}bit-m2.ivf"
+    - ./Bin/Release/svtav2.exe --preset 8 -i "$env:SVT_ENCTEST_FILENAME" -n 120 -b "test-pr-Windows-Release-${env:SVT_ENCTEST_BITNESS}bit-m8.ivf"
+    - ./Bin/Debug/svtav2.exe --preset 2 -i "$env:SVT_ENCTEST_FILENAME" -n 17 -b "test-pr-Windows-Debug-${env:SVT_ENCTEST_BITNESS}bit-m2.ivf"
+    - ./Bin/Debug/svtav2.exe --preset 8 -i "$env:SVT_ENCTEST_FILENAME" -n 120 -b "test-pr-Windows-Debug-${env:SVT_ENCTEST_BITNESS}bit-m8.ivf"
   parallel: !reference [.enc-test-parallel]
   artifacts: !reference [.enc-test-artifacts]
   needs:
@@ -276,7 +276,7 @@ Win64 FFmpeg (Static):
     - Move-Item vmaf-prefix/msys64/mingw64/* $env:PREFIX_DIR -Force
     - git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git ffmpeg-src
   script:
-    - pkg-config --modversion aom dav1d SvtAv2Enc libvmaf vpx
+    - pkg-config --modversion aom dav1d svtav2 libvmaf vpx
     # Prep fingerprint for caching the build dir.
     # This is composed of hashing the compiler + CFLAGS, CXXFLAGS, and LDFLAGS.
     # If any of these change, the cache will be invalidated and a new build will be forced.

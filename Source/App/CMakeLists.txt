@@ -37,15 +37,21 @@ set(all_files
     )
 
 # App Source Files
-add_executable(SvtAv2EncApp
+add_executable(svtav2app
     ${all_files})
 
+# The app and the library are both named svtav2. The app keeps its own PDB name
+# so that it does not overwrite the library's svtav2.pdb in the same directory.
+set_target_properties(svtav2app PROPERTIES
+    OUTPUT_NAME svtav2
+    PDB_NAME svtav2app)
+
 if(TARGET safestringlib)
-    target_sources(SvtAv2EncApp PRIVATE $<TARGET_OBJECTS:safestringlib>)
+    target_sources(svtav2app PRIVATE $<TARGET_OBJECTS:safestringlib>)
 endif()
 
 #********** SET COMPILE FLAGS************
 # Link the Encoder App
-target_link_libraries(SvtAv2EncApp PRIVATE SvtAv2Enc)
+target_link_libraries(svtav2app PRIVATE svtav2)
 
-install(TARGETS SvtAv2EncApp RUNTIME COMPONENT Runtime DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS svtav2app RUNTIME COMPONENT Runtime DESTINATION ${CMAKE_INSTALL_BINDIR})

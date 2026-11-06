@@ -34,7 +34,7 @@ FreeBSD (Clang):
     untracked: false
     expire_in: 30 days
     paths:
-      - Bin/*/SvtAv2EncApp
+      - Bin/*/svtav2
 
 OpenBSD (Clang):
   extends: .bsd-compiler-base
@@ -48,4 +48,4 @@ OpenBSD (Clang):
     untracked: false
     expire_in: 30 days
     paths:
-      - Bin/*/SvtAv2EncApp
+      - Bin/*/svtav2

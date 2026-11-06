@@ -448,12 +448,12 @@ jobs:
           OUTPUT_DIR: ${{ matrix.artifact_suffix }}
         run: |
           mkdir -p sanitizer-bin
-          cp "$OUTPUT_DIR/SvtAv2EncApp" sanitizer-bin/SvtAv2EncApp
+          cp "$OUTPUT_DIR/svtav2" sanitizer-bin/svtav2
       - name: Upload sanitizer binary
         uses: actions/upload-artifact@v7.0.0
         with:
           name: sanitizer-bin-${{ matrix.artifact_suffix }}
-          path: sanitizer-bin/SvtAv2EncApp
+          path: sanitizer-bin/svtav2
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -494,9 +494,9 @@ jobs:
           path: sanitizer-bin
       - name: Run sanitizer test
         run: |
-          chmod +x sanitizer-bin/SvtAv2EncApp
+          chmod +x sanitizer-bin/svtav2
           # Use 8-bit input: 10-bit not yet supported with AV2 macros
-          ./sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
+          ./sanitizer-bin/svtav2 -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
 
   linux-valgrind-compile:
     name: Linux Valgrind Compile
@@ -540,7 +540,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: valgrind-bin
-          path: valgrind/SvtAv2EncApp
+          path: valgrind/svtav2
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -590,11 +590,11 @@ jobs:
           RC: ${{ matrix.rc }}
           REF_SCALE: ${{ matrix.ref_scale }}
         run: |
-          chmod +x valgrind-bin/SvtAv2EncApp
+          chmod +x valgrind-bin/svtav2
           # shellcheck disable=SC2086
           valgrind --error-exitcode=1 --track-origins=yes \
             --suppressions=/usr/lib/valgrind/debian.supp -- \
-            valgrind-bin/SvtAv2EncApp --preset 6 \
+            valgrind-bin/svtav2 --preset 6 \
             ${PASSES:+--passes $PASSES} \
             -i akiyo_cif.y4m \
             ${RC} -n 10 --lp 7 -b test1.ivf \

@@ -57,7 +57,7 @@ binaries:
     jpegli_enc: "{root_dir}/bin/linux_x64/cjpegli"
     jpegxl_enc: "{root_dir}/bin/linux_x64/cjxl"
     libaom_enc: "{root_dir}/bin/linux_x64/aomenc"
-    svtav2_enc: "{root_dir}/bin/linux_x64/SvtAv2EncApp"
+    svtav2_enc: "{root_dir}/bin/linux_x64/svtav2"
     libavif_enc: "{root_dir}/bin/linux_x64/avifenc"
     av2_enc: ""
     # decoder binaries
@@ -78,7 +78,7 @@ binaries:
     jpegli_enc: "{root_dir}/bin/mac_arm64/cjpegli"
     jpegxl_enc: "{root_dir}/bin/mac_arm64/cjxl"
     libaom_enc: "{root_dir}/bin/mac_arm64/aomenc"
-    svtav2_enc: "{root_dir}/bin/mac_arm64/SvtAv2EncApp"
+    svtav2_enc: "{root_dir}/bin/mac_arm64/svtav2"
     libavif_enc: "{root_dir}/bin/mac_arm64/avifenc"
     av2_enc: ""
     # decoder binaries

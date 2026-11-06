@@ -153,7 +153,7 @@ typedef struct EncTestSetting {
     }
 
     std::string to_cli(const TestVideoVector& vector) const {
-        std::string str = "SvtAv2EncApp";
+        std::string str = "svtav2";
         str += get_vector_cli(vector);
         str += get_setting_cli();
         append_token(str, "StreamFile");

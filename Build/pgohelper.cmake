@@ -1,21 +1,21 @@
 #!/usr/bin/cmake -P
-# cmake -P Build/pgohelper.cmake $PWD/Build $PWD/objective-2-fast::$PWD/objective-1-fast $PWD/Bin/Release/SvtAv2EncApp
+# cmake -P Build/pgohelper.cmake $PWD/Build $PWD/objective-2-fast::$PWD/objective-1-fast $PWD/Bin/Release/svtav2
 
 if(CMAKE_ARGC LESS 6)
     message(
         FATAL_ERROR
-            "Usage: cmake -P ${CMAKE_ARGV2} build_dir /path/to/videofiles::additional_paths /path/to/SvtAv2EncApp"
+            "Usage: cmake -P ${CMAKE_ARGV2} build_dir /path/to/videofiles::additional_paths /path/to/svtav2"
     )
 endif()
 
 set(BUILD_DIRECTORY "${CMAKE_ARGV3}")
 set(VIDEO_DIRECTORY "${CMAKE_ARGV4}")
-set(SvtAv2EncApp "${CMAKE_ARGV5}")
+set(SVTAV2_APP "${CMAKE_ARGV5}")
 
-if(NOT EXISTS ${SvtAv2EncApp})
+if(NOT EXISTS ${SVTAV2_APP})
     message(
         FATAL_ERROR
-            "Can't run pgo if the binaries don't exist. Looked at ${SvtAv2EncApp}"
+            "Can't run pgo if the binaries don't exist. Looked at ${SVTAV2_APP}"
     )
 endif()
 
@@ -40,7 +40,7 @@ endforeach()
 foreach(video IN LISTS videofiles)
     get_filename_component(videoname "${video}" NAME_WE)
 
-    SET(ENCODING_COMMAND ${SvtAv2EncApp} -i ${video} -b "${BUILD_DIRECTORY}/${videoname}.ivf" --preset 2 --film-grain 8 --tune 0)
+    SET(ENCODING_COMMAND ${SVTAV2_APP} -i ${video} -b "${BUILD_DIRECTORY}/${videoname}.ivf" --preset 2 --film-grain 8 --tune 0)
     list(JOIN ENCODING_COMMAND " " ENCODING_COMMAND_STR)
     message(
         STATUS

@@ -1753,17 +1753,17 @@ uint32_t get_help(int32_t argc, char* const argv[]) {
     }
 
     printf(
-        "Usage: SvtAv2EncApp <options> <-b dst_filename> -i src_filename\n"
+        "Usage: svtav2 <options> <-b dst_filename> -i src_filename\n"
         "\n"
         "Examples:\n"
         "Multi-pass encode (VBR):\n"
-        "    SvtAv2EncApp <--stats svtav2_2pass.log> --passes 2 --rc 1 --tbr 1000 -b dst_filename "
+        "    svtav2 <--stats svtav2_2pass.log> --passes 2 --rc 1 --tbr 1000 -b dst_filename "
         "-i src_filename\n"
         "Multi-pass encode (CRF):\n"
-        "    SvtAv2EncApp <--stats svtav2_2pass.log> --passes 2 --rc 0 --crf 43 -b dst_filename -i "
+        "    svtav2 <--stats svtav2_2pass.log> --passes 2 --rc 0 --crf 43 -b dst_filename -i "
         "src_filename\n"
         "Single-pass encode (VBR):\n"
-        "    SvtAv2EncApp --passes 1 --rc 1 --tbr 1000 -b dst_filename -i src_filename\n");
+        "    svtav2 --passes 1 --rc 1 --tbr 1000 -b dst_filename -i src_filename\n");
     print_options("Options", config_entry_options);
     print_options("Encoder Global Options", config_entry_global_options);
     print_options("Rate Control Options", config_entry_rc);

@@ -3,11 +3,11 @@ exec_prefix=${prefix}
 includedir=@SVT_AV2_INCLUDEDIR@
 libdir=@SVT_AV2_LIBDIR@
 
-Name: SvtAv2Enc
+Name: svtav2
 Description: SVT (Scalable Video Technology) for AV2 encoder library
 Version: @PROJECT_VERSION@
 Requires.private: @REQUIRES_PRIVATE@
-Libs: -L${libdir} -lSvtAv2Enc
+Libs: -L${libdir} -lsvtav2
 Libs.private: @LIBS_PRIVATE@
 Cflags: -I${includedir}/svt-av2@ENC_PKG_CONFIG_EXTRA_CFLAGS@
 Cflags.private: -UEB_DLL

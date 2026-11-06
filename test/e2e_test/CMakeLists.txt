@@ -75,7 +75,7 @@ set(all_files
     dec_bitstream.h
     dec_bitstream.c)
 
-set(lib_list SvtAv2Enc gtest_all avm)
+set(lib_list svtav2 gtest_all avm)
 
 if(TARGET safestringlib)
     list(APPEND lib_list $<TARGET_OBJECTS:safestringlib>)

@@ -660,7 +660,7 @@ if(SVT_AV2_PGO)
         ${CMAKE_COMMAND} ${CMAKE_BINARY_DIR} -DSVT_INTERNAL_PGO_GENERATE=ON -DSVT_INTERNAL_PGO_USE=OFF
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
         --clean-first
-        --target SvtAv2EncApp
+        --target svtav2app
         COMMENT "Compiling with PGO generate"
         VERBATIM
         USES_TERMINAL
@@ -679,7 +679,7 @@ if(SVT_AV2_PGO)
         COMMAND ${PROFILE_MERGE_CMD}
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
         --clean-first
-        --target SvtAv2EncApp
+        --target svtav2app
         COMMENT "Compiling PGO use"
         COMMAND_EXPAND_LISTS
         VERBATIM
@@ -691,7 +691,7 @@ if(SVT_AV2_PGO)
             ${PROJECT_SOURCE_DIR}/Build/pgohelper.cmake
             ${CMAKE_BINARY_DIR}
             ${SVT_AV2_PGO_CUSTOM_VIDEOS}
-            $<TARGET_FILE:SvtAv2EncApp>
+            $<TARGET_FILE:svtav2app>
             COMMENT "Generating PGO profile"
             VERBATIM
             USES_TERMINAL
@@ -708,7 +708,7 @@ if(SVT_AV2_PGO)
             ${PROJECT_SOURCE_DIR}/Build/pgohelper.cmake
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/objective-1-fast
-            $<TARGET_FILE:SvtAv2EncApp>
+            $<TARGET_FILE:svtav2app>
             COMMENT "Generating PGO profile"
             DEPENDS DownloadObjOneFast
             VERBATIM

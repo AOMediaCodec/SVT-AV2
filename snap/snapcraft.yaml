@@ -12,7 +12,7 @@ confinement: strict
 
 apps:
   svt-av2-enc:
-    command: bin/SvtAv2EncApp
+    command: bin/svtav2
     plugs: [ 'home' ]
 
 parts:
