@@ -231,6 +231,11 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
 
     const int max_ref_to_search = MIN(pcs->av2_cm->ref_frames_info.num_total_refs, pcs->gm_ctrls.max_ref_frames);
     for (int ref = 0; ref < max_ref_to_search; ref++) {
+        // An inter-view reference (multi-view, same time instant) keeps the default parameters: global motion is not
+        // coded at distance 0, where the decoder uses the default parameters
+        if (pcs->scs->static_config.num_views > 1 && pcs->av2_cm->ref_frames_info.ref_frame_distance[ref] == 0) {
+            continue;
+        }
         PaReferenceObject* ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
 
         uint8_t            detect_refine_scale_factor;

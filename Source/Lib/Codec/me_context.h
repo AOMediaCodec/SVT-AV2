@@ -213,6 +213,9 @@ typedef struct MeContext {
     // Flag will be true if the current frame is used as a reference picture by other frames.
     bool                      is_ref;
     DownScaledBufDescPtrArray me_ds_ref_array[INTER_REFS_PER_FRAME];
+    // Picture distance the search areas use for a reference at distance 0 (the inter-view references of a dependent
+    // view, multi-view); 0: none
+    uint16_t iv_pseudo_dist;
     // tf
     uint8_t  tf_chroma;
     int      tf_frame_index;

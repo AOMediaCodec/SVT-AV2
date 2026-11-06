@@ -293,7 +293,9 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
 // Use implicit ref mapping when the decoder's ranking of the DPB matches the picture's ref list
 static bool implicit_ref_frame_map_matches(EncodeContext* enc_ctx, PictureParentControlSet* ppcs) {
     AV2_COMMON* const cm = ppcs->av2_cm;
-    if (!svt_av2_implicit_ref_frame_map_allowed(cm, ppcs->frm_hdr.frame_type)) {
+    // A multi-view stream has several embedded layers (max_mlayer_id > 0), where the implicit mapping is not allowed
+    if (ppcs->scs->static_config.num_views > 1 ||
+        !svt_av2_implicit_ref_frame_map_allowed(cm, ppcs->frm_hdr.frame_type)) {
         return false;
     }
     ImplicitRefSlot slots[REF_FRAMES] = {0};
@@ -695,6 +697,11 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                      entry_ppcs->av2_cm->seq_params.ref_frames)) {
                 continue;
             }
+            // A dependent view (view > 0) starts after the view-0 picture of its time instant, so that it follows that
+            // picture in the rate control FIFO, where it takes that picture's final q-index
+            if (entry_ppcs->view_id > 0 && !entry_ppcs->multiview_base_started) {
+                continue;
+            }
 
             bool refs_available = true;
             // For INTER frames, check that all references are available before starting the pic
@@ -921,8 +928,9 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 av2_cm->cur_frame->mvs = NULL;
             }
             av2_cm->tip_ref.tip_frame = &child_pcs->tip_frame;
+            // Dependent views keep the reference order picture decision gave them (no ranking)
             if (scs->implicit_ref_ctrls.enabled && scs->implicit_ref_ctrls.ranked_refs &&
-                entry_ppcs->slice_type == B_SLICE && !entry_ppcs->is_overlay) {
+                entry_ppcs->slice_type == B_SLICE && !entry_ppcs->is_overlay && entry_ppcs->view_id == 0) {
                 apply_implicit_ref_order(enc_ctx, entry_ppcs);
             }
             // Frames not reordered above use the implicit ref mapping when it gives their ref list
@@ -1154,6 +1162,17 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             svt_post_full_object(out_results_wrapper);
             // Remove the Input Entry from the Input Queue
             input_entry->input_object_ptr = NULL;
+            // The dependent views of a started view-0 picture may start from now on: rescan the input list for them
+            if (entry_scs_ptr->static_config.num_views > 1 && entry_ppcs->view_id == 0) {
+                for (uint8_t v = 1; v < entry_scs_ptr->multiview.num_views; v++) {
+                    svt_aom_assert_err(entry_ppcs->multiview_dep[v - 1] != NULL,
+                                       "view-0 picture without dependent view");
+                    if (entry_ppcs->multiview_dep[v - 1]) {
+                        entry_ppcs->multiview_dep[v - 1]->multiview_base_started = true;
+                    }
+                }
+                restart_list = true;
+            }
             svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
             for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
                 ref_entry = enc_ctx->ref_pic_list[i];

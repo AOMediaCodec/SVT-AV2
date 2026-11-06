@@ -234,6 +234,12 @@ SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context) {
                                     pcs->av2_cm->ref_frames_info.num_total_refs;
                                 me_context_ptr->me_ctx->temporal_layer_index        = pcs->temporal_layer_index;
                                 me_context_ptr->me_ctx->is_ref                      = pcs->is_ref;
+                                // Multi-view: search distance of the inter-view references of a dependent view
+                                if (scs->static_config.num_views > 1) {
+                                    me_context_ptr->me_ctx->iv_pseudo_dist = pcs->view_id > 0
+                                        ? scs->multiview.iv_me_dist
+                                        : 0;
+                                }
 
                                 if (pcs->frame_resize_enabled) {
                                     for (int ref = 0; ref < me_context_ptr->me_ctx->num_of_ref_to_search; ref++) {

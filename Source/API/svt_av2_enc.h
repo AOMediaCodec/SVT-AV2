@@ -983,7 +983,10 @@ typedef struct SvtAv2EncConfiguration {
      * @brief Number of camera views coded in one stream (multi-view coding).
      * View v is coded as embedded layer v; views > 0 can be predicted from the lower views of the same time instant.
      * 1: single view (multi-view coding off)
-     * 2-8: multi-view. Not supported yet: svt_av2_enc_set_parameter() rejects num_views > 1.
+     * 2-8: multi-view, see svt_av2_enc_send_picture() for how the views are sent. 2-4 views are supported in random
+     * access with the CQP/CRF rate control mode; svt_av2_enc_set_parameter() rejects the other configurations. The
+     * views share a 16-frame DPB, which caps hierarchical_levels at 3 with 3 views and at 2 with 4 views: an automatic
+     * value is lowered to the cap, a configured value above it is rejected.
      * Min value is 1.
      * Max value is 8 (SVT_AV2_MAX_NUM_VIEWS).
      * Default is 1. */

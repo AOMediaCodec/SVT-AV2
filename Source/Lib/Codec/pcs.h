@@ -1007,6 +1007,16 @@ typedef struct PictureParentControlSet {
 
     struct PictureParentControlSet* overlay_ppcs_ptr;
 
+    // Multi-view links, set by picture decision for the pictures of a multi-view time instant. A dependent picture
+    // (view > 0) points to the view-0 picture of its time instant: picture decision takes one live count on that
+    // picture's wrapper (p_pcs_wrapper_ptr) per dependent picture, and the dependent's rate control input releases it
+    // once it has taken the q-index. A view-0 picture points to the dependent pictures of its time instant (views
+    // 1..N-1).
+    struct PictureParentControlSet* multiview_base_ppcs;
+    struct PictureParentControlSet* multiview_dep[SVT_AV2_MAX_NUM_VIEWS - 1];
+    // Dependent picture: the picture manager has started the view-0 picture of its time instant
+    bool multiview_base_started;
+
     struct PictureParentControlSet* alt_ref_ppcs_ptr;
     int32_t                         noise_levels_log1p_fp16[MAX_PLANES];
     int32_t                         pic_decision_reorder_queue_idx;

@@ -22,6 +22,7 @@
  * svt_avm_encode_sps()
  * - profile and level: svt_multiview_profile(), svt_multiview_select_level(),
  *   svt_multiview_check_level()
+ * - supported configurations: svt_multiview_check_config()
  * - DPB plan and hierarchy cap: svt_multiview_build_plan(),
  * svt_multiview_cap_hierarchy(), svt_multiview_config_hierarchy_cap(),
  * svt_multiview_check_hierarchy()
@@ -1091,6 +1092,108 @@ TEST(MultiviewLevelTest, ConfiguredLevel) {
 }
 
 /******************************************************************************
+ * Supported configurations
+ ******************************************************************************/
+
+/* Multi-view coding supports 2 to 4 views in random access with CQP or CRF,
+ * from 8- or 10-bit 4:2:0 input. Every other mode or feature of the rejection
+ * list is an error on its own. */
+TEST(MultiviewConfigTest, SupportedScope) {
+    for (uint8_t views = 2; views <= SVT_AV2_MAX_NUM_VIEWS; views++) {
+        TestScs scs(views, 464, 264, 60);
+        EXPECT_EQ(views <= 4 ? SVT_ErrorNone : SVT_ErrorBadParameter,
+                  svt_multiview_check_config(scs.get()))
+            << static_cast<int>(views);
+    }
+
+    typedef void (*Setting)(SequenceControlSet*);
+    // 10-bit input, CRF (TestScs codes CQP: aq-mode 0), and the switch frame
+    // modes that change nothing without switch frames
+    const Setting accepted[] = {
+        [](SequenceControlSet* s) { s->static_config.encoder_bit_depth = 10; },
+        [](SequenceControlSet* s) { s->static_config.aq_mode = 2; },
+        [](SequenceControlSet* s) {
+            s->static_config.sframe_mode = SFRAME_STRICT_BASE;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.sframe_mode = SFRAME_NEAREST_BASE;
+        },
+    };
+    for (size_t i = 0; i < sizeof(accepted) / sizeof(accepted[0]); i++) {
+        TestScs scs(2, 464, 264, 60);
+        accepted[i](scs.get());
+        EXPECT_EQ(SVT_ErrorNone, svt_multiview_check_config(scs.get())) << i;
+    }
+
+    static uint64_t sframe_positions[1];
+    static AomFilmGrain film_grain_table;
+    static uint8_t stats[1];
+    const Setting rejected[] = {
+        [](SequenceControlSet* s) {
+            s->allintra = true;
+            s->static_config.pred_structure = ALL_INTRA;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.pred_structure = LOW_DELAY;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.rate_control_mode = SVT_AV2_RC_MODE_VBR;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.rate_control_mode = SVT_AV2_RC_MODE_CBR;
+        },
+        [](SequenceControlSet* s) { s->static_config.max_bit_rate = 1000; },
+        [](SequenceControlSet* s) { s->static_config.pass = ENC_SECOND_PASS; },
+        [](SequenceControlSet* s) {
+            s->static_config.rc_stats_buffer.buf = stats;
+        },
+        [](SequenceControlSet* s) { s->static_config.rtc = true; },
+        [](SequenceControlSet* s) { s->use_flat_ipp = 1; },
+        [](SequenceControlSet* s) {
+            s->static_config.intra_refresh_type = SVT_AV2_FWDKF_REFRESH;
+        },
+        [](SequenceControlSet* s) { s->static_config.sframe_dist = 16; },
+        [](SequenceControlSet* s) {
+            s->static_config.sframe_posi.sframe_posis = sframe_positions;
+        },
+        // These modes change the mini-GOPs without switch frames too
+        [](SequenceControlSet* s) {
+            s->static_config.sframe_mode = SFRAME_FLEXIBLE_BASE;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.sframe_mode = SFRAME_DEC_POSI_BASE;
+        },
+        [](SequenceControlSet* s) { s->static_config.enable_overlays = true; },
+        [](SequenceControlSet* s) {
+            s->static_config.resize_mode = RESIZE_FIXED;
+        },
+        [](SequenceControlSet* s) { s->static_config.aq_mode = 1; },
+        [](SequenceControlSet* s) {
+            s->static_config.film_grain_denoise_strength = 8;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.fgs_table = &film_grain_table;
+        },
+        [](SequenceControlSet* s) { s->static_config.lossless = true; },
+        [](SequenceControlSet* s) { s->static_config.use_qp_file = true; },
+        [](SequenceControlSet* s) { s->static_config.enable_roi_map = true; },
+        [](SequenceControlSet* s) {
+            s->static_config.encoder_color_format = SVT_YUV422;
+        },
+        [](SequenceControlSet* s) {
+            s->static_config.encoder_color_format = SVT_YUV444;
+        },
+        [](SequenceControlSet* s) { s->static_config.encoder_bit_depth = 12; },
+    };
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(rejected[0]); i++) {
+        TestScs scs(2, 464, 264, 60);
+        rejected[i](scs.get());
+        EXPECT_EQ(SVT_ErrorBadParameter, svt_multiview_check_config(scs.get()))
+            << i;
+    }
+}
+
+/******************************************************************************
  * DPB plan and hierarchy cap
  ******************************************************************************/
 
@@ -1532,9 +1635,9 @@ TEST(MultiviewDpbModelTest, OutputRuleViolations) {
     EXPECT_TRUE(apply(&m, dpb_pic(1, 0, 4, 1, true, 0)));
 }
 
-// update_dpb() of pd_process.c on the DPB array of picture decision: every
-// refreshed slot takes the picture, and a key frame validates the first one
-// only
+// svt_aom_update_dpb() of pd_process.c on the DPB array of picture decision:
+// every refreshed slot takes the picture, and a key frame validates the first
+// one only
 void update_pd_dpb(DpbEntry* dpb, const MultiviewDpbPic& pic) {
     bool first = true;
     for (int s = 0; s < REF_FRAMES; s++) {
@@ -1771,8 +1874,8 @@ std::vector<int> ref_slots(const MultiviewDepRefs& refs) {
 }
 
 /* svt_multiview_build_dep_refs() on a reference list that holds garbage: the
- * entries from count on must repeat the first reference, as finalize_rps()
- * reads all INTER_REFS_PER_FRAME entries */
+ * entries from count on must repeat the first reference, as
+ * svt_aom_finalize_rps() reads all INTER_REFS_PER_FRAME entries */
 MultiviewDepRefs build_refs(const MultiviewDpbModel& m,
                             const MultiviewConfig& multiview, uint8_t view,
                             uint64_t t, const uint64_t* base_ref_time,

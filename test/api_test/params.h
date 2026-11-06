@@ -1009,15 +1009,17 @@ static const vector<SvtMatrixCoefficients> invalid_matrix_coefficients = {
 /* Number of views coded in one stream.
  *
  * 1 = single view.
- * 2-8 = multi-view, rejected until the encoder supports it.
+ * 2-8 = multi-view: 2-4 views in random access with CQP/CRF (the default
+ * configuration), more views are rejected there.
  *
  * Default is 1. */
 static const vector<uint8_t> default_num_views = {1};
-static const vector<uint8_t> valid_num_views = {1};
+static const vector<uint8_t> valid_num_views = {1, 2, 3, 4};
 static const vector<uint8_t> invalid_num_views = {
     0,
     SVT_AV2_MAX_NUM_VIEWS + 1,
-    2,  // multi-view is not supported yet
+    5,  // random access supports up to 4 views
+    SVT_AV2_MAX_NUM_VIEWS,
 };
 
 /* Q-index offset of the views > 0 relative to view 0.

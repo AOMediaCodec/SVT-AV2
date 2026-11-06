@@ -215,8 +215,11 @@ set(all_files
         pic_buffer_desc.h
         pcs.c
         pcs.h
+        pd_multiview.c
+        pd_multiview.h
         pd_process.c
         pd_process.h
+        pd_process_internal.h
         pd_queue.c
         pd_queue.h
         pd_reorder_queue.c

@@ -1292,6 +1292,10 @@ static PictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeConte
     }
 
     *dist = (int16_t)ABS((int64_t)pcs->picture_number - (int64_t)me_ctx->me_ds_ref_array[ref].picture_number);
+    // An inter-view reference (same time instant) would collapse the search areas
+    if (*dist == 0 && me_ctx->iv_pseudo_dist) {
+        *dist = me_ctx->iv_pseudo_dist;
+    }
     return ref_pic_ptr;
 }
 

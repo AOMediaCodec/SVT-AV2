@@ -1217,8 +1217,8 @@ ConfigDescription config_entry_multiview[] = {
     {NUM_VIEWS_TOKEN,
      "Number of views (cameras) coded as the layers of one stream, read from one `-i` per view in view order or from "
      "one file with `" MULTIVIEW_INTERLEAVED_INPUT_TOKEN
-     " 1`. `-n` and `--skip` count time instants. Values above 1 are not "
-     "supported by the encoder yet, default is 1 [1-8]"},
+     " 1`. `-n` and `--skip` count time instants. The encoder supports "
+     "2-4 views in random access with CQP/CRF, default is 1 [1-8]"},
     {MULTIVIEW_INTERLEAVED_INPUT_TOKEN,
      "Read all the views from one input file or pipe that holds the pictures of each time instant one after the "
      "other in view order, default is 0 [0-1]"},

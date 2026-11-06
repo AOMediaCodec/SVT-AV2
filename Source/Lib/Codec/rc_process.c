@@ -10,6 +10,7 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 #include <stdlib.h>
+#include <string.h>
 
 #include "definitions.h"
 #include "enc_handle.h"
@@ -529,6 +530,38 @@ static void rc_init_frame_stats(PictureControlSet* pcs, SequenceControlSet* scs)
     }
 }
 
+/******************************************************
+ * rc_init_dependent_view
+ * Rate control input of a dependent view (view > 0, multi-view): the picture takes the q-index of the view-0 picture
+ * of its time instant, plus the configured offset. That picture completed its rate control input before: the picture
+ * manager starts a dependent picture only after it, and rate control processes its input in order. The fields read
+ * from it are written by rate control only. Only the picture's own reference statistics are computed; the shared
+ * rate control state and the boosts follow view 0, so view 0 is coded as with a single view.
+ ******************************************************/
+static void rc_init_dependent_view(PictureControlSet* pcs, SequenceControlSet* scs) {
+    PictureParentControlSet*  ppcs          = pcs->ppcs;
+    PictureParentControlSet*  base          = ppcs->multiview_base_ppcs;
+    QuantizationParams*       q_params      = &ppcs->frm_hdr.quantization_params;
+    const QuantizationParams* base_q_params = &base->frm_hdr.quantization_params;
+
+    // Get reference frame statistics
+    get_ref_intra_percentage(pcs, &pcs->ref_intra_percentage);
+    get_ref_skip_percentage(pcs, &pcs->ref_skip_percentage);
+    get_ref_hp_percentage(pcs, &pcs->ref_hp_percentage);
+
+    // The q-index and chroma deltas of view 0; the other quantization fields are set per picture
+    q_params->base_q_idx = (uint16_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
+                                           (int32_t)scs->static_config.max_qp_allowed,
+                                           (int32_t)base_q_params->base_q_idx + scs->multiview.dep_qindex_offset);
+    memcpy(q_params->delta_q_dc, base_q_params->delta_q_dc, sizeof(q_params->delta_q_dc));
+    memcpy(q_params->delta_q_ac, base_q_params->delta_q_ac, sizeof(q_params->delta_q_ac));
+    ppcs->avm_gfu_boost = base->avm_gfu_boost;
+
+    // Release the live count picture decision took on the view-0 picture for this picture
+    ppcs->multiview_base_ppcs = NULL;
+    svt_release_object(base->p_pcs_wrapper_ptr);
+}
+
 // Calculate the number of bits to assign to boosted frames in a group.
 int svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group_bits) {
     int allocation_chunks;
@@ -561,8 +594,8 @@ static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
     SequenceControlSet* scs      = ppcs->scs;
     RateControlTasks*   rc_tasks = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
 
-    // Prevent double counting frames with overlay
-    if (!ppcs->is_overlay) {
+    // Prevent double counting frames with overlay. The interval counts time instants: only view 0 is counted.
+    if (!ppcs->is_overlay && ppcs->view_id == 0) {
         svt_block_on_mutex(scs->enc_ctx->rc_param_queue_mutex);
         ppcs->rate_control_param_ptr->processed_frame_number++;
 
@@ -658,11 +691,18 @@ SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
             ppcs = pcs->ppcs;
             scs  = pcs->scs;
 
-            rc_init_frame_stats(pcs, scs);
+            if (ppcs->view_id > 0) {
+                rc_init_dependent_view(pcs, scs);
+            } else {
+                rc_init_frame_stats(pcs, scs);
+            }
             ppcs->blk_lambda_tuning = false;
             reset_rc_param(ppcs);
 
-            if (ppcs->is_overlay) {
+            if (ppcs->view_id > 0) {
+                // dependent view: qindex taken from view 0 by rc_init_dependent_view()
+                svt_aom_setup_segmentation(pcs, scs);
+            } else if (ppcs->is_overlay) {
                 // overlay: qindex has been updated by altref RC_INPUT
             } else {
                 if (scs->enc_ctx->rc_cfg.mode == AOM_Q) {
