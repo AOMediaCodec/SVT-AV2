@@ -137,6 +137,9 @@ typedef struct TipCtrls {
     uint8_t unit_memo;
     // TIP partition breakouts (part_ctrls skip_breakout / part_rate_vs_none_rate_th_tip): 0 off, 1 as set by the partition level
     uint8_t part_breakout;
+    // Try TIP on every frame with refs on one side only (and >= 2 past refs); 0: only those with a display order hint
+    // below INTER_REFS_PER_FRAME
+    uint8_t one_sided_all;
 } TipCtrls;
 
 typedef struct ImplicitRefCtrls {
