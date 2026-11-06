@@ -156,9 +156,6 @@ bool svt_aom_is_warp_delta_winner_cand(struct ModeDecisionContext* ctx, PictureC
                                        const MB_MODE_INFO* mbmi);
 bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       ModeDecisionCandidate* cand);
-/* For intra prediction, the chroma transform type may not follow the luma type.
-This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
-TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);
 void   svt_aom_set_tuned_blk_lambda(struct ModeDecisionContext* ctx, PictureControlSet* pcs);
 void   svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlkStruct* blk_ptr);
 

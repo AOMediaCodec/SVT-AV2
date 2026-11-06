@@ -552,27 +552,6 @@ typedef struct AmvdCtrls {
     uint32_t dist_vs_mvd_th;
 } AmvdCtrls;
 
-typedef struct UvCtrls {
-    uint8_t enabled;
-    // Indicates the chroma search mode
-    // CHROMA_MODE_0: Full chroma search @ MD
-    // CHROMA_MODE_1: Fast chroma search @ MD - No independent chroma mode search
-    // CHROMA_MODE_2: Chroma blind @ MD
-    uint8_t uv_mode;
-    // 0: Perform independent chroma search before candidate preparation
-    // 1: Perform independent chroma search before last MD stage
-    // 2: Perform independent chroma search before last MD stage and test only the modes corresponding to luma modes that made it to MDS3
-    uint8_t ind_uv_last_mds;
-    // Skip the independent chroma search if the only intra chroma mode at MDS3 is DC (applies only when ind. chroma search is done at MDS3)
-    uint8_t skip_ind_uv_if_only_dc;
-    // Scaling numerator for independent chroma NICS: <x>/16
-    uint8_t uv_nic_scaling_num;
-    // Threshold to skip the independent chroma search when the search is performed before the last MD stage.
-    // Compare the best inter cost vs the best intra cost and skip the independent chroma search if intra cost
-    // is less than TH% of the inter cost. 0 is off.
-    uint32_t inter_vs_intra_cost_th;
-} UvCtrls;
-
 typedef struct InterpolationSearchCtrls {
     // Specifies the MD Stage where the interpolation filter search will take place (IFS_MDS0,
     // IFS_MDS1, IFS_MDS2, or IFS_MDS3 for respectively MD Stage 0, MD Stage 1, MD Stage 2, and MD
@@ -900,10 +879,6 @@ typedef struct ModeDecisionContext {
     uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
     bool             uv_inter_comp_only;
-    bool             ind_uv_avail; // True if independent chroma search data is available
-    UvPredictionMode best_uv_mode[UV_PAETH_PRED + 1];
-    int8_t           best_uv_angle[UV_PAETH_PRED + 1];
-    uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
 
     // Track all MVs that are prepared for candidates prior to MDS0. Used to avoid MV duplication.
     int_mv** injected_mvs;
@@ -933,7 +908,8 @@ typedef struct ModeDecisionContext {
     JmvdCtrls         jmvd_ctrls;
     CompMvSearchCtrls comp_mv_search_ctrls;
     AmvdCtrls         amvd_ctrls;
-    UvCtrls           uv_ctrls;
+    // Chroma blind @ MD: luma only (used for PD_PASS_0)
+    bool              chroma_blind;
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
     uint16_t*         cfl_temp_luma_recon;
@@ -1155,8 +1131,6 @@ typedef struct ModeDecisionContext {
     unsigned int    ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
     // Maximum number of candidates MD can support
     uint32_t max_nics;
-    // Maximum number of candidates MD can support
-    uint32_t                 max_nics_uv;
     InterpolationSearchCtrls ifs_ctrls;
     // If enabled, will bypass EncDec and copy recon/quant coeffs from MD
     bool bypass_encdec;

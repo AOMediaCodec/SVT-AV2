@@ -5277,46 +5277,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
     (*candidate_total_cnt) = cand_total_cnt;
 }
 
-static const TxType g_intra_mode_to_tx_type[SV1_INTRA_MODES] = {
-    DCT_DCT, // DC
-    ADST_DCT, // V
-    DCT_ADST, // H
-    DCT_DCT, // D45
-    ADST_ADST, // D135
-    ADST_DCT, // D117
-    DCT_ADST, // D153
-    DCT_ADST, // D207
-    ADST_DCT, // D63
-    ADST_ADST, // SMOOTH
-    ADST_DCT, // SMOOTH_V
-    DCT_ADST, // SMOOTH_H
-    ADST_ADST, // PAETH
-};
-
-static INLINE TxType SV1_intra_mode_to_tx_type(PredictionMode pred_mode, UvPredictionMode pred_mode_uv,
-                                               PlaneType plane_type) {
-    const PredictionMode mode = (plane_type == PLANE_TYPE_Y) ? pred_mode : SV1_get_uv_mode(pred_mode_uv);
-    assert(mode < SV1_INTRA_MODES);
-    return g_intra_mode_to_tx_type[mode];
-}
-
-/* For intra prediction, the chroma transform type may not follow the luma type.
-This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode.
-Refer to section 5.11.40 of the AV1 spec (compute_tx_type). */
-TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set) {
-    if (SV1_txsize_sqr_up_map[tx_size] > SV1_TX_32X32) {
-        return DCT_DCT;
-    }
-
-    // In intra mode, uv planes don't share the same prediction mode as y
-    // plane, so the tx_type should not be shared. Pass SV1_DC_PRED as luma mode because the argument
-    // will not be used.
-    TxType tx_type = SV1_intra_mode_to_tx_type(SV1_DC_PRED, pred_mode_uv, PLANE_TYPE_UV);
-    assert(tx_type < TX_TYPES);
-    const SV1_TxSetType tx_set_type = get_ext_tx_set_type(tx_size, /*is_inter*/ 0, reduced_tx_set);
-    return !av1_ext_tx_used[tx_set_type][tx_type] ? DCT_DCT : tx_type;
-}
-
 /*
 Picks the RD-best DRL predictor index for an already-found integer BV, so the BV can be signalled as
 (drl_idx + MVD) instead of an absolute vector. The picker is AVM's av2_pick_ref_bv (mcomp2.c); it expects

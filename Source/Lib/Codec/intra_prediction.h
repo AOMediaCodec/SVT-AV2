@@ -82,10 +82,6 @@ static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
     return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }
 
-static INLINE bool av1_use_angle_delta(BLOCK_SIZE bsize) {
-    return bsize >= BLOCK_8X8;
-}
-
 #ifdef __cplusplus
 }
 #endif

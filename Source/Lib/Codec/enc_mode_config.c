@@ -3230,75 +3230,6 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
     }
 }
 
-uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
-    UvCtrls* uv_ctrls = ctx ? &ctx->uv_ctrls : NULL;
-    uint8_t  uv_mode  = 0;
-
-    switch (uv_level) {
-    case 0:
-        uv_mode = CHROMA_MODE_2;
-        if (uv_ctrls) {
-            uv_ctrls->enabled = 0;
-        }
-        break;
-    case 1:
-        uv_mode = CHROMA_MODE_0;
-        if (uv_ctrls) {
-            uv_ctrls->enabled                = 1;
-            uv_ctrls->ind_uv_last_mds        = 0;
-            uv_ctrls->inter_vs_intra_cost_th = 0;
-            uv_ctrls->skip_ind_uv_if_only_dc = 0;
-            uv_ctrls->uv_nic_scaling_num     = 16;
-        }
-        break;
-    case 2:
-        uv_mode = CHROMA_MODE_0;
-        if (uv_ctrls) {
-            uv_ctrls->enabled                = 1;
-            uv_ctrls->ind_uv_last_mds        = 1;
-            uv_ctrls->inter_vs_intra_cost_th = 0;
-            uv_ctrls->skip_ind_uv_if_only_dc = 0;
-            uv_ctrls->uv_nic_scaling_num     = 8;
-        }
-        break;
-    case 3:
-        uv_mode = CHROMA_MODE_0;
-        if (uv_ctrls) {
-            uv_ctrls->enabled                = 1;
-            uv_ctrls->ind_uv_last_mds        = 1;
-            uv_ctrls->inter_vs_intra_cost_th = 100;
-            uv_ctrls->skip_ind_uv_if_only_dc = 0;
-            uv_ctrls->uv_nic_scaling_num     = 1;
-        }
-        break;
-    case 4:
-        uv_mode = CHROMA_MODE_0;
-        if (uv_ctrls) {
-            uv_ctrls->enabled                = 1;
-            uv_ctrls->ind_uv_last_mds        = 2;
-            uv_ctrls->inter_vs_intra_cost_th = 100;
-            uv_ctrls->skip_ind_uv_if_only_dc = 1;
-            uv_ctrls->uv_nic_scaling_num     = 1;
-        }
-        break;
-    case 5:
-        uv_mode = CHROMA_MODE_1;
-        if (uv_ctrls) {
-            uv_ctrls->enabled = 1;
-        }
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    if (ctx) {
-        uv_ctrls->uv_mode = uv_mode;
-    }
-
-    return uv_mode;
-}
-
 #define MAX_WARP_LVL 8
 
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
@@ -6290,7 +6221,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
-    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    ctx->chroma_blind = pd_pass == PD_PASS_0;
     set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
     set_uv_mode_search_ctrls(ctx, pd_pass == PD_PASS_0 || enc_mode > ENC_M0 ? 0 : 1);
     set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
@@ -6396,7 +6327,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
-    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    ctx->chroma_blind = pd_pass == PD_PASS_0;
     set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
     set_uv_mode_search_ctrls(ctx, pd_pass == PD_PASS_0 || enc_mode > ENC_M0 ? 0 : 1);
     set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
@@ -6501,7 +6432,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 
     set_interpolation_search_level_ctrls(ctx, 0);
 
-    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    ctx->chroma_blind = pd_pass == PD_PASS_0;
     set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
     set_uv_mode_search_ctrls(ctx, pd_pass == PD_PASS_0 || enc_mode > ENC_M0 ? 0 : 1);
     set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
@@ -6724,63 +6655,6 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
     update_cdf_level = 1;
 #endif
     return update_cdf_level;
-}
-
-uint8_t svt_aom_get_chroma_level_default(EncMode enc_mode, const uint8_t is_islice) {
-    uint8_t chroma_level;
-
-    if (enc_mode <= ENC_MR) {
-        chroma_level = 1;
-    } else if (enc_mode <= ENC_M3) {
-        chroma_level = is_islice ? 1 : 4;
-    } else if (enc_mode <= ENC_M5) {
-        chroma_level = 4;
-    } else {
-        chroma_level = 5;
-    }
-#if IND_UV_OFF // chroma_level default
-    chroma_level = 5;
-#endif
-
-    return chroma_level;
-}
-
-uint8_t svt_aom_get_chroma_level_rtc(EncMode enc_mode, const uint8_t is_islice) {
-    uint8_t chroma_level;
-
-    if (enc_mode <= ENC_MR) {
-        chroma_level = 1;
-    } else if (enc_mode <= ENC_M0) {
-        chroma_level = is_islice ? 1 : 4;
-    } else if (enc_mode <= ENC_M5) {
-        chroma_level = 4;
-    } else {
-        chroma_level = 5;
-    }
-#if IND_UV_OFF // chroma_level rtc
-    chroma_level = 5;
-#endif
-
-    return chroma_level;
-}
-
-uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
-    uint8_t chroma_level;
-
-    if (enc_mode <= ENC_M0) {
-        chroma_level = 1;
-    } else if (enc_mode <= ENC_M1) {
-        chroma_level = 2;
-    } else if (enc_mode <= ENC_M6) {
-        chroma_level = 4;
-    } else {
-        chroma_level = 5;
-    }
-#if IND_UV_OFF // chroma_level allintra
-    chroma_level = 5;
-#endif
-
-    return chroma_level;
 }
 
 uint8_t get_inter_compound_level(EncMode enc_mode) {
@@ -7017,8 +6891,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
-
-    pcs->chroma_level = svt_aom_get_chroma_level_default(enc_mode, is_islice);
 
     // Set the level for cfl
     pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
@@ -7396,8 +7268,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 
-    pcs->chroma_level = svt_aom_get_chroma_level_rtc(enc_mode, is_islice);
-
     // Set the level for cfl
     pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
@@ -7601,9 +7471,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     // This could be avoided for all-intra coding, but only after ensuring
     // it is not used during MD, to avoid checking an uninitialized variable.
     pcs->interpolation_search_level = 0;
-
-    // Set the chroma level
-    pcs->chroma_level = svt_aom_get_chroma_level_allintra(enc_mode);
 
     // Set the level for cfl
     pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);

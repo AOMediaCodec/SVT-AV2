@@ -11,25 +11,6 @@
  */
 #include "common_utils.h"
 
-const PredictionMode g_uv2y[16] = {
-    SV1_DC_PRED, // UV_DC_PRED
-    SV1_V_PRED, // UV_V_PRED
-    SV1_H_PRED, // UV_H_PRED
-    SV1_D45_PRED, // UV_D45_PRED
-    SV1_D135_PRED, // UV_D135_PRED
-    SV1_D113_PRED, // UV_D113_PRED
-    SV1_D157_PRED, // UV_D157_PRED
-    SV1_D203_PRED, // UV_D203_PRED
-    SV1_D67_PRED, // UV_D67_PRED
-    SV1_SMOOTH_PRED, // UV_SMOOTH_PRED
-    SV1_SMOOTH_V_PRED, // UV_SMOOTH_V_PRED
-    SV1_SMOOTH_H_PRED, // UV_SMOOTH_H_PRED
-    SV1_PAETH_PRED, // UV_PAETH_PRED
-    SV1_DC_PRED, // UV_CFL_PRED
-    SV1_INTRA_INVALID, // UV_INTRA_MODES
-    SV1_INTRA_INVALID, // UV_MODE_INVALID
-};
-
 // Transform block width in unit
 const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL] = {
     1, 2, 4, 8, 16, 1, 2, 2, 4, 4, 8, 8, 16, 1, 4, 2, 8, 4, 16,

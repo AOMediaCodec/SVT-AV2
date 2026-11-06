@@ -21,7 +21,6 @@
 extern "C" {
 #endif
 
-extern const PredictionMode g_uv2y[16];
 extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
 
 // Transform block width in unit
@@ -42,26 +41,6 @@ extern const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL];
 extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
 
 extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
-
-static INLINE SV1_TxSetType get_ext_tx_set_type(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
-    const TxSize tx_size_sqr_up = SV1_txsize_sqr_up_map[tx_size];
-
-    if (tx_size_sqr_up > SV1_TX_32X32) {
-        return SV1_EXT_TX_SET_DCTONLY;
-    }
-    if (tx_size_sqr_up == SV1_TX_32X32) {
-        return is_inter ? SV1_EXT_TX_SET_DCT_IDTX : SV1_EXT_TX_SET_DCTONLY;
-    }
-    if (use_reduced_set) {
-        return is_inter ? SV1_EXT_TX_SET_DCT_IDTX : SV1_EXT_TX_SET_DTT4_IDTX;
-    }
-    const TxSize tx_size_sqr = SV1_txsize_sqr_map[tx_size];
-    if (is_inter) {
-        return (tx_size_sqr == SV1_TX_16X16 ? SV1_EXT_TX_SET_DTT9_IDTX_1DDCT : SV1_EXT_TX_SET_ALL16);
-    } else {
-        return (tx_size_sqr == SV1_TX_16X16 ? SV1_EXT_TX_SET_DTT4_IDTX : SV1_EXT_TX_SET_DTT4_IDTX_1DDCT);
-    }
-}
 
 static INLINE uint8_t* SV1_set_levels(uint8_t* const levels_buf, const int32_t width) {
     return levels_buf + SV1_TX_PAD_TOP * (width + SV1_TX_PAD_HOR);
@@ -95,11 +74,6 @@ static INLINE int SV1_get_txb_wide(TxSize tx_size) {
 static INLINE int SV1_get_txb_high(TxSize tx_size) {
     tx_size = av1_get_adjusted_tx_size(tx_size);
     return SV1_tx_size_high[tx_size];
-}
-
-static INLINE PredictionMode SV1_get_uv_mode(UvPredictionMode mode) {
-    assert(mode < UV_INTRA_MODES);
-    return g_uv2y[mode];
 }
 
 // AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
