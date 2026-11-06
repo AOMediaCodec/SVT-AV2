@@ -13,9 +13,10 @@ The canonical URL for this project is <https://github.com/AOMediaCodec/SVT-AV2>.
 
 ## Status
 
-SVT-AV2 is a pre-release research encoder (version 0.1.0). The output, the
-command-line options and the library API can change between commits. It is not
-meant for production use yet.
+SVT-AV2 is a work-in-progress encoder (version 0.1.0). It is improved
+continuously, and more AV2 coding tools and features are being implemented
+(see [AV2 Feature Support](Docs/AV2-Feature-Support.md)). The output, the
+command-line options and the library API can change between commits.
 
 - **Bitstream:** AV2, checked against libavm `research-v15.0.0`, the AV2
   reference decoder. The decoder must reproduce the encoder reconstruction
