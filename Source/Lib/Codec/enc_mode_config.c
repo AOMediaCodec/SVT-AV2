@@ -5783,7 +5783,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         } else if (enc_mode <= ENC_M3) {
             depth_refinement_level = 4;
         } else if (enc_mode <= ENC_M4) {
-            // Tighter refinement for the complex pictures; the base layer of the others keeps level 5
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = 7;
             } else if (pcs->coeff_lvl == NORMAL_LVL) {
@@ -5799,11 +5798,12 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
-    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) && !rtc_tune && !allintra &&
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) && enc_mode <= ENC_M3 && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        const int low_qp_level = enc_mode <= ENC_M3 ? 6 : 8;
-        depth_refinement_level = depth_refinement_level ? MAX(low_qp_level, depth_refinement_level)
-                                                        : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M3) && !rtc_tune && !allintra &&
+               sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
+        depth_refinement_level = depth_refinement_level ? MAX(8, depth_refinement_level) : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
