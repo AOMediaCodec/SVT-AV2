@@ -3923,29 +3923,49 @@ uint8_t svt_aom_get_flex_mv_level_allintra(EncMode enc_mode) {
     return flex_mv_level;
 }
 
-void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_level) {
-    FlexMvCtrls* flex_mv_ctrls = &ctx->flex_mv_ctrls;
+void svt_aom_set_flex_mv_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t flex_mv_level) {
+    FlexMvCtrls*            flex_mv_ctrls = &ctx->flex_mv_ctrls;
+    const AV2_COMMON* const cm            = pcs->ppcs->av2_cm;
+    const int               min_dim       = MIN(cm->width, cm->height);
 
     switch (flex_mv_level) {
     case 0:
         flex_mv_ctrls->enabled = 0;
         break;
     case 1:
-        flex_mv_ctrls->enabled       = 1;
-        flex_mv_ctrls->min_precision = MV_PRECISION_8_PEL;
-        flex_mv_ctrls->max_levels    = 0;
-        flex_mv_ctrls->inject_pme    = 1;
+        flex_mv_ctrls->enabled = 1;
+        flex_mv_ctrls->max_lower_precisions = 0;
+        flex_mv_ctrls->do_not_search_8_pel_precision = 0;
+        flex_mv_ctrls->do_not_search_4_pel_precision = 0;
+        flex_mv_ctrls->inject_pme = 1;
         break;
     case 2:
-        flex_mv_ctrls->enabled       = 1;
-        flex_mv_ctrls->min_precision = MV_PRECISION_ONE_PEL;
-        flex_mv_ctrls->max_levels    = 1;
-        flex_mv_ctrls->inject_pme    = 0;
+        flex_mv_ctrls->enabled                       = 1;
+        flex_mv_ctrls->max_lower_precisions          = 0;
+        flex_mv_ctrls->do_not_search_8_pel_precision = min_dim < 1080;
+        flex_mv_ctrls->do_not_search_4_pel_precision = min_dim < 480;
+        flex_mv_ctrls->inject_pme                    = 1;
+        break;
+    case 3:
+        flex_mv_ctrls->enabled                       = 1;
+        flex_mv_ctrls->max_lower_precisions          = 0;
+        flex_mv_ctrls->do_not_search_8_pel_precision = min_dim < 1080;
+        flex_mv_ctrls->do_not_search_4_pel_precision = min_dim < 480;
+        flex_mv_ctrls->inject_pme                    = 0;
+        break;
+    case 4:
+        flex_mv_ctrls->enabled                       = 1;
+        flex_mv_ctrls->max_lower_precisions          = 1;
+        flex_mv_ctrls->inject_pme                    = 0;
         break;
     default:
         assert(0);
         break;
     }
+
+    // The injection stops at the first skipped precision (the finest first), so 4-pel cannot be limited alone
+    assert(!flex_mv_ctrls->enabled || !flex_mv_ctrls->do_not_search_4_pel_precision ||
+           flex_mv_ctrls->do_not_search_8_pel_precision);
 }
 
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base) {
@@ -6240,7 +6260,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_fsc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->fsc_level);
-    svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
+    svt_aom_set_flex_mv_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
@@ -6346,7 +6366,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_fsc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->fsc_level);
-    svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
+    svt_aom_set_flex_mv_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
@@ -6446,7 +6466,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_fsc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->fsc_level);
-    svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
+    svt_aom_set_flex_mv_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);

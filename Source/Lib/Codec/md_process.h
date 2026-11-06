@@ -675,10 +675,11 @@ typedef struct FscCtrls {
 typedef struct FlexMvCtrls {
     // Allow/disallow the flexible MV resolution (MV precision per block)
     bool enabled;
-    // Lowest block MV precision injected (e.g. MV_PRECISION_ONE_PEL skips 4-pel and 8-pel)
-    uint8_t min_precision;
+    // Search the 8-pel / 4-pel precision only from the candidates of the first DRL entry
+    bool do_not_search_8_pel_precision;
+    bool do_not_search_4_pel_precision;
     // Max number of MV precisions injected below the frame MV precision; 0: no limit
-    uint8_t max_levels;
+    uint8_t max_lower_precisions;
     // Inject the PME candidates at the lower MV precisions
     bool inject_pme;
 } FlexMvCtrls;

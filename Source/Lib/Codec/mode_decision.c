@@ -1405,12 +1405,22 @@ static bool svt2_is_flex_mv_cand_injected(const ModeDecisionCandidate* cand_arra
     return false;
 }
 
-// Return true if the MV precision (precision_dx of precision_def) is below the lower MV precisions injected
+// Return true if the MV precision (precision_dx of precision_def) is not injected for base_mbmi
 static INLINE bool svt2_skip_flex_mv_precision(const ModeDecisionContext* ctx, const PRECISION_SET* precision_def,
-                                               int precision_dx) {
+                                               int precision_dx, const MB_MODE_INFO* base_mbmi) {
     const FlexMvCtrls* flex_mv_ctrls = &ctx->flex_mv_ctrls;
-    return precision_def->precision[precision_dx] < flex_mv_ctrls->min_precision ||
-        (flex_mv_ctrls->max_levels && precision_def->num_precisions - 1 - precision_dx > flex_mv_ctrls->max_levels);
+    const uint8_t      precision     = precision_def->precision[precision_dx];
+    if (flex_mv_ctrls->max_lower_precisions &&
+        precision_def->num_precisions - 1 - precision_dx > flex_mv_ctrls->max_lower_precisions) {
+        return true;
+    }
+    // The do_not_search precisions only from the first DRL entry
+    const bool limited = (precision == MV_PRECISION_8_PEL && flex_mv_ctrls->do_not_search_8_pel_precision) ||
+        (precision == MV_PRECISION_FOUR_PEL && flex_mv_ctrls->do_not_search_4_pel_precision);
+    if (!limited) {
+        return false;
+    }
+    return base_mbmi->ref_mv_idx[0] != 0 || (has_second_drl(base_mbmi) && base_mbmi->ref_mv_idx[1] != 0);
 }
 
 static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -1454,7 +1464,8 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
     SAVE_MI(mi0org, xd->mi[0]);
 
     for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
-        if (svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx) || cand_idx + 1 >= pcs->ppcs->max_can_count) {
+        if (svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx, base_mbmi) ||
+            cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }
         ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -4133,7 +4144,8 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
 
     for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
         const MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
-        if (pb_mv_precision < MV_PRECISION_ONE_PEL || svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx) ||
+        if (pb_mv_precision < MV_PRECISION_ONE_PEL ||
+            svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx, base_mbmi) ||
             cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }

@@ -41,7 +41,7 @@ void    svt_aom_set_fsc_controls(ModeDecisionContext* ctx, uint8_t fsc_level);
 uint8_t svt_aom_get_fsc_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_fsc_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_fsc_level_allintra(EncMode enc_mode);
-void    svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_level);
+void    svt_aom_set_flex_mv_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t flex_mv_level);
 uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_flex_mv_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_flex_mv_level_allintra(EncMode enc_mode);
