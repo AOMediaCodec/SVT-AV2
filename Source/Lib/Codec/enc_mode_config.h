@@ -122,7 +122,7 @@ uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf
                                       ResolutionRange input_resolution);
 void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
 
-int     get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution);
+int     get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer);
 int     get_partition_level_rtc(EncMode enc_mode);
 int     get_partition_level_allintra(EncMode enc_mode);
 void    set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, uint8_t partition_level,
@@ -136,8 +136,9 @@ void    set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_l
 void    set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level);
 uint8_t get_inter_compound_level(EncMode enc_mode);
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode);
-void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,
-                                              uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr);
+void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, bool is_not_last_layer,
+                                              int transition_present, uint32_t* intra_level_ptr,
+                                              uint32_t* dist_based_ang_intra_level_ptr);
 void    svt_aom_get_intra_mode_levels_rtc(EncMode enc_mode, bool is_islice, int transition_present, bool flat_rtc_tune,
                                           uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr);
 void    svt_aom_get_intra_mode_levels_allintra(EncMode enc_mode, uint32_t* intra_level_ptr,
