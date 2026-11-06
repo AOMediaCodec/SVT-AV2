@@ -317,23 +317,22 @@ static INLINE void av2_set_mv_limits(
 void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
                              MvSubpelPrecision pb_mv_precision);
 
-//#define OMVS_AVG_POOLING 1
+#define OMVS_AVG_POOLING 1
 #define OMVS_RANGE_THR 2
 #define OMVS_BIG_STEP 4
-//#define OMVS_EARLY_TERM 1
-//#define OMVS_SAD_THR 8
-//
-//// Obtain the bits of upshift for the MVD derived by optical flow based MV
-//// search. The purpose for upscaling the MVD is to increase the search range and
-//// obtain a new search point not covered by the traditional local search.
-//static INLINE int get_opfl_mv_upshift_bits(const MB_MODE_INFO *mbmi) {
-//  if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV || mbmi->mode == WARPMV)
-//    return 3;
-//  return 0;
-//}
-//
-//int get_opfl_mv_iterations(const struct AV2_COMP *cpi,
-//                           const MB_MODE_INFO *mbmi);
+#define OMVS_EARLY_TERM 1
+#define OMVS_SAD_THR 8
+
+// Obtain the bits of upshift for the MVD derived by optical flow based MV
+// search. The purpose for upscaling the MVD is to increase the search range and
+// obtain a new search point not covered by the traditional local search.
+static INLINE int get_opfl_mv_upshift_bits(const MB_MODE_INFO *mbmi) {
+  if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV || mbmi->mode == WARPMV)
+    return 3;
+  return 0;
+}
+
+int get_opfl_mv_iterations(const AV2_COMMON *cm, const MB_MODE_INFO *mbmi);
 //
 int av2_init_search_range(int size, int enable_high_motion);
 //
@@ -474,10 +473,10 @@ typedef struct {
 //  int_mv mv[2];
 //} JOINT_AMVDNEWMV_STATS;
 //
-//int opfl_refine_fullpel_mv_one_sided(
-//    const AV2_COMMON *cm, MACROBLOCKD *xd,
-//    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
-//    const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
+int opfl_refine_fullpel_mv_one_sided(
+    const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
+    const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
 //
 // motion search for joint MVD coding
 int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,

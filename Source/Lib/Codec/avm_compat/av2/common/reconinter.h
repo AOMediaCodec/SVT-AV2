@@ -1060,9 +1060,9 @@ void av2_opfl_mv_refinement(const int16_t *pdiff, int pstride0,
                             int bw, int bh, int d0, int d1, int grad_prec_bits,
                             int mv_prec_bits, int *vx0, int *vy0, int *vx1,
                             int *vy1);
-// void av2_compute_subpel_gradients_interp(int16_t *pred_dst, int bw, int bh,
-//                                          int *grad_prec_bits, int16_t *x_grad,
-//                                          int16_t *y_grad);
+void av2_compute_subpel_gradients_interp(int16_t *pred_dst, int bw, int bh,
+                                         int *grad_prec_bits, int16_t *x_grad,
+                                         int16_t *y_grad);
 //
 // // TODO(jkoleszar): yet another mv clamping function :-(
 static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
