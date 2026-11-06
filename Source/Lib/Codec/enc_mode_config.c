@@ -3112,14 +3112,14 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
     }
 }
 
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, int32_t frame_qp,
-                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
+                                      int32_t frame_qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t txs_level;
 
     if (enc_mode <= ENC_MR) {
         txs_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        txs_level = 2;
+        txs_level = is_not_last_layer ? 2 : 3;
     } else if (enc_mode <= ENC_M1) {
         txs_level = is_base ? 2 : 3;
     } else if (enc_mode <= ENC_M2) {
@@ -3281,7 +3281,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        wm_level = is_base ? 3 : is_not_last_layer ? 2 : 4;
+        wm_level = is_base ? 3 : is_not_last_layer ? 2 : 6;
     } else if (enc_mode <= ENC_M1) {
         wm_level = is_base ? 3 : is_not_last_layer ? 6 : 0;
     } else if (enc_mode <= ENC_M4) {
@@ -7026,6 +7026,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     pcs->txs_level = svt_aom_get_txs_level_default(enc_mode,
                                                    is_base,
+                                                   is_not_last_layer,
                                                    sq_qp,
                                                    frm_hdr->quantization_params.base_q_idx,
                                                    scs->static_config.encoder_bit_depth,
