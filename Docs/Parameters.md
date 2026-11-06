@@ -263,6 +263,57 @@ differently from the encoder, or had no effect on the output.
 | `--max-tx-size`                | `MaxTxSize`               | Limits the allowed transform sizes, not supported yet, default is 64 [64]                                   |
 | `--ac-bias`                    | `AcBias`                  | Strength of AC bias in rate distortion, not applied yet, default is 0.0 [0.0-8.0]                           |
 
+### Multi-view Options
+
+| Option                          | Config file key             | Description                                                                                                                                                                                                                                     |
+| ------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--num-views`                   | `NumViews`                  | Number of views (cameras) coded as the embedded layers of one stream; 2-4 views are supported, in random access with CRF or CQP. With several views, `-i` is given once per view, and `-n` and `--skip` count time instants, default is 1 [1-8] |
+| `--multiview-interleaved-input` | `MultiviewInterleavedInput` | Read all the views from one input file or pipe that holds the pictures of each time instant one after the other, in view order, default is 0 [0-1]                                                                                              |
+| `--multiview-recon-interleaved` | `MultiviewReconInterleaved` | Write all the views to one recon file in decoder output order (view 0, view 1, ... of each time instant) instead of one file per view, default is 0 [0-1]                                                                                       |
+| `--multiview-view-types`        | `MultiviewViewTypes`        | View type of each view, signalled in the layer configuration record: a list separated by `,` of names or numbers [0: `unspecified`, 1: `center`, 2: `left`, 3: `right`, 4: `explicit`], default is `explicit` for every view                    |
+| `--multiview-view-ids`          | `MultiviewViewIds`          | View id of each view whose view type is `explicit`, a list separated by `,` [0-255], default is the view index                                                                                                                                  |
+| `--multiview-dep-qindex-offset` | `MultiviewDepQIndexOffset`  | Q-index offset of the views > 0 relative to view 0 of the same time instant, default is 0 [-64-64]                                                                                                                                              |
+
+#### Multi-view input, recon and more information
+
+Multi-view coding is described in the [multi-view appendix](./Appendix-Multi-View.md).
+With `--num-views N` (N > 1) the encoder application works as follows:
+
+- The k-th `-i` of the command line is the input of view k. With
+  `--multiview-interleaved-input 1`, a single `-i` holds view 0, view 1, ... of each
+  time instant; this is the only way to read the views from a pipe. In a
+  configuration file, `NumViews` must come before the `InputFile` lines, and
+  each `InputFile` then opens the input of the next view.
+- The inputs are all y4m files or all raw files. The y4m header of every view
+  must match view 0 (width, height, frame rate, bit depth, 4:2:0).
+- `-n` and `--skip` count time instants. Without `-n`, the encode ends with the
+  shortest input (with interleaved input, at the last complete time instant).
+  When `-n` asks for more time instants than the inputs hold, all the inputs
+  are rewound together.
+- `-o rec.yuv` writes one recon file per view: `rec_v0.yuv`, `rec_v1.yuv`, ...
+  (`_v<k>` is inserted before the extension of the file name, or appended when
+  it has none). A device such as `/dev/null`, or `NUL` on Windows, gets all the
+  views in one file, as with `--multiview-recon-interleaved 1`. The recon pictures are
+  written at their place in display order, so a pipe cannot be the recon
+  output.
+- The number of views must be set with `--num-views` (or `NumViews`), not with
+  `--svtav2-params`, because the input and recon options depend on it.
+  `--multiview-view-types`, `--multiview-view-ids` and `--multiview-dep-qindex-offset` can also be
+  given in `--svtav2-params` (`multiview-view-types=left,right`).
+- In `--multiview-view-types` and `--multiview-view-ids`, the views that are not listed keep
+  their default (`explicit`, id = view index). The view ids of the views of type
+  `explicit` should be distinct.
+- `--nb` (buffered input) is not supported.
+- The per-frame and summary PSNR and SSIM of `--enable-stat-report 1` cover all
+  the views of a time instant.
+
+An example with two views:
+
+```bash
+svtav2 --num-views 2 -i left.y4m -i right.y4m --multiview-view-types left,right \
+  -q 140 --preset 5 -b stereo.obu -o rec.yuv
+```
+
 ## Level of parallelism
 
 `--lp` does not set a number of threads. It selects one of six thread
