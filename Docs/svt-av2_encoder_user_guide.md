@@ -7,7 +7,8 @@ This guide explains how to encode with the sample application `SvtAv2EncApp`
 [Parameters](Parameters.md) page lists every option, with its range, default and
 configuration file key. To build the encoder, see the [Build Guide](Build-Guide.md).
 
-SVT-AV2 is a pre-release research encoder. The supported configurations are
+SVT-AV2 is a work-in-progress encoder: it is improved continuously, and more
+AV2 features are being implemented. The supported configurations are
 described in [Scope](Parameters.md#scope); the encoder rejects options that are
 not supported yet (see [Not supported yet](Parameters.md#not-supported-yet)).
 
