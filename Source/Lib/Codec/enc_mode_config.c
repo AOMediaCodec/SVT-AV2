@@ -5736,11 +5736,12 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
  * Generate per-SB MD settings (do not change per-PD)
  */
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode       enc_mode  = pcs->enc_mode;
-    const bool    rtc_tune  = scs->static_config.rtc;
-    const bool    allintra  = scs->allintra;
-    const int32_t sq_qp     = scs->static_config.qp;
-    const uint8_t sc_class1 = pcs->ppcs->sc_class1;
+    EncMode       enc_mode          = pcs->enc_mode;
+    const bool    rtc_tune          = scs->static_config.rtc;
+    const bool    allintra          = scs->allintra;
+    const int32_t sq_qp             = scs->static_config.qp;
+    const uint8_t sc_class1         = pcs->ppcs->sc_class1;
+    const uint8_t is_not_last_layer = !pcs->ppcs->is_highest_layer;
 
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
@@ -5756,7 +5757,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         if (enc_mode <= ENC_M0) {
             depth_refinement_level = 2;
         } else if (enc_mode <= ENC_M2) {
-            depth_refinement_level = 3;
+            depth_refinement_level = is_not_last_layer ? 3 : 4;
         } else if (enc_mode <= ENC_M3) {
             depth_refinement_level = 4;
         } else {
