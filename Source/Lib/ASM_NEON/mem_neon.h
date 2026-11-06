@@ -1192,16 +1192,6 @@ static inline void load_s32_4x2(int32_t* s, ptrdiff_t p, int32x4_t* s1, int32x4_
     *s2 = vld1q_s32(s);
 }
 
-static inline void load_s32_4x4(int32_t* s, ptrdiff_t p, int32x4_t* s1, int32x4_t* s2, int32x4_t* s3, int32x4_t* s4) {
-    *s1 = vld1q_s32(s);
-    s += p;
-    *s2 = vld1q_s32(s);
-    s += p;
-    *s3 = vld1q_s32(s);
-    s += p;
-    *s4 = vld1q_s32(s);
-}
-
 static inline void load_s32_4x8(int32_t* s, ptrdiff_t p, int32x4_t* s0, int32x4_t* s1, int32x4_t* s2, int32x4_t* s3,
                                 int32x4_t* s4, int32x4_t* s5, int32x4_t* s6, int32x4_t* s7) {
     *s0 = vld1q_s32(s);

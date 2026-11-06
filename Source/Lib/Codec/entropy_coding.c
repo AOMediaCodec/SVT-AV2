@@ -23,7 +23,6 @@
 #include "adaptive_mv_pred.h"
 #include "rd_cost.h"
 #include "svt_log.h"
-#include "full_loop.h"
 #include "aom_dsp_rtcd.h"
 #include "inter_prediction.h"
 #include "mode_decision.h"
@@ -121,129 +120,6 @@ const uint8_t SV1_eob_to_pos_large[17] = {
 
 /************************************************************************************************/
 // blockd.h
-
-void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
-                         NeighborArrayUnit* dc_sign_level_coeff_neighbor_array, uint32_t blk_org_x, uint32_t blk_org_y,
-                         const BLOCK_SIZE plane_bsize, const TxSize tx_size, int16_t* const txb_skip_ctx,
-                         int16_t* const dc_sign_ctx) {
-    uint32_t dc_sign_lvl_coeff_left_neighbor_idx = get_neighbor_array_unit_left_index(
-        dc_sign_level_coeff_neighbor_array, blk_org_y);
-    uint32_t dc_sign_lvl_coeff_top_neighbor_idx = get_neighbor_array_unit_top_index(dc_sign_level_coeff_neighbor_array,
-                                                                                    blk_org_x);
-
-    static const int8_t signs[3] = {0, -1, 1};
-    int32_t             txb_w_unit;
-    int32_t             txb_h_unit;
-    if (plane) {
-        txb_w_unit = MIN(svt_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width / 2 - blk_org_x) >> 2);
-        txb_h_unit = MIN(svt_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height / 2 - blk_org_y) >> 2);
-    } else {
-        txb_w_unit = MIN(svt_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width - blk_org_x) >> 2);
-        txb_h_unit = MIN(svt_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height - blk_org_y) >> 2);
-    }
-    int16_t  dc_sign = 0;
-    uint16_t k       = 0;
-
-    uint8_t sign;
-
-    if (dc_sign_level_coeff_neighbor_array->top_array[dc_sign_lvl_coeff_top_neighbor_idx] != INVALID_NEIGHBOR_DATA) {
-        do {
-            sign = ((uint8_t)dc_sign_level_coeff_neighbor_array->top_array[k + dc_sign_lvl_coeff_top_neighbor_idx] >>
-                    COEFF_CONTEXT_BITS);
-            assert(sign <= 2);
-            dc_sign += signs[sign];
-        } while (++k < txb_w_unit);
-    }
-
-    if (dc_sign_level_coeff_neighbor_array->left_array[dc_sign_lvl_coeff_left_neighbor_idx] != INVALID_NEIGHBOR_DATA) {
-        k = 0;
-        do {
-            sign = ((uint8_t)dc_sign_level_coeff_neighbor_array->left_array[k + dc_sign_lvl_coeff_left_neighbor_idx] >>
-                    COEFF_CONTEXT_BITS);
-            assert(sign <= 2);
-            dc_sign += signs[sign];
-        } while (++k < txb_h_unit);
-    }
-
-    if (dc_sign > 0) {
-        *dc_sign_ctx = 2;
-    } else if (dc_sign < 0) {
-        *dc_sign_ctx = 1;
-    } else {
-        *dc_sign_ctx = 0;
-    }
-
-    if (plane == 0) {
-        if (plane_bsize == txsize_to_bsize[tx_size]) {
-            *txb_skip_ctx = 0;
-        } else {
-            static const uint8_t skip_contexts[5][5] = {
-                {1, 2, 2, 2, 3}, {1, 4, 4, 4, 5}, {1, 4, 4, 4, 5}, {1, 4, 4, 4, 5}, {1, 4, 4, 4, 6}};
-            int32_t top  = 0;
-            int32_t left = 0;
-
-            k = 0;
-            if (dc_sign_level_coeff_neighbor_array->top_array[dc_sign_lvl_coeff_top_neighbor_idx] !=
-                INVALID_NEIGHBOR_DATA) {
-                do {
-                    top |= (int32_t)(dc_sign_level_coeff_neighbor_array
-                                         ->top_array[k + dc_sign_lvl_coeff_top_neighbor_idx]);
-                } while (++k < txb_w_unit);
-            }
-            top &= COEFF_CONTEXT_MASK;
-
-            if (dc_sign_level_coeff_neighbor_array->left_array[dc_sign_lvl_coeff_left_neighbor_idx] !=
-                INVALID_NEIGHBOR_DATA) {
-                k = 0;
-                do {
-                    left |= (int32_t)(dc_sign_level_coeff_neighbor_array
-                                          ->left_array[k + dc_sign_lvl_coeff_left_neighbor_idx]);
-                } while (++k < txb_h_unit);
-            }
-            left &= COEFF_CONTEXT_MASK;
-            //do {
-            //    top |= a[k];
-            //} while (++k < txb_w_unit);
-            //top &= COEFF_CONTEXT_MASK;
-
-            //k = 0;
-            //do {
-            //    left |= l[k];
-            //} while (++k < txb_h_unit);
-            //left &= COEFF_CONTEXT_MASK;
-            const int32_t max = AOMMIN(top | left, 4);
-            const int32_t min = AOMMIN(AOMMIN(top, left), 4);
-
-            *txb_skip_ctx = skip_contexts[min][max];
-        }
-    } else {
-        //const int32_t ctx_base = get_entropy_context(tx_size, a, l);
-        int16_t ctx_base_left = 0;
-        int16_t ctx_base_top  = 0;
-
-        if (dc_sign_level_coeff_neighbor_array->top_array[dc_sign_lvl_coeff_top_neighbor_idx] !=
-            INVALID_NEIGHBOR_DATA) {
-            k = 0;
-            do {
-                ctx_base_top +=
-                    (dc_sign_level_coeff_neighbor_array->top_array[k + dc_sign_lvl_coeff_top_neighbor_idx] != 0);
-            } while (++k < txb_w_unit);
-        }
-        if (dc_sign_level_coeff_neighbor_array->left_array[dc_sign_lvl_coeff_left_neighbor_idx] !=
-            INVALID_NEIGHBOR_DATA) {
-            k = 0;
-            do {
-                ctx_base_left +=
-                    (dc_sign_level_coeff_neighbor_array->left_array[k + dc_sign_lvl_coeff_left_neighbor_idx] != 0);
-            } while (++k < txb_h_unit);
-        }
-        const int32_t ctx_base   = ((ctx_base_left != 0) + (ctx_base_top != 0));
-        const int32_t ctx_offset = (num_pels_log2_lookup[plane_bsize] > num_pels_log2_lookup[txsize_to_bsize[tx_size]])
-            ? 10
-            : 7;
-        *txb_skip_ctx            = (int16_t)(ctx_base + ctx_offset);
-    }
-}
 
 /*******************************************************************************
 * The mode info data structure has a one element border above and to the

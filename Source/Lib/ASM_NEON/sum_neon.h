@@ -26,10 +26,6 @@ static inline int32x4_t horizontal_add_4d_s32x4(const int32x4_t sum[4]) {
     return vpaddq_s32(res01, res23);
 }
 
-static inline uint32_t horizontal_long_add_u16x8(const uint16x8_t vec_lo, const uint16x8_t vec_hi) {
-    return vaddlvq_u16(vec_lo) + vaddlvq_u16(vec_hi);
-}
-
 static inline uint32x4_t horizontal_long_add_4d_u16x8(const uint16x8_t sum_lo[4], const uint16x8_t sum_hi[4]) {
     const uint32x4_t a0 = vpaddlq_u16(sum_lo[0]);
     const uint32x4_t a1 = vpaddlq_u16(sum_lo[1]);

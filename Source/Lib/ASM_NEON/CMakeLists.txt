@@ -17,9 +17,6 @@ target_sources(
   ASM_NEON
   PUBLIC aom_convolve8_neon.c
   PUBLIC aom_sum_squares_neon.c
-  PUBLIC av1_inv_txfm_neon.c
-  PUBLIC av1_inv_txfm_neon.c
-  PUBLIC av1_quantize_neon.c
   PUBLIC av2_highbd_cwp_convolve_neon.c
   PUBLIC avm_encodetxb_neon.c
   PUBLIC avm_highbd_subtract_block_neon.c
@@ -41,12 +38,9 @@ target_sources(
   PUBLIC highbd_convolve_scale_neon.c
   PUBLIC highbd_fwd_txfm_neon.c
   PUBLIC lowbd_fwd_txfm2d_neon.c
-  PUBLIC highbd_hadamard_neon.c
   PUBLIC highbd_inter_prediction_neon.c
   PUBLIC highbd_intra_prediction_neon.c
-  PUBLIC highbd_inv_txfm_neon.c
   PUBLIC highbd_jnt_convolve_neon.c
-  PUBLIC highbd_quantize_neon.c
   PUBLIC highbd_sse_neon.c
   PUBLIC highbd_subtract_block_neon.c
   PUBLIC highbd_variance_neon.c
@@ -61,10 +55,8 @@ target_sources(
   PUBLIC sad_neon.c
   PUBLIC sad_x4d_neon.c
   PUBLIC sse_neon.c
-  PUBLIC ssim_neon.c
   PUBLIC subtract_block_neon.c
   PUBLIC temporal_filtering_neon.c
-  PUBLIC transforms_intrin_neon.c
   PUBLIC trellis_quant_neon.c
   PUBLIC variance_neon.c
   PUBLIC warp_plane_neon.c

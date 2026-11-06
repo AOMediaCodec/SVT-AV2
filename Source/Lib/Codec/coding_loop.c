@@ -25,7 +25,6 @@
 #include "md_config_process.h"
 #include "enc_intra_prediction.h"
 #include "aom_dsp_rtcd.h"
-#include "full_loop.h"
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/encoder/block.h"

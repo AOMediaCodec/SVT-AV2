@@ -21,9 +21,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void svt_aom_picture_full_distortion32_bits_single(int32_t* coeff, int32_t* recon_coeff, uint32_t stride,
-                                                   uint32_t bwidth, uint32_t bheight, uint64_t* distortion,
-                                                   uint32_t cnt_nz_coeff);
 //Residual Data
 
 void svt_aom_compressed_pack_sb(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8_t* inn_bit_buffer,
@@ -51,13 +48,6 @@ static INLINE void memset32bit(uint32_t* in_ptr, uint32_t value, uint64_t num_of
         in_ptr[i] = value;
     }
 }
-
-void svt_full_distortion_kernel_cbf_zero32_bits_c(int32_t* coeff, uint32_t coeff_stride,
-                                                  uint64_t distortion_result[DIST_CALC_TOTAL], uint32_t area_width,
-                                                  uint32_t area_height);
-
-void svt_full_distortion_kernel32_bits_c(int32_t* coeff, int32_t* recon_coeff, uint32_t stride, uint32_t area_width,
-                                         uint32_t area_height, uint64_t distortion_result[DIST_CALC_TOTAL]);
 
 uint64_t svt_full_distortion_kernel16_bits_c(uint8_t* input, uint32_t input_offset, uint32_t input_stride,
                                              uint8_t* pred, int32_t pred_offset, uint32_t pred_stride,
@@ -114,46 +104,6 @@ static inline void svt_av2_picture_copy_y(PictureBufferDesc* src, uint32_t src_o
                               src->y_stride,
                               dst->y_buffer + dst_origin_index,
                               dst->y_stride,
-                              area_height,
-                              area_width);
-    }
-}
-
-static inline void svt_av2_picture_copy_cb(PictureBufferDesc* src, uint32_t src_origin_index, PictureBufferDesc* dst,
-                                           uint32_t dst_origin_index, uint32_t area_width, uint32_t area_height,
-                                           bool hbd) {
-    if (hbd) {
-        svt_av2_copy_wxh_16bit((uint16_t*)src->u_buffer + src_origin_index,
-                               src->u_stride,
-                               (uint16_t*)dst->u_buffer + dst_origin_index,
-                               dst->u_stride,
-                               area_height,
-                               area_width);
-    } else {
-        svt_av2_copy_wxh_8bit(src->u_buffer + src_origin_index,
-                              src->u_stride,
-                              dst->u_buffer + dst_origin_index,
-                              dst->u_stride,
-                              area_height,
-                              area_width);
-    }
-}
-
-static inline void svt_av2_picture_copy_cr(PictureBufferDesc* src, uint32_t src_origin_index, PictureBufferDesc* dst,
-                                           uint32_t dst_origin_index, uint32_t area_width, uint32_t area_height,
-                                           bool hbd) {
-    if (hbd) {
-        svt_av2_copy_wxh_16bit((uint16_t*)src->v_buffer + src_origin_index,
-                               src->v_stride,
-                               (uint16_t*)dst->v_buffer + dst_origin_index,
-                               dst->v_stride,
-                               area_height,
-                               area_width);
-    } else {
-        svt_av2_copy_wxh_8bit(src->v_buffer + src_origin_index,
-                              src->v_stride,
-                              dst->v_buffer + dst_origin_index,
-                              dst->v_stride,
                               area_height,
                               area_width);
     }

@@ -27,7 +27,6 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Intel" AND NOT WIN32)
 endif()
 
 set(all_files
-    av1_txfm_sse2.h
     avm_convolve_copy_sse2.c
     avm_encodetxb_sse2.c
     avm_high_subpixel_8t_sse2.asm
@@ -48,7 +47,6 @@ set(all_files
     compute_mean_sse2.h
     convolve_2d_sse2.c
     convolve_sse2.c
-    encodetxb_sse2.c
     fft_sse2.c
     highbd_subtract_sse2.c
     highbd_variance_sse2.c

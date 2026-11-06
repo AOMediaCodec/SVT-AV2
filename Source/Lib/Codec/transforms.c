@@ -2439,35 +2439,6 @@ void svt_aom_transform_config(TxType tx_type, TxSize tx_size, Txfm2dFlipCfg* cfg
     set_fwd_txfm_non_scale_range(cfg);
 }
 
-static uint64_t energy_computation(int32_t* coeff, uint32_t coeff_stride, uint32_t area_width, uint32_t area_height) {
-    uint64_t prediction_distortion = 0;
-
-    for (uint32_t row_index = 0; row_index < area_height; ++row_index) {
-        for (uint32_t column_index = 0; column_index < area_width; ++column_index) {
-            prediction_distortion += (int64_t)SQR((int64_t)(coeff[column_index]));
-        }
-        coeff += coeff_stride;
-    }
-
-    return prediction_distortion;
-}
-
-uint64_t svt_handle_transform64x64_c(int32_t* output) {
-    uint64_t three_quad_energy;
-
-    // top - right 32x32 area.
-    three_quad_energy = energy_computation(output + 32, 64, 32, 32);
-    //bottom 64x32 area.
-    three_quad_energy += energy_computation(output + 32 * 64, 64, 64, 32);
-
-    // Re-pack non-zero coeffs in the first 32x32 indices.
-    for (int32_t row = 1; row < 32; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return three_quad_energy;
-}
-
 void svt_av2_transform_two_d_64x64_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
                                      uint8_t bit_depth) {
     int32_t       intermediate_transform_buffer[64 * 64];
@@ -2508,16 +2479,6 @@ void svt_av2_transform_two_d_8x8_c(int16_t* input, int32_t* output, uint32_t inp
     av1_tranform_two_d_core_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-void svt_av2_transform_two_d_4x4_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
-                                   uint8_t bit_depth) {
-    int32_t       intermediate_transform_buffer[4 * 4];
-    Txfm2dFlipCfg cfg;
-
-    svt_aom_transform_config(transform_type, SV1_TX_4X4, &cfg);
-
-    av1_tranform_two_d_core_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
 /*********************************************************************
 * Calculate CBF
 *********************************************************************/
@@ -2531,18 +2492,6 @@ void svt_av2_fwd_txfm2d_64x32_c(int16_t* input, int32_t* output, uint32_t input_
         input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-uint64_t svt_handle_transform64x32_c(int32_t* output) {
-    // top - right 32x32 area.
-    const uint64_t three_quad_energy = energy_computation(output + 32, 64, 32, 32);
-
-    // Re-pack non-zero coeffs in the first 32x32 indices.
-    for (int32_t row = 1; row < 32; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return three_quad_energy;
-}
-
 void svt_av2_fwd_txfm2d_32x64_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
                                 uint8_t bit_depth) {
     int32_t intermediate_transform_buffer[32 * 64];
@@ -2552,12 +2501,6 @@ void svt_av2_fwd_txfm2d_32x64_c(int16_t* input, int32_t* output, uint32_t input_
     svt_aom_transform_config(transform_type, SV1_TX_32X64, &cfg);
     /*fwd_txfm2d_c*/
     av1_tranform_two_d_core_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
-uint64_t svt_handle_transform32x64_c(int32_t* output) {
-    //bottom 32x32 area.
-    const uint64_t three_quad_energy = energy_computation(output + 32 * 32, 32, 32, 32);
-    return three_quad_energy;
 }
 
 void svt_av2_fwd_txfm2d_64x16_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
@@ -2570,18 +2513,6 @@ void svt_av2_fwd_txfm2d_64x16_c(int16_t* input, int32_t* output, uint32_t input_
         input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-uint64_t svt_handle_transform64x16_c(int32_t* output) {
-    // top - right 32x16 area.
-    const uint64_t three_quad_energy = energy_computation(output + 32, 64, 32, 16);
-
-    // Re-pack non-zero coeffs in the first 32x16 indices.
-    for (int32_t row = 1; row < 16; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return three_quad_energy;
-}
-
 void svt_av2_fwd_txfm2d_16x64_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
                                 uint8_t bit_depth) {
     int32_t intermediate_transform_buffer[16 * 64];
@@ -2591,49 +2522,6 @@ void svt_av2_fwd_txfm2d_16x64_c(int16_t* input, int32_t* output, uint32_t input_
     svt_aom_transform_config(transform_type, SV1_TX_16X64, &cfg);
     /*fwd_txfm2d_c*/
     av1_tranform_two_d_core_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
-uint64_t svt_handle_transform16x64_c(int32_t* output) {
-    //bottom 16x32 area.
-    const uint64_t three_quad_energy = energy_computation(output + 16 * 32, 16, 16, 32);
-    return three_quad_energy;
-}
-
-uint64_t svt_handle_transform16x64_N2_N4_c(int32_t* output) {
-    (void)output;
-    return 0;
-}
-
-uint64_t svt_handle_transform32x64_N2_N4_c(int32_t* output) {
-    (void)output;
-    return 0;
-}
-
-uint64_t svt_handle_transform64x16_N2_N4_c(int32_t* output) {
-    // Re-pack non-zero coeffs in the first 32x16 indices.
-    for (int32_t row = 1; row < 16; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return 0;
-}
-
-uint64_t svt_handle_transform64x32_N2_N4_c(int32_t* output) {
-    // Re-pack non-zero coeffs in the first 32x32 indices.
-    for (int32_t row = 1; row < 32; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return 0;
-}
-
-uint64_t svt_handle_transform64x64_N2_N4_c(int32_t* output) {
-    // Re-pack non-zero coeffs in the first 32x32 indices.
-    for (int32_t row = 1; row < 32; ++row) {
-        svt_memcpy_c(output + row * 32, output + row * 64, 32 * sizeof(*output));
-    }
-
-    return 0;
 }
 
 void svt_av2_fwd_txfm2d_32x16_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
@@ -2726,502 +2614,6 @@ void svt_av2_fwd_txfm2d_4x8_c(int16_t* input, int32_t* output, uint32_t input_st
         input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-static SvtErrorType av1_estimate_transform_N2(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
-                                              uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
-                                              uint32_t bit_depth, TxType transform_type, PlaneType component_type)
-
-{
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    (void)coeff_stride;
-    (void)component_type;
-
-    switch (transform_size) {
-    case SV1_TX_64X32:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x32_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x32_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x32_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_32x64_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x64_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform32x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_64X16:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x16_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x16_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x16_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_16X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_16x64_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x64_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform16x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X16:
-        // TTK
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x16_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x16_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_16x32_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x32_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X8:
-        svt_av2_fwd_txfm2d_16x8_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_8X16:
-        svt_av2_fwd_txfm2d_8x16_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_32X8:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x8_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x8_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_8X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_8x32_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_8x32_N2_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-    case SV1_TX_16X4:
-        svt_av2_fwd_txfm2d_16x4_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_4X16:
-        svt_av2_fwd_txfm2d_4x16_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_8X4:
-
-        svt_av2_fwd_txfm2d_8x4_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X8:
-
-        svt_av2_fwd_txfm2d_4x8_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-
-    case SV1_TX_64X64:
-
-        svt_av2_fwd_txfm2d_64x64_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        *three_quad_energy = svt_handle_transform64x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X32:
-        if (transform_type == V_DCT || transform_type == H_DCT || transform_type == V_ADST ||
-            transform_type == H_ADST || transform_type == V_FLIPADST || transform_type == H_FLIPADST) {
-            // Tahani: I believe those cases are never hit
-            svt_aom_transform_two_d_32x32_N2_c(
-                residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        else {
-            svt_av2_fwd_txfm2d_32x32_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        break;
-
-    case SV1_TX_16X16:
-
-        svt_av2_fwd_txfm2d_16x16_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_8X8:
-
-        svt_av2_fwd_txfm2d_8x8_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X4:
-
-        svt_av2_fwd_txfm2d_4x4_N2(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    return return_error;
-}
-
-static SvtErrorType av1_estimate_transform_N4(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
-                                              uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
-                                              uint32_t bit_depth, TxType transform_type, PlaneType component_type)
-
-{
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    (void)coeff_stride;
-    (void)component_type;
-
-    switch (transform_size) {
-    case SV1_TX_64X32:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x32_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x32_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x32_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_32x64_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x64_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform32x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_64X16:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x16_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x16_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x16_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_16X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_16x64_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x64_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform16x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X16:
-        // TTK
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x16_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x16_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_16x32_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x32_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X8:
-        svt_av2_fwd_txfm2d_16x8_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_8X16:
-        svt_av2_fwd_txfm2d_8x16_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_32X8:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x8_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x8_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_8X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_8x32_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_8x32_N4_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-    case SV1_TX_16X4:
-        svt_av2_fwd_txfm2d_16x4_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_4X16:
-        svt_av2_fwd_txfm2d_4x16_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_8X4:
-
-        svt_av2_fwd_txfm2d_8x4_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X8:
-
-        svt_av2_fwd_txfm2d_4x8_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-
-    case SV1_TX_64X64:
-
-        svt_av2_fwd_txfm2d_64x64_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        *three_quad_energy = svt_handle_transform64x64_N2_N4(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X32:
-        if (transform_type == V_DCT || transform_type == H_DCT || transform_type == V_ADST ||
-            transform_type == H_ADST || transform_type == V_FLIPADST || transform_type == H_FLIPADST) {
-            // Tahani: I believe those cases are never hit
-            svt_aom_transform_two_d_32x32_N4_c(
-                residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        else {
-            svt_av2_fwd_txfm2d_32x32_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        break;
-
-    case SV1_TX_16X16:
-
-        svt_av2_fwd_txfm2d_16x16_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_8X8:
-
-        svt_av2_fwd_txfm2d_8x8_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X4:
-
-        svt_av2_fwd_txfm2d_4x4_N4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    return return_error;
-}
-
-static SvtErrorType av1_estimate_transform_ONLY_DC(int16_t* residual_buffer, uint32_t residual_stride,
-                                                   int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
-                                                   uint64_t* three_quad_energy, uint32_t bit_depth,
-                                                   TxType transform_type, PlaneType component_type)
-
-{
-    SvtErrorType return_error = av1_estimate_transform_N4(residual_buffer,
-                                                          residual_stride,
-                                                          coeff_buffer,
-                                                          coeff_stride,
-                                                          transform_size,
-                                                          three_quad_energy,
-                                                          bit_depth,
-                                                          transform_type,
-                                                          component_type);
-
-    for (int i = 1; i < (SV1_tx_size_wide[transform_size] * SV1_tx_size_high[transform_size]); i++) {
-        if (i % SV1_tx_size_wide[transform_size] < (SV1_tx_size_wide[transform_size] >> 2) ||
-            i / SV1_tx_size_wide[transform_size] < (SV1_tx_size_high[transform_size] >> 2)) {
-            coeff_buffer[i] = 0;
-        }
-    }
-    return return_error;
-}
-
-static SvtErrorType av1_estimate_transform_default(int16_t* residual_buffer, uint32_t residual_stride,
-                                                   int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
-                                                   uint64_t* three_quad_energy, uint32_t bit_depth,
-                                                   TxType transform_type, PlaneType component_type)
-
-{
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    (void)coeff_stride;
-    (void)component_type;
-
-    switch (transform_size) {
-    case SV1_TX_64X32:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x32(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x32_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x32(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_32x64(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x64_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform32x64(coeff_buffer);
-
-        break;
-
-    case SV1_TX_64X16:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_64x16(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_64x16_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform64x16(coeff_buffer);
-
-        break;
-
-    case SV1_TX_16X64:
-        if (transform_type == DCT_DCT) {
-            svt_av2_fwd_txfm2d_16x64(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x64_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        *three_quad_energy = svt_handle_transform16x64(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X16:
-        // TTK
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x16(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x16_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_16x32(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_16x32_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_16X8:
-        svt_av2_fwd_txfm2d_16x8(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_8X16:
-        svt_av2_fwd_txfm2d_8x16(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-
-    case SV1_TX_32X8:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_32x8(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_32x8_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-
-    case SV1_TX_8X32:
-        if ((transform_type == DCT_DCT) || (transform_type == IDTX)) {
-            svt_av2_fwd_txfm2d_8x32(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        } else {
-            svt_av2_fwd_txfm2d_8x32_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-        break;
-    case SV1_TX_16X4:
-        svt_av2_fwd_txfm2d_16x4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_4X16:
-        svt_av2_fwd_txfm2d_4x16(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        break;
-    case SV1_TX_8X4:
-
-        svt_av2_fwd_txfm2d_8x4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X8:
-
-        svt_av2_fwd_txfm2d_4x8(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-
-    case SV1_TX_64X64:
-
-        svt_av2_fwd_txfm2d_64x64(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        *three_quad_energy = svt_handle_transform64x64(coeff_buffer);
-
-        break;
-
-    case SV1_TX_32X32:
-        if (transform_type == V_DCT || transform_type == H_DCT || transform_type == V_ADST ||
-            transform_type == H_ADST || transform_type == V_FLIPADST || transform_type == H_FLIPADST) {
-            // Tahani: I believe those cases are never hit
-            svt_av2_transform_two_d_32x32_c(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        else {
-            svt_av2_fwd_txfm2d_32x32(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-        }
-
-        break;
-
-    case SV1_TX_16X16:
-
-        svt_av2_fwd_txfm2d_16x16(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_8X8:
-
-        svt_av2_fwd_txfm2d_8x8(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    case SV1_TX_4X4:
-
-        svt_av2_fwd_txfm2d_4x4(residual_buffer, coeff_buffer, residual_stride, transform_type, bit_depth);
-
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    return return_error;
-}
-
 /* 4-point reversible, orthonormal Walsh-Hadamard in 3.5 adds, 0.5 shifts per
    pixel.
    Shared for both high and low bit depth.
@@ -3278,81 +2670,6 @@ void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride) {
         ip++;
         op++;
     }
-}
-
-/*********************************************************************
-* Transform
-*   Note there is an implicit assumption that TU Size <= PU Size,
-*   which is different than the HEVC requirements.
-*********************************************************************/
-SvtErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t* residual_buffer,
-                                        uint32_t residual_stride, int32_t* coeff_buffer, uint32_t coeff_stride,
-                                        TxSize transform_size, uint64_t* three_quad_energy, uint32_t bit_depth,
-                                        TxType transform_type, PlaneType component_type, TxCoeffShape trans_coeff_shape)
-
-{
-    (void)trans_coeff_shape;
-    (void)coeff_stride;
-    (void)component_type;
-
-    if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id)) {
-        assert(transform_type == DCT_DCT);
-        int32_t dst[16];
-
-        svt_av2_fwht4x4(residual_buffer, dst, residual_stride);
-        for (int i = 0; i < 4; i++) {
-            for (int j = 0; j < 4; j++) {
-                coeff_buffer[(j << 2) + i] = dst[(i << 2) + j];
-            }
-        }
-        return SVT_ErrorNone;
-    }
-
-    switch (trans_coeff_shape) {
-    case DEFAULT_SHAPE:
-        return av1_estimate_transform_default(residual_buffer,
-                                              residual_stride,
-                                              coeff_buffer,
-                                              coeff_stride,
-                                              transform_size,
-                                              three_quad_energy,
-                                              bit_depth,
-                                              transform_type,
-                                              component_type);
-    case N2_SHAPE:
-        return av1_estimate_transform_N2(residual_buffer,
-                                         residual_stride,
-                                         coeff_buffer,
-                                         coeff_stride,
-                                         transform_size,
-                                         three_quad_energy,
-                                         bit_depth,
-                                         transform_type,
-                                         component_type);
-    case N4_SHAPE:
-        return av1_estimate_transform_N4(residual_buffer,
-                                         residual_stride,
-                                         coeff_buffer,
-                                         coeff_stride,
-                                         transform_size,
-                                         three_quad_energy,
-                                         bit_depth,
-                                         transform_type,
-                                         component_type);
-    case ONLY_DC_SHAPE:
-        return av1_estimate_transform_ONLY_DC(residual_buffer,
-                                              residual_stride,
-                                              coeff_buffer,
-                                              coeff_stride,
-                                              transform_size,
-                                              three_quad_energy,
-                                              bit_depth,
-                                              transform_type,
-                                              component_type);
-    }
-
-    assert(0);
-    return SVT_ErrorBadParameter;
 }
 
 // PF_N4
@@ -5591,14 +4908,6 @@ void svt_aom_transform_two_d_8x8_N2_c(int16_t* input, int32_t* output, uint32_t 
     av1_tranform_two_d_core_N2_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-void svt_aom_transform_two_d_4x4_N2_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
-                                      uint8_t bit_depth) {
-    int32_t       intermediate_transform_buffer[4 * 4];
-    Txfm2dFlipCfg cfg;
-    svt_aom_transform_config(transform_type, SV1_TX_4X4, &cfg);
-    av1_tranform_two_d_core_N2_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
 void svt_av2_fwd_txfm2d_64x32_N2_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
                                    uint8_t bit_depth) {
     int32_t       intermediate_transform_buffer[64 * 32];
@@ -5684,14 +4993,6 @@ void svt_av2_fwd_txfm2d_16x4_N2_c(int16_t* input, int32_t* output, uint32_t inpu
     int32_t       intermediate_transform_buffer[16 * 4];
     Txfm2dFlipCfg cfg;
     svt_aom_transform_config(transform_type, SV1_TX_16X4, &cfg);
-    av1_tranform_two_d_core_N2_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
-void svt_av2_fwd_txfm2d_4x16_N2_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
-                                  uint8_t bit_depth) {
-    int32_t       intermediate_transform_buffer[4 * 16];
-    Txfm2dFlipCfg cfg;
-    svt_aom_transform_config(transform_type, SV1_TX_4X16, &cfg);
     av1_tranform_two_d_core_N2_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
@@ -7187,14 +6488,6 @@ void svt_aom_transform_two_d_8x8_N4_c(int16_t* input, int32_t* output, uint32_t 
     av1_tranform_two_d_core_N4_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-void svt_aom_transform_two_d_4x4_N4_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
-                                      uint8_t bit_depth) {
-    int32_t       intermediate_transform_buffer[4 * 4];
-    Txfm2dFlipCfg cfg;
-    svt_aom_transform_config(transform_type, SV1_TX_4X4, &cfg);
-    av1_tranform_two_d_core_N4_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
 void svt_av2_fwd_txfm2d_64x32_N4_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
                                    uint8_t bit_depth) {
     int32_t       intermediate_transform_buffer[64 * 32];
@@ -7280,14 +6573,6 @@ void svt_av2_fwd_txfm2d_16x4_N4_c(int16_t* input, int32_t* output, uint32_t inpu
     int32_t       intermediate_transform_buffer[16 * 4];
     Txfm2dFlipCfg cfg;
     svt_aom_transform_config(transform_type, SV1_TX_16X4, &cfg);
-    av1_tranform_two_d_core_N4_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
-}
-
-void svt_av2_fwd_txfm2d_4x16_N4_c(int16_t* input, int32_t* output, uint32_t input_stride, TxType transform_type,
-                                  uint8_t bit_depth) {
-    int32_t       intermediate_transform_buffer[4 * 16];
-    Txfm2dFlipCfg cfg;
-    svt_aom_transform_config(transform_type, SV1_TX_4X16, &cfg);
     av1_tranform_two_d_core_N4_c(input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 

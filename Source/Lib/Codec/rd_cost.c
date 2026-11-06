@@ -19,7 +19,6 @@
 #include "aom_dsp_rtcd.h"
 #include "svt_log.h"
 #include "enc_inter_prediction.h"
-#include "full_loop.h"
 #include "entropy_coding.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/av2/encoder/encodemv.h"
@@ -79,24 +78,6 @@ int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost,
 
 /////////////////////////////COEFFICIENT CALCULATION //////////////////////////////////////////////
 
-void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, const int32_t height,
-                               uint8_t* const levels) {
-    const int32_t stride = width + SV1_TX_PAD_HOR;
-    uint8_t*      ls     = levels;
-
-    memset(levels - SV1_TX_PAD_TOP * stride, 0, sizeof(*levels) * SV1_TX_PAD_TOP * stride);
-    memset(levels + stride * height, 0, sizeof(*levels) * (SV1_TX_PAD_BOTTOM * stride + SV1_TX_PAD_END));
-
-    for (int32_t i = 0; i < height; i++) {
-        for (int32_t j = 0; j < width; j++) {
-            *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
-        }
-        for (int32_t j = 0; j < SV1_TX_PAD_HOR; j++) {
-            *ls++ = 0;
-        }
-    }
-}
-
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class) {
     int       eob_extra;
@@ -115,100 +96,6 @@ int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCos
         }
     }
     return eob_cost;
-}
-
-#if USE_AV2_COEFF_COST
-// Map the SVT (qcoeff, eob, contexts) into the avm MACROBLOCK view and call the avm
-// rate-cost. Used by both the eob==0 (txb-skip) and eob>0 coeff-cost paths below.
-static uint64_t av2_coeff_cost_marshal(ModeDecisionContext* ctx, PictureControlSet* pcs, const TranLow* const qcoeff,
-                                       uint16_t eob, int plane, TxSize transform_size, TxType transform_type,
-                                       int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag) {
-    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
-    MACROBLOCK* const       x  = ctx->av2x;
-
-    // The avm cost reads coeffs/eob from x->plane[plane] (block 0 => BLOCK_OFFSET 0).
-    uint16_t eob_scratch   = eob;
-    uint16_t bob_scratch   = 0;
-    x->plane[plane].qcoeff = (tran_low_t*)qcoeff;
-    x->plane[plane].eobs   = &eob_scratch;
-    x->plane[plane].bobs   = &bob_scratch;
-
-    const TXB_CTX txb_ctx = {.txb_skip_ctx = txb_skip_ctx, .dc_sign_ctx = dc_sign_ctx};
-
-    return (uint64_t)av2_cost_coeffs_txb(cm,
-                                         x,
-                                         plane,
-                                         /*block=*/0,
-                                         transform_size,
-                                         MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(transform_type),
-                                         CCTX_NONE,
-                                         &txb_ctx,
-                                         reduced_transform_set_flag ? 1 : 0);
-}
-#endif
-
-static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                        TxSize transform_size, int plane, int16_t txb_skip_ctx,
-                                        PictureControlSet* pcs) {
-#if USE_AV2_COEFF_COST
-    // eob==0: the avm cost handles the txb-skip symbol (and cctx) internally for eob==0.
-    UNUSED(allow_update_cdf);
-    UNUSED(ec_ctx);
-    return (int32_t)av2_coeff_cost_marshal(
-        ctx, pcs, NULL, /*eob=*/0, plane, transform_size, DCT_DCT, txb_skip_ctx, /*dc_sign_ctx=*/0, false);
-#else
-    // TODO: Update cost
-    UNUSED(ctx);
-    UNUSED(allow_update_cdf);
-    UNUSED(ec_ctx);
-    UNUSED(transform_size);
-    UNUSED(plane);
-    UNUSED(txb_skip_ctx);
-    UNUSED(pcs);
-    // return 1 b/c cost can't be 0
-    return 1;
-#endif
-}
-
-// Note: don't call this function when eob is 0.
-uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                 ModeDecisionCandidateBuffer* cand_bf, const TranLow* const qcoeff, uint16_t eob,
-                                 int plane, TxSize transform_size, TxType transform_type, int16_t txb_skip_ctx,
-                                 int16_t dc_sign_ctx, bool reduced_transform_set_flag, PictureControlSet* pcs)
-
-{
-#if USE_AV2_COEFF_COST
-    UNUSED(allow_update_cdf);
-    UNUSED(ec_ctx);
-    UNUSED(cand_bf);
-    return av2_coeff_cost_marshal(ctx,
-                                  pcs,
-                                  qcoeff,
-                                  eob,
-                                  plane,
-                                  transform_size,
-                                  transform_type,
-                                  txb_skip_ctx,
-                                  dc_sign_ctx,
-                                  reduced_transform_set_flag);
-#else
-    // TODO: Update coeff costs after adding new quantization/coding
-    UNUSED(ctx);
-    UNUSED(allow_update_cdf);
-    UNUSED(ec_ctx);
-    UNUSED(cand_bf);
-    UNUSED(qcoeff);
-    UNUSED(eob);
-    UNUSED(plane);
-    UNUSED(transform_size);
-    UNUSED(transform_type);
-    UNUSED(txb_skip_ctx);
-    UNUSED(dc_sign_ctx);
-    UNUSED(reduced_transform_set_flag);
-    UNUSED(pcs);
-    // return 1 b/c cost can't be 0
-    return 1;
-#endif
 }
 
 static AVM_INLINE void estimate_ref_frame_costs(const AV2_COMMON* cm, const MACROBLOCKD* xd,
@@ -1231,115 +1118,6 @@ void svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     // The chroma rate is updated explicitly in the functions, so luma rate is all the rate that isn't
     // the chroma rate.
     cand_bf->fast_luma_rate = rate - cand_bf->fast_chroma_rate;
-}
-
-SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                             PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
-                                             uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
-                                             PictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
-                                             uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
-                                             uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
-                                             TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type) {
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-
-    int32_t* coeff_buffer;
-    int16_t  luma_txb_skip_context = ctx->luma_txb_skip_context;
-    int16_t  luma_dc_sign_context  = ctx->luma_dc_sign_context;
-    int16_t  cb_txb_skip_context   = ctx->cb_txb_skip_context;
-    int16_t  cb_dc_sign_context    = ctx->cb_dc_sign_context;
-    int16_t  cr_txb_skip_context   = ctx->cr_txb_skip_context;
-    int16_t  cr_dc_sign_context    = ctx->cr_dc_sign_context;
-
-    bool reduced_transform_set_flag = frm_hdr->reduced_tx_set ? true : false;
-
-    //Estimate the rate of the transform type and coefficient for Luma
-
-    if (component_type == COMPONENT_LUMA || component_type == COMPONENT_ALL) {
-        if (y_eob) {
-            coeff_buffer = (int32_t*)&coeff_buffer_sb->y_buffer[txb_origin_index * sizeof(int32_t)];
-
-            *y_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
-                                                        allow_update_cdf,
-                                                        ec_ctx,
-                                                        cand_bf,
-                                                        coeff_buffer,
-                                                        (uint16_t)y_eob,
-                                                        AVM_PLANE_Y,
-                                                        txsize,
-                                                        tx_type,
-                                                        luma_txb_skip_context,
-                                                        luma_dc_sign_context,
-                                                        reduced_transform_set_flag,
-                                                        pcs);
-        } else {
-            *y_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize, AVM_PLANE_Y, luma_txb_skip_context, pcs);
-        }
-    }
-    // Estimate the rate of the transform type and coefficient for chroma Cb
-
-    if (component_type == COMPONENT_CHROMA_CB || component_type == COMPONENT_CHROMA ||
-        component_type == COMPONENT_ALL) {
-        if (cb_eob) {
-            coeff_buffer = (int32_t*)&coeff_buffer_sb->u_buffer[txb_chroma_origin_index * sizeof(int32_t)];
-
-            *cb_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
-                                                         allow_update_cdf,
-                                                         ec_ctx,
-                                                         cand_bf,
-                                                         coeff_buffer,
-                                                         (uint16_t)cb_eob,
-                                                         AVM_PLANE_U,
-                                                         txsize_uv,
-                                                         tx_type_uv,
-                                                         cb_txb_skip_context,
-                                                         cb_dc_sign_context,
-                                                         reduced_transform_set_flag,
-                                                         pcs);
-        } else {
-            *cb_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize_uv, AVM_PLANE_U, cb_txb_skip_context, pcs);
-        }
-    }
-
-    if (component_type == COMPONENT_CHROMA_CR || component_type == COMPONENT_CHROMA ||
-        component_type == COMPONENT_ALL) {
-        uint16_t             cb_eob_scratch = (uint16_t)cb_eob;
-        const int32_t* const cb_coeff = (int32_t*)&coeff_buffer_sb->u_buffer[txb_chroma_origin_index * sizeof(int32_t)];
-        const int            n_coeffs = av2_get_max_eob(txsize_uv);
-        ctx->av2x->plane[AVM_PLANE_U].eobs = &cb_eob_scratch;
-        memset(ctx->av2x->e_mbd.tmp_sign, 0, n_coeffs * sizeof(ctx->av2x->e_mbd.tmp_sign[0]));
-        for (int i = 0; i < n_coeffs; i++) {
-            if (cb_coeff[i] != 0) {
-                ctx->av2x->e_mbd.tmp_sign[i] = (cb_coeff[i] < 0) ? 2 : 1;
-            }
-        }
-        //Estimate the rate of the transform type and coefficient for chroma Cr
-        if (cr_eob) {
-            coeff_buffer = (int32_t*)&coeff_buffer_sb->v_buffer[txb_chroma_origin_index * sizeof(int32_t)];
-
-            *cr_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
-                                                         allow_update_cdf,
-                                                         ec_ctx,
-                                                         cand_bf,
-                                                         coeff_buffer,
-                                                         (uint16_t)cr_eob,
-                                                         AVM_PLANE_V,
-                                                         txsize_uv,
-                                                         tx_type_uv,
-                                                         cr_txb_skip_context,
-                                                         cr_dc_sign_context,
-                                                         reduced_transform_set_flag,
-                                                         pcs);
-        } else {
-            *cr_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize_uv, AVM_PLANE_V, cr_txb_skip_context, pcs);
-        }
-    }
-
-    return return_error;
 }
 
 /*********************************************************************************

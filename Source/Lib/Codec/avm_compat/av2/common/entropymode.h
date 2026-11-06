@@ -312,8 +312,6 @@ typedef struct {
     const int16_t* iscan;
 } SCAN_ORDER;
 
-typedef SCAN_ORDER ScanOrder;
-
 typedef struct frame_contexts {
     avm_cdf_prob txb_skip_cdf[TXB_SKIP_PRED_MODE_CTXS][TX_SIZES][TXB_SKIP_CONTEXTS][CDF_SIZE(2)];
     avm_cdf_prob v_txb_skip_cdf[V_TXB_SKIP_CONTEXTS][CDF_SIZE(2)];

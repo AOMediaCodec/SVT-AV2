@@ -100,7 +100,6 @@ set(all_files
         coding_loop.h
         coding_unit.c
         coding_unit.h
-        coefficients.c
         coefficients.h
         common_dsp_rtcd.c
         common_dsp_rtcd.h
@@ -156,8 +155,6 @@ set(all_files
         filter.h
         firstpass.c
         firstpass.h
-        full_loop.c
-        full_loop.h
         global_motion.c
         global_motion.h
         global_me.c
@@ -237,8 +234,6 @@ set(all_files
         pred_structure.c
         pred_structure.h
         product_coding_loop.c
-        ac_bias.c
-        ac_bias.h
         q_matrices.h
         random.h
         ransac.c

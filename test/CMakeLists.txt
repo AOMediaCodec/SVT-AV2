@@ -80,7 +80,6 @@ set(arch_neutral_files
     util.h
     ref/TxfmRef.cc
     ref/TxfmRef.h
-    ssim_test.cc
     svt_av2_test.cc
     ../third_party/aom_dsp/src/bitreader.c
     ../third_party/aom_dsp/src/entdec.c)
@@ -102,15 +101,11 @@ set(multi_arch_files
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc
     Convolve8Test.cc
-    EncodeTxbAsmTest.cc
-    FullDistortionPerfTest.cc
     FwdTxfm2dAsmTest.cc
     HbdVarianceTest.cc
-    InvTxfm2dAsmTest.cc
     MemTest.cc
     PackUnPackTest.cc
     PictureOperatorTest.cc
-    QuantAsmTest.cc
     ResidualTest.cc
     SadTest.cc
     SatdTest.cc
@@ -142,7 +137,6 @@ if(HAVE_X86_PLATFORM)
       FFTTest.cc
       ForwardtransformTests.cc
       FwdTxfm1dTest.cc
-      InvTxfm1dTest.cc
       FwdTxfm2dTest.cc
       MotionEstimationTest.cc
       PsnrTest.cc

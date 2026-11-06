@@ -95,13 +95,6 @@ static AOM_FORCE_INLINE void load_buffer_s16_x4(const int16_t* in, const int str
     }
 }
 
-static AOM_FORCE_INLINE void store_buffer_s16_x4(const int16x4_t* const in, int32_t* const out, const int stride,
-                                                 const int out_size) {
-    for (int i = 0; i < out_size; ++i) {
-        vst1q_s32(out + i * stride, vmovl_s16(in[i]));
-    }
-}
-
 static AOM_FORCE_INLINE void shift_left_2_s16_x4(const int16x4_t* in, int16x4_t* out, int size) {
     for (int i = 0; i < size; ++i) {
         out[i] = vshl_n_s16(in[i], 2);
@@ -136,63 +129,6 @@ static AOM_FORCE_INLINE void round_shift_sqrt2_s16_s16_4xn_neon(const int16x4_t*
 // 4x4 1D primitives
 // ---------------------------------------------------------------------------
 
-static AOM_FORCE_INLINE void fdct4x4_neon(const int16x4_t* input, int16x4_t* output, int cos_bit) {
-    const int16_t*  cospi   = fwd_cospi_q13(cos_bit);
-    const int16x4_t cospi16 = vld1_s16(&cospi[4 * 1]);
-
-    int16x4_t in12a = vadd_s16(input[1], input[2]);
-    int16x4_t in12s = vsub_s16(input[1], input[2]);
-    int16x4_t in03a = vadd_s16(input[0], input[3]);
-    int16x4_t in03s = vsub_s16(input[0], input[3]);
-
-    // cospi32 single-product butterfly via vqrdmulh (1 op/output vs widening
-    // mull+add+rshrn). Bit-exact: out = (in03a +/- in12a)*cospi32 >> 13, and
-    // |in03a|+|in12a| <= ~4080 << 32767 so the int16 sum never saturates.
-    const int16x4_t w32 = vdup_n_s16((int16_t)(cospi[4 * 0] * 4)); // Q13 -> Q15
-    output[0]           = vqrdmulh_s16(vqadd_s16(in12a, in03a), w32);
-    output[2]           = vqrdmulh_s16(vqsub_s16(in03a, in12a), w32);
-
-    // cospi16 two-product butterfly (kept widening: distinct weights).
-    int32x4_t u2 = vmull_lane_s16(in12s, cospi16, 1);
-    u2           = vmlal_lane_s16(u2, in03s, cospi16, 0);
-    int32x4_t u3 = vmull_lane_s16(in03s, cospi16, 1);
-    u3           = vmlsl_lane_s16(u3, in12s, cospi16, 0);
-    output[1]    = vrshrn_n_s32(u2, TXFM_COS_BIT_MAX);
-    output[3]    = vrshrn_n_s32(u3, TXFM_COS_BIT_MAX);
-}
-
-static AOM_FORCE_INLINE void fadst4x4_neon(const int16x4_t* input, int16x4_t* output, int cos_bit) {
-    int32x4_t       u[6], v[6];
-    const int16x4_t sinpi = vld1_s16(fwd_sinpi_q13(cos_bit));
-    const int16x4_t u01   = vqadd_s16(input[0], input[1]);
-
-    v[5] = vmull_lane_s16(input[2], sinpi, 2);
-    v[0] = vmull_lane_s16(input[1], sinpi, 1);
-    v[0] = vmlal_lane_s16(v[0], input[0], sinpi, 0);
-    v[1] = vmlal_lane_s16(v[5], input[3], sinpi, 3);
-    v[2] = vmull_lane_s16(u01, sinpi, 2);
-    v[3] = vmull_lane_s16(input[0], sinpi, 3);
-    v[3] = vmlsl_lane_s16(v[3], input[1], sinpi, 0);
-    v[4] = vmlsl_lane_s16(v[5], input[3], sinpi, 1);
-
-    u[0] = vaddq_s32(v[0], v[1]);
-    u[1] = vmlsl_lane_s16(v[2], input[3], sinpi, 2);
-    u[2] = vsubq_s32(v[3], v[4]);
-    u[3] = vsubq_s32(u[2], u[0]);
-    u[3] = vmlaq_n_s32(u[3], v[5], 3);
-
-    output[0] = vrshrn_n_s32(u[0], TXFM_COS_BIT_MAX);
-    output[1] = vrshrn_n_s32(u[1], TXFM_COS_BIT_MAX);
-    output[2] = vrshrn_n_s32(u[2], TXFM_COS_BIT_MAX);
-    output[3] = vrshrn_n_s32(u[3], TXFM_COS_BIT_MAX);
-}
-
-static AOM_FORCE_INLINE void fidentity4x4_neon(const int16x4_t* const input, int16x4_t* const output,
-                                               const int cos_bit) {
-    (void)cos_bit;
-    round_shift_sqrt2_s16_s16_4xn_neon(input, output, 4);
-}
-
 // Column wrappers: load 8-bit residual, shift left 2, run 1D.
 #define TRANSFORM_COL_4(name)                                                                            \
     static void name##_col_neon(const int16_t* input, int16x4_t* output, uint32_t stride, int cos_bit) { \
@@ -204,73 +140,6 @@ static AOM_FORCE_INLINE void fidentity4x4_neon(const int16x4_t* const input, int
 TRANSFORM_COL_4(fdct4x4)
 TRANSFORM_COL_4(fadst4x4)
 TRANSFORM_COL_4(fidentity4x4)
-
-// 4x4 forward, 8-bit residual, all tx_types. Mirrors libaom's lowbd 4x4 driver
-// but appends a final transpose so the int32 output matches SVT's coefficient
-// layout (SVT's 32-bit svt_av2_fwd_txfm2d_4x4_neon transposes before storing).
-void svt_lbd_fwd_txfm2d_4x4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type) {
-    int ud_flip, lr_flip;
-    get_flip_cfg(tx_type, &ud_flip, &lr_flip);
-    const int16_t* in = input;
-    ud_adjust_input_and_stride(ud_flip, &in, &stride, 4);
-
-    int16x4_t buf0[4], buf1[4], rbuf[4];
-
-    // Column (vertical) transform: load + shift-left-2 + 1D.
-    switch (tx_type) {
-    case DCT_DCT:
-    case DCT_ADST:
-    case DCT_FLIPADST:
-    case V_DCT:
-        fdct4x4_col_neon(in, buf0, stride, 13);
-        break;
-    case ADST_DCT:
-    case ADST_ADST:
-    case FLIPADST_DCT:
-    case FLIPADST_FLIPADST:
-    case ADST_FLIPADST:
-    case FLIPADST_ADST:
-    case V_ADST:
-    case V_FLIPADST:
-        fadst4x4_col_neon(in, buf0, stride, 13);
-        break;
-    default:
-        fidentity4x4_col_neon(in, buf0, stride, 13);
-        break; // IDTX, H_DCT, H_ADST, H_FLIPADST
-    }
-
-    transpose_arrays_s16_4x4(buf0, buf1);
-    if (lr_flip) {
-        flip_buf_4_neon(buf1, buf0, 4);
-    }
-    const int16x4_t* rin = lr_flip ? buf0 : buf1;
-
-    // Row (horizontal) transform.
-    switch (tx_type) {
-    case DCT_DCT:
-    case ADST_DCT:
-    case FLIPADST_DCT:
-    case H_DCT:
-        fdct4x4_neon(rin, rbuf, 13);
-        break;
-    case DCT_ADST:
-    case ADST_ADST:
-    case DCT_FLIPADST:
-    case FLIPADST_FLIPADST:
-    case ADST_FLIPADST:
-    case FLIPADST_ADST:
-    case H_ADST:
-    case H_FLIPADST:
-        fadst4x4_neon(rin, rbuf, 13);
-        break;
-    default:
-        fidentity4x4_neon(rin, rbuf, 13);
-        break; // IDTX, V_DCT, V_ADST, V_FLIPADST
-    }
-
-    transpose_arrays_s16_4x4(rbuf, buf1);
-    store_buffer_s16_x4(buf1, output, 4, 4);
-}
 
 // ---------------------------------------------------------------------------
 // Shared x8 helpers + butterflies (used by 8x8 and larger)

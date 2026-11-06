@@ -12,8 +12,6 @@
 #ifndef tx_loop_h
 #define tx_loop_h
 
-#include "full_loop.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif

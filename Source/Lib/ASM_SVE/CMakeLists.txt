@@ -20,7 +20,6 @@ target_sources(
   ASM_SVE
   PUBLIC aom_sum_squares_sve.c
   PUBLIC av2_highbd_cwp_convolve_sve.c
-  PUBLIC av1_quantize_sve.c
   PUBLIC block_error_sve.c
   PUBLIC cdef_block_sve.c
   PUBLIC compute_sad_sve.c

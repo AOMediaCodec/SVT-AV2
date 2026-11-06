@@ -86,50 +86,6 @@ const uint8_t intra_mode_context[SV1_INTRA_MODES] = {
     0,
 };
 
-const TxSize SV1_txsize_sqr_map[SV1_TX_SIZES_ALL] = {
-    SV1_TX_4X4, // SV1_TX_4X4
-    SV1_TX_8X8, // SV1_TX_8X8
-    SV1_TX_16X16, // SV1_TX_16X16
-    SV1_TX_32X32, // SV1_TX_32X32
-    SV1_TX_64X64, // SV1_TX_64X64
-    SV1_TX_4X4, // SV1_TX_4X8
-    SV1_TX_4X4, // SV1_TX_8X4
-    SV1_TX_8X8, // SV1_TX_8X16
-    SV1_TX_8X8, // SV1_TX_16X8
-    SV1_TX_16X16, // SV1_TX_16X32
-    SV1_TX_16X16, // SV1_TX_32X16
-    SV1_TX_32X32, // SV1_TX_32X64
-    SV1_TX_32X32, // SV1_TX_64X32
-    SV1_TX_4X4, // SV1_TX_4X16
-    SV1_TX_4X4, // SV1_TX_16X4
-    SV1_TX_8X8, // SV1_TX_8X32
-    SV1_TX_8X8, // SV1_TX_32X8
-    SV1_TX_16X16, // SV1_TX_16X64
-    SV1_TX_16X16, // SV1_TX_64X16
-};
-
-const TxSize SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL] = {
-    SV1_TX_4X4, // SV1_TX_4X4
-    SV1_TX_8X8, // SV1_TX_8X8
-    SV1_TX_16X16, // SV1_TX_16X16
-    SV1_TX_32X32, // SV1_TX_32X32
-    SV1_TX_64X64, // SV1_TX_64X64
-    SV1_TX_8X8, // SV1_TX_4X8
-    SV1_TX_8X8, // SV1_TX_8X4
-    SV1_TX_16X16, // SV1_TX_8X16
-    SV1_TX_16X16, // SV1_TX_16X8
-    SV1_TX_32X32, // SV1_TX_16X32
-    SV1_TX_32X32, // SV1_TX_32X16
-    SV1_TX_64X64, // SV1_TX_32X64
-    SV1_TX_64X64, // SV1_TX_64X32
-    SV1_TX_16X16, // SV1_TX_4X16
-    SV1_TX_16X16, // SV1_TX_16X4
-    SV1_TX_32X32, // SV1_TX_8X32
-    SV1_TX_32X32, // SV1_TX_32X8
-    SV1_TX_64X64, // SV1_TX_16X64
-    SV1_TX_64X64, // SV1_TX_64X16
-};
-
 const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},

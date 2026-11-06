@@ -93,28 +93,12 @@ enum {
     NA_TOT_CNT = MD_NEIGHBOR_ARRAY_SCRATCH_BASE + MAX_MD_PARTITION_RECURSION_DEPTH
 };
 
-#define AOM_QM_BITS 5
-
 typedef struct DownScaledBufDescPtrArray {
     PictureBufferDesc* picture_ptr;
     PictureBufferDesc* quarter_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr;
     uint64_t           picture_number;
 } DownScaledBufDescPtrArray;
-
-typedef struct MacroblockPlane {
-    // Quantizer setings
-    // These are used/accessed only in the quantization process
-    // RDO does not / must not depend on any of these values
-    // All values below share the coefficient scale/shift used in TX
-    const int32_t* quant_fp_qtx;
-    const int32_t* round_fp_qtx;
-    const int32_t* quant_qtx;
-    const int32_t* quant_shift_qtx;
-    const int32_t* zbin_qtx;
-    const int32_t* round_qtx;
-    const int32_t* dequant_qtx;
-} MacroblockPlane;
 
 // The Quants structure is used only for internal quantizer setup in
 // av1_quantize.c.
@@ -1002,8 +986,6 @@ typedef struct PictureParentControlSet {
 #endif
 
     // Global quant matrix tables
-    const QmVal* giqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
-    const QmVal* gqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     int32_t      min_qmlevel;
     int32_t      max_qmlevel;
     int32_t      min_chroma_qmlevel;
@@ -1020,6 +1002,8 @@ typedef struct PictureParentControlSet {
 
     uint8_t palette_level;
 
+    const QmVal* giqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
+    const QmVal* gqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     // Multi-Pass PD level for this picture. When MULTI_PASS_PD_ON, mode decision runs PD_PASS_0
     // (square-only, weak tools) before PD_PASS_1 and PD_PASS_1 may be restricted to PD_PASS_0's
     // partitioning decision. Defaults to MULTI_PASS_PD_OFF for every preset.

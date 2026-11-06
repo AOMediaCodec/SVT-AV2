@@ -11,13 +11,6 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#if HAVE_VALGRIND_H
-#include <valgrind/valgrind.h>
-#else
-// assume the system doesn't have access to valgrind if the header is missing
-#define RUNNING_ON_VALGRIND 0
-#endif
-
 #define RTCD_C
 #include "common_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
@@ -601,55 +594,16 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(svt_aom_highbd_blend_a64_d16_mask, svt_aom_highbd_blend_a64_d16_mask_c, svt_aom_highbd_blend_a64_d16_mask_sse4_1, svt_aom_highbd_blend_a64_d16_mask_avx2);
 #endif
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
     SET_SSE41(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_sse4_1);
     SET_SSE41(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_sse4_1);
     SET_SSE41(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_sse4_1);
     SET_SSE41_AVX2(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c, svt_av2_build_compound_diffwtd_mask_d16_sse4_1, svt_av2_build_compound_diffwtd_mask_d16_avx2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c, svt_av2_inv_txfm2d_add_4x4_sse4_1, svt_dav1d_inv_txfm2d_add_4x4_avx2);
-    SET_AVX2(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2);
-    SET_AVX2(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2);
-    SET_AVX2(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2);
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c, svt_av2_inv_txfm2d_add_8x8_sse4_1, svt_dav1d_inv_txfm2d_add_8x8_avx2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-#endif
-    SET_AVX2(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-#endif
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c, svt_av2_inv_txfm2d_add_16x16_sse4_1, svt_dav1d_inv_txfm2d_add_16x16_avx2, svt_av2_inv_txfm2d_add_16x16_avx512);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_16x32_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_16x64_avx512);
-    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_32x16_avx512);
-#endif
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c, svt_av2_inv_txfm2d_add_32x32_sse4_1, svt_dav1d_inv_txfm2d_add_32x32_avx2, svt_av2_inv_txfm2d_add_32x32_avx512);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_32x64_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_64x16_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_64x32_avx512);
-#endif
-    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c, svt_av2_inv_txfm2d_add_64x64_sse4_1, svt_dav1d_inv_txfm2d_add_64x64_avx2, svt_av2_inv_txfm2d_add_64x64_avx512);
-
-    // workaround for dav1d functions crashing valgrind's libVEX JIT compiler
-    if (SVT_UNLIKELY(RUNNING_ON_VALGRIND))
-        SET_SSSE3_AVX2(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_av2_inv_txfm_add_ssse3, svt_av2_inv_txfm_add_avx2);
-    else
-        SET_SSSE3_AVX2(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_av2_inv_txfm_add_ssse3, svt_dav1d_inv_txfm_add_avx2);
 
     SET_SSE41_AVX2(svt_compressed_packmsb, svt_compressed_packmsb_c, svt_compressed_packmsb_sse4_1_intrin, svt_compressed_packmsb_avx2_intrin);
     SET_AVX2(svt_convert_8bit_to_16bit, svt_convert_8bit_to_16bit_c, svt_convert_8bit_to_16bit_avx2);
     SET_AVX2(svt_convert_16bit_to_8bit, svt_convert_16bit_to_8bit_c, svt_convert_16bit_to_8bit_avx2);
     SET_SSE2_AVX2(svt_pack2d_16_bit_src_mul4, svt_enc_msb_pack2_d, svt_enc_msb_pack2d_sse2_intrin, svt_enc_msb_pack2d_avx2_intrin_al);
     SET_SSE2_AVX2(svt_aom_un_pack2d_16_bit_src_mul4, svt_enc_msb_un_pack2_d, svt_enc_msb_un_pack2d_sse2_intrin, svt_enc_msb_un_pack2d_avx2_intrin);
-    SET_SSE41_AVX2(svt_full_distortion_kernel_cbf_zero32_bits, svt_full_distortion_kernel_cbf_zero32_bits_c, svt_full_distortion_kernel_cbf_zero32_bits_sse4_1, svt_full_distortion_kernel_cbf_zero32_bits_avx2);
-    SET_SSE41_AVX2(svt_full_distortion_kernel32_bits, svt_full_distortion_kernel32_bits_c, svt_full_distortion_kernel32_bits_sse4_1, svt_full_distortion_kernel32_bits_avx2);
     SET_SSE41_AVX2_AVX512(svt_spatial_full_distortion_kernel, svt_spatial_full_distortion_kernel_c, svt_spatial_full_distortion_kernel_sse4_1, svt_spatial_full_distortion_kernel_avx2, svt_spatial_full_distortion_kernel_avx512);
     SET_SSE41_AVX2(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_sse4_1, svt_full_distortion_kernel16_bits_avx2);
     SET_SSE41_AVX2_AVX512(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_sse4_1, svt_residual_kernel8bit_avx2, svt_residual_kernel8bit_avx512);
@@ -911,8 +865,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c, avm_highbd_lpf_horizontal_generic_sse4_1);
     SET_SSE41(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c, avm_highbd_lpf_vertical_generic_sse4_1);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
     //avm_highbd_v_predictor
     SET_SSE2(avm_highbd_v_predictor_4x4, avm_highbd_v_predictor_4x4_c, avm_highbd_v_predictor_4x4_sse2);
@@ -1357,9 +1309,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_aom_hadamard_16x16, svt_aom_hadamard_16x16_c, svt_aom_hadamard_16x16_avx2);
     SET_SSE2(svt_aom_hadamard_8x8, svt_aom_hadamard_8x8_c, svt_aom_hadamard_8x8_sse2);
     SET_SSE2(svt_aom_hadamard_4x4, svt_aom_hadamard_4x4_c, svt_aom_hadamard_4x4_sse2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_AVX2(svt_aom_highbd_hadamard_8x8, svt_aom_highbd_hadamard_8x8_c, svt_aom_highbd_hadamard_8x8_avx2);
-#endif
 
     // CDEF direction search / filtering -- ported from AVM.
     SET_FUNCTIONS_AVX2(av2_cdef_find_dir, av2_cdef_find_dir_c, 0, 0, av2_cdef_find_dir_sse2, 0, av2_cdef_find_dir_ssse3, av2_cdef_find_dir_sse4_1, 0, 0, av2_cdef_find_dir_avx2, 0);
@@ -1560,36 +1509,12 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_neon);
     SET_NEON(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_neon);
     SET_NEON(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c, svt_av2_build_compound_diffwtd_mask_d16_neon);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
-    SET_NEON(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c, svt_av2_inv_txfm2d_add_4x4_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c, svt_av2_inv_txfm2d_add_8x8_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c, svt_av2_inv_txfm2d_add_8x16_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c, svt_av2_inv_txfm2d_add_8x32_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c, svt_av2_inv_txfm2d_add_16x8_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c, svt_av2_inv_txfm2d_add_16x16_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c, svt_av2_inv_txfm2d_add_32x8_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c, svt_av2_inv_txfm2d_add_32x32_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_neon);
-    SET_NEON(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c, svt_av2_inv_txfm2d_add_64x64_neon);
-    SET_NEON(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_dav1d_inv_txfm_add_neon);
 
     SET_NEON(svt_compressed_packmsb, svt_compressed_packmsb_c, svt_compressed_packmsb_neon);
     SET_NEON(svt_convert_8bit_to_16bit, svt_convert_8bit_to_16bit_c, svt_convert_8bit_to_16bit_neon);
     SET_NEON(svt_convert_16bit_to_8bit, svt_convert_16bit_to_8bit_c, svt_convert_16bit_to_8bit_neon);
     SET_NEON(svt_pack2d_16_bit_src_mul4, svt_enc_msb_pack2_d, svt_enc_msb_pack2d_neon);
     SET_NEON(svt_aom_un_pack2d_16_bit_src_mul4, svt_enc_msb_un_pack2_d, svt_enc_msb_un_pack2d_neon);
-    SET_NEON(svt_full_distortion_kernel_cbf_zero32_bits, svt_full_distortion_kernel_cbf_zero32_bits_c, svt_full_distortion_kernel_cbf_zero32_bits_neon);
-    SET_NEON(svt_full_distortion_kernel32_bits, svt_full_distortion_kernel32_bits_c, svt_full_distortion_kernel32_bits_neon);
     SET_NEON_NEON_DOTPROD(svt_spatial_full_distortion_kernel, svt_spatial_full_distortion_kernel_c, svt_spatial_full_distortion_kernel_neon, svt_spatial_full_distortion_kernel_neon_dotprod);
     SET_NEON_SVE(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_neon, svt_full_distortion_kernel16_bits_sve);
     SET_NEON(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_neon);
@@ -1854,8 +1779,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
     SET_ONLY_C(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
     SET_ONLY_C(svt_log2f, svt_aom_log2f_32);
     SET_NEON(svt_av2_copy_wxh_8bit, svt_av2_copy_wxh_8bit_c, svt_av2_copy_wxh_8bit_neon);
@@ -1866,9 +1789,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_aom_hadamard_16x16, svt_aom_hadamard_16x16_c, svt_aom_hadamard_16x16_neon);
     SET_NEON(svt_aom_hadamard_8x8, svt_aom_hadamard_8x8_c, svt_aom_hadamard_8x8_neon);
     SET_NEON(svt_aom_hadamard_4x4, svt_aom_hadamard_4x4_c, svt_aom_hadamard_4x4_neon);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_aom_highbd_hadamard_8x8, svt_aom_highbd_hadamard_8x8_c, svt_aom_highbd_hadamard_8x8_neon);
-#endif
 
     //avm_highbd_v_predictor
     SET_ONLY_C(avm_highbd_v_predictor_4x4, avm_highbd_v_predictor_4x4_c);
@@ -2494,35 +2414,11 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c);
     SET_ONLY_C(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c);
     SET_ONLY_C(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c);
-    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c);
-    SET_ONLY_C(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c);
     SET_ONLY_C(svt_compressed_packmsb, svt_compressed_packmsb_c);
     SET_ONLY_C(svt_convert_8bit_to_16bit, svt_convert_8bit_to_16bit_c);
     SET_ONLY_C(svt_convert_16bit_to_8bit, svt_convert_16bit_to_8bit_c);
     SET_ONLY_C(svt_pack2d_16_bit_src_mul4, svt_enc_msb_pack2_d);
     SET_ONLY_C(svt_aom_un_pack2d_16_bit_src_mul4, svt_enc_msb_un_pack2_d);
-    SET_ONLY_C(svt_full_distortion_kernel_cbf_zero32_bits, svt_full_distortion_kernel_cbf_zero32_bits_c);
-    SET_ONLY_C(svt_full_distortion_kernel32_bits, svt_full_distortion_kernel32_bits_c);
     SET_ONLY_C(svt_spatial_full_distortion_kernel, svt_spatial_full_distortion_kernel_c);
     SET_ONLY_C(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c);
     SET_ONLY_C(svt_residual_kernel8bit, svt_residual_kernel8bit_c);
@@ -2784,8 +2680,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
     SET_ONLY_C(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     //avm_highbd_v_predictor
@@ -3232,9 +3126,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_hadamard_16x16, svt_aom_hadamard_16x16_c);
     SET_ONLY_C(svt_aom_hadamard_8x8, svt_aom_hadamard_8x8_c);
     SET_ONLY_C(svt_aom_hadamard_4x4, svt_aom_hadamard_4x4_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_aom_highbd_hadamard_8x8, svt_aom_highbd_hadamard_8x8_c);
-#endif
 
     // CDEF direction search / filtering -- ported from AVM.
     SET_ONLY_C(av2_cdef_find_dir, av2_cdef_find_dir_c);

@@ -90,6 +90,8 @@ class FwdTxfm2dApproxTest
             }
             default: FAIL() << "Shape not supported by tests.";
             }
+            if (test_function == NULL || fwd_txfm_2d_c_func[txfm_size_] == NULL)
+                continue;
 
             // TODO: test all bd
             for (int ti = 0; ti < count_test_block; ++ti) {

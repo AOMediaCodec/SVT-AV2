@@ -92,6 +92,8 @@ class AV1FwdTxfm2dTest : public ::testing::TestWithParam<FwdTxfm2dParam> {
   protected:
     void run_fwd_accuracy_check() {
         SVTRandom rnd(bd_, false);
+        if (fwd_txfm_2d_c_func[txfm_size_] == NULL)
+            return;
         const int count_test_block = 1000;
         const int width = tx_size_wide[cfg_.tx_size];
         const int height = tx_size_high[cfg_.tx_size];

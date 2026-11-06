@@ -31,10 +31,8 @@ endif()
 
 set(all_files
     aom_subpixel_8t_intrin_ssse3.c
-    av1_inv_txfm_ssse3.c
     cdef_block_ssse3.c
     cfl_ssse3.c
-    av1_inv_txfm_ssse3.h
     avm_highbd_convolve_2d_ssse3.c
     avm_highbd_convolve_ssse3.c
     avm_masked_sad_intrin_ssse3.c
