@@ -33,12 +33,6 @@ extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
-// Transform block width in log2
-extern const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL];
-// Transform block height in log2
-extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
-
-extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
 
 // AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
 static INLINE TxSize svt_av2_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {

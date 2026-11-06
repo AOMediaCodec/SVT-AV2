@@ -60,16 +60,6 @@ const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16,
 };
 
-// Transform block width in log2
-const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL] = {
-    2, 3, 4, 5, 6, 2, 3, 3, 4, 4, 5, 5, 6, 2, 4, 3, 5, 4, 6,
-};
-
-// Transform block height in log2
-const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL] = {
-    2, 3, 4, 5, 6, 3, 2, 4, 3, 5, 4, 6, 5, 4, 2, 5, 3, 6, 4,
-};
-
 const uint8_t intra_mode_context[SV1_INTRA_MODES] = {
     0,
     1,
@@ -84,14 +74,5 @@ const uint8_t intra_mode_context[SV1_INTRA_MODES] = {
     1,
     2,
     0,
-};
-
-const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
-    {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},
-    {1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},
-    {1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0},
-    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0},
-    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 

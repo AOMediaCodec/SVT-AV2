@@ -13,8 +13,8 @@
 #include "intra_prediction.h"
 #include <immintrin.h>
 #include "lpf_common_sse2.h"
-#include "txfm_common_avx2.h"
 #include "common_dsp_rtcd.h"
+#include "synonyms_avx2.h"
 
 static INLINE __m128i dc_sum_16_sse2(const uint8_t* ref) {
     __m128i       x    = _mm_loadu_si128((__m128i const*)ref);

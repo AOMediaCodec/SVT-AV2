@@ -82,7 +82,6 @@ set(all_files
     gdf_block_avx2.c
     highbd_convolve_2d_avx2.c
     highbd_convolve_avx2.c
-    highbd_fwd_txfm_avx2.c
     highbd_jnt_convolve_avx2.c
     highbd_quantize_intrin_avx2.c
     highbd_variance_avx2.c
@@ -106,7 +105,6 @@ set(all_files
     trellis_quant_avx2.c
     transforms_intrin_avx2.c
     transpose_avx2.h
-    txfm_common_avx2.h
     variance_avx2.c
     variance_impl_avx2.c
     warp_plane_avx2.c

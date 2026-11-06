@@ -15,7 +15,6 @@
 # Include Subdirectories
 include_directories(
   ${PROJECT_SOURCE_DIR}/test/
-  ${PROJECT_SOURCE_DIR}/test/ref
   ${PROJECT_SOURCE_DIR}/third_party/googletest/include
   third_party/googletest/src
   ${PROJECT_SOURCE_DIR}/Source/API
@@ -69,17 +68,13 @@ set(arch_neutral_files
     FilmGrainExpectedResult.h
     FilmGrainTest.cc
     FixedOutputBackpressureTest.cc
-    FwdTxfm2dApproxTest.cc
     GlobalMotionUtilTest.cc
     PicBufferDescPoolTest.cc
     SingleThreadKernelDispatcherTest.cc
     TestEnv.c
-    TxfmCommon.h
     acm_random.h
     random.h
     util.h
-    ref/TxfmRef.cc
-    ref/TxfmRef.h
     svt_av2_test.cc
     ../third_party/aom_dsp/src/bitreader.c
     ../third_party/aom_dsp/src/entdec.c)
@@ -101,7 +96,6 @@ set(multi_arch_files
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc
     Convolve8Test.cc
-    FwdTxfm2dAsmTest.cc
     HbdVarianceTest.cc
     MemTest.cc
     PackUnPackTest.cc
@@ -135,9 +129,6 @@ if(HAVE_X86_PLATFORM)
   set(x86_arch_files
       noise_model_test.cc
       FFTTest.cc
-      ForwardtransformTests.cc
-      FwdTxfm1dTest.cc
-      FwdTxfm2dTest.cc
       MotionEstimationTest.cc
       PsnrTest.cc
       frame_error_test.cc)
