@@ -4787,14 +4787,18 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
     return nic_scaling_level;
 }
 
-void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,
-                                           uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
+void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, bool is_not_last_layer,
+                                           int transition_present, uint32_t* intra_level_ptr,
+                                           uint32_t* dist_based_ang_intra_level_ptr) {
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
+    } else if (enc_mode <= ENC_M1) {
+        intra_level                = is_not_last_layer ? 1 : 2;
+        dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
     } else if (enc_mode <= ENC_M4) {
         intra_level                = 2;
         dist_based_ang_intra_level = is_base ? 0 : 1;
@@ -5858,14 +5862,14 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     }
 }
 
-int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
+int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 2;
     } else if (enc_mode <= ENC_M0) {
         part_level = input_resolution <= INPUT_SIZE_240p_RANGE ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
-        part_level = 5;
+        part_level = is_not_last_layer ? 5 : 6;
     } else if (enc_mode <= ENC_M3) {
         part_level = 6;
     } else if (enc_mode <= ENC_M4) {
@@ -6266,11 +6270,12 @@ static void set_intra_uneven_4way_recur_depth(const PictureControlSet* pcs, Mode
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode          = pcs->enc_mode;
     PictureParentControlSet* ppcs              = pcs->ppcs;
+    const bool               is_not_last_layer = !ppcs->is_highest_layer;
     const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
     PdPass pd_pass = ctx->pd_pass;
 
-    int part_level = get_partition_level_default(enc_mode, ppcs->input_resolution);
+    int part_level = get_partition_level_default(enc_mode, ppcs->input_resolution, is_not_last_layer);
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
@@ -6954,7 +6959,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     uint32_t dist_based_ang_intra_level = 0;
 
     svt_aom_get_intra_mode_levels_default(
-        enc_mode, is_islice, is_base, transition_present, &intra_level, &dist_based_ang_intra_level);
+        enc_mode, is_islice, is_base, is_not_last_layer, transition_present, &intra_level, &dist_based_ang_intra_level);
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;

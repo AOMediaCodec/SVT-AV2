@@ -653,9 +653,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->ref_mv_bank_array, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
-    int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-                   : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                              : get_partition_level_default(init_data_ptr->enc_mode, init_data_ptr->input_resolution);
+    int part_lvl              = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+        : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
+                   : get_partition_level_default(init_data_ptr->enc_mode, init_data_ptr->input_resolution, 1);
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(NULL, &part_ctrls, part_lvl, NULL);
 
