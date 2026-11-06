@@ -1109,7 +1109,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
 // This is an encoder-only function:
 // Based on the statistics of the number of blocks coded in TIP mode in
 // previous frames, a decision is made whether TIP mode should be enabled.
-static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
+static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm, int one_sided_all) {
   const int cur_order_hint = cm->current_frame.display_order_hint;
   if (cm->bru.enabled) {
     if ((cm->tip_ref.ref_frame[0] == cm->bru.update_ref_idx) ||
@@ -1127,6 +1127,7 @@ static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
 //     return 0;
 
   if (cm->has_both_sides_refs) return 1;
+  if (one_sided_all) return 1;
   if (cur_order_hint < INTER_REFS_PER_FRAME) return 1;
 
   //CHKN_TIP_TODO
@@ -1147,13 +1148,13 @@ static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
   return 0;
 }
 void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
-                             PictureBufferDesc *source_pic) {
+                             PictureBufferDesc *source_pic, int one_sided_all) {
 
   cm->tip_global_motion.as_int = 0;
   cm->tip_interp_filter = MULTITAP_SHARP;
   cm->tip_global_wtd_index = 0;
 
-  if (cm->seq_params.enable_tip && could_tip_mode_be_selected(cm)) {
+  if (cm->seq_params.enable_tip && could_tip_mode_be_selected(cm, one_sided_all)) {
     if (cm->features.allow_ref_frame_mvs &&
         (cm->has_both_sides_refs || cm->ref_frames_info.num_past_refs >= 2)) {
 
