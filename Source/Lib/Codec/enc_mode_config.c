@@ -1079,8 +1079,8 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     return 0;
 #endif
     uint8_t ccso_lvl;
-    if (enc_mode <= ENC_M0) {
-        ccso_lvl = 2;
+    if (enc_mode <= ENC_M1) {
+        ccso_lvl = 1;
     } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 3;
     } else if (enc_mode <= ENC_M4) {
