@@ -234,7 +234,6 @@ set(all_files
         pred_structure.c
         pred_structure.h
         product_coding_loop.c
-        q_matrices.h
         random.h
         ransac.c
         ransac.h
