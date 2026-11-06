@@ -21,7 +21,6 @@
 #include "reference_object.h"
 #include "md_process.h"
 #include "av1me.h"
-#include "q_matrices.h"
 #include "svt_log.h"
 #include "coefficients.h"
 #include "common_utils.h"
@@ -143,42 +142,6 @@ static INLINE int svt_av2_still_get_qmlevel(int qindex, int min, int max) {
 }
 
 static void svt_av2_qm_init(PictureParentControlSet* pcs) {
-    const uint8_t num_planes = 3; // MAX_PLANES;// NM- No monochroma
-    uint8_t       q, c, t;
-#if CONFIG_ENABLE_QUANT_MATRIX
-    int32_t current;
-    for (q = 0; q < NUM_QM_LEVELS; ++q) {
-        for (c = 0; c < num_planes; ++c) {
-            current = 0;
-            for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
-                const int32_t size       = SV1_tx_size_2d[t];
-                const TxSize  qm_tx_size = av1_get_adjusted_tx_size(t);
-                if (q == NUM_QM_LEVELS - 1) {
-                    pcs->gqmatrix[q][c][t]  = NULL;
-                    pcs->giqmatrix[q][c][t] = NULL;
-                } else if (t != qm_tx_size) { // Reuse matrices for 'qm_tx_size'
-                    pcs->gqmatrix[q][c][t]  = pcs->gqmatrix[q][c][qm_tx_size];
-                    pcs->giqmatrix[q][c][t] = pcs->giqmatrix[q][c][qm_tx_size];
-                } else {
-                    assert(current + size <= QM_TOTAL_SIZE);
-                    pcs->gqmatrix[q][c][t]  = &wt_matrix_ref[q][c >= 1][current];
-                    pcs->giqmatrix[q][c][t] = &iwt_matrix_ref[q][c >= 1][current];
-                    current += size;
-                }
-            }
-        }
-    }
-#else
-    for (q = 0; q < NUM_QM_LEVELS; ++q) {
-        for (c = 0; c < num_planes; ++c) {
-            for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
-                pcs->gqmatrix[q][c][t]  = NULL;
-                pcs->giqmatrix[q][c][t] = NULL;
-            }
-        }
-    }
-#endif // CONFIG_ENABLE_QUANT_MATRIX
-
     if (pcs->frm_hdr.quantization_params.using_qmatrix) {
         const int32_t min_qmlevel        = pcs->scs->static_config.min_qm_level;
         const int32_t max_qmlevel        = pcs->scs->static_config.max_qm_level;

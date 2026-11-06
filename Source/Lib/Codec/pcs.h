@@ -1002,8 +1002,6 @@ typedef struct PictureParentControlSet {
 
     uint8_t palette_level;
 
-    const QmVal* giqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
-    const QmVal* gqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     // Multi-Pass PD level for this picture. When MULTI_PASS_PD_ON, mode decision runs PD_PASS_0
     // (square-only, weak tools) before PD_PASS_1 and PD_PASS_1 may be restricted to PD_PASS_0's
     // partitioning decision. Defaults to MULTI_PASS_PD_OFF for every preset.

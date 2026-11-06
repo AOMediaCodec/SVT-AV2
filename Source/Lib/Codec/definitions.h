@@ -733,7 +733,6 @@ typedef int32_t TranLow;
 #define AOMMAX(x, y) (((x) > (y)) ? (x) : (y))
 
 // Offset a possibly-NULL pointer without forming NULL + offset (UB).
-typedef uint8_t QmVal;
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
 
 typedef enum ATTRIBUTE_PACKED {
