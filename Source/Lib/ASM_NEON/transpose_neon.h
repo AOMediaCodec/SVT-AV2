@@ -1273,64 +1273,12 @@ static AOM_FORCE_INLINE void transpose_arrays_s16_4nx4n(const int16x4_t* in, int
     }
 }
 
-static AOM_FORCE_INLINE void transpose_s16_4x4(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 4, 4);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_4x8(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 4, 8);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_4x16(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 4, 16);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_8x4(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 8, 4);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_8x8(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 8, 8);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_8x16(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 8, 16);
-}
-
 static AOM_FORCE_INLINE void transpose_s16_8x32(const int16x4_t* in, int16x4_t* out) {
     transpose_arrays_s16_4nx4n(in, out, 8, 32);
 }
 
-static AOM_FORCE_INLINE void transpose_s16_16x4(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 16, 4);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_16x8(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 16, 8);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_16x16(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 16, 16);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_16x32(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 16, 32);
-}
-
 static AOM_FORCE_INLINE void transpose_s16_16x64(const int16x4_t* in, int16x4_t* out) {
     transpose_arrays_s16_4nx4n(in, out, 16, 64);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_32x8(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 32, 8);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_32x16(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 32, 16);
-}
-
-static AOM_FORCE_INLINE void transpose_s16_32x32(const int16x4_t* in, int16x4_t* out) {
-    transpose_arrays_s16_4nx4n(in, out, 32, 32);
 }
 
 static AOM_FORCE_INLINE void transpose_s16_32x64(const int16x4_t* in, int16x4_t* out) {

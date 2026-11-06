@@ -662,19 +662,6 @@ typedef struct FlexMvCtrls {
     bool inject_pme;
 } FlexMvCtrls;
 
-typedef struct TxShortcutCtrls {
-    // Skip TX at MDS3 if the prev MD stage gave 0 coeffs and MDS0 Distortion is less than the TH. 0 is off, lower is more aggressive
-    uint32_t bypass_tx_th;
-    // Apply pf based on the number of coeffs
-    uint8_t apply_pf_on_coeffs;
-    // Use a detector to protect chroma from aggressive actions based on luma info: 0: OFF, 1:
-    // saftest, 2, 3: medium
-    uint8_t chroma_detector_level;
-    // if (best_mds0_distortion/QP < TH) use shortcuts for candidates at MDS3; 0: OFF, higher: more
-    // aggressive
-    uint32_t use_mds3_shortcuts_th;
-} TxShortcutCtrls;
-
 typedef struct Mds0Ctrls {
     // 0: disabled, > 0: switch between: (1) reset reference cost for each subsequent class, (2) continuously update reference cost, (uint8_t) ~0: continuously update reference cost
     uint8_t pruning_method_th;
@@ -875,8 +862,6 @@ typedef struct ModeDecisionContext {
     uint8_t          hbd_md;
     uint8_t          encoder_bit_depth;
     uint16_t         qp_index;
-    uint64_t         three_quad_energy;
-    uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
     bool             uv_inter_comp_only;
 
@@ -890,12 +875,6 @@ typedef struct ModeDecisionContext {
     uint32_t            me_sb_addr;
     uint32_t            geom_offset_x;
     uint32_t            geom_offset_y;
-    int16_t             luma_txb_skip_context;
-    int16_t             luma_dc_sign_context;
-    int16_t             cb_txb_skip_context;
-    int16_t             cb_dc_sign_context;
-    int16_t             cr_txb_skip_context;
-    int16_t             cr_dc_sign_context;
     // Multi-modes signal(s)
     uint8_t           global_mv_injection;
     uint8_t           skip_mode_injection;
@@ -1125,7 +1104,6 @@ typedef struct ModeDecisionContext {
     uint8_t   reduce_comp_refs_near_near;
     // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
     uint8_t         reduce_max_drl_refmvs;
-    TxShortcutCtrls tx_shortcut_ctrls;
     bool            ref_costs_initialized;
     unsigned int    ref_costs_single[SINGLE_REF_FRAMES];
     unsigned int    ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
@@ -1171,7 +1149,6 @@ typedef struct ModeDecisionContext {
     uint16_t* tmp_conv_buf; // hoisted inter-pred conv scratch (MAX_SB_SQUARE uint16)
     uint16_t* inter_pred_packed_buf; // packed split-reference scratch (PACKED_BUFFER_SIZE * 4)
     uint8_t*  seg_mask_buf; // hoisted masked-compound seg mask (2 * MAX_SB_SQUARE)
-    uint8_t   md_levels_buf[SV1_TX_PAD_2D]; // hoisted svt_av2_optimize_b levels scratch
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;

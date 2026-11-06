@@ -54,10 +54,6 @@ void svt_av2_wedge_compute_delta_squares_c(int16_t *d, const int16_t *a, const i
 RTCD_EXTERN void(*svt_av2_wedge_compute_delta_squares)(int16_t *d, const int16_t *a, const int16_t *b, int N);
 int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 RTCD_EXTERN int8_t(*svt_av2_wedge_sign_from_residuals)(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 void svt_av2_fwd_txfm2d_4x16_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x16)(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -102,14 +98,10 @@ void svt_av2_transform_two_d_16x16_c(int16_t *input, int32_t *output, uint32_t i
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x16)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_transform_two_d_8x8_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x8)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_transform_two_d_4x4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x16_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x16_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x8_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x8_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x16_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x4_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -140,14 +132,10 @@ void svt_aom_transform_two_d_16x16_N2_c(int16_t *input, int32_t *output, uint32_
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x16_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_aom_transform_two_d_8x8_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x8_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_aom_transform_two_d_4x4_N2_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x4_N2)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x16_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x16_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x8_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x8_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x16_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x4_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -178,8 +166,6 @@ void svt_aom_transform_two_d_16x16_N4_c(int16_t *input, int32_t *output, uint32_
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_16x16_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_aom_transform_two_d_8x8_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x8_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_aom_transform_two_d_4x4_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x4_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride);
 void svt_av2_fwht4x4_sse4_1(const int16_t* input, int32_t* output, uint32_t stride);
 RTCD_EXTERN void (*svt_av2_fwht4x4)(const int16_t* input, int32_t* output, uint32_t stride);
@@ -219,50 +205,8 @@ RTCD_EXTERN void (*av2_calc_block_eob_rate)(struct macroblock* x, int plane, TX_
 int av2_find_best_path_c(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 int av2_find_best_path_avx2(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 RTCD_EXTERN int (*av2_find_best_path)(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
-/* clang-format on */
-uint64_t svt_handle_transform16x64_c(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform16x64)(int32_t *output);
-uint64_t svt_handle_transform32x64_c(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform32x64)(int32_t *output);
-uint64_t svt_handle_transform64x16_c(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x16)(int32_t *output);
-uint64_t svt_handle_transform64x32_c(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x32)(int32_t *output);
-uint64_t svt_handle_transform64x64_c(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x64)(int32_t *output);
-uint64_t svt_handle_transform16x64_N2_N4_c(int32_t *output);
-uint64_t svt_handle_transform16x64_N2_N4_avx2(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform16x64_N2_N4)(int32_t *output);
-uint64_t svt_handle_transform32x64_N2_N4_c(int32_t *output);
-uint64_t svt_handle_transform32x64_N2_N4_avx2(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform32x64_N2_N4)(int32_t *output);
-uint64_t svt_handle_transform64x16_N2_N4_c(int32_t *output);
-uint64_t svt_handle_transform64x16_N2_N4_avx2(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x16_N2_N4)(int32_t *output);
-uint64_t svt_handle_transform64x32_N2_N4_c(int32_t *output);
-uint64_t svt_handle_transform64x32_N2_N4_avx2(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x32_N2_N4)(int32_t *output);
-uint64_t svt_handle_transform64x64_N2_N4_c(int32_t *output);
-uint64_t svt_handle_transform64x64_N2_N4_avx2(int32_t *output);
-RTCD_EXTERN uint64_t(*svt_handle_transform64x64_N2_N4)(int32_t *output);
 uint32_t svt_aom_mse16x16_c(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
 RTCD_EXTERN uint32_t(*svt_aom_mse16x16)(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
-void svt_aom_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-    const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-    TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
-    const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-    const int32_t log_scale);
-RTCD_EXTERN void(*svt_aom_quantize_b)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-RTCD_EXTERN void(*svt_av2_quantize_b_qm)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-RTCD_EXTERN void(*svt_av2_highbd_quantize_b_qm)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-RTCD_EXTERN void(*svt_aom_highbd_quantize_b)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-#endif
-void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-RTCD_EXTERN void(*svt_av2_quantize_fp)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
-RTCD_EXTERN void(*svt_av2_quantize_fp_qm)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
@@ -276,12 +220,6 @@ RTCD_EXTERN void (*av2_highbd_quantize_fp)(const tran_low_t* coeff_ptr, intptr_t
                                            const int16_t* scan, const int16_t* iscan, int16_t log_scale,
                                            int use_tcq_deadzone_boost);
 #endif
-void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-RTCD_EXTERN void(*svt_av2_quantize_fp_32x32)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-RTCD_EXTERN void(*svt_av2_quantize_fp_64x64)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
-RTCD_EXTERN void(*svt_av2_highbd_quantize_fp_qm)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 uint32_t svt_aom_highbd_mse16x16_c(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 RTCD_EXTERN uint32_t(*svt_aom_highbd_mse16x16)(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
@@ -852,11 +790,7 @@ void svt_aom_fft4x4_float_c(const float *input, float *temp, float *output);
 RTCD_EXTERN void(*svt_aom_fft4x4_float)(const float *input, float *temp, float *output);
 void svt_aom_fft8x8_float_c(const float *input, float *temp, float *output);
 RTCD_EXTERN void(*svt_aom_fft8x8_float)(const float *input, float *temp, float *output);
-void svt_av2_get_nz_map_contexts_c(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TxSize tx_size, const TxClass tx_class, int8_t *const coeff_contexts);
-RTCD_EXTERN void(*svt_av2_get_nz_map_contexts)(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TxSize tx_size, const TxClass tx_class, int8_t *const coeff_contexts);
 RTCD_EXTERN void(*svt_sad_loop_kernel)(uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride, uint32_t block_height, uint32_t block_width, uint64_t *best_sad, int16_t *x_search_center, int16_t *y_search_center, uint32_t src_stride_raw, uint8_t skip_search_line, int16_t search_area_width, int16_t search_area_height);
-void svt_av2_txb_init_levels_c(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
-RTCD_EXTERN void(*svt_av2_txb_init_levels)(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
 double svt_av2_compute_cross_correlation_c(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 RTCD_EXTERN double(*svt_av2_compute_cross_correlation)(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 
@@ -984,16 +918,6 @@ SvtErrorType svt_av2_highbd_resize_plane_c(const uint16_t *const input, int heig
 #endif
 RTCD_EXTERN SvtErrorType(*svt_av2_resize_plane)(const uint8_t *const input, int height, int width, int in_stride, uint8_t *output, int height2, int width2, int out_stride);
 SvtErrorType svt_av2_resize_plane_c(const uint8_t *const input, int height, int width, int in_stride, uint8_t *output, int height2, int width2, int out_stride);
-RTCD_EXTERN uint8_t(*svt_av2_compute_cul_level)(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob);
-uint8_t svt_av2_compute_cul_level_c(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob);
-RTCD_EXTERN double (*svt_ssim_8x8)(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_8x8_c(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-RTCD_EXTERN double (*svt_ssim_4x4)(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_4x4_c(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-RTCD_EXTERN double (*svt_ssim_8x8_hbd)(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
-double svt_ssim_8x8_hbd_c(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
-RTCD_EXTERN double (*svt_ssim_4x4_hbd)(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
-double svt_ssim_4x4_hbd_c(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
 
 #ifdef ARCH_AARCH64
 void svt_compute_interm_var_four8x8_neon(uint8_t *input_samples, uint16_t input_stride, uint64_t *mean_of8x8_blocks, uint64_t *mean_of_squared8x8_blocks);
@@ -1232,18 +1156,7 @@ unsigned int svt_aom_sub_pixel_variance128x128_neon_dotprod(const uint8_t *src,i
 
 
 uint32_t svt_nxm_sad_kernel_helper_neon(const uint8_t *src, uint32_t src_stride, const uint8_t *ref, uint32_t ref_stride, uint32_t height, uint32_t width);
-uint64_t svt_handle_transform16x64_neon(int32_t *output);
-uint64_t svt_handle_transform32x64_neon(int32_t *output);
-uint64_t svt_handle_transform64x16_neon(int32_t *output);
-uint64_t svt_handle_transform64x32_neon(int32_t *output);
-uint64_t svt_handle_transform64x64_neon(int32_t *output);
-uint64_t svt_handle_transform16x64_N2_N4_neon(int32_t *output);
-uint64_t svt_handle_transform32x64_N2_N4_neon(int32_t *output);
-uint64_t svt_handle_transform64x16_N2_N4_neon(int32_t *output);
-uint64_t svt_handle_transform64x32_N2_N4_neon(int32_t *output);
-uint64_t svt_handle_transform64x64_N2_N4_neon(int32_t *output);
 
-void svt_av2_fwd_txfm2d_4x4_neon(int16_t *input, int32_t *coeff, uint32_t stride, TxType tx_type, uint8_t bd);
 void svt_av2_fwd_txfm2d_4x8_neon(int16_t *input, int32_t *coeff, uint32_t stride, TxType tx_type, uint8_t bd);
 void svt_av2_fwd_txfm2d_4x16_neon(int16_t *input, int32_t *coeff, uint32_t stride, TxType tx_type, uint8_t bd);
 
@@ -1267,15 +1180,9 @@ void svt_av2_fwd_txfm2d_64x16_neon(int16_t *input, int32_t *coeff, uint32_t stri
 void svt_av2_fwd_txfm2d_64x32_neon(int16_t *input, int32_t *coeff, uint32_t stride, TxType tx_type, uint8_t bd);
 void svt_av2_fwd_txfm2d_64x64_neon(int16_t *input, int32_t *coeff, uint32_t stride, TxType tx_type, uint8_t bd);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
 
 void svt_aom_downsample_2d_neon(uint8_t *input_samples, uint32_t input_stride, uint32_t input_area_width, uint32_t input_area_height, uint8_t *decim_samples, uint32_t decim_stride, uint32_t decim_step);
-
-void svt_av2_txb_init_levels_neon(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
-
-void svt_av2_get_nz_map_contexts_neon(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, TxSize tx_size, const TxClass tx_class, int8_t *const coeff_contexts);
 
 
 int32_t svt_estimate_noise_fp16_neon(const uint8_t *src, uint16_t width, uint16_t height, uint16_t y_stride);
@@ -1295,9 +1202,7 @@ uint32_t svt_vmaf_count_detail_le_neon(const uint8_t* src, const uint8_t* blur, 
                                        int thresh);
 void     svt_vmaf_hpass_row_neon(const uint8_t* src, int count, uint32_t* h_row);
 
-void svt_av2_fwd_txfm2d_4x4_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x8_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x16_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -1315,9 +1220,7 @@ void svt_av2_fwd_txfm2d_64x16_N2_neon(int16_t *input, int32_t *output, uint32_t 
 void svt_av2_fwd_txfm2d_64x32_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_64x64_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 
-void svt_av2_fwd_txfm2d_4x4_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x8_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x16_N4_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
@@ -1357,9 +1260,6 @@ void svt_ext_eight_sad_calculation_32x32_64x64_neon(const uint32_t p_sad16x16[16
                                                     uint32_t *p_best_sad_64x64, uint32_t *p_best_mv32x32,
                                                     uint32_t *p_best_mv64x64, uint32_t mv, uint32_t p_sad32x32[4][8]);
 
-uint8_t svt_av2_compute_cul_level_neon(const int16_t *const scan, const int32_t *const quant_coeff, uint16_t *eob);
-uint8_t svt_av2_compute_cul_level_sve(const int16_t *const scan, const int32_t *const quant_coeff, uint16_t *eob);
-
 void svt_aom_apply_filtering_central_neon(struct MeContext *me_ctx, PictureBufferDesc *input_picture_ptr_central,
                                             Byte *src, uint32_t **accum, uint16_t **count, uint16_t blk_width,
                                             uint16_t blk_height, uint32_t ss_x, uint32_t ss_y);
@@ -1384,8 +1284,6 @@ int8_t svt_av2_wedge_sign_from_residuals_sve(const int16_t *ds, const uint8_t *m
 void svt_av2_wedge_compute_delta_squares_neon(int16_t *d, const int16_t *a, const int16_t *b, int N);
 void svt_aom_get_final_filtered_pixels_neon(struct MeContext *me_ctx, Byte *src_center_ptr_start, uint16_t **altref_buffer_highbd_start, uint32_t **accum, uint16_t **count, const uint32_t *stride, int blk_y_src_offset, int blk_ch_src_offset, uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd);
 void svt_aom_get_final_filtered_pixels_sve(struct MeContext *me_ctx, Byte *src_center_ptr_start, uint16_t **altref_buffer_highbd_start, uint32_t **accum, uint16_t **count, const uint32_t *stride, int blk_y_src_offset, int blk_ch_src_offset, uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
 void svt_unpack_and_2bcompress_neon(uint16_t *in16b_buffer, uint32_t in16b_stride, uint8_t *out8b_buffer,
                                 uint32_t out8b_stride, uint8_t *out2b_buffer, uint32_t out2b_stride, uint32_t width,
@@ -1399,11 +1297,6 @@ void svt_av2_apply_temporal_filter_planewise_medium_hbd_neon(
 double svt_av2_compute_cross_correlation_neon(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 double svt_av2_compute_cross_correlation_neon_dotprod(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 double svt_av2_compute_cross_correlation_sve(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
-
-double svt_ssim_8x8_neon_dotprod(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_4x4_neon_dotprod(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_8x8_hbd_neon(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
-double svt_ssim_4x4_hbd_neon(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
 
 /* Neon SAD kernels (single- and 4-reference). */
 uint32_t svt_aom_sad128x128_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
@@ -1473,8 +1366,6 @@ void svt_aom_sad4x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_
 void svt_aom_sad4x4x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
                             uint32_t* sad_array);
 
-/* Low-bit-depth (8-bit) Neon forward transforms. */
-void svt_lbd_fwd_txfm2d_4x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_8x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_16x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_32x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
@@ -1489,29 +1380,6 @@ void svt_lbd_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride
 void svt_lbd_fwd_txfm2d_4x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_16x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 
-/* Neon quantize-matrix kernels. */
-void svt_av2_quantize_fp_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
-                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
-                                 const QmVal* iqm_ptr, int16_t log_scale);
-void svt_av2_highbd_quantize_fp_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                        const int32_t* round_ptr, const int32_t* quant_ptr,
-                                        const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
-                                        const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                        const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-                                        int16_t log_scale);
-void svt_av2_quantize_b_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
-                                uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
-                                const QmVal* iqm_ptr, const int32_t log_scale);
-void svt_av2_highbd_quantize_b_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                       const int32_t* round_ptr, const int32_t* quant_ptr,
-                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
-                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                       const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-                                       const int32_t log_scale);
 #endif
 
 #ifdef ARCH_X86_64
@@ -1524,12 +1392,8 @@ void svt_av2_wedge_compute_delta_squares_avx2(int16_t *d, const int16_t *a, cons
 int8_t svt_av2_wedge_sign_from_residuals_sse2(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 int8_t svt_av2_wedge_sign_from_residuals_avx2(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 
 
 void svt_av2_fwd_txfm2d_4x16_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
@@ -1581,8 +1445,6 @@ void svt_av2_fwd_txfm2d_16x16_avx512(int16_t *input, int32_t *output, uint32_t i
 
 void svt_av2_fwd_txfm2d_8x8_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 
-void svt_av2_fwd_txfm2d_4x4_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-
 void svt_av2_fwd_txfm2d_4x8_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x16_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 
@@ -1606,7 +1468,6 @@ void svt_av2_fwd_txfm2d_64x16_sse4_1(int16_t *input, int32_t *output, uint32_t i
 void svt_av2_fwd_txfm2d_64x32_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_64x64_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 
-void svt_av2_fwd_txfm2d_4x16_N2_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N2_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N2_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
@@ -1624,8 +1485,6 @@ void svt_av2_fwd_txfm2d_64x64_N2_avx2(int16_t *input, int32_t *output, uint32_t 
 void svt_av2_fwd_txfm2d_32x32_N2_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x16_N2_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x8_N2_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x4_N2_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N4_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N4_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N4_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N4_avx2(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
@@ -1643,13 +1502,11 @@ void svt_av2_fwd_txfm2d_64x64_N4_avx2(int16_t *input, int32_t *output, uint32_t 
 void svt_av2_fwd_txfm2d_32x32_N4_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x16_N4_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x8_N4_avx2(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x4_N4_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void av1_fwd_txfm2d_32x32_N2_avx512(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void av1_fwd_txfm2d_32x64_N2_avx512(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void av1_fwd_txfm2d_64x32_N2_avx512(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void av1_fwd_txfm2d_64x64_N2_avx512(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void av1_fwd_txfm2d_64x64_N4_avx512(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N2_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N2_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N2_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
@@ -1667,7 +1524,6 @@ void svt_av2_fwd_txfm2d_64x64_N2_sse4_1(int16_t *input, int32_t *output, uint32_
 void svt_av2_fwd_txfm2d_32x32_N2_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x16_N2_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x8_N2_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwd_txfm2d_4x16_N4_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_16x4_N4_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N4_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_8x4_N4_sse4_1(int16_t *input, int32_t *output, uint32_t inputStride, TxType transform_type, uint8_t  bit_depth);
@@ -1687,32 +1543,10 @@ void svt_av2_fwd_txfm2d_16x16_N4_sse4_1(int16_t *input, int32_t *output, uint32_
 void svt_av2_fwd_txfm2d_8x8_N4_sse4_1(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 
 
-uint64_t svt_handle_transform16x64_avx2(int32_t *output);
-
-uint64_t svt_handle_transform32x64_avx2(int32_t *output);
-
-uint64_t svt_handle_transform64x16_avx2(int32_t *output);
-
-uint64_t svt_handle_transform64x32_avx2(int32_t *output);
-
-uint64_t svt_handle_transform64x64_avx2(int32_t *output);
 uint32_t svt_aom_mse16x16_sse2(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
 uint32_t svt_aom_mse16x16_avx2(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
-void svt_aom_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-void svt_aom_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_aom_highbd_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-void svt_aom_highbd_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-#endif
 
-void svt_av2_quantize_b_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av2_highbd_quantize_b_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, const int32_t log_scale);
-#endif
-
-void svt_av2_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
@@ -1727,14 +1561,6 @@ void av2_highbd_quantize_fp_avx2(const tran_low_t* coeff_ptr, intptr_t n_coeffs,
                                  int use_tcq_deadzone_boost);
 #endif
 
-void svt_av2_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_quantize_fp_32x32_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-
-void svt_av2_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-void svt_av2_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
-
-void svt_av2_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
-void svt_av2_highbd_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 uint32_t svt_aom_highbd_mse16x16_sse2(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 #endif
@@ -2027,9 +1853,6 @@ void svt_aom_fft4x4_float_sse2(const float *input, float *temp, float *output);
 
 void svt_aom_fft8x8_float_avx2(const float *input, float *temp, float *output);
 
-void svt_av2_get_nz_map_contexts_sse2(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TxSize tx_size, const TxClass tx_class, int8_t *const coeff_contexts);
-void svt_av2_get_nz_map_contexts_avx2(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TxSize tx_size, const TxClass tx_class, int8_t *const coeff_contexts);
-
 void svt_residual_kernel8bit_avx2(uint8_t *input, uint32_t input_stride, uint8_t *pred, uint32_t pred_stride, int16_t *residual, uint32_t residual_stride, uint32_t area_width, uint32_t area_height);
 void svt_residual_kernel8bit_avx512(uint8_t *input, uint32_t input_stride, uint8_t *pred, uint32_t pred_stride, int16_t *residual, uint32_t residual_stride, uint32_t area_width, uint32_t area_height);
 
@@ -2037,9 +1860,6 @@ void svt_sad_loop_kernel_sse4_1_intrin(uint8_t *src, uint32_t src_stride, uint8_
 void svt_sad_loop_kernel_avx2_intrin(uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride, uint32_t block_height, uint32_t block_width, uint64_t *best_sad, int16_t *x_search_center, int16_t *y_search_center, uint32_t src_stride_raw, uint8_t skip_search_line, int16_t search_area_width, int16_t search_area_height);
 void svt_sad_loop_kernel_avx512_intrin(uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride, uint32_t block_height, uint32_t block_width, uint64_t *best_sad, int16_t *x_search_center, int16_t *y_search_center, uint32_t src_stride_raw, uint8_t skip_search_line, int16_t search_area_width, int16_t search_area_height);
 
-void svt_av2_txb_init_levels_sse4_1(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
-void svt_av2_txb_init_levels_avx2(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
-void svt_av2_txb_init_levels_avx512(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
 int svt_aom_satd_avx2(const TranLow *coeff, int length);
 int64_t svt_av2_block_error_avx2(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
 double svt_av2_compute_cross_correlation_sse4_1(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
@@ -2217,11 +2037,6 @@ void svt_av2_highbd_down2_symeven_avx2(const uint16_t *const input, int length, 
 SvtErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t *const input, int height, int width, int in_stride, uint16_t *output, int height2, int width2, int out_stride, int bd);
 #endif
 SvtErrorType svt_av2_resize_plane_avx2(const uint8_t *const input, int height, int width, int in_stride, uint8_t *output, int height2, int width2, int out_stride);
-uint8_t svt_av2_compute_cul_level_avx2(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob);
-double svt_ssim_8x8_avx2(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_4x4_avx2(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
-double svt_ssim_8x8_hbd_avx2(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
-double svt_ssim_4x4_hbd_avx2(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
 #endif
 
 #ifdef __cplusplus

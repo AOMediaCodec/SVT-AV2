@@ -300,43 +300,4 @@ INSTANTIATE_TEST_SUITE_P(
                       HadamardFuncWithSize(&svt_aom_hadamard_32x32_neon, 32)));
 #endif  // ARCH_AARCH64
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-class HadamardHighbdTest : public HadamardTestBase<int32_t, HadamardFunc> {
-  protected:
-    HadamardHighbdTest() : HadamardTestBase(GetParam()) {
-    }
-    // Use values between -4095 (0xF001) and 4095 (0x0FFF)
-    int16_t Rand() override {
-        int16_t src = rnd_.Rand12();
-        int16_t pred = rnd_.Rand12();
-        return src - pred;
-    }
-};
-
-TEST_P(HadamardHighbdTest, CompareReferenceRandom) {
-    CompareReferenceRandom();
-}
-
-TEST_P(HadamardHighbdTest, VaryStride) {
-    VaryStride();
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    C, HadamardHighbdTest,
-    ::testing::Values(HadamardFuncWithSize(&svt_aom_highbd_hadamard_8x8_c, 8)));
-
-#if ARCH_X86_64
-INSTANTIATE_TEST_SUITE_P(AVX2, HadamardHighbdTest,
-                         ::testing::Values(HadamardFuncWithSize(
-                             &svt_aom_highbd_hadamard_8x8_avx2, 8)));
-#endif  // ARCH_X86_64
-
-#if ARCH_AARCH64
-INSTANTIATE_TEST_SUITE_P(NEON, HadamardHighbdTest,
-                         ::testing::Values(HadamardFuncWithSize(
-                             &svt_aom_highbd_hadamard_8x8_neon, 8)));
-#endif  // ARCH_AARCH64
-
-#endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
-
 }  // namespace

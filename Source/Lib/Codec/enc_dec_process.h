@@ -60,7 +60,6 @@ typedef struct EncDecContext {
     uint64_t tot_total_rate;
     uint64_t tot_bawp_eligible_area;
     uint64_t tot_bawp_used_area;
-    uint64_t three_quad_energy;
 
     // Destination (AV2 CB_COEFF_BUFFER) luma base offset of the current block within the
     // superblock. Advances by the block area for every block, chroma-referencing or not.

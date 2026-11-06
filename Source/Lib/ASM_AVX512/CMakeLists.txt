@@ -47,9 +47,7 @@ set(all_files
     convolve_2d_avx512.c
     convolve_avx512.c
     convolve_avx512.h
-    encodetxb_avx512.c
     highbd_fwd_txfm_AVX512.c
-    highbd_inv_txfm_avx512.c
     jnt_convolve_2d_avx512.c
     jnt_convolve_avx512.c
     pic_operators_intrin_avx512.c

@@ -816,7 +816,7 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
                 }
             }
             // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
-            // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
+            // then adjusted per TU prior of the quantization depending on the qindex offset(s)
             if (pcs->picture_number == 0) {
                 AV2_COMMON* cm = pcs->av2_cm;
                 av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);

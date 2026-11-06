@@ -40,9 +40,6 @@ endif()
 
 set(all_files
     aom_subpixel_8t_intrin_avx2.c
-    av1_inv_txfm_avx2.c
-    av1_inv_txfm_avx2.h
-    av1_quantize_avx2.c
     av2_cwp_sse_avx2.c
     avm_av2_fwd_txfm2d_avx2.c
     avm_bawp_avx2.c
@@ -86,8 +83,6 @@ set(all_files
     highbd_convolve_2d_avx2.c
     highbd_convolve_avx2.c
     highbd_fwd_txfm_avx2.c
-    highbd_inv_txfm_avx2.c
-    highbd_hadamard_avx2.c
     highbd_jnt_convolve_avx2.c
     highbd_quantize_intrin_avx2.c
     highbd_variance_avx2.c
@@ -106,7 +101,6 @@ set(all_files
     pic_operators_intrin_avx2.c
     resize_avx2.c
     sse_avx2.c
-    ssim_avx2.c
     synonyms_avx2.h
     temporal_filtering_avx2.c
     trellis_quant_avx2.c

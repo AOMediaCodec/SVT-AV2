@@ -16,7 +16,6 @@
 #include "definitions.h"
 #include "utility.h"
 #include "rd_cost.h"
-#include "full_loop.h"
 #include "pic_operators.h"
 #include "md_process.h"
 #include "transforms.h"
@@ -31,7 +30,6 @@
 #include "mcomp.h"
 #include "av1me.h"
 #include "limits.h"
-#include "ac_bias.h"
 
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
@@ -63,9 +61,6 @@ MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
 #define INIT_BIT_EST 6000
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
-uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_offset, uint32_t input_stride,
-                                                 uint8_t* recon, int32_t recon_offset, uint32_t recon_stride,
-                                                 uint32_t area_width, uint32_t area_height, bool hbd, double ac_bias);
 void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,

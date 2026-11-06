@@ -456,7 +456,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // The SB-sized scratch is sized for the sequence SB, the largest one a frame can use
     const uint32_t sb_square = (uint32_t)sb_size * sb_size;
 
-    memset(ctx->md_levels_buf, 0, sizeof(ctx->md_levels_buf));
     SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, sb_square);
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
     ctx->inter_pred_packed_buf = NULL;
@@ -838,10 +837,8 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 
 #if USE_AV2_RDOQ
         // AVM get_txb_ctx asserts (value >> COEFF_CONTEXT_BITS) <= 2.
-        // SVT's reset fills with 0xFF (INVALID_NEIGHBOR_DATA), which
-        // yields 31 and trips the assertion. Zero-init is functionally
-        // equivalent: SVT's svt_aom_get_txb_ctx adds 0 instead of
-        // skipping the INVALID_NEIGHBOR_DATA branch — same result.
+        // SVT's reset fills with 0xFF, which yields 31 and trips the
+        // assertion, so these are zero-initialized.
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_y_dcs_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);

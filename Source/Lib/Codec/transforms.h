@@ -78,27 +78,7 @@ static INLINE int SV1_is_rect_tx_allowed(/*const MacroBlockD *xd,*/
         ;
 }
 
-////////////////////// QUANTIZATION//////////////
-typedef struct QuantParam {
-    int32_t      log_scale;
-    TxSize       tx_size;
-    const QmVal* qmatrix;
-    const QmVal* iqmatrix;
-} QuantParam;
-
 static const uint32_t q_func[] = {26214, 23302, 20560, 18396, 16384, 14564};
-SvtErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t* residual_buffer,
-                                        uint32_t residual_stride, int32_t* coeff_buffer, uint32_t coeff_stride,
-                                        TxSize transform_size, uint64_t* three_quad_energy, uint32_t bit_depth,
-                                        TxType transform_type, PlaneType component_type,
-                                        TxCoeffShape trans_coeff_shape);
-
-uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContext* ctx, int32_t* coeff,
-                                      int32_t* quant_coeff, int32_t* recon_coeff, uint32_t qindex,
-                                      int32_t segmentation_qp_offset, TxSize txsize, uint16_t* eob,
-                                      uint32_t component_type, uint32_t bit_depth, TxType tx_type,
-                                      int16_t txb_skip_context, int16_t dc_sign_context, PREDICTION_MODE pred_mode,
-                                      uint32_t lambda, bool is_encode_pass);
 
 void svt_av2_wht_fwd_txfm(int16_t* src_diff, int bw, int32_t* coeff, TxSize tx_size, TxCoeffShape pf_shape,
                           int bit_depth, int is_hbd);

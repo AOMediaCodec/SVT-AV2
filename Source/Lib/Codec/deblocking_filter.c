@@ -20,7 +20,6 @@
 #include "sequence_control_set.h"
 #include "reference_object.h"
 #include "common_utils.h"
-#include "ac_bias.h"
 #include "inv_transforms.h"
 #include "aom_dsp_rtcd.h"
 #include "enc_inter_prediction.h"

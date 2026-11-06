@@ -74,29 +74,6 @@ void svt_residual_kernel8bit_c(uint8_t* input, uint32_t input_stride, uint8_t* p
 *  Used in the Full Mode Decision Loop for the only case of a MVP-SKIP candidate
 *******************************************/
 
-void svt_full_distortion_kernel32_bits_c(int32_t* coeff, int32_t* recon_coeff, uint32_t stride, uint32_t area_width,
-                                         uint32_t area_height, uint64_t distortion_result[DIST_CALC_TOTAL]) {
-    uint32_t row_index             = 0;
-    uint64_t residual_distortion   = 0;
-    uint64_t prediction_distortion = 0;
-
-    while (row_index < area_height) {
-        uint32_t column_index = 0;
-        while (column_index < area_width) {
-            residual_distortion += (int64_t)SQR((int64_t)(coeff[column_index]) - (recon_coeff[column_index]));
-            prediction_distortion += (int64_t)SQR((int64_t)(coeff[column_index]));
-            ++column_index;
-        }
-
-        coeff += stride;
-        recon_coeff += stride;
-        ++row_index;
-    }
-
-    distortion_result[DIST_CALC_RESIDUAL]   = residual_distortion;
-    distortion_result[DIST_CALC_PREDICTION] = prediction_distortion;
-}
-
 uint64_t svt_full_distortion_kernel16_bits_c(uint8_t* input, uint32_t input_offset, uint32_t input_stride,
                                              uint8_t* pred, int32_t pred_offset, uint32_t pred_stride,
                                              uint32_t area_width, uint32_t area_height) {
@@ -120,43 +97,6 @@ uint64_t svt_full_distortion_kernel16_bits_c(uint8_t* input, uint32_t input_offs
     }
 
     return sse_distortion;
-}
-
-/*******************************************
-* Picture Distortion Full Kernel CbfZero
-*******************************************/
-void svt_full_distortion_kernel_cbf_zero32_bits_c(int32_t* coeff, uint32_t coeff_stride,
-                                                  uint64_t distortion_result[DIST_CALC_TOTAL], uint32_t area_width,
-                                                  uint32_t area_height) {
-    uint32_t row_index             = 0;
-    uint64_t prediction_distortion = 0;
-
-    while (row_index < area_height) {
-        uint32_t column_index = 0;
-        while (column_index < area_width) {
-            prediction_distortion += (int64_t)SQR((int64_t)(coeff[column_index]));
-            ++column_index;
-        }
-
-        coeff += coeff_stride;
-        ++row_index;
-    }
-
-    distortion_result[DIST_CALC_RESIDUAL]   = prediction_distortion;
-    distortion_result[DIST_CALC_PREDICTION] = prediction_distortion;
-}
-
-void svt_aom_picture_full_distortion32_bits_single(int32_t* coeff, int32_t* recon_coeff, uint32_t stride,
-                                                   uint32_t bwidth, uint32_t bheight, uint64_t* distortion,
-                                                   uint32_t cnt_nz_coeff) {
-    distortion[0] = 0;
-    distortion[1] = 0;
-
-    if (cnt_nz_coeff) {
-        svt_full_distortion_kernel32_bits(coeff, recon_coeff, stride, bwidth, bheight, distortion);
-    } else {
-        svt_full_distortion_kernel_cbf_zero32_bits(coeff, stride, distortion, bwidth, bheight);
-    }
 }
 
 void svt_aom_un_pack2d(uint16_t* in16_bit_buffer, uint32_t in_stride, uint8_t* out8_bit_buffer, uint32_t out8_stride,

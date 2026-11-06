@@ -20,8 +20,6 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
 set(all_files
     compute_sad_c.c
     compute_sad_c.h
-    encode_txb_ref_c.c
-    encode_txb_ref_c.h
     inter_prediction_c.c
     intra_prediction_c.c
     pack_unpack_c.c

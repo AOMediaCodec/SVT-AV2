@@ -350,8 +350,6 @@ enum {
 #define MAX_TXB_COUNT_UV 4 // Maximum number of transform blocks per depth for chroma planes
 #define MAX_LAD 120 // max lookahead-distance 2x60fps
 #define ROUND_UV(x) (((x) >> 3) << 3)
-/***********************************    AV1_OBU     ********************************/
-#define INVALID_NEIGHBOR_DATA 0xFFu
 #define CONFIG_BITSTREAM_DEBUG 0
 #define CONFIG_COEFFICIENT_RANGE_CHECKING 0
 #define CONFIG_ENTROPY_STATS 0
@@ -396,17 +394,6 @@ one more than the minimum. */
 #define MIN_TX_SIZE (1 << MIN_TX_SIZE_LOG2)
 #define MAX_TX_SQUARE (MAX_TX_SIZE * MAX_TX_SIZE)
 
-// Pad 4 extra columns to remove horizontal availability check.
-#define SV1_TX_PAD_HOR_LOG2 2
-#define SV1_TX_PAD_HOR 4
-// Pad 6 extra rows (2 on top and 4 on bottom) to remove vertical availability
-// check.
-#define SV1_TX_PAD_TOP 2
-#define SV1_TX_PAD_BOTTOM 4
-#define SV1_TX_PAD_VER (SV1_TX_PAD_TOP + SV1_TX_PAD_BOTTOM)
-// Pad 16 extra bytes to avoid reading overflow in SIMD optimization.
-#define SV1_TX_PAD_END 16
-#define SV1_TX_PAD_2D ((MAX_TX_SIZE + SV1_TX_PAD_HOR) * (MAX_TX_SIZE + SV1_TX_PAD_VER) + SV1_TX_PAD_END)
 #define DIST_PRECISION_BITS 4
 
 #define LEAST_SQUARES_SAMPLES_MAX_BITS 3
@@ -736,7 +723,6 @@ typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
 
 // TranLow  is the datatype used for final transform coefficients.
 typedef int32_t TranLow;
-typedef uint8_t QmVal;
 
 #define ALIGN_POWER_OF_TWO(value, n) (((value) + ((1 << (n)) - 1)) & ~((1 << (n)) - 1))
 
@@ -747,6 +733,7 @@ typedef uint8_t QmVal;
 #define AOMMAX(x, y) (((x) > (y)) ? (x) : (y))
 
 // Offset a possibly-NULL pointer without forming NULL + offset (UB).
+typedef uint8_t QmVal;
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
 
 typedef enum ATTRIBUTE_PACKED {
@@ -778,8 +765,6 @@ typedef struct SV1_TxfmParam {
     // for inverse transforms only
     int32_t eob;
 } SV1_TxfmParam;
-
-#define IS_2D_TRANSFORM(tx_type) (tx_type < IDTX)
 
 typedef enum ATTRIBUTE_PACKED {
     UNIDIR_COMP_REFERENCE,

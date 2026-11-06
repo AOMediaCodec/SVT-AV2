@@ -70,7 +70,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_avx2_func[SV1_TX_SIZES_ALL] = {
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_sse4_1_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_sse4_1,   svt_av2_fwd_txfm2d_8x8_sse4_1,
+    NULL,                            svt_av2_fwd_txfm2d_8x8_sse4_1,
     svt_av2_fwd_txfm2d_16x16_sse4_1, svt_av2_fwd_txfm2d_32x32_sse4_1,
     svt_av2_fwd_txfm2d_64x64_sse4_1, svt_av2_fwd_txfm2d_4x8_sse4_1,
     svt_av2_fwd_txfm2d_8x4_sse4_1,   svt_av2_fwd_txfm2d_8x16_sse4_1,
@@ -96,7 +96,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx2_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_32x16_N2_avx2,
     svt_av2_fwd_txfm2d_32x64_N2_avx2,
     svt_av2_fwd_txfm2d_64x32_N2_avx2,
-    svt_av2_fwd_txfm2d_4x16_N2_avx2,
+    NULL,
     svt_av2_fwd_txfm2d_16x4_N2_avx2,
     svt_av2_fwd_txfm2d_8x32_N2_avx2,
     svt_av2_fwd_txfm2d_32x8_N2_avx2,
@@ -118,7 +118,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_32x16_N4_avx2,
     svt_av2_fwd_txfm2d_32x64_N4_avx2,
     svt_av2_fwd_txfm2d_64x32_N4_avx2,
-    svt_av2_fwd_txfm2d_4x16_N4_avx2,
+    NULL,
     svt_av2_fwd_txfm2d_16x4_N4_avx2,
     svt_av2_fwd_txfm2d_8x32_N4_avx2,
     svt_av2_fwd_txfm2d_32x8_N4_avx2,
@@ -127,26 +127,26 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[SV1_TX_SIZES_ALL] = {
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_sse4_1_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_N2_sse4_1,   svt_av2_fwd_txfm2d_8x8_N2_sse4_1,
+    NULL,                               svt_av2_fwd_txfm2d_8x8_N2_sse4_1,
     svt_av2_fwd_txfm2d_16x16_N2_sse4_1, svt_av2_fwd_txfm2d_32x32_N2_sse4_1,
     svt_av2_fwd_txfm2d_64x64_N2_sse4_1, svt_av2_fwd_txfm2d_4x8_N2_sse4_1,
     svt_av2_fwd_txfm2d_8x4_N2_sse4_1,   svt_av2_fwd_txfm2d_8x16_N2_sse4_1,
     svt_av2_fwd_txfm2d_16x8_N2_sse4_1,  svt_av2_fwd_txfm2d_16x32_N2_sse4_1,
     svt_av2_fwd_txfm2d_32x16_N2_sse4_1, svt_av2_fwd_txfm2d_32x64_N2_sse4_1,
-    svt_av2_fwd_txfm2d_64x32_N2_sse4_1, svt_av2_fwd_txfm2d_4x16_N2_sse4_1,
+    svt_av2_fwd_txfm2d_64x32_N2_sse4_1, NULL,
     svt_av2_fwd_txfm2d_16x4_N2_sse4_1,  svt_av2_fwd_txfm2d_8x32_N2_sse4_1,
     svt_av2_fwd_txfm2d_32x8_N2_sse4_1,  svt_av2_fwd_txfm2d_16x64_N2_sse4_1,
     svt_av2_fwd_txfm2d_64x16_N2_sse4_1,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_sse4_1_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_N4_sse4_1,   svt_av2_fwd_txfm2d_8x8_N4_sse4_1,
+    NULL,                               svt_av2_fwd_txfm2d_8x8_N4_sse4_1,
     svt_av2_fwd_txfm2d_16x16_N4_sse4_1, svt_av2_fwd_txfm2d_32x32_N4_sse4_1,
     svt_av2_fwd_txfm2d_64x64_N4_sse4_1, svt_av2_fwd_txfm2d_4x8_N4_sse4_1,
     svt_av2_fwd_txfm2d_8x4_N4_sse4_1,   svt_av2_fwd_txfm2d_8x16_N4_sse4_1,
     svt_av2_fwd_txfm2d_16x8_N4_sse4_1,  svt_av2_fwd_txfm2d_16x32_N4_sse4_1,
     svt_av2_fwd_txfm2d_32x16_N4_sse4_1, svt_av2_fwd_txfm2d_32x64_N4_sse4_1,
-    svt_av2_fwd_txfm2d_64x32_N4_sse4_1, svt_av2_fwd_txfm2d_4x16_N4_sse4_1,
+    svt_av2_fwd_txfm2d_64x32_N4_sse4_1, NULL,
     svt_av2_fwd_txfm2d_16x4_N4_sse4_1,  svt_av2_fwd_txfm2d_8x32_N4_sse4_1,
     svt_av2_fwd_txfm2d_32x8_N4_sse4_1,  svt_av2_fwd_txfm2d_16x64_N4_sse4_1,
     svt_av2_fwd_txfm2d_64x16_N4_sse4_1,
@@ -210,7 +210,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx512_func[SV1_TX_SIZES_ALL] = {
 #ifdef ARCH_AARCH64
 
 static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_neon,   svt_av2_fwd_txfm2d_8x8_neon,
+    NULL,                          svt_av2_fwd_txfm2d_8x8_neon,
     svt_av2_fwd_txfm2d_16x16_neon, svt_av2_fwd_txfm2d_32x32_neon,
     svt_av2_fwd_txfm2d_64x64_neon, svt_av2_fwd_txfm2d_4x8_neon,
     svt_av2_fwd_txfm2d_8x4_neon,   svt_av2_fwd_txfm2d_8x16_neon,
@@ -223,26 +223,26 @@ static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[SV1_TX_SIZES_ALL] = {
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_neon_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_N4_neon,   svt_av2_fwd_txfm2d_8x8_N4_neon,
+    NULL,                             svt_av2_fwd_txfm2d_8x8_N4_neon,
     svt_av2_fwd_txfm2d_16x16_N4_neon, svt_av2_fwd_txfm2d_32x32_N4_neon,
     svt_av2_fwd_txfm2d_64x64_N4_neon, svt_av2_fwd_txfm2d_4x8_N4_neon,
     svt_av2_fwd_txfm2d_8x4_N4_neon,   svt_av2_fwd_txfm2d_8x16_N4_neon,
     svt_av2_fwd_txfm2d_16x8_N4_neon,  svt_av2_fwd_txfm2d_16x32_N4_neon,
     svt_av2_fwd_txfm2d_32x16_N4_neon, svt_av2_fwd_txfm2d_32x64_N4_neon,
-    svt_av2_fwd_txfm2d_64x32_N4_neon, svt_av2_fwd_txfm2d_4x16_N4_neon,
+    svt_av2_fwd_txfm2d_64x32_N4_neon, NULL,
     svt_av2_fwd_txfm2d_16x4_N4_neon,  svt_av2_fwd_txfm2d_8x32_N4_neon,
     svt_av2_fwd_txfm2d_32x8_N4_neon,  svt_av2_fwd_txfm2d_16x64_N4_neon,
     svt_av2_fwd_txfm2d_64x16_N4_neon,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_neon_func[SV1_TX_SIZES_ALL] = {
-    svt_av2_fwd_txfm2d_4x4_N2_neon,   svt_av2_fwd_txfm2d_8x8_N2_neon,
+    NULL,                             svt_av2_fwd_txfm2d_8x8_N2_neon,
     svt_av2_fwd_txfm2d_16x16_N2_neon, svt_av2_fwd_txfm2d_32x32_N2_neon,
     svt_av2_fwd_txfm2d_64x64_N2_neon, svt_av2_fwd_txfm2d_4x8_N2_neon,
     svt_av2_fwd_txfm2d_8x4_N2_neon,   svt_av2_fwd_txfm2d_8x16_N2_neon,
     svt_av2_fwd_txfm2d_16x8_N2_neon,  svt_av2_fwd_txfm2d_16x32_N2_neon,
     svt_av2_fwd_txfm2d_32x16_N2_neon, svt_av2_fwd_txfm2d_32x64_N2_neon,
-    svt_av2_fwd_txfm2d_64x32_N2_neon, svt_av2_fwd_txfm2d_4x16_N2_neon,
+    svt_av2_fwd_txfm2d_64x32_N2_neon, NULL,
     svt_av2_fwd_txfm2d_16x4_N2_neon,  svt_av2_fwd_txfm2d_8x32_N2_neon,
     svt_av2_fwd_txfm2d_32x8_N2_neon,  svt_av2_fwd_txfm2d_16x64_N2_neon,
     svt_av2_fwd_txfm2d_64x16_N2_neon,
@@ -620,10 +620,6 @@ TEST(LbdFwdExtremeRange, dct_dct_bitexact) {
         F c;
         F neon;
     } cases[] = {
-        {static_cast<TxSize>(TX_4X4),
-         4,
-         svt_av2_transform_two_d_4x4_c,
-         svt_av2_fwd_txfm2d_4x4_neon},
         {static_cast<TxSize>(TX_8X8),
          8,
          svt_av2_transform_two_d_8x8_c,

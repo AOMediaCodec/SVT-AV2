@@ -29,8 +29,6 @@ extern const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL];
 extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
 
 extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
-extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
-extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
 extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
@@ -41,10 +39,6 @@ extern const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL];
 extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
 
 extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
-
-static INLINE uint8_t* SV1_set_levels(uint8_t* const levels_buf, const int32_t width) {
-    return levels_buf + SV1_TX_PAD_TOP * (width + SV1_TX_PAD_HOR);
-}
 
 static INLINE TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
     switch (tx_size) {
@@ -61,48 +55,10 @@ static INLINE TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
     }
 }
 
-static INLINE int SV1_get_txb_bwl(TxSize tx_size) {
-    tx_size = av1_get_adjusted_tx_size(tx_size);
-    return SV1_tx_size_wide_log2[tx_size];
-}
-
-static INLINE int SV1_get_txb_wide(TxSize tx_size) {
-    tx_size = av1_get_adjusted_tx_size(tx_size);
-    return SV1_tx_size_wide[tx_size];
-}
-
-static INLINE int SV1_get_txb_high(TxSize tx_size) {
-    tx_size = av1_get_adjusted_tx_size(tx_size);
-    return SV1_tx_size_high[tx_size];
-}
-
 // AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
 static INLINE TxSize svt_av2_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {
     const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
     return plane_bsize < BLOCK_SIZES_ALL ? (TxSize)max_txsize_rect_lookup[plane_bsize] : SV1_TX_INVALID;
-}
-
-static INLINE TxSize av1_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
-    TxSize           uv_tx       = SV1_TX_INVALID;
-    if (plane_bsize < BLOCK_SIZES_ALL) {
-        uv_tx = (TxSize)max_txsize_rect_lookup[plane_bsize];
-    }
-    return av1_get_adjusted_tx_size(uv_tx);
-}
-
-// bsize is the luma bsize.
-static INLINE TxSize av1_get_tx_size(BLOCK_SIZE bsize, int plane /*, const MacroBlockD *xd*/) {
-    //const MbModeInfo *mbmi = xd->mi[0];
-    // if (xd->lossless[mbmi->segment_id]) return SV1_TX_4X4;
-    if (plane == 0) {
-        return (TxSize)blk_size_to_tx_size[bsize];
-    }
-    // const MacroblockdPlane *pd = &xd->plane[plane];
-
-    uint32_t ss_x = plane > 0 ? 1 : 0;
-    uint32_t ss_y = plane > 0 ? 1 : 0;
-    return av1_get_max_uv_txsize(bsize, ss_x, ss_y);
 }
 
 /* clang-format off */

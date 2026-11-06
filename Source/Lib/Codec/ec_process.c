@@ -63,7 +63,7 @@ SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, cons
  ***********************************************/
 static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_t tile_idx) {
     // Zero-init so libavm's get_txb_ctx reads 0 (no-neighbour) at boundaries
-    // instead of the 0xFF sentinel used by SVT's svt_aom_get_txb_ctx.
+    // instead of the 0xFF fill of svt_aom_neighbor_array_unit_reset.
     svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na_chroma[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);

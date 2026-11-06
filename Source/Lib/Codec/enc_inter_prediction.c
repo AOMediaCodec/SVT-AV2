@@ -25,7 +25,6 @@
 #include "resize.h"
 #include "av1me.h"
 #include "sequence_control_set.h"
-#include "ac_bias.h"
 #include "warped_motion.h"
 
 void svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd) {
