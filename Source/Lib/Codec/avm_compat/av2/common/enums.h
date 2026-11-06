@@ -944,7 +944,6 @@ static AVM_INLINE bool av2_tx_type_in_range(PRIMARY_TX_TYPE primary_tx,
          sec_set < max_sec_set;
 }
 
-typedef PRIMARY_TX_TYPE TxType;  //SV1_
 #define TX_TYPES PRIMARY_TX_TYPES  //SV1_
 
 

@@ -32,8 +32,6 @@ endif()
 set(all_files
     av1_convolve_scale_sse4.c
     av1_quantize_sse4_1.c
-    av1_txfm_sse4.h
-    av1_txfm1d_sse4.h
     avm_blend_a64_mask_sse4.c
     avm_encodetxb_sse4_1.c
     avm_highbd_convolve_2d_sse4_1.c
@@ -55,7 +53,6 @@ set(all_files
     highbd_fwd_txfm_sse4.c
     highbd_variance_sse4.c
     highbd_jnt_convolve_sse4.c
-    highbd_txfm_utility_sse4.h
     intrapred_16bit_intrin_sse4_1.c
     loopfilter_sse4_1.c
     memory_sse4_1.h

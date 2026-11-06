@@ -734,36 +734,6 @@ typedef int32_t TranLow;
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
 
 typedef enum ATTRIBUTE_PACKED {
-    // DCT only
-    SV1_EXT_TX_SET_DCTONLY,
-    // DCT + Identity only
-    SV1_EXT_TX_SET_DCT_IDTX,
-    // Discrete Trig transforms w/o flip (4) + Identity (1)
-    SV1_EXT_TX_SET_DTT4_IDTX,
-    // Discrete Trig transforms w/o flip (4) + Identity (1) + 1D Hor/vert DCT (2)
-    SV1_EXT_TX_SET_DTT4_IDTX_1DDCT,
-    // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver DCT (2)
-    SV1_EXT_TX_SET_DTT9_IDTX_1DDCT,
-    // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver (6)
-    SV1_EXT_TX_SET_ALL16,
-    SV1_EXT_TX_SET_TYPES
-} SV1_TxSetType;
-
-typedef struct SV1_TxfmParam {
-    // for both forward and inverse transforms
-    TxType  tx_type;
-    TxSize  tx_size;
-    int32_t lossless;
-    int32_t bd;
-    // are the pixel buffers octets or shorts?  This should collapse to
-    // bd==8 implies !is_hbd, but that's not certain right now.
-    int32_t       is_hbd;
-    SV1_TxSetType tx_set_type;
-    // for inverse transforms only
-    int32_t eob;
-} SV1_TxfmParam;
-
-typedef enum ATTRIBUTE_PACKED {
     UNIDIR_COMP_REFERENCE,
     BIDIR_COMP_REFERENCE,
     COMP_REFERENCE_TYPES,
@@ -1250,12 +1220,6 @@ static INLINE int svt_av2_tip_first_layer(uint8_t temporal_layer_index) {
 #define BlockMeanPrec uint8_t
 #define BLOCK_MEAN_PREC_FULL 0
 #define BLOCK_MEAN_PREC_SUB  1
-typedef enum {
-    DEFAULT_SHAPE = 0,
-    N2_SHAPE      = 1,
-    N4_SHAPE      = 2,
-    ONLY_DC_SHAPE = 3
-}TxCoeffShape;
 
 // Multi-Pass PD mode.
 typedef enum MultiPassPdLevel {
