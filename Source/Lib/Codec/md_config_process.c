@@ -223,13 +223,18 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
     }
 }
 
-// Set the frame MV precision: 1/8-pel at low qindex, or when the ref frames use many 1/8-pel MVs; else QTR-pel
+// Set the frame MV precision: QTR-pel from 4K (from 1080p with the screen content tools) with flex MV; else 1/8-pel at
+// low qindex, or when the ref frames use many 1/8-pel MVs; else QTR-pel
 static void set_frame_mv_precision(SequenceControlSet* scs, PictureControlSet* pcs) {
     (void)scs;
-    AV2_COMMON* cm             = pcs->ppcs->av2_cm;
-    const int   qindex         = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-    const bool  use_eighth_pel = qindex < HIGH_PRECISION_MV_QTHRESH_0 ||
-        (pcs->ref_hp_percentage > HIGH_PRECISION_REF_PERC_TH && qindex < HIGH_PRECISION_MV_QTHRESH_1);
+    AV2_COMMON* cm       = pcs->ppcs->av2_cm;
+    const int   qindex   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    const int   min_dim  = MIN(cm->width, cm->height);
+    const bool  qtr_only = cm->seq_params.enable_flex_mvres &&
+        (min_dim >= 2160 || (min_dim >= 1080 && cm->features.allow_screen_content_tools));
+    const bool use_eighth_pel = !qtr_only &&
+        (qindex < HIGH_PRECISION_MV_QTHRESH_0 ||
+         (pcs->ref_hp_percentage > HIGH_PRECISION_REF_PERC_TH && qindex < HIGH_PRECISION_MV_QTHRESH_1));
 
     if (cm->features.cur_frame_force_integer_mv) {
         cm->features.fr_mv_precision     = MV_PRECISION_ONE_PEL;

@@ -3923,6 +3923,7 @@ uint8_t svt_aom_get_flex_mv_level_allintra(EncMode enc_mode) {
     return flex_mv_level;
 }
 
+
 void svt_aom_set_flex_mv_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t flex_mv_level) {
     FlexMvCtrls*            flex_mv_ctrls = &ctx->flex_mv_ctrls;
     const AV2_COMMON* const cm            = pcs->ppcs->av2_cm;
