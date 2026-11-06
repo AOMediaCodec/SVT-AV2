@@ -2197,13 +2197,6 @@ static void set_cand_tx_set(ModeDecisionContext* ctx, ModeDecisionCandidateBuffe
 static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc, uint32_t cand_total_cnt) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
-    // If EncDec is bypassed, disable features affecting the TX that are usually disabled in EncDec
-    if (ctx->bypass_encdec) {
-        ctx->pf_ctrls.pf_shape       = DEFAULT_SHAPE;
-        ctx->rdoq_ctrls.skip_uv      = 0;
-        ctx->rdoq_ctrls.dct_dct_only = 0;
-    }
-
     // If IFS is set to a previous MD stage, but that MD stage is bypassed, perform IFS in MDS3 instead
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS3 ||
                           (ctx->ifs_ctrls.level == IFS_MDS1 &&
@@ -2866,7 +2859,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->mds1_best_idx          = 0;
     ctx->mds1_best_class_it     = 0;
     ctx->perform_mds1           = 1;
-    ctx->use_tx_shortcuts_mds3  = 0;
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         ctx->mds0_best_cost_per_class[cand_class_it] = (uint64_t)~0;
     }
@@ -3097,11 +3089,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
 
     // Final-stage (MDS3) transform settings, as md_stage_3() sets them
     ctx->md_stage = MD_STAGE_3;
-    if (ctx->bypass_encdec) {
-        ctx->pf_ctrls.pf_shape       = DEFAULT_SHAPE;
-        ctx->rdoq_ctrls.skip_uv      = 0;
-        ctx->rdoq_ctrls.dct_dct_only = 0;
-    }
     const bool lossless = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
     ctx->mds_do_ifs     = false;
     disable_mds_txs(ctx);
@@ -3119,8 +3106,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     cand->block_mi.ref_frame[0] = SV1_INTRA_FRAME;
     cand->block_mi.ref_frame[1] = SV1_NONE_FRAME;
     cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
-    cand->transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-    cand->transform_type_uv     = DCT_DCT;
     cand->cand_class            = CAND_CLASS_0;
     cand->palette_map_idx       = 0;
     memset(cand->cctx_type, CCTX_NONE, sizeof(cand->cctx_type));
