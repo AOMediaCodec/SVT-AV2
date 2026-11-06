@@ -995,6 +995,19 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         break;
     case 1:
         ctrls->enabled                                 = 1; // CCSO on
+        ctrls->ccso_early_termination                  = 0; // nested search only
+        ctrls->ccso_luma_bypass                        = 0; // nested search only
+        ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats               = 1;
+        ctrls->ccso_max_band_candidates                = 0; // nested search only
+        ctrls->skip_top_layers                         = 0;
+        ctrls->ccso_ranked_search                      = 1; // search the parameters in the ranked order
+        ctrls->ccso_terminate_search_luma_pass_count   = 8;
+        ctrls->ccso_terminate_search_chroma_pass_count = 16;
+        ctrls->ccso_eo_band_mask                       = 9; // edge offset bands 1 and 8
+        break;
+    case 2:
+        ctrls->enabled                                 = 1; // CCSO on
         ctrls->ccso_early_termination                  = 1; // enable CCSO search early termination
         ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
         ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
@@ -1006,7 +1019,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
-    case 2:
+    case 3:
         ctrls->enabled                                 = 1; // CCSO on
         ctrls->ccso_early_termination                  = 2; // enable CCSO search early termination
         ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
@@ -1019,7 +1032,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
-    case 3:
+    case 4:
         ctrls->enabled                                 = 1; // CCSO on
         ctrls->ccso_early_termination                  = 2; // enable CCSO search early termination
         ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
@@ -1067,11 +1080,11 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
 #endif
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_M0) {
-        ccso_lvl = 1;
-    } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 2;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 3;
+    } else if (enc_mode <= ENC_M4) {
+        ccso_lvl = 4;
     } else {
         ccso_lvl = 0;
     }
@@ -1085,9 +1098,9 @@ uint8_t svt_aom_get_ccso_level_allintra(EncMode enc_mode) {
 #endif
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_M0) {
-        ccso_lvl = 1;
-    } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 2;
+    } else if (enc_mode <= ENC_M3) {
+        ccso_lvl = 3;
     } else {
         ccso_lvl = 0;
     }
@@ -1101,7 +1114,7 @@ uint8_t svt_aom_get_ccso_level_rtc(EncMode enc_mode) {
 #endif
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_MR) {
-        ccso_lvl = 1;
+        ccso_lvl = 2;
     } else {
         ccso_lvl = 0;
     }
