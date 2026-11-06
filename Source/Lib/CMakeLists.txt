@@ -27,11 +27,11 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
     ${PROJECT_SOURCE_DIR}/third_party/fastfeat/)
 
-add_library(SvtAv2Enc)
+add_library(svtav2)
 # Required for cmake to be able to tell Xcode how to link all of the object files
 if(CMAKE_GENERATOR STREQUAL "Xcode")
     file(WRITE ${PROJECT_BINARY_DIR}/dummy.c "")
-    target_sources(SvtAv2Enc PRIVATE ${PROJECT_BINARY_DIR}/dummy.c)
+    target_sources(svtav2 PRIVATE ${PROJECT_BINARY_DIR}/dummy.c)
 endif()
 
 add_subdirectory(C_DEFAULT)
@@ -39,7 +39,7 @@ add_subdirectory(Codec)
 add_subdirectory(Globals)
 if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
     # Include Encoder Subdirectories
-    target_include_directories(SvtAv2Enc PRIVATE
+    target_include_directories(svtav2 PRIVATE
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE2/
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSSE3/
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE4_1/
@@ -53,7 +53,7 @@ if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
         add_subdirectory(ASM_AVX512)
     endif()
 elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
-    target_include_directories(SvtAv2Enc PRIVATE
+    target_include_directories(svtav2 PRIVATE
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON/
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON_DOTPROD/
         ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON_I8MM/
@@ -75,40 +75,40 @@ elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
 endif()
 
 # Encoder Lib Source Files
-target_sources(SvtAv2Enc PRIVATE
+target_sources(svtav2 PRIVATE
     $<TARGET_OBJECTS:FASTFEAT>
     $<TARGET_OBJECTS:GLOBALS>
     $<TARGET_OBJECTS:CODEC>
     $<TARGET_OBJECTS:C_DEFAULT>)
 if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
-    target_sources(SvtAv2Enc PRIVATE
+    target_sources(svtav2 PRIVATE
         $<TARGET_OBJECTS:ASM_SSE2>
         $<TARGET_OBJECTS:ASM_SSSE3>
         $<TARGET_OBJECTS:ASM_SSE4_1>
         $<TARGET_OBJECTS:ASM_AVX2>)
     if(ENABLE_AVX512)
-        target_sources(SvtAv2Enc PRIVATE
+        target_sources(svtav2 PRIVATE
             $<TARGET_OBJECTS:ASM_AVX512>)
     endif()
 elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
-    target_sources(SvtAv2Enc PRIVATE $<TARGET_OBJECTS:ASM_NEON>)
+    target_sources(svtav2 PRIVATE $<TARGET_OBJECTS:ASM_NEON>)
     if(ENABLE_NEON_DOTPROD)
-        target_sources(SvtAv2Enc PRIVATE $<TARGET_OBJECTS:ASM_NEON_DOTPROD>)
+        target_sources(svtav2 PRIVATE $<TARGET_OBJECTS:ASM_NEON_DOTPROD>)
     endif()
     if(ENABLE_NEON_I8MM)
-        target_sources(SvtAv2Enc PRIVATE $<TARGET_OBJECTS:ASM_NEON_I8MM>)
+        target_sources(svtav2 PRIVATE $<TARGET_OBJECTS:ASM_NEON_I8MM>)
     endif()
     if(ENABLE_SVE)
-        target_sources(SvtAv2Enc PRIVATE $<TARGET_OBJECTS:ASM_SVE>)
+        target_sources(svtav2 PRIVATE $<TARGET_OBJECTS:ASM_SVE>)
     endif()
     if(ENABLE_SVE2)
-        target_sources(SvtAv2Enc PRIVATE $<TARGET_OBJECTS:ASM_SVE2>)
+        target_sources(svtav2 PRIVATE $<TARGET_OBJECTS:ASM_SVE2>)
     endif()
 endif()
 
 get_target_property(common_lib_source common_lib INTERFACE_SOURCES)
 if(common_lib_source)
-    target_sources(SvtAv2Enc PRIVATE ${common_lib_source})
+    target_sources(svtav2 PRIVATE ${common_lib_source})
 endif()
 
 if(BUILD_SHARED_LIBS)
@@ -117,10 +117,10 @@ else()
     set(SVT_AV2_TARGET SVT-AV2-static)
 endif()
 
-set_target_properties(SvtAv2Enc PROPERTIES VERSION ${PROJECT_VERSION})
-set_target_properties(SvtAv2Enc PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR})
-set_target_properties(SvtAv2Enc PROPERTIES C_VISIBILITY_PRESET hidden)
-set_target_properties(SvtAv2Enc PROPERTIES EXPORT_NAME ${SVT_AV2_TARGET})
+set_target_properties(svtav2 PROPERTIES VERSION ${PROJECT_VERSION})
+set_target_properties(svtav2 PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR})
+set_target_properties(svtav2 PROPERTIES C_VISIBILITY_PRESET hidden)
+set_target_properties(svtav2 PROPERTIES EXPORT_NAME ${SVT_AV2_TARGET})
 
 # Only keep the public svt_av2_ API global in static builds, see
 # SVT_AV2_LOCALIZE_SYMBOLS in the top-level CMakeLists.txt.
@@ -128,7 +128,7 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
     if(NOT CMAKE_OBJCOPY OR NOT CMAKE_NM)
         message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS requires objcopy and nm")
     endif()
-    get_target_property(svt_av2_lto SvtAv2Enc INTERPROCEDURAL_OPTIMIZATION)
+    get_target_property(svt_av2_lto svtav2 INTERPROCEDURAL_OPTIMIZATION)
     if(NOT svt_av2_lto)
         set(svt_av2_lto OFF)
     elseif(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
@@ -137,44 +137,44 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
     endif()
     string(TOUPPER "${CMAKE_BUILD_TYPE}" svt_av2_build_type)
     add_custom_command(
-        TARGET SvtAv2Enc
+        TARGET svtav2
         POST_BUILD
         COMMAND
-            ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:SvtAv2Enc> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
+            ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:svtav2> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
             -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_REGEX=^svt_av2_ -DLTO=${svt_av2_lto}
             "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}" -P
             ${PROJECT_SOURCE_DIR}/cmake/localize_symbols.cmake
-        COMMENT "Hiding internal symbols of the static SvtAv2Enc library"
+        COMMENT "Hiding internal symbols of the static svtav2 library"
         VERBATIM)
 endif()
 
-target_link_libraries(SvtAv2Enc PUBLIC  "$<BUILD_INTERFACE:${PLATFORM_LIBS}>"
+target_link_libraries(svtav2 PUBLIC  "$<BUILD_INTERFACE:${PLATFORM_LIBS}>"
                                 PRIVATE "$<INSTALL_INTERFACE:${PLATFORM_LIBS}>")
 
 file(GLOB API_HEADERS ${PROJECT_SOURCE_DIR}/Source/API/*.h)
-set_target_properties(SvtAv2Enc PROPERTIES PUBLIC_HEADER "${API_HEADERS}")
+set_target_properties(svtav2 PROPERTIES PUBLIC_HEADER "${API_HEADERS}")
 
 # Alias for the exported library target for use in subproject
-add_library(SVT-AV2::SVT-AV2 ALIAS SvtAv2Enc)
-add_library(SVT-AV2::${SVT_AV2_TARGET} ALIAS SvtAv2Enc)
+add_library(SVT-AV2::SVT-AV2 ALIAS svtav2)
+add_library(SVT-AV2::${SVT_AV2_TARGET} ALIAS svtav2)
 
 set(ENC_PKG_CONFIG_EXTRA_CFLAGS "")
 if (BUILD_SHARED_LIBS)
-    target_compile_definitions(SvtAv2Enc
+    target_compile_definitions(svtav2
         PUBLIC SVT_DLL
         PRIVATE SVT_BUILDING_SHARED_LIBS)
     set(ENC_PKG_CONFIG_EXTRA_CFLAGS " -DSVT_DLL")
 endif()
 
 if(RTC_BUILD)
-    target_compile_definitions(SvtAv2Enc PUBLIC RTC_BUILD=1)
+    target_compile_definitions(svtav2 PUBLIC RTC_BUILD=1)
     set(ENC_PKG_CONFIG_EXTRA_CFLAGS "${ENC_PKG_CONFIG_EXTRA_CFLAGS} -DRTC_BUILD=1")
 else()
-    target_compile_definitions(SvtAv2Enc PUBLIC RTC_BUILD=0)
+    target_compile_definitions(svtav2 PUBLIC RTC_BUILD=0)
     set(ENC_PKG_CONFIG_EXTRA_CFLAGS "${ENC_PKG_CONFIG_EXTRA_CFLAGS} -DRTC_BUILD=0")
 endif()
 
-install(TARGETS SvtAv2Enc
+install(TARGETS svtav2
         EXPORT ${SVT_AV2_TARGET}Targets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
                 COMPONENT Development
@@ -190,13 +190,13 @@ install(TARGETS SvtAv2Enc
 # pkg-config .pc file
 list(JOIN PC_LIBS_PRIVATE " " LIBS_PRIVATE)
 list(JOIN PC_REQUIRES_PRIVATE " " REQUIRES_PRIVATE)
-configure_file(pkg-config.pc.in ${CMAKE_BINARY_DIR}/SvtAv2Enc.pc @ONLY)
-install(FILES ${CMAKE_BINARY_DIR}/SvtAv2Enc.pc COMPONENT Development DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+configure_file(pkg-config.pc.in ${CMAKE_BINARY_DIR}/svtav2.pc @ONLY)
+install(FILES ${CMAKE_BINARY_DIR}/svtav2.pc COMPONENT Development DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
 
 # CMake config file
 include(CMakePackageConfigHelpers)
 
-target_include_directories(SvtAv2Enc INTERFACE
+target_include_directories(svtav2 INTERFACE
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/Source/API>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/svt-av2>)
 

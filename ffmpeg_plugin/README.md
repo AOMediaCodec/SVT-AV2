@@ -10,7 +10,7 @@ demuxer, and a `libsvtav2` encoder wrapper based on `libsvtav1`.
 
 - `0001-avcodec-add-AV2-codec-ID.patch`: adds `AV_CODEC_ID_AV2`
 - `0002-avformat-ivfenc-riff-add-AV2-support.patch`: maps AV2 to the `AV02`
-  FourCC written by `SvtAv2EncApp`
+  FourCC written by `svtav2`
 - `0003-avcodec-add-SVT-AV2-encoder-wrapper.patch`: adds the `libsvtav2`
   encoder and `--enable-libsvtav2`
 
@@ -27,7 +27,7 @@ make
 `libsvtav2` and `libsvtav1` can be linked into the same FFmpeg binary. For
 static builds this relies on `SVT_AV2_LOCALIZE_SYMBOLS` (enabled by default on
 ELF platforms), which keeps only the public `svt_av2_` API global in
-`libSvtAv2Enc.a`, since SVT-AV2 shares many internal symbol names with SVT-AV1.
+`libsvtav2.a`, since SVT-AV2 shares many internal symbol names with SVT-AV1.
 
 ## Usage notes
 

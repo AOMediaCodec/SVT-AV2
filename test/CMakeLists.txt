@@ -189,7 +189,7 @@ else()
                             ${all_files})
 endif()
 
-add_dependencies(SvtAv2UnitTests SvtAv2Enc)
+add_dependencies(SvtAv2UnitTests svtav2)
 
 install(TARGETS SvtAv2UnitTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 

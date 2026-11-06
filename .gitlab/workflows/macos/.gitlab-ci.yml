@@ -204,7 +204,7 @@ macOS FFmpeg (Static, x86):
     # symbol conflict tests
     - |
       conflicts=$(
-        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{SvtAv2Enc,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
+        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{svtav2,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
         # Ignore weak symbols
         grep -v ' W ' |
         cut -d' ' -f 4 |
@@ -214,7 +214,7 @@ macOS FFmpeg (Static, x86):
       if [ -n "$conflicts" ]; then
         printf 'Conflicts Found!\n'
         for conflict in $conflicts; do
-          nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{SvtAv2Enc,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
+          nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{svtav2,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
           sort -k3 |
           grep -- " $conflict$"
         done
@@ -257,7 +257,7 @@ macOS FFmpeg (Static, m1):
     # symbol conflict tests
     - |
       conflicts=$(
-        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{SvtAv2Enc,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
+        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{svtav2,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
         # Ignore weak symbols
         grep -v ' W ' |
         cut -d' ' -f 4 |
@@ -267,7 +267,7 @@ macOS FFmpeg (Static, m1):
       if [ -n "$conflicts" ]; then
         printf 'Conflicts Found!\n'
         for conflict in $conflicts; do
-          nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{SvtAv2Enc,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
+          nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{svtav2,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
           sort -k3 |
           grep -- " $conflict$"
         done

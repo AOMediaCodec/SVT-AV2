@@ -58,7 +58,7 @@ _10-bit yuv420p10le compressed_\
 ### Running the encoder
 
 This section describes how to run the sample encoder application
-`SvtAv2EncApp.exe` (on Windows\*) or `SvtAv2EncApp` (on Linux\*) from the
+`svtav2.exe` (on Windows\*) or `svtav2` (on Linux\*) from the
 command line, including descriptions of the most commonly used input parameters
 and outputs.
 
@@ -112,7 +112,7 @@ formation. When using forward frame, it is recommended that the keyint value is
 placed at a multiple of mini-gop size. The mini-gop size is measured by `1 <<
 hierarchical-levels`.
 
-SvtAv2EncApp only: optionally accepts a `s` suffix to indicate to use `keyint *
+svtav2 only: optionally accepts a `s` suffix to indicate to use `keyint *
 frame-rate` as the keyint value. e.g. `--keyint 5s` for 5 seconds
 
 `--rc integer` **[Optional]**
@@ -132,34 +132,34 @@ If a qp/crf value is not specified, a default value is assigned (35).
 Here are some sample encode command lines
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 -b output.ivf`
 
 #### 1 pass VBR 1000 Kbps at medium speed for a 1920x1080 input
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 5 -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 5 -b output.ivf`
 
 #### Multi-pass VBR 1000 Kbps at maximum quality for a 1920x1080 input
 Single command line :
 
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --passes 2 --stats stat_file.stat -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --passes 2 --stats stat_file.stat -b output.ivf`
 
 or
 
 Multiple command lines :
 
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 1 --stats stat_file.stat`
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 2 --stats stat_file.stat`
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 3 --stats stat_file.stat -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 1 --stats stat_file.stat`
+`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 2 --stats stat_file.stat`
+`svtav2 -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 3 --stats stat_file.stat -b output.ivf`
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input with full range video signal
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-range full -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-range full -b output.ivf`
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input with colorimetry set to BT.709
 
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-primaries bt709 --transfer-characteristics bt709 --matrix-coefficients bt709 -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-primaries bt709 --transfer-characteristics bt709 --matrix-coefficients bt709 -b output.ivf`
 
 #### 1 pass CRF with raw OBU output (no IVF container)
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 -b output.obu`
+`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 -b output.obu`
 
 or equivalently using the `--obu` flag:
 
-`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 --obu -b output.ivf`
+`svtav2 -i input.yuv -w 1920 -h 1080 --crf 30 --preset 8 --obu -b output.ivf`

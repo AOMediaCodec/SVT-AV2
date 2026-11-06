@@ -17,7 +17,7 @@ RUN git clone --branch thread_prio/warning --depth 1 https://gitlab.com/1480c1/S
 
 FROM alpine as RELEASE
 
-COPY --from=BUILDER /app/SVT-AV2/Bin/Release/SvtAv2EncApp /app/
+COPY --from=BUILDER /app/SVT-AV2/Bin/Release/svtav2 /app/
 
-ENTRYPOINT ["/app/SvtAv2EncApp"]
+ENTRYPOINT ["/app/svtav2"]
 CMD [ "--help" ]

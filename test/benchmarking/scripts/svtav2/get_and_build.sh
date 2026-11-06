@@ -15,4 +15,4 @@ cd src || exit
 
 ./Build/linux/build.sh -x --minimal-build --enable-lto
 
-cp Bin/Release/SvtAv2EncApp "$1"/
+cp Bin/Release/svtav2 "$1"/

@@ -81,7 +81,7 @@ Linux (Alpine, musl):
     untracked: false
     expire_in: 30 days
     paths:
-      - musl/SvtAv2EncApp
+      - musl/svtav2
 
 Linux (Old Compilers):
   extends: .linux-compiler-base
@@ -146,7 +146,7 @@ Linux (GCC 11, Static):
     untracked: false
     expire_in: 30 days
     paths:
-      - Bin/*/SvtAv2EncApp
+      - Bin/*/svtav2
 
 Linux (GCC 11, Tests, Static):
   extends: .linux-compiler-base
@@ -182,7 +182,7 @@ Linux (GCC 11, Tests, Static):
 #     untracked: false
 #     expire_in: 30 days
 #     paths:
-#       - Bin/*/SvtAv2EncApp
+#       - Bin/*/svtav2
 
 Linux Sanitizer Compile:
   extends: .linux-compiler-base
@@ -228,8 +228,8 @@ Valgrind:
   script:
     # --error-limit=no --leak-check=full --show-leak-kinds=all makes the log very huge and takes around 16 minutes
     - printf 'testing:\n'
-    - echo ./valgrind/SvtAv2EncApp --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
-    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- ./valgrind/SvtAv2EncApp --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
+    - echo ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
+    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
   needs:
     - Linux (Valgrind)
 
@@ -252,7 +252,7 @@ Linux Sanitizer Test:
       - SANITIZER: "signed-integer-overflow,unsigned-integer-overflow"
   script:
     - |
-      command="$PWD/$SANITIZER/SvtAv2EncApp -i Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m ${svt_asm:+--asm $svt_asm} -n 60 --preset 8 -b output.ivf --progress 0"
+      command="$PWD/$SANITIZER/svtav2 -i Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m ${svt_asm:+--asm $svt_asm} -n 60 --preset 8 -b output.ivf --progress 0"
       case $SANITIZER in
       thread) gdb -q -ex "handle SIG32 nostop" -ex r -ex bt -ex q --return-child-result --args $command ;;
       *) $command ;;
@@ -294,7 +294,7 @@ Linux Unit Tests:
 #        [ -f "$clip" ] || continue
 #        printf 'Testing clip %s\n' "$clip"
 #        bitrate=$(
-#          ./Bin/Release/SvtAv2EncApp \
+#          ./Bin/Release/svtav2 \
 #            --preset 8 --lp 7 \
 #            --rc 1 --tbr "$target" \
 #            -n 300 -i "$clip" \
@@ -317,7 +317,7 @@ Linux Enc Test:
 Linux Enc Musl Test:
   extends: .linux-test-base
   script:
-    - ./musl/SvtAv2EncApp -i akiyo_cif.y4m -b test1.ivf
+    - ./musl/svtav2 -i akiyo_cif.y4m -b test1.ivf
   needs:
     - Linux (Alpine, musl)
 
@@ -339,8 +339,8 @@ Linux Intra Enc Test:
   script:
     - |
       for INTRA_PERIOD in -1 200; do
-        ./Bin/Release/SvtAv2EncApp --preset 2 --keyint $INTRA_PERIOD -i "$SVT_ENCTEST_FILENAME" -n 17 -b "test-${BRANCH:-pr}-$(uname)-intra${INTRA_PERIOD}-${SVT_ENCTEST_BITNESS}bit-m2.ivf"
-        ./Bin/Release/SvtAv2EncApp --preset 8 --keyint $INTRA_PERIOD -i "$SVT_ENCTEST_FILENAME" -n 120 -b "test-${BRANCH:-pr}-$(uname)-intra${INTRA_PERIOD}-${SVT_ENCTEST_BITNESS}bit-m8.ivf"
+        ./Bin/Release/svtav2 --preset 2 --keyint $INTRA_PERIOD -i "$SVT_ENCTEST_FILENAME" -n 17 -b "test-${BRANCH:-pr}-$(uname)-intra${INTRA_PERIOD}-${SVT_ENCTEST_BITNESS}bit-m2.ivf"
+        ./Bin/Release/svtav2 --preset 8 --keyint $INTRA_PERIOD -i "$SVT_ENCTEST_FILENAME" -n 120 -b "test-${BRANCH:-pr}-$(uname)-intra${INTRA_PERIOD}-${SVT_ENCTEST_BITNESS}bit-m8.ivf"
       done
 
 #Enc Default Diff test:
@@ -514,7 +514,7 @@ Linux FFmpeg (n7.1, Static):
     # symbol conflict tests
     - |
       conflicts=$(
-        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{SvtAv2Enc,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
+        nm -Ag --defined-only ${PREFIX_DIR}/lib/lib{svtav2,aom,dav1d,vpx,vmaf}.a 2>/dev/null |
         # Ignore weak symbols
         grep -v ' W ' |
         sort -k3 |
@@ -580,7 +580,7 @@ Linux FFmpeg (n5.0, Static):
 #    - |
 #      for PRESET in 5 10; do
 #        for MG_SIZE in 2 3 4; do
-#          ./Bin/Release/SvtAv2EncApp --svtav2-params startup-mg-size=${MG_SIZE}:qp=32:aq-mode=2:hierarchical-levels=5 -n 120 --keyint -1 --preset ${PRESET} -w 640 -h 480 -i kirland_640_480_30.yuv -b m${PRESET}_smg${MG_SIZE}.ivf
+#          ./Bin/Release/svtav2 --svtav2-params startup-mg-size=${MG_SIZE}:qp=32:aq-mode=2:hierarchical-levels=5 -n 120 --keyint -1 --preset ${PRESET} -w 640 -h 480 -i kirland_640_480_30.yuv -b m${PRESET}_smg${MG_SIZE}.ivf
 #        done
 #      done
 #    - |
@@ -629,8 +629,8 @@ Linux FFmpeg (n5.0, Static):
 #      printf "60 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 \
 #      0 -4 1 1 128 128 128 128 128 1 0 -10 0 0 128 128 128 128 1 0 -2 -6 -2 0 1 128 128 128 0 -2 -4 -6 -4 0 0 128 \
 #      128 1 -2 -4 -6 -6 -6 -2 0 128 128 1 -2 -4 -6 -6 -6 -2 0 128" >>roi-sample-kirland_640_480_30-two-events.txt
-#    - ./Bin/Release/SvtAv2EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi.ivf -o roi_recon.yuv
-#    - ./Bin/Release/SvtAv2EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 --tile-columns 1 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi_tiles.ivf -o roi_tiles_recon.yuv
+#    - ./Bin/Release/svtav2 --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi.ivf -o roi_recon.yuv
+#    - ./Bin/Release/svtav2 --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 --tile-columns 1 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi_tiles.ivf -o roi_tiles_recon.yuv
 #  artifacts:
 #    paths:
 #      - "roi*.ivf"

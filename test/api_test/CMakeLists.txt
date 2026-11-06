@@ -30,7 +30,7 @@ set(all_files
     )
 
 set(lib_list
-    SvtAv2Enc
+    svtav2
     gtest_all)
 
 if(UNIX)

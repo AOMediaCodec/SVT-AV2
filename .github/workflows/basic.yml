@@ -55,7 +55,7 @@ jobs:
         run: cmake -B ver -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Check version consistency
         run: |
-          pkg_config_version=$(pkg-config --modversion ver/SvtAv2Enc.pc)
+          pkg_config_version=$(pkg-config --modversion ver/svtav2.pc)
           cmake_version=$(grep 'PROJECT_VERSION:' ver/CMakeCache.txt | cut -d '=' -f2)
           header_version=$(
           cc -E -P -x c -I Source/API/ - <<'eof' | tail -n 1
@@ -181,7 +181,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: svtav2-bin-linux-release
-          path: Bin/Release/SvtAv2EncApp
+          path: Bin/Release/svtav2
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -211,11 +211,11 @@ jobs:
           zstd -df akiyo_cif.y4m.zst
       - name: Run encoding tests
         run: |
-          chmod +x Bin/Release/SvtAv2EncApp
-          ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2-tune5.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8-tune5.ivf
+          chmod +x Bin/Release/svtav2
+          ./Bin/Release/svtav2 --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2.ivf
+          ./Bin/Release/svtav2 --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8.ivf
+          ./Bin/Release/svtav2 --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2-tune5.ivf
+          ./Bin/Release/svtav2 --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8-tune5.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Restore AVM decoder cache
         id: avm-cache
@@ -288,12 +288,12 @@ jobs:
           zstd -df ${{ matrix.filename }}.zst
       - name: Run CBRVBR encoding tests
         run: |
-          chmod +x Bin/Release/SvtAv2EncApp
+          chmod +x Bin/Release/svtav2
           # VBR disabled: FORCE_FLAT_IPP forces LOW_DELAY, which only supports CBR
           # 1-pass CBR
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
+          ./Bin/Release/svtav2 -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
             -b cbr-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m8.ivf --pred-struct 1 --preset 8
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
+          ./Bin/Release/svtav2 -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
             -b cbr-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m12.ivf --pred-struct 1 --preset 12
 
   linux-ffmpeg-static:
@@ -334,9 +334,9 @@ jobs:
       - name: Check for symbol conflicts
         run: |
           # Each global symbol must be defined only once across both encoders,
-          # and libSvtAv2Enc.a must only export the public svt_av2_ API.
+          # and libsvtav2.a must only export the public svt_av2_ API.
           conflicts=$(
-            gcc-nm -Ag --defined-only prefix/lib/libSvtAv1Enc.a prefix/lib/libSvtAv2Enc.a |
+            gcc-nm -Ag --defined-only prefix/lib/libSvtAv1Enc.a prefix/lib/libsvtav2.a |
               grep -v ' [VvWw] ' |
               sort -k3 |
               uniq -D -f2 |
@@ -346,9 +346,9 @@ jobs:
             printf 'Conflicts found!\n%s\n' "$conflicts"
             exit 1
           fi
-          exported=$(gcc-nm -g --defined-only prefix/lib/libSvtAv2Enc.a | awk 'NF == 3 && $3 !~ /^svt_av2_/')
+          exported=$(gcc-nm -g --defined-only prefix/lib/libsvtav2.a | awk 'NF == 3 && $3 !~ /^svt_av2_/')
           if [ -n "$exported" ]; then
-            printf 'libSvtAv2Enc.a exports non svt_av2_ symbols:\n%s\n' "$exported"
+            printf 'libsvtav2.a exports non svt_av2_ symbols:\n%s\n' "$exported"
             exit 1
           fi
       - name: Build FFmpeg
@@ -373,13 +373,13 @@ jobs:
           test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav1.ivf)" = av1
           test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav2.ivf)" = av2
           test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav2-tune5.ivf)" = av2
-      - name: Compare libsvtav2 with SvtAv2EncApp
+      - name: Compare libsvtav2 with svtav2
         run: |
           # The same input and settings must produce the same bitstream. Encode
           # single-threaded, multi-threaded output is not deterministic. IVF
           # carries no keyframe flags and FFmpeg has no AV2 parser, so
           # -copyinkf is needed for stream copy to keep the packets.
-          ./prefix/bin/SvtAv2EncApp -i input.yuv -w 352 -h 288 --fps-num 30 --fps-denom 1 --preset 10 --lp 1 \
+          ./prefix/bin/svtav2 -i input.yuv -w 352 -h 288 --fps-num 30 --fps-denom 1 --preset 10 --lp 1 \
             -b app.ivf
           for bitstream in svtav2.ivf app.ivf; do
             ./ffmpeg/ffmpeg -v error -i "$bitstream" -c copy -copyinkf -f framemd5 - | grep -v '^#' | cut -d, -f5,6 \
@@ -461,7 +461,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: svtav2-bin-linux-default-release
-          path: Bin/Release/SvtAv2EncApp
+          path: Bin/Release/svtav2
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -491,11 +491,11 @@ jobs:
           zstd -df akiyo_cif.y4m.zst
       - name: Run encoding tests
         run: |
-          chmod +x Bin/Release/SvtAv2EncApp
-          ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-default-Linux-Release-8bit-m2.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-default-Linux-Release-8bit-m8.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-default-Linux-Release-8bit-m2-tune5.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-default-Linux-Release-8bit-m8-tune5.ivf
+          chmod +x Bin/Release/svtav2
+          ./Bin/Release/svtav2 --preset 2 -i akiyo_cif.y4m -n 17 -b test-default-Linux-Release-8bit-m2.ivf
+          ./Bin/Release/svtav2 --preset 8 -i akiyo_cif.y4m -n 120 -b test-default-Linux-Release-8bit-m8.ivf
+          ./Bin/Release/svtav2 --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-default-Linux-Release-8bit-m2-tune5.ivf
+          ./Bin/Release/svtav2 --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-default-Linux-Release-8bit-m8-tune5.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Hash IVF outputs
         id: hashes
@@ -597,7 +597,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: svtav2-bin-macos-release
-          path: Bin/Release/SvtAv2EncApp
+          path: Bin/Release/svtav2
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -628,11 +628,11 @@ jobs:
           fi
       - name: Run encoding tests
         run: |
-          chmod +x Bin/Release/SvtAv2EncApp
-          ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2-tune5.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8-tune5.ivf
+          chmod +x Bin/Release/svtav2
+          ./Bin/Release/svtav2 --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
+          ./Bin/Release/svtav2 --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
+          ./Bin/Release/svtav2 --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2-tune5.ivf
+          ./Bin/Release/svtav2 --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8-tune5.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Restore AVM decoder cache
         id: avm-cache
@@ -703,8 +703,8 @@ jobs:
         with:
           name: svtav2-bin-windows-msvc-release
           path: |
-            Bin/Release/SvtAv2EncApp.exe
-            Bin/Release/SvtAv2Enc.dll
+            Bin/Release/svtav2.exe
+            Bin/Release/svtav2.dll
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -755,10 +755,10 @@ jobs:
           }
       - name: Run encoding tests
         run: |
-          .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2-tune5.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8-tune5.ivf
+          .\Bin\Release\svtav2.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2.ivf
+          .\Bin\Release\svtav2.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8.ivf
+          .\Bin\Release\svtav2.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2-tune5.ivf
+          .\Bin\Release\svtav2.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8-tune5.ivf
       - name: Save akiyo input to home and cache
         if: always()
         run: |
@@ -877,7 +877,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: svtav2-bin-windows-ucrt64-release
-          path: Bin/Release/SvtAv2EncApp.exe
+          path: Bin/Release/svtav2.exe
           if-no-files-found: error
           retention-days: 1
           compression-level: 9
@@ -925,10 +925,10 @@ jobs:
           }
       - name: Run encoding tests
         run: |
-          .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2-tune5.ivf
-          .\Bin\Release\SvtAv2EncApp.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8-tune5.ivf
+          .\Bin\Release\svtav2.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2.ivf
+          .\Bin\Release\svtav2.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8.ivf
+          .\Bin\Release\svtav2.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2-tune5.ivf
+          .\Bin\Release\svtav2.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8-tune5.ivf
       - name: Save akiyo input to home and cache
         if: always()
         run: |

@@ -95,7 +95,7 @@ Version consistency:
     policy: pull-push
   script:
     - cmake -B Build -DCMAKE_BUILD_TYPE=Release
-    - pkg_config_version=$(pkg-config --modversion Build/SvtAv2Enc.pc)
+    - pkg_config_version=$(pkg-config --modversion Build/svtav2.pc)
     - cmake_version=$(grep 'PROJECT_VERSION:' Build/CMakeCache.txt | cut -d '=' -f2)
     - |
       header_version=$(
