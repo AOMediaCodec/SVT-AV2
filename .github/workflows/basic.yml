@@ -457,6 +457,12 @@ jobs:
         uses: ./action-src/.github/actions/compile # zizmor: ignore[self-repository] We deliberately want to use the action from the local checkout
         with:
           cmake_build_type: Release
+      - name: Use the svtav2 name for the default-branch app
+        # The default branch can predate the rename of SvtAv2EncApp to svtav2
+        run: |
+          if [ ! -e Bin/Release/svtav2 ] && [ -e Bin/Release/SvtAv2EncApp ]; then
+            cp Bin/Release/SvtAv2EncApp Bin/Release/svtav2
+          fi
       - name: Upload default-branch release artifacts
         uses: actions/upload-artifact@v7.0.0
         with:
