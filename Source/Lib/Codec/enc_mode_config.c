@@ -3138,7 +3138,8 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
 }
 
 uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
-                                      int32_t frame_qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
+                                      int32_t frame_qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod,
+                                      uint8_t sc_class1) {
     uint8_t txs_level;
 
     if (enc_mode <= ENC_MR) {
@@ -3152,8 +3153,8 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
     } else {
         txs_level = 0;
     }
-    // QP-banding
-    if (seq_qp_mod && !(enc_mode <= ENC_MR)) {
+    // QP-banding (not applied to screen content)
+    if (seq_qp_mod && !sc_class1 && !(enc_mode <= ENC_MR)) {
         const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
         if (qp <= 120 + qp_bd_offset) {
             txs_level = 0;
@@ -7065,7 +7066,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                                                    sq_qp,
                                                    frm_hdr->quantization_params.base_q_idx,
                                                    scs->static_config.encoder_bit_depth,
-                                                   scs->seq_qp_mod);
+                                                   scs->seq_qp_mod,
+                                                   sc_class1);
 
     // Set tx_mode for the frame header
     frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;

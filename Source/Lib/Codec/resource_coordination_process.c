@@ -643,7 +643,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                                  scs->static_config.qp,
                                                                  scs->static_config.qp,
                                                                  scs->static_config.encoder_bit_depth,
-                                                                 scs->seq_qp_mod);
+                                                                 scs->seq_qp_mod,
+                                                                 0);
     p->reduced_tx_part_set      = seq_txs_level ? false : true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = 1;
@@ -814,7 +815,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
                                                                  scs->static_config.qp,
                                                                  scs->static_config.qp,
                                                                  scs->static_config.encoder_bit_depth,
-                                                                 scs->seq_qp_mod);
+                                                                 scs->seq_qp_mod,
+                                                                 0);
     cm->features.tx_mode            = seq_txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
