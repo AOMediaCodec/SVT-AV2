@@ -38,6 +38,7 @@
 #include "av2/encoder/speed_features.h"
 #include "mcomp2.h"
 #include "hash_motion.h"
+#include "svt_malloc.h"
 //#include "av2/encoder/rdopt.h"
 #include "av2/encoder/reconinter_enc.h"
 
@@ -263,108 +264,108 @@ void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
   mv_limits->col_max = AVMMAX(mv_limits->col_min, mv_limits->col_max);
   mv_limits->row_max = AVMMAX(mv_limits->row_min, mv_limits->row_max);
 }
-//
-//// Obtain number of iterations for optical flow based MV search.
-//int get_opfl_mv_iterations(const AV2_COMP *cpi, const MB_MODE_INFO *mbmi) {
-//  // Allowed only for screen content
-//  const AV2_COMMON *cm = &cpi->common;
-//  if (!cm->features.allow_screen_content_tools) return 0;
-//
-//  if (mbmi->ref_frame[0] == NONE_FRAME) return 0;
-//
-//  // Optical flow MV search is allowed for NEWMV, WARP_NEWMV, and WARPMV only,
-//  // since it shows little improvements in compound modes.
-//  if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV || mbmi->mode == WARPMV)
-//    return 3;
-//
-//  return 0;
-//}
-//
-//// Derive a MVD based on optical flow method. In the two sided optical flow
-//// refinement implemented in av2_get_optflow_based_mv_highbd, two predicted
-//// blocks (P0, P1) are used to solve a MV delta, which is scaled based on d0
-//// and d1 to derive MVs of src relative to P0 and P1. Alternatively, this
-//// routine is a one sided optical flow solver, which uses the source block (src)
-//// and one predicted block (P0) to derives an MV delta, which is by itself
-//// relative to P0.
-//int opfl_refine_fullpel_mv_one_sided(
-//    const AV2_COMMON *cm, MACROBLOCKD *xd,
-//    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
-//    const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize) {
-//  (void)cm;
-//  (void)xd;
-//  (void)mbmi;
-//  int bw = block_size_wide[bsize];
-//  int bh = block_size_high[bsize];
-//
-//  const struct buf_2d *const pred = ms_params->ms_buffers.ref;
-//  const struct buf_2d *const src = ms_params->ms_buffers.src;
-//  uint16_t *pred_ptr = &pred->buf[smv->row * pred->stride + smv->col];
-//
-//#if OMVS_EARLY_TERM
-//  // Early termination based on SAD
-//  // int sad = ms_params->vfp->sdf(dst0, bw, dst1, bw);
-//  int sad = ms_params->vfp->sdf(src->buf, src->stride, pred_ptr, pred->stride);
-//  if (sad < bw * bh * OMVS_SAD_THR) return 1;
-//#endif
-//
-//  int vx0, vx1, vy0, vy1;
-//  int16_t *gx0, *gy0;
-//  uint16_t *dst0 = NULL, *dst1 = NULL;
-//  gx0 = (int16_t *)avm_memalign(16, bw * bh * sizeof(int16_t));
-//  gy0 = (int16_t *)avm_memalign(16, bw * bh * sizeof(int16_t));
-//  dst0 = (uint16_t *)avm_memalign(32, bw * bh * sizeof(uint16_t));
-//  dst1 = (uint16_t *)avm_memalign(32, bw * bh * sizeof(uint16_t));
-//
-//  // Obrain Pred as dst0 and Cur as dst1
-//  avm_highbd_convolve_copy(pred_ptr, pred->stride, dst0, bw, bw, bh);
-//  avm_highbd_convolve_copy(src->buf, src->stride, dst1, bw, bw, bh);
-//
-//  int grad_prec_bits;
-//  int16_t *tmp0 =
-//      (int16_t *)avm_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
-//  int16_t *tmp1 =
-//      (int16_t *)avm_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
-//  // tmp0 = (P0 + Cur) / 2, tmp1 = P0 - Cur
-//  if (bw < 8)
-//    av2_copy_pred_array_highbd_c(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1,
-//                                 xd->bd, 1);
-//  else
-//    av2_copy_pred_array_highbd(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1,
-//                               xd->bd, 1);
-//  // Buffers gx0 and gy0 are used to store the gradients of tmp0
-//  av2_compute_subpel_gradients_interp(tmp0, bw, bh, &grad_prec_bits, gx0, gy0);
-//  int bits = 3 + get_opfl_mv_upshift_bits(mbmi);
-//#if OMVS_AVG_POOLING
-//  int n = AVMMIN(8, AVMMIN(bw, bh));
-//  // TODO(kslu) Make SIMD code support it
-//  av2_avg_pooling_pdiff_gradients_c(tmp1, bw, gx0, gy0, bw, bw, bh, n);
-//  // The SIMD version performs refinement for every 4x8 or 8x8 region. It is
-//  // only applicable when n == 8 in optical flow based MV search
-//  if (n == 8)
-//    av2_opfl_mv_refinement_nxn(tmp1, bw, gx0, gy0, bw, n, n, n, 1, 0,
-//                               grad_prec_bits, bits, 0, 0,
-//                               cm->mi_params.mi_cols, cm->mi_params.mi_rows, 0,
-//                               &vx0, &vy0, &vx1, &vy1);
-//  else
-//    av2_opfl_mv_refinement(tmp1, bw, gx0, gy0, bw, n, n, 1, 0, grad_prec_bits,
-//                           bits, &vx0, &vy0, &vx1, &vy1);
-//#else
-//  av2_opfl_mv_refinement(tmp1, bw, gx0, gy0, bw, bw, bh, 1, 0, grad_prec_bits,
-//                         bits, &vx0, &vy0, &vx1, &vy1);
-//#endif
-//
-//  avm_free(tmp0);
-//  avm_free(tmp1);
-//  avm_free(dst0);
-//  avm_free(dst1);
-//  avm_free(gx0);
-//  avm_free(gy0);
-//  mv_refined[0].as_mv.row += vy0;
-//  mv_refined[0].as_mv.col += vx0;
-//  return 0;
-//}
-//
+
+
+// Obtain number of iterations for optical flow based MV search.
+int get_opfl_mv_iterations(const AV2_COMMON *cm, const MB_MODE_INFO *mbmi) {
+  // Allowed only for screen content
+  if (!cm->features.allow_screen_content_tools) return 0;
+
+  if (mbmi->ref_frame[0] == NONE_FRAME) return 0;
+
+  // Optical flow MV search is allowed for NEWMV, WARP_NEWMV, and WARPMV only,
+  // since it shows little improvements in compound modes.
+  if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV || mbmi->mode == WARPMV)
+    return 3;
+
+  return 0;
+}
+
+// Derive a MVD based on optical flow method. In the two sided optical flow
+// refinement implemented in av2_get_optflow_based_mv_highbd, two predicted
+// blocks (P0, P1) are used to solve a MV delta, which is scaled based on d0
+// and d1 to derive MVs of src relative to P0 and P1. Alternatively, this
+// routine is a one sided optical flow solver, which uses the source block (src)
+// and one predicted block (P0) to derives an MV delta, which is by itself
+// relative to P0.
+int opfl_refine_fullpel_mv_one_sided(
+    const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
+    const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize) {
+  (void)cm;
+  (void)xd;
+  (void)mbmi;
+  int bw = block_size_wide[bsize];
+  int bh = block_size_high[bsize];
+
+  const struct buf_2d *const pred = ms_params->ms_buffers.ref;
+  const struct buf_2d *const src = ms_params->ms_buffers.src;
+  uint16_t *pred_ptr = &pred->buf[smv->row * pred->stride + smv->col];
+
+#if OMVS_EARLY_TERM
+  // Early termination based on SAD
+  // int sad = ms_params->vfp->sdf(dst0, bw, dst1, bw);
+  int sad = ms_params->vfp->sdf(src->buf, src->stride, pred_ptr, pred->stride);
+  if (sad < bw * bh * OMVS_SAD_THR) return 1;
+#endif
+
+  int vx0, vx1, vy0, vy1;
+  int16_t *gx0, *gy0;
+  uint16_t *dst0 = NULL, *dst1 = NULL;
+  gx0 = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
+  gy0 = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
+  dst0 = (uint16_t *)svt_aom_memalign(32, bw * bh * sizeof(uint16_t));
+  dst1 = (uint16_t *)svt_aom_memalign(32, bw * bh * sizeof(uint16_t));
+
+  // Obrain Pred as dst0 and Cur as dst1
+  avm_highbd_convolve_copy(pred_ptr, pred->stride, dst0, bw, bw, bh);
+  avm_highbd_convolve_copy(src->buf, src->stride, dst1, bw, bw, bh);
+
+  int grad_prec_bits;
+  int16_t *tmp0 =
+      (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
+  int16_t *tmp1 =
+      (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
+  // tmp0 = (P0 + Cur) / 2, tmp1 = P0 - Cur
+  if (bw < 8)
+    av2_copy_pred_array_highbd_c(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1,
+                                 xd->bd, 1);
+  else
+    av2_copy_pred_array_highbd(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1,
+                               xd->bd, 1);
+  // Buffers gx0 and gy0 are used to store the gradients of tmp0
+  av2_compute_subpel_gradients_interp(tmp0, bw, bh, &grad_prec_bits, gx0, gy0);
+  int bits = 3 + get_opfl_mv_upshift_bits(mbmi);
+#if OMVS_AVG_POOLING
+  int n = AVMMIN(8, AVMMIN(bw, bh));
+  // TODO(kslu) Make SIMD code support it
+  av2_avg_pooling_pdiff_gradients_c(tmp1, bw, gx0, gy0, bw, bw, bh, n);
+  // The SIMD version performs refinement for every 4x8 or 8x8 region. It is
+  // only applicable when n == 8 in optical flow based MV search
+  if (n == 8)
+    av2_opfl_mv_refinement_nxn(tmp1, bw, gx0, gy0, bw, n, n, n, 1, 0,
+                               grad_prec_bits, bits, 0, 0,
+                               cm->mi_params.mi_cols, cm->mi_params.mi_rows, 0,
+                               &vx0, &vy0, &vx1, &vy1);
+  else
+    av2_opfl_mv_refinement(tmp1, bw, gx0, gy0, bw, n, n, 1, 0, grad_prec_bits,
+                           bits, &vx0, &vy0, &vx1, &vy1);
+#else
+  av2_opfl_mv_refinement(tmp1, bw, gx0, gy0, bw, bw, bh, 1, 0, grad_prec_bits,
+                         bits, &vx0, &vy0, &vx1, &vy1);
+#endif
+
+  svt_aom_free(tmp0);
+  svt_aom_free(tmp1);
+  svt_aom_free(dst0);
+  svt_aom_free(dst1);
+  svt_aom_free(gx0);
+  svt_aom_free(gy0);
+  mv_refined[0].as_mv.row += vy0;
+  mv_refined[0].as_mv.col += vx0;
+  return 0;
+}
+
 int av2_init_search_range(int size, int enable_high_motion) {
   int sr = 0;
   // Minimum search size no matter what the passed in value.

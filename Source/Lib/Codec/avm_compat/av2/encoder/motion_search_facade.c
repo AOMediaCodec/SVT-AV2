@@ -64,7 +64,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   //const MotionVectorSearchParams *mv_search_params = &cpi->mv_search_params;
   //const int num_planes = av2_num_planes(cm);
   MB_MODE_INFO *mbmi = xd->mi[0];
-  int opfl_its = 0;//get_opfl_mv_iterations(cpi, mbmi);
+  int opfl_its = get_opfl_mv_iterations(cm, mbmi);
   int_mv cur_mv;
   FULLPEL_MV this_best_opfl_mv, this_second_best_opfl_mv;
   int best_opfl_sme = INT_MAX;
@@ -242,29 +242,29 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
         int term = 0;
         (void)term;
         for (int it = 0; it < 1 + opfl_its; it++) {
-//          if (it > 0) {
-//            smv = this_best_mv;
-//            FULLPEL_MV prev_smv = smv;
-//            MV prev_mv = get_mv_from_fullmv(&prev_smv);
-//            cur_mv.as_mv = prev_mv;
-//            term = opfl_refine_fullpel_mv_one_sided(cm, xd, &full_ms_params,
-//                                                    mbmi, &smv, &cur_mv, bsize);
-//            if (term) break;
-//
-//            FULLPEL_MV cur_fullmv = get_fullmv_from_mv(&cur_mv.as_mv);
-//            full_pel_lower_mv_precision(&cur_fullmv, mbmi->pb_mv_precision);
-//
-//            // If MV delta is so small that full pel MV local search is likely
-//            // to cover this delta, then up scale this delta. For delta being
-//            // (0,0), apply (1,-1)*big_step here.
-//            if (abs(cur_fullmv.row - prev_smv.row) <= range_thr &&
-//                abs(cur_fullmv.col - prev_smv.col) <= range_thr) {
-//              smv.row += cur_mv.as_mv.row >= prev_mv.row ? step : -step;
-//              smv.col += cur_mv.as_mv.col > prev_mv.col ? step : -step;
-//            } else {
-//              smv = cur_fullmv;
-//            }
-//          }
+          if (it > 0) {
+            smv = this_best_mv;
+            FULLPEL_MV prev_smv = smv;
+            MV prev_mv = get_mv_from_fullmv(&prev_smv);
+            cur_mv.as_mv = prev_mv;
+            term = opfl_refine_fullpel_mv_one_sided(cm, xd, &full_ms_params,
+                                                    mbmi, &smv, &cur_mv, bsize);
+            if (term) break;
+
+            FULLPEL_MV cur_fullmv = get_fullmv_from_mv(&cur_mv.as_mv);
+            full_pel_lower_mv_precision(&cur_fullmv, mbmi->pb_mv_precision);
+
+            // If MV delta is so small that full pel MV local search is likely
+            // to cover this delta, then up scale this delta. For delta being
+            // (0,0), apply (1,-1)*big_step here.
+            if (abs(cur_fullmv.row - prev_smv.row) <= range_thr &&
+                abs(cur_fullmv.col - prev_smv.col) <= range_thr) {
+              smv.row += cur_mv.as_mv.row >= prev_mv.row ? step : -step;
+              smv.col += cur_mv.as_mv.col > prev_mv.col ? step : -step;
+            } else {
+              smv = cur_fullmv;
+            }
+          }
 
           int thissme = av2_full_pixel_search(
               smv, &full_ms_params, step_param, NULL,//cond_cost_list(cpi, cost_list),
