@@ -7064,6 +7064,31 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         } else {
             if (enc_mode <= ENC_M3) {
                 pcs->pic_depth_removal_level = 0;
+            } else if (enc_mode <= ENC_M4) {
+                // M6-M8 levels, with a stronger level for the non-base complex pictures up to 360p
+                if (input_resolution <= INPUT_SIZE_360p_RANGE) {
+                    if (pcs->coeff_lvl == HIGH_LVL) {
+                        pcs->pic_depth_removal_level = is_base ? 4 : 10;
+                    } else {
+                        pcs->pic_depth_removal_level = 5;
+                    }
+                } else if (input_resolution <= INPUT_SIZE_480p_RANGE) {
+                    if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
+                        pcs->pic_depth_removal_level = 6;
+                    } else if (pcs->coeff_lvl == HIGH_LVL) {
+                        pcs->pic_depth_removal_level = is_base ? 6 : 7;
+                    } else {
+                        pcs->pic_depth_removal_level = 6;
+                    }
+                } else {
+                    if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
+                        pcs->pic_depth_removal_level = is_base ? 6 : 8;
+                    } else if (pcs->coeff_lvl == HIGH_LVL) {
+                        pcs->pic_depth_removal_level = is_base ? 6 : 11;
+                    } else {
+                        pcs->pic_depth_removal_level = is_base ? 6 : 9;
+                    }
+                }
             } else if (enc_mode <= ENC_M5) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
                     if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {

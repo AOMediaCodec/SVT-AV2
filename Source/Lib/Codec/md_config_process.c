@@ -422,8 +422,16 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     }
 }
 
+// The coeff level thresholds come from SVT-AV1 and are tuned for its 0..63 qp: bring the q-index (minus the bit-depth
+// offset) to that scale
+static uint64_t coeff_lvl_qp(const SequenceControlSet* scs) {
+    const int32_t qindex_8bit = (int32_t)scs->static_config.qp -
+        svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
+    return (uint64_t)MAX(1, qindex_8bit >> 2);
+}
+
 static void derive_intra_coeff_level(PictureControlSet* pcs) {
-    uint64_t cmplx = pcs->ppcs->pic_avg_variance / MAX(1, pcs->scs->static_config.qp);
+    uint64_t cmplx = pcs->ppcs->pic_avg_variance / coeff_lvl_qp(pcs->scs);
 
     uint64_t coeff_vlow_level_th = COEFF_LVL_INTRA_TH_0;
     uint64_t coeff_low_level_th  = COEFF_LVL_INTRA_TH_1;
@@ -465,7 +473,7 @@ static void derive_inter_coeff_level(PictureControlSet* pcs) {
                                                        input_pic->y_stride);
 
     noise_level_fp16             = svt_aom_noise_log1p_fp16(noise_level_fp16);
-    uint64_t cmplx               = pcs->ppcs->norm_me_dist / MAX(1, pcs->scs->static_config.qp);
+    uint64_t cmplx               = pcs->ppcs->norm_me_dist / coeff_lvl_qp(pcs->scs);
     uint64_t coeff_vlow_level_th = COEFF_LVL_INTER_TH_0;
     uint64_t coeff_low_level_th  = COEFF_LVL_INTER_TH_1;
     uint64_t coeff_high_level_th = COEFF_LVL_INTER_TH_2;
