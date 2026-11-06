@@ -59,3 +59,4 @@ Encoder control
 - [Dynamic Mini-GOP](Appendix-Dynamic-Mini-GoP.md)
 - [Variance Boost](Appendix-Variance-Boost.md)
 - [Anti-Aliasing Aware Screen Content Detection](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md)
+- [Multi-View Coding](Appendix-Multi-View.md)

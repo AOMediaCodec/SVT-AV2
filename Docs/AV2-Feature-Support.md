@@ -196,16 +196,18 @@ searched but were not selected on the test clips. No other OBU type is emitted.
 | Tiles, uniform spacing (`--tile-rows`, `--tile-columns`)            | 5.18.7.2   | Yes    | Defined per frame; sequence-level tile info is not used.                                               |
 | `disable_loopfilters_across_tiles`                                  | 5.4.10     | No     |                                                                                                        |
 | Temporal layers (`obu_tlayer_id`, dependency maps)                  | 5.4.1      | No     | The hierarchical GOP is internal; every OBU has temporal layer 0.                                      |
-| Embedded layers (spatial, quality, auxiliary)                       | 5.4.1      | No     |                                                                                                        |
+| Embedded layers (spatial, quality, auxiliary)                       | 5.4.1      | No     | Multi-view coding codes its views as embedded layers (see below).                                      |
 | Extended layers, multistream, MSDO                                  | 5.6, 6.2.2 | No     |                                                                                                        |
-| Multi-view, stereo, alpha, depth (LCR, atlas, operating point sets) | 5.8-5.11   | No     |                                                                                                        |
+| Multi-view and stereo (`--num-views`, layer configuration record)   | 5.8-5.11   | Yes    | 2 to 4 views, random access with CRF or CQP; see [Multi-View Coding](Appendix-Multi-View.md).          |
+| Alpha, depth, atlas, operating point sets                           | 5.8-5.11   | No     |                                                                                                        |
 
 ### 2.4 Formats, profiles and levels
 
 | Feature                                                           | Spec            | Status | Notes                                                                        |
 | ----------------------------------------------------------------- | --------------- | ------ | ---------------------------------------------------------------------------- |
-| Profile Main_420_10_IP0                                           | Annex A         | Yes    | The only profile written.                                                    |
-| Profiles IP1, IP2, 4:2:2 and 4:4:4 profiles, configurable profile | Annex A         | No     |                                                                              |
+| Profile Main_420_10_IP0                                           | Annex A         | Yes    | The default profile of single-view streams.                                  |
+| Profiles IP1, IP2 and the configurable profile                    | Annex A         | Yes    | Multi-view streams: IP1 for 2 views, IP2 for 3, configurable (31) for 4.     |
+| 4:2:2 and 4:4:4 profiles                                          | Annex A         | No     |                                                                              |
 | 8-bit and 10-bit                                                  | 5.4.1           | Yes    | AV2 has no 12-bit.                                                           |
 | 4:2:0                                                             | 5.4.1           | Yes    |                                                                              |
 | 4:0:0 (monochrome), 4:2:2, 4:4:4                                  | 5.4.1           | No     | `--color-format` only accepts 4:2:0.                                         |
@@ -255,7 +257,7 @@ High-level features:
 - Open-loop key frames and leading frames; switch, RAS and bridge frames
 - Show existing frames, multi-frame headers, cropping window, long-term references
 - Frame size changes and RPR
-- Temporal, embedded and extended layer signaling, multistream, multi-view (LCR, atlas, operating point sets)
+- Temporal and extended layer signaling, multistream, embedded layers other than the views of multi-view coding, alpha, depth, atlas, operating point sets
 - Metadata OBUs (HDR, ITU-T T.35), content interpretation OBU (color description and timing), quantization matrix OBU, film grain
 - Profiles other than Main_420_10_IP0; monochrome, 4:2:2 and 4:4:4
 - Single picture header for still images; decoder model and buffer removal timing
