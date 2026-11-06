@@ -6466,7 +6466,7 @@ static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t al
 
 uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
     uint8_t imp_msk_bld_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M4) {
         imp_msk_bld_level = 1;
     } else {
         imp_msk_bld_level = 0;
@@ -6476,7 +6476,7 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
 
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     uint8_t avg_cdf_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M4) {
         avg_cdf_level = 1;
     } else {
         avg_cdf_level = 0;
@@ -6916,9 +6916,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                     if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
                         pcs->pic_depth_removal_level = is_base ? 6 : 8;
                     } else if (pcs->coeff_lvl == HIGH_LVL) {
-                        pcs->pic_depth_removal_level = is_base ? 6 : 11;
+                        pcs->pic_depth_removal_level = is_base ? 6 : 14;
                     } else {
-                        pcs->pic_depth_removal_level = is_base ? 6 : 9;
+                        pcs->pic_depth_removal_level = is_base ? 6 : 11;
                     }
                 }
             } else if (enc_mode <= ENC_M5) {
