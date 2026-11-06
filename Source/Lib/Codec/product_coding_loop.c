@@ -4449,6 +4449,36 @@ static bool sq_only_rejects(const ModeDecisionContext* ctx, const PC_TREE* pc_tr
         MIN(block_size_wide[subsize], block_size_high[subsize]) <= 4;
 }
 
+// Depth removal (DepthRemovalCtrls, set per SB): no block below the smallest size the SB allows, the longer side
+// standing for the depth (as SVT-AV1's square size: a 64x16 block belongs to the 64x64 depth); with square blocks only,
+// the shorter side, the size of the squares a rectangle is split into. Not applied where the block cannot be coded
+// whole (none_allowed false: picture edge, square-only rectangle, PD_PASS_0 forced split), so every block keeps a
+// partition.
+static bool depth_removal_rejects(const ModeDecisionContext* ctx, const PC_TREE* pc_tree, PARTITION_TYPE partition,
+                                  bool none_allowed) {
+    const DepthRemovalCtrls* const ctrls = &ctx->depth_removal_ctrls;
+    if (!ctrls->enabled || partition == PARTITION_NONE || !none_allowed || pc_tree->tree_type == CHROMA_PART) {
+        return false;
+    }
+    const int min_size = ctrls->disallow_below_64x64 ? 64
+        : ctrls->disallow_below_32x32                ? 32
+        : ctrls->disallow_below_16x16                ? 16
+        : ctrls->disallow_below_8x8                  ? 8
+                                                     : 0;
+    for (int i = 0; min_size && i < svt_aom_num_av2_partition_subblocks(partition); i++) {
+        int        mi_row_offset;
+        int        mi_col_offset;
+        BLOCK_SIZE subsize;
+        svt_aom_get_av2_partition_subblock_info(i, pc_tree->bsize, partition, &mi_row_offset, &mi_col_offset, &subsize);
+        const int size = ctx->part_ctrls.use_sq_only ? MIN(block_size_wide[subsize], block_size_high[subsize])
+                                                     : MAX(block_size_wide[subsize], block_size_high[subsize]);
+        if (size < min_size) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                   const bool partition_allowed[ALL_PARTITION_TYPES], int allowed_part_count,
                                   bool pd0_partition_allowed[ALL_PARTITION_TYPES]) {
@@ -4633,6 +4663,13 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
     if (sq_only_rejects(ctx, pc_tree, partition, partition_allowed, allowed_part_count)) {
+        return false;
+    }
+    // depth removal only drops the splits of a node that can still be coded whole
+    const bool none_allowed = partition_allowed[PARTITION_NONE] &&
+        !sq_only_rejects(ctx, pc_tree, PARTITION_NONE, partition_allowed, allowed_part_count) &&
+        (!use_pd0_info || pd0_partition_allowed[PARTITION_NONE]);
+    if (depth_removal_rejects(ctx, pc_tree, partition, none_allowed)) {
         return false;
     }
     // a block with no recursion depth left may only be coded whole
