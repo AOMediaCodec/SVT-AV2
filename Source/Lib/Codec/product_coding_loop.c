@@ -164,7 +164,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     }
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
         const EntropyCtxData* const ent_ctx = &ctx->blk_ptr->ent_ctx;
-        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (has_chroma && !ctx->chroma_blind) {
             svt_memcpy(svt_aom_na_top_ptr_pu(ctx->cb_dc_sign_level_coeff_na, blk_origin_x_uv),
                        ent_ctx->above[AVM_PLANE_U],
                        bwidth_uv >> 2);
@@ -213,7 +213,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         bheight_uv,
                                         has_luma,
                                         has_chroma);
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+            if (has_chroma && !ctx->chroma_blind) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
                                                     ctx->blk_ptr->neigh_top_recon[1],
                                                     ctx->blk_ptr->neigh_left_recon[1],
@@ -251,7 +251,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         bheight_uv,
                                         has_luma,
                                         has_chroma);
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+            if (has_chroma && !ctx->chroma_blind) {
                 svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
                                                          ctx->blk_ptr->neigh_top_recon_16bit[1],
                                                          ctx->blk_ptr->neigh_left_recon_16bit[1],
@@ -330,7 +330,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (has_chroma && !ctx->chroma_blind) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na[src_idx][tile_idx],
                                    pcs->md_cb_recon_na[dst_idx][tile_idx],
                                    blk_org_x_uv,
@@ -355,7 +355,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (has_chroma && !ctx->chroma_blind) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na_16bit[src_idx][tile_idx],
                                    pcs->md_cb_recon_na_16bit[dst_idx][tile_idx],
                                    blk_org_x_uv,
@@ -383,7 +383,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                               bheight,
                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
-    if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+    if (has_chroma && !ctx->chroma_blind) {
         svt_aom_copy_neigh_arr_pu(pcs->md_cb_dc_sign_level_coeff_na[src_idx][tile_idx],
                                   pcs->md_cb_dc_sign_level_coeff_na[dst_idx][tile_idx],
                                   blk_org_x_uv,
@@ -764,45 +764,6 @@ static void construct_best_sorted_arrays_md_stage_3(
     }
 
     assert(best_candi == ctx->md_stage_3_total_count);
-}
-
-/* Determine if independent chroma search should be performed. Function is called when the
-independent chroma search is set to be performed before the last MD stage.
-
-The chroma search may be skipped if there are no intra candidates, or based on speed features.*/
-static bool perform_ind_uv_search_last_mds(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer** buffer_ptr_array,
-                                           uint32_t* best_cand_idx_array) {
-    const uint32_t mds3_cand_count  = ctx->md_stage_3_total_count;
-    uint16_t       mds3_intra_count = 0;
-    uint64_t       best_intra_cost  = MAX_MODE_COST;
-    uint64_t       best_inter_cost  = MAX_MODE_COST;
-    for (uint32_t i = 0; i < mds3_cand_count; ++i) {
-        uint32_t   id       = best_cand_idx_array[i];
-        const bool is_inter = (is_inter_mode(buffer_ptr_array[id]->cand->mbmi.mode) ||
-                               buffer_ptr_array[id]->cand->block_mi.use_intrabc);
-        // If independent chroma search is to be skipped when there is only UV_DC_PRED modes, don't count UV_DC_PRED
-        mds3_intra_count += !is_inter &&
-                (!ctx->uv_ctrls.skip_ind_uv_if_only_dc || buffer_ptr_array[id]->cand->block_mi.uv_mode != UV_DC_PRED)
-            ? 1
-            : 0;
-        if (is_inter) {
-            if (*buffer_ptr_array[id]->full_cost < best_inter_cost) {
-                best_inter_cost = *buffer_ptr_array[id]->full_cost;
-            }
-        } else {
-            if (*buffer_ptr_array[id]->full_cost < best_intra_cost) {
-                best_intra_cost = *buffer_ptr_array[id]->full_cost;
-            }
-        }
-    }
-
-    // Update md_stage_3_total_intra_count based based on inter/intra cost deviation
-    if (ctx->uv_ctrls.inter_vs_intra_cost_th &&
-        (best_inter_cost * ctx->uv_ctrls.inter_vs_intra_cost_th) < (best_intra_cost * 100)) {
-        mds3_intra_count = 0;
-    }
-
-    return (mds3_intra_count > 0);
 }
 
 // Returns true if cost deviates from best_cost by more than th percent.
@@ -2228,30 +2189,6 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 }
 
-static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                     ModeDecisionCandidateBuffer* cand_bf) {
-    ModeDecisionCandidate* cand     = cand_bf->cand;
-    const uint8_t          is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc);
-    if (!is_inter && ctx->has_uv) {
-        const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
-        const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
-
-        if (cand->block_mi.uv_mode != intra_chroma_mode || cand->block_mi.angle_delta[PLANE_TYPE_UV] != angle_delta) {
-            // Update intra_chroma_mode
-            cand->block_mi.uv_mode                    = intra_chroma_mode;
-            cand->block_mi.angle_delta[PLANE_TYPE_UV] = angle_delta;
-
-            // Update transform_type_uv
-            const TxSize tx_size_uv          = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-            cand_bf->cand->transform_type_uv = svt_aom_get_intra_uv_tx_type(
-                cand->block_mi.uv_mode, tx_size_uv, pcs->ppcs->frm_hdr.reduced_tx_set);
-
-            // Update fast_chroma_rate
-            cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
-        }
-    }
-}
-
 // Point the candidate at a shared TX output set
 static void set_cand_tx_set(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint32_t tx_set) {
     cand_bf->rec_coeff   = &ctx->cand_rec_coeff_pool.descs[tx_set];
@@ -2284,7 +2221,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
     // Full TXS search: all TX partitions
     ctx->mds_disable_multiway_tx_part = 0;
-    ctx->mds_do_chroma                = (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) ? true : false;
+    ctx->mds_do_chroma                = ctx->has_uv && !ctx->chroma_blind;
     // MRLS candidates come last, by increasing MDS1 cost, so the ones after a costly one are skipped
     const int16_t mrl_exit_th = ctx->mrls_ctrls.mds3_exit_th;
     bool          mrl_exit    = false;
@@ -2303,11 +2240,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
         if (ctx->txt_ctrls.skip_tx_search_prev_no_coeff && cand_bf->prev_luma_no_coeff) {
             ctx->mds_do_txt = false;
-        }
-
-        // If independent chroma search was performed before the last MD stage, update the chroma data
-        if (ctx->ind_uv_avail && ctx->uv_ctrls.ind_uv_last_mds) {
-            update_intra_chroma_mode(pcs, ctx, cand_bf);
         }
 
         if (ctx->share_cand_tx_sets) {
@@ -2355,505 +2287,6 @@ void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int
     memcpy(dst->mbmi_ext_frame.warp_param_stack,
            src->mbmi_ext_frame.warp_param_stack,
            sizeof(dst->mbmi_ext_frame.warp_param_stack));
-}
-
-/*
-Perform search for the best chroma mode (intra modes only). The search is performed only on the intra luma
-modes that will be tested in MDS3 (plus DC is always tested). The search involves the following main parts:
-
-1. Prepare all the chroma candidates to be tested
-2. Perform prediction and the full loop (TX, quant, inv. quant)
-3. Compute the full cost for the remaining candidates and select the best chroma mode (to be combined
-   with luma modes in future MD stages).
-
-*/
-static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* input_pic,
-                                     uint32_t input_cb_origin_in_index, uint32_t input_cr_origin_in_index,
-                                     uint32_t cu_chroma_origin_index, ModeDecisionContext* ctx,
-                                     uint32_t full_cand_count) {
-    PictureParentControlSet* ppcs        = pcs->ppcs;
-    FrameHeader*             frm_hdr     = &ppcs->frm_hdr;
-    uint32_t                 full_lambda = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-
-    uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
-    uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
-
-    ModeDecisionCandidate* cand_array              = ctx->fast_cand_array;
-    uint32_t               start_fast_buffer_index = ppcs->max_can_count;
-    uint32_t               start_full_buffer_index = ctx->max_nics;
-    unsigned int           uv_mode_total_count     = start_fast_buffer_index;
-    const CHROMA_REF_INFO* cri                     = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BLOCK_SIZE       bsize_base              = cri->bsize_base;
-    const BLOCK_SIZE       plane_bsize_uv          = get_plane_block_size(bsize_base, 1, 1);
-    const int              uv_w                    = block_size_wide[plane_bsize_uv];
-    const int              uv_h                    = block_size_high[plane_bsize_uv];
-    const TxSize           tx_size_uv              = av1_get_max_uv_txsize(bsize_base, 1, 1);
-
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
-
-    uint8_t tested_uv_modes[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1] = {{0}};
-    // Prepare the candidates to test
-    // The search will only be over the chroma modes that are to be tested in MDS3 plus UV_DC_PRED, which will always be tested
-    for (uint32_t full_loop_cand_idx = 0; full_loop_cand_idx < full_cand_count + 1; ++full_loop_cand_idx) {
-        ModeDecisionCandidateBuffer* full_cand_bf;
-        ModeDecisionCandidate*       full_cand;
-
-        if (full_loop_cand_idx < full_cand_count) {
-            uint32_t full_cand_index = ctx->best_candidate_index_array[full_loop_cand_idx];
-            full_cand_bf             = cand_bf_ptr_array[full_cand_index];
-            full_cand                = full_cand_bf->cand;
-
-            /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
-            candidate, so don't need to add it. */
-            if (is_inter_mode(full_cand->mbmi.mode) || full_cand->block_mi.use_intrabc ||
-                full_cand->block_mi.uv_mode == UV_DC_PRED) {
-                continue;
-            }
-
-            // CFL is tested in MDS3, so the intra_chroma_mode should not be CFL at this stage
-            assert(full_cand->block_mi.uv_mode != UV_CFL_PRED);
-            // Don't add duplicate types
-            if (tested_uv_modes[full_cand->block_mi.uv_mode]
-                               [MAX_ANGLE_DELTA + full_cand->block_mi.angle_delta[PLANE_TYPE_UV]]) {
-                continue;
-            }
-
-            tested_uv_modes[full_cand->block_mi.uv_mode]
-                           [MAX_ANGLE_DELTA + full_cand->block_mi.angle_delta[PLANE_TYPE_UV]] = 1;
-
-            // Inject all intra chroma modes for candidates that made it to MDS3. Set here instead of below for sanitizer
-            cand_array[uv_mode_total_count].block_mi.uv_mode = full_cand->block_mi.uv_mode;
-            cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] =
-                full_cand->block_mi.angle_delta[PLANE_TYPE_UV];
-        } else {
-            // Always test DC, which is injected during the last pass
-            assert(full_loop_cand_idx == full_cand_count);
-            cand_array[uv_mode_total_count].block_mi.uv_mode                    = UV_DC_PRED;
-            cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = 0;
-        }
-
-        cand_array[uv_mode_total_count].block_mi.use_intrabc               = 0;
-        cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_Y] = 0;
-        cand_array[uv_mode_total_count].block_mi.mode                      = SV1_DC_PRED;
-        cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
-        cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
-        cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-        memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
-        cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
-        cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
-        cand_array[uv_mode_total_count].block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
-        cand_array[uv_mode_total_count].transform_type_uv     = svt_aom_get_intra_uv_tx_type(
-            cand_array[uv_mode_total_count].block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-        if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
-            cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
-            continue;
-        }
-        uv_mode_total_count++;
-    }
-    uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
-
-    disable_mds_txs(ctx);
-    ctx->mds_do_rdoq        = true;
-    ctx->mds_do_txt         = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
-    ctx->uv_intra_comp_only = true;
-    // This function is only for searching chroma, so it is expected that chroma is valid for this block
-    assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);
-    ctx->mds_do_chroma = true;
-
-    // Perform full-loop search for all UV modes
-    for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
-        ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
-        ModeDecisionCandidate* cand = cand_bf->cand = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
-
-        product_prediction_fun_table[is_inter_mode(cand->mbmi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
-
-        uint16_t cb_qindex                                       = ctx->qp_index;
-        uint64_t cb_coeff_bits                                   = 0;
-        uint64_t cr_coeff_bits                                   = 0;
-        uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL] = {{0}};
-        uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL] = {{0}};
-
-        //Cb Residual
-        svt_aom_residual_kernel(input_pic->u_buffer,
-                                input_cb_origin_in_index,
-                                input_pic->u_stride,
-                                cand_bf->pred->u_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->pred->u_stride,
-                                (int16_t*)cand_bf->residual->u_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->residual->u_stride,
-                                ctx->hbd_md,
-                                uv_w,
-                                uv_h);
-
-        //Cr Residual
-        svt_aom_residual_kernel(input_pic->v_buffer,
-                                input_cr_origin_in_index,
-                                input_pic->v_stride,
-                                cand_bf->pred->v_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->pred->v_stride,
-                                (int16_t*)cand_bf->residual->v_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->residual->v_stride,
-                                ctx->hbd_md,
-                                uv_w,
-                                uv_h);
-
-        svt_aom_full_loop_uv(pcs,
-                             ctx,
-                             cand_bf,
-                             input_pic,
-                             COMPONENT_CHROMA,
-                             cb_qindex,
-                             cb_full_distortion,
-                             cr_full_distortion,
-                             &cb_coeff_bits,
-                             &cr_coeff_bits,
-                             1);
-
-        coeff_rate[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] =
-            cb_coeff_bits + cr_coeff_bits;
-        distortion[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] =
-            cb_full_distortion[DIST_SSD][DIST_CALC_RESIDUAL] + cr_full_distortion[DIST_SSD][DIST_CALC_RESIDUAL];
-
-    } // End full loop
-
-    // Loop over all available luma intra modes, then loop over all uv_modes to derive the best uv_mode for a given intra mode
-    memset(tested_uv_modes, 0, (UV_PAETH_PRED + 1) * ((MAX_ANGLE_DELTA << 1) + 1) * sizeof(tested_uv_modes[0][0]));
-    for (uint32_t full_loop_cand_idx = 0; full_loop_cand_idx < full_cand_count; ++full_loop_cand_idx) {
-        ModeDecisionCandidateBuffer* full_cand_bf;
-        ModeDecisionCandidate*       full_cand;
-
-        uint32_t full_cand_index = ctx->best_candidate_index_array[full_loop_cand_idx];
-        full_cand_bf             = cand_bf_ptr_array[full_cand_index];
-        full_cand                = full_cand_bf->cand;
-        /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
-        candidate, so don't need to add it. */
-        if (is_inter_mode(full_cand->mbmi.mode) || full_cand->block_mi.use_intrabc) {
-            continue;
-        }
-
-        // Don't need to re-check modes as cost will be the same.  Cost will only depend on luma intra mode, not angle delta,
-        // so no need to repeat for different angle deltas
-        if (tested_uv_modes[full_cand->block_mi.mode][0]) {
-            continue;
-        }
-
-        tested_uv_modes[full_cand->block_mi.mode][0] = 1;
-
-        PredictionMode intra_mode = full_cand->block_mi.mode;
-        // uv mode loop
-        ctx->best_uv_cost[intra_mode] = (uint64_t)~0;
-        for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
-            ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
-            ModeDecisionCandidate*       cand    = cand_bf->cand =
-                &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
-
-            // Update the luma intra mode, as it affects the chroma mode rate
-            cand->block_mi.mode       = intra_mode;
-            cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 0);
-
-            const uint64_t rate =
-                coeff_rate[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] +
-                cand_bf->fast_chroma_rate;
-
-            const uint64_t uv_cost = RDCOST(
-                full_lambda,
-                rate,
-                distortion[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]]);
-
-            if (uv_cost < ctx->best_uv_cost[intra_mode]) {
-                ctx->best_uv_mode[intra_mode]  = cand->block_mi.uv_mode;
-                ctx->best_uv_angle[intra_mode] = cand->block_mi.angle_delta[PLANE_TYPE_UV];
-                ctx->best_uv_cost[intra_mode]  = uv_cost;
-            }
-        }
-    }
-
-    ctx->ind_uv_avail = 1;
-}
-
-/*
-Perform search for the best chroma mode (intra modes only).  The search involves
-the following main parts:
-
-1. Prepare all the chroma candidates to be tested
-2. Perform compensation and compute the distortion for each candidate
-3. Sort the candidates, and for the best n candidates, perform the full loop (TX, quant, inv. quant)
-4. Compute the full cost for the remaining candidates and select the best chroma mode (to be combined
-   with luma modes in future MD stages).
-
-*/
-static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBufferDesc* input_pic,
-                                            uint32_t input_cb_origin_in_index, uint32_t input_cr_origin_in_index,
-                                            uint32_t cu_chroma_origin_index, ModeDecisionContext* ctx) {
-    PictureParentControlSet* ppcs           = pcs->ppcs;
-    FrameHeader*             frm_hdr        = &ppcs->frm_hdr;
-    uint32_t                 full_lambda    = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const CHROMA_REF_INFO*   cri_uv         = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BLOCK_SIZE         bsize_base_uv  = cri_uv->bsize_base;
-    const BLOCK_SIZE         plane_bsize_uv = get_plane_block_size(bsize_base_uv, 1, 1);
-    const TxSize             tx_size_uv     = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
-
-    uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
-    uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
-
-    ModeDecisionCandidate* cand_array              = ctx->fast_cand_array;
-    uint32_t               start_fast_buffer_index = ppcs->max_can_count;
-    uint32_t               start_full_buffer_index = ctx->max_nics;
-    unsigned int           uv_mode_total_count     = start_fast_buffer_index;
-    UvPredictionMode       uv_mode_end             = (UvPredictionMode)ctx->intra_ctrls.intra_mode_end;
-    uint8_t                uv_mode_start           = UV_DC_PRED;
-    bool      use_angle_delta = ctx->intra_ctrls.angular_pred_level ? av1_use_angle_delta(ctx->blk_geom->bsize) : 0;
-    uint8_t   disable_angle_prediction                    = (ctx->intra_ctrls.angular_pred_level == 0);
-    const int uv_angle_delta_shift                        = 1;
-    uint8_t   directional_mode_skip_mask[SV1_INTRA_MODES] = {0};
-    // For aggressive angular levels, don't test angular candidate for certain modes
-    if (ctx->intra_ctrls.angular_pred_level >= 4) {
-        for (uint8_t i = SV1_D45_PRED; i < SV1_INTRA_MODE_END; i++) {
-            directional_mode_skip_mask[i] = 1;
-        }
-    }
-
-    // Prepare chroma candidates to be tested
-    for (UvPredictionMode uv_mode = uv_mode_start; uv_mode <= uv_mode_end; ++uv_mode) {
-        // If mode is not directional, or is enabled directional mode, proceed with injection
-        if (!av1_is_directional_mode((PredictionMode)uv_mode) ||
-            (!disable_angle_prediction && directional_mode_skip_mask[(PredictionMode)uv_mode] == 0)) {
-            int uv_angle_delta_candidate_count = (use_angle_delta && av1_is_directional_mode((PredictionMode)uv_mode) &&
-                                                  ctx->intra_ctrls.angular_pred_level <= 2)
-                ? 7
-                : 1;
-
-            for (int uv_angle_delta_counter = 0; uv_angle_delta_counter < uv_angle_delta_candidate_count;
-                 ++uv_angle_delta_counter) {
-                int32_t uv_angle_delta = CLIP(uv_angle_delta_shift *
-                                                  (uv_angle_delta_candidate_count == 1 ? 0
-                                                                                       : uv_angle_delta_counter -
-                                                           (uv_angle_delta_candidate_count >> 1)),
-                                              -MAX_ANGLE_DELTA,
-                                              MAX_ANGLE_DELTA);
-                if (ctx->intra_ctrls.angular_pred_level >= 2 &&
-                    (uv_angle_delta == -1 || uv_angle_delta == 1 || uv_angle_delta == -2 || uv_angle_delta == 2)) {
-                    continue;
-                }
-                cand_array[uv_mode_total_count].block_mi.use_intrabc                = 0;
-                cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = 0;
-                cand_array[uv_mode_total_count].block_mi.mode                       = SV1_DC_PRED;
-                cand_array[uv_mode_total_count].block_mi.uv_mode                    = uv_mode;
-                cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
-                cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
-                cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
-                cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-                memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
-                cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
-                cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
-                cand_array[uv_mode_total_count].block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
-                cand_array[uv_mode_total_count].transform_type_uv     = svt_aom_get_intra_uv_tx_type(
-                    uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-                if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
-                    cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
-                    continue;
-                }
-                uv_mode_total_count++;
-            }
-        }
-    }
-    uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
-
-    // Prepare fast-loop search settings
-    disable_mds_txs(ctx);
-    ctx->mds_do_rdoq        = true;
-    ctx->mds_do_txt         = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
-    ctx->uv_intra_comp_only = true;
-    // This function is only for searching chroma, so it is expected that chroma is valid for this block
-    assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);
-    ctx->mds_do_chroma = true;
-
-    // Perform fast-loop search for all candidates
-    for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
-        ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
-        cand_bf->cand                        = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
-        product_prediction_fun_table[is_inter_mode(cand_bf->cand->mbmi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
-        uint32_t chroma_fast_distortion;
-        if (!ctx->hbd_md) {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
-            unsigned int            sse;
-            uint8_t*                pred_cb = cand_bf->pred->u_buffer + cu_chroma_origin_index;
-            uint8_t*                src_cb  = input_pic->u_buffer + input_cb_origin_in_index;
-            chroma_fast_distortion = fn_ptr->vf(pred_cb, cand_bf->pred->u_stride, src_cb, input_pic->u_stride, &sse);
-
-            uint8_t* pred_cr = cand_bf->pred->v_buffer + cu_chroma_origin_index;
-            uint8_t* src_cr  = input_pic->v_buffer + input_cr_origin_in_index;
-            chroma_fast_distortion += fn_ptr->vf(pred_cr, cand_bf->pred->v_stride, src_cr, input_pic->v_stride, &sse);
-        } else {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
-            unsigned int            sse;
-            uint16_t*               pred_cb = ((uint16_t*)cand_bf->pred->u_buffer) + cu_chroma_origin_index;
-            uint16_t*               src_cb  = ((uint16_t*)input_pic->u_buffer) + input_cb_origin_in_index;
-            chroma_fast_distortion          = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_cb),
-                                                                cand_bf->pred->u_stride,
-                                                                CONVERT_TO_BYTEPTR(src_cb),
-                                                                input_pic->u_stride,
-                                                                &sse);
-
-            uint16_t* pred_cr = ((uint16_t*)cand_bf->pred->v_buffer) + cu_chroma_origin_index;
-            uint16_t* src_cr  = ((uint16_t*)input_pic->v_buffer) + input_cr_origin_in_index;
-            chroma_fast_distortion += fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_cr),
-                                                        cand_bf->pred->v_stride,
-                                                        CONVERT_TO_BYTEPTR(src_cr),
-                                                        input_pic->v_stride,
-                                                        &sse);
-        }
-        // Do not consider rate @ this stage
-        *(cand_bf->fast_cost) = chroma_fast_distortion;
-    }
-
-    // Sort uv_mode candidates (in terms of distortion only)
-    uint32_t* uv_cand_buff_indices;
-    SVT_MALLOC_ARRAY_NO_CHECK(uv_cand_buff_indices, ctx->max_nics_uv);
-    memset(uv_cand_buff_indices, 0xFF, ctx->max_nics_uv * sizeof(*uv_cand_buff_indices));
-
-    sort_fast_cost_based_candidates(
-        ctx,
-        start_full_buffer_index,
-        uv_mode_total_count, //how many cand buffers to sort. one of the buffers can have max cost.
-        uv_cand_buff_indices);
-
-    // Reset *(cand_bf->fast_cost)
-    for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
-        ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
-        *(cand_bf->fast_cost)                = MAX_CU_COST;
-    }
-
-    // Set number of UV candidates to be tested in the full loop
-    unsigned int uv_mode_nfl_count = pcs->scs->allintra ? ppcs->is_highest_layer ? 16 : 32
-        : pcs->slice_type == I_SLICE                    ? 64
-        : !ppcs->is_highest_layer                       ? 32
-                                                        : 16;
-    uv_mode_nfl_count              = MAX(1, DIVIDE_AND_ROUND(uv_mode_nfl_count * ctx->uv_ctrls.uv_nic_scaling_num, 16));
-    uv_mode_nfl_count              = MIN(uv_mode_nfl_count, uv_mode_total_count);
-    uv_mode_nfl_count              = MAX(uv_mode_nfl_count, 1);
-    // Always test UV_DC_PRED in the full loop
-    unsigned int uv_mode_count = 0;
-    for (; uv_mode_count < MIN(uv_mode_total_count, uv_mode_nfl_count); uv_mode_count++) {
-        ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_cand_buff_indices[uv_mode_count]];
-        ModeDecisionCandidate*       cand    = cand_bf->cand =
-            &ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] - start_full_buffer_index +
-                                  start_fast_buffer_index];
-        if (cand->block_mi.uv_mode == UV_DC_PRED) {
-            break;
-        }
-    }
-    if (uv_mode_count == uv_mode_nfl_count) {
-        // Add DC to be tested at fast loop
-        uv_cand_buff_indices[uv_mode_nfl_count] = start_full_buffer_index; // DC candidate
-        uv_mode_nfl_count += 1;
-        assert(ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] - start_full_buffer_index +
-                                    start_fast_buffer_index]
-                   .block_mi.uv_mode == UV_DC_PRED);
-        // Re-check bounds of uv_mode_nfl_count
-        uv_mode_nfl_count = MIN(uv_mode_nfl_count, uv_mode_total_count);
-        uv_mode_nfl_count = MAX(uv_mode_nfl_count, 1);
-    }
-    // Full-loop search uv_mode
-    for (uv_mode_count = 0; uv_mode_count < MIN(uv_mode_total_count, uv_mode_nfl_count); uv_mode_count++) {
-        ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_cand_buff_indices[uv_mode_count]];
-        ModeDecisionCandidate*       cand    = cand_bf->cand =
-            &ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] - start_full_buffer_index +
-                                  start_fast_buffer_index];
-        uint16_t cb_qindex                                       = ctx->qp_index;
-        uint64_t cb_coeff_bits                                   = 0;
-        uint64_t cr_coeff_bits                                   = 0;
-        uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL] = {{0}};
-        uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL] = {{0}};
-
-        //Cb Residual
-        svt_aom_residual_kernel(input_pic->u_buffer,
-                                input_cb_origin_in_index,
-                                input_pic->u_stride,
-                                cand_bf->pred->u_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->pred->u_stride,
-                                (int16_t*)cand_bf->residual->u_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->residual->u_stride,
-                                ctx->hbd_md,
-                                block_size_wide[plane_bsize_uv],
-                                block_size_high[plane_bsize_uv]);
-
-        //Cr Residual
-        svt_aom_residual_kernel(input_pic->v_buffer,
-                                input_cr_origin_in_index,
-                                input_pic->v_stride,
-                                cand_bf->pred->v_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->pred->v_stride,
-                                (int16_t*)cand_bf->residual->v_buffer,
-                                cu_chroma_origin_index,
-                                cand_bf->residual->v_stride,
-                                ctx->hbd_md,
-                                block_size_wide[plane_bsize_uv],
-                                block_size_high[plane_bsize_uv]);
-        svt_aom_full_loop_uv(pcs,
-                             ctx,
-                             cand_bf,
-                             input_pic,
-                             COMPONENT_CHROMA,
-                             cb_qindex,
-                             cb_full_distortion,
-                             cr_full_distortion,
-                             &cb_coeff_bits,
-                             &cr_coeff_bits,
-                             1);
-
-        coeff_rate[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] =
-            cb_coeff_bits + cr_coeff_bits;
-        distortion[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] =
-            cb_full_distortion[DIST_SSD][DIST_CALC_RESIDUAL] + cr_full_distortion[DIST_SSD][DIST_CALC_RESIDUAL];
-    }
-
-    // Loop over all intra modes, then loop over all uv_modes to derive the best uv_mode for a given intra mode (in term of rate)
-    uint8_t intra_mode_end = ctx->intra_ctrls.intra_mode_end;
-    // intra_mode loop (luma mode loop)
-    for (PredictionMode intra_mode = SV1_DC_PRED; intra_mode <= intra_mode_end; ++intra_mode) {
-        // If mode is not directional, or is enabled directional mode, proceed with injection
-        if (av1_is_directional_mode(intra_mode) &&
-            (disable_angle_prediction || directional_mode_skip_mask[intra_mode])) {
-            continue;
-        }
-
-        // uv mode loop
-        ctx->best_uv_cost[intra_mode] = (uint64_t)~0;
-        for (uv_mode_count = 0; uv_mode_count < MIN(uv_mode_total_count, uv_mode_nfl_count); uv_mode_count++) {
-            ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_cand_buff_indices[uv_mode_count]];
-            ModeDecisionCandidate* cand = &(ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] -
-                                                                 start_full_buffer_index + start_fast_buffer_index]);
-            // Update the luma intra mode, as it affects the chroma mode rate
-            cand->block_mi.mode       = intra_mode;
-            cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 0);
-
-            const uint64_t rate =
-                coeff_rate[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]] +
-                cand_bf->fast_chroma_rate;
-
-            const uint64_t uv_cost = RDCOST(
-                full_lambda,
-                rate,
-                distortion[cand->block_mi.uv_mode][MAX_ANGLE_DELTA + cand->block_mi.angle_delta[PLANE_TYPE_UV]]);
-
-            if (uv_cost < ctx->best_uv_cost[intra_mode]) {
-                ctx->best_uv_mode[intra_mode]  = cand->block_mi.uv_mode;
-                ctx->best_uv_angle[intra_mode] = cand->block_mi.angle_delta[PLANE_TYPE_UV];
-                ctx->best_uv_cost[intra_mode]  = uv_cost;
-            }
-        }
-    }
-    SVT_FREE_ARRAY(uv_cand_buff_indices);
-    ctx->ind_uv_avail = 1;
 }
 
 // avm motion_mode_for_winner_cand: the deferred warp delta search, for the best MDS0 survivors only
@@ -3223,7 +2656,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
                    recon_ptr->y_buffer + rec_luma_offset + (blk_geom->bheight - 1) * recon_ptr->y_stride,
                    blk_geom->bwidth);
 
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (ctx->has_uv && !ctx->chroma_blind) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon[1],
                        recon_ptr->u_buffer + rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride,
                        uv_w);
@@ -3238,7 +2671,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
                 recon_ptr->y_buffer[rec_luma_offset + blk_geom->bwidth - 1 + j * recon_ptr->y_stride];
         }
 
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (ctx->has_uv && !ctx->chroma_blind) {
             for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon[1][j] =
                     recon_ptr->u_buffer[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
@@ -3255,7 +2688,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
                    recon_ptr->y_buffer + sz * (rec_luma_offset + (blk_geom->bheight - 1) * recon_ptr->y_stride),
                    sz * blk_geom->bwidth);
 
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (ctx->has_uv && !ctx->chroma_blind) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[1],
                        recon_ptr->u_buffer + sz * (rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride),
                        sz * uv_w);
@@ -3270,7 +2703,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
                 ((uint16_t*)recon_ptr->y_buffer)[rec_luma_offset + blk_geom->bwidth - 1 + j * recon_ptr->y_stride];
         }
 
-        if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+        if (ctx->has_uv && !ctx->chroma_blind) {
             for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon_16bit[1][j] =
                     ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
@@ -3390,16 +2823,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     product_coding_loop_init_fast_loop(pcs, ctx);
     // Chroma intra mode search: the chroma RD of each chroma mode is computed once per block
     memset(ctx->uv_rd_valid, 0, sizeof(ctx->uv_rd_valid));
-
-    ctx->ind_uv_avail = 0;
-    // Search for the best independent intra chroma mode if search is enabled to be done before MDS0
-    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && !ctx->uv_ctrls.ind_uv_last_mds && ctx->has_uv) {
-        // Set MD stage to 0 to avoid using TX shortcuts in chroma transform path that are
-        // meant to be based on luma TX data, which is not available
-        ctx->md_stage = MD_STAGE_0;
-        search_best_independent_uv_mode(
-            pcs, input_pic, loc.input_cb_origin_in_index, loc.input_cb_origin_in_index, 0, ctx);
-    }
     // the ME / PME distortions are only read by the MDS0 pruning method (and the IntraBC gate)
     const bool skip_me = intra_region_blk &&
         (ctx->mds0_ctrls.pruning_method_th == 0 || ctx->mds0_ctrls.pruning_method_th == (uint8_t)~0);
@@ -3615,24 +3038,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         ctx->best_candidate_index_array[0] = ctx->cand_buff_indices[ctx->mds1_best_class_it][0];
     }
     assert(ctx->md_stage_3_total_count > 0);
-
-    // Search the best independent intra chroma mode if search is to be performed before the last MD stage
-    // and if the search is allowed (if there are intra candidates remaining or based on speed features).
-    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && ctx->uv_ctrls.ind_uv_last_mds && ctx->has_uv &&
-        perform_ind_uv_search_last_mds(ctx, cand_bf_ptr_array, ctx->best_candidate_index_array)) {
-        if (ctx->uv_ctrls.ind_uv_last_mds == 2) {
-            search_best_mds3_uv_mode(pcs,
-                                     input_pic,
-                                     loc.input_cb_origin_in_index,
-                                     loc.input_cb_origin_in_index,
-                                     0,
-                                     ctx,
-                                     ctx->md_stage_3_total_count);
-        } else {
-            search_best_independent_uv_mode(
-                pcs, input_pic, loc.input_cb_origin_in_index, loc.input_cb_origin_in_index, 0, ctx);
-        }
-    }
 
     // 3rd Full-Loop
     ctx->md_stage        = MD_STAGE_3;

@@ -38,8 +38,6 @@ void svt_aom_init_partition_costs(const MACROBLOCKD* xd, const PC_TREE* pc_tree,
                                   const ModeCosts* const mode_costs, int allowed_part_count,
                                   bool partition_allowed[ALL_PARTITION_TYPES], int partition_cost[ALL_PARTITION_TYPES]);
 
-uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl);
 int      intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 int      inter_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 void     svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf);

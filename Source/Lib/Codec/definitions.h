@@ -1275,12 +1275,6 @@ typedef enum {
     ONLY_DC_SHAPE = 3
 }TxCoeffShape;
 
-typedef enum {
-    CHROMA_MODE_0 = 0, // Full chroma search @ MD
-    CHROMA_MODE_1 = 1, // Fast chroma search @ MD
-    CHROMA_MODE_2 = 2  // Chroma blind @ MD
-}ChromaLevel;
-
 // Multi-Pass PD mode.
 typedef enum MultiPassPdLevel {
     MULTI_PASS_PD_OFF = 0, // Single-pass PD (PD_PASS_1 only)

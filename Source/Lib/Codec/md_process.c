@@ -521,32 +521,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
     }
 
-    // If independent chroma search is used, need to allocate additional 84 candidate buffers
-    bool is_chroma_mode_0;
-    if (allintra) {
-        is_chroma_mode_0 = svt_aom_set_chroma_controls(NULL, svt_aom_get_chroma_level_allintra(enc_mode)) ==
-            CHROMA_MODE_0;
-    } else if (scs->static_config.rtc) {
-        for (uint8_t is_i_slice = 0; is_i_slice < 2; is_i_slice++) {
-            is_chroma_mode_0 = svt_aom_set_chroma_controls(NULL, svt_aom_get_chroma_level_rtc(enc_mode, is_i_slice)) ==
-                CHROMA_MODE_0;
-            if (is_chroma_mode_0) {
-                break;
-            }
-        }
-    } else {
-        for (uint8_t is_i_slice = 0; is_i_slice < 2; is_i_slice++) {
-            is_chroma_mode_0 = svt_aom_set_chroma_controls(
-                                   NULL, svt_aom_get_chroma_level_default(enc_mode, is_i_slice)) == CHROMA_MODE_0;
-            if (is_chroma_mode_0) {
-                break;
-            }
-        }
-    }
-    const uint8_t ind_uv_cands = is_chroma_mode_0 ? 84 : 0;
     max_nics += CAND_CLASS_TOTAL; //need one extra temp buffer for each fast loop call
     ctx->max_nics                     = max_nics;
-    ctx->max_nics_uv                  = max_nics + ind_uv_cands;
     ctx->ibc_recon16_pcs              = NULL;
     ctx->ibc_recon16_pic_num          = 0;
     ctx->ibc_recon16_blk_x            = -1;
@@ -633,19 +609,17 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     // Fast Candidate Array
-    uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
+    uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode);
     SVT_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
-
-    svt_aom_assert_err(max_can_count > ind_uv_cands, "Max. candidates is too low");
-    SVT_MALLOC_2D(ctx->injected_mvs, (uint16_t)(max_can_count - ind_uv_cands), 2);
-    SVT_MALLOC_ARRAY(ctx->injected_ref_types, (max_can_count - ind_uv_cands));
+    SVT_MALLOC_2D(ctx->injected_mvs, max_can_count, 2);
+    SVT_MALLOC_ARRAY(ctx->injected_ref_types, max_can_count);
 
     // Set buffers for MD palette search to NULL; will be init'd at runtime if needed
 
     // Cost Arrays
-    SVT_MALLOC_ARRAY(ctx->fast_cost_array, ctx->max_nics_uv);
-    SVT_MALLOC_ARRAY(ctx->full_cost_array, ctx->max_nics_uv);
-    SVT_MALLOC_ARRAY(ctx->full_cost_ssim_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->fast_cost_array, ctx->max_nics);
+    SVT_MALLOC_ARRAY(ctx->full_cost_array, ctx->max_nics);
+    SVT_MALLOC_ARRAY(ctx->full_cost_ssim_array, ctx->max_nics);
     // Candidate Buffers
 
     SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
@@ -687,10 +661,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->pc_tree = NULL;
 
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
-        SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics_uv);
+        SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics);
     }
 
-    SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics);
     PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data = {0};
 #if !TEMP_NO_RECON
     PictureBufferDescInitData picture_buffer_desc_init_data = {0};
@@ -749,26 +723,24 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_NEW(ctx->temp_residual, svt_picture_buffer_desc_ctor, (Ptr)&double_width_picture_buffer_desc_init_data);
 
     // Candidate Buffers
-    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
-    SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics_uv);
+    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics);
+    SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics);
     PictureBufferDescInitData* cand_pred_init_data;
     PictureBufferDescInitData* cand_coeff_init_data;
-    SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
-    SVT_CALLOC_ARRAY_NO_CHECK(cand_coeff_init_data, ctx->max_nics_uv);
+    SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics);
+    SVT_CALLOC_ARRAY_NO_CHECK(cand_coeff_init_data, ctx->max_nics);
     if (!cand_pred_init_data || !cand_coeff_init_data) {
         SVT_FREE_ARRAY(cand_coeff_init_data);
         SVT_FREE_ARRAY(cand_pred_init_data);
         return SVT_ErrorInsufficientResources;
     }
-    for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
-        const uint32_t buffer_mask        = buffer_index < ctx->max_nics ? PICTURE_BUFFER_DESC_FULL_MASK
-                                                                         : PICTURE_BUFFER_DESC_CHROMA_MASK;
+    for (buffer_index = 0; buffer_index < ctx->max_nics; ++buffer_index) {
         cand_pred_init_data[buffer_index] = (PictureBufferDescInitData){
             .max_width          = sb_size,
             .max_height         = sb_size,
             .bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
             .color_format       = SVT_YUV420,
-            .buffer_enable_mask = buffer_mask,
+            .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
             .is_16bit_pipeline  = ctx->hbd_md,
         };
         cand_coeff_init_data[buffer_index] = (PictureBufferDescInitData){
@@ -776,15 +748,15 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             .max_height         = sb_size,
             .bit_depth          = SVT_THIRTYTWO_BIT,
             .color_format       = SVT_YUV420,
-            .buffer_enable_mask = buffer_mask,
+            .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
             .is_16bit_pipeline  = true,
         };
     }
 
-    // Shared TX output sets: a scratch and the MDS3 best, both full mask (buffer_index < max_nics)
+    // Shared TX output sets: a scratch and the MDS3 best
     ctx->share_cand_tx_sets   = scs->static_config.tune != TUNE_SSIM && scs->static_config.tune != TUNE_IQ;
     ctx->cand_tx_scratch_set  = 0;
-    const uint32_t tx_set_cnt = ctx->share_cand_tx_sets ? 2 : ctx->max_nics_uv;
+    const uint32_t tx_set_cnt = ctx->share_cand_tx_sets ? 2 : ctx->max_nics;
     assert(!ctx->share_cand_tx_sets || ctx->max_nics >= tx_set_cnt);
     SVT_MALLOC_ARRAY_NO_CHECK(ctx->cand_tx_type_maps, (size_t)tx_set_cnt * CAND_TX_TYPE_MAP_SIZE);
     if (!ctx->cand_tx_type_maps) {
@@ -794,7 +766,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     SvtErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
-        &ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
+        &ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics);
     if (pool_err == SVT_ErrorNone) {
         pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, cand_coeff_init_data, tx_set_cnt);
     }
@@ -812,7 +784,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         return pool_err;
     }
 
-    for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
+    for (buffer_index = 0; buffer_index < ctx->max_nics; ++buffer_index) {
         const uint32_t tx_set = ctx->share_cand_tx_sets ? ctx->cand_tx_scratch_set : buffer_index;
 #if TEMP_NO_RECON
         PictureBufferDesc* recon = &ctx->cand_recon_pool.descs[tx_set];

@@ -386,7 +386,6 @@ typedef struct PictureControlSet {
     uint8_t cctx_level;
     uint8_t tx_shortcut_level;
     uint8_t interpolation_search_level;
-    uint8_t chroma_level;
     uint8_t cfl_level;
     uint8_t mhccp_level;
     uint8_t unipred3x3_injection;

@@ -69,16 +69,12 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
 uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);
-uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level);
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, uint8_t is_base);
 uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode);
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode);
 uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode);
-uint8_t svt_aom_get_chroma_level_default(EncMode enc_mode, const uint8_t is_islice);
-uint8_t svt_aom_get_chroma_level_rtc(EncMode enc_mode, const uint8_t is_islice);
-uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_rtc(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_allintra(EncMode enc_mode);

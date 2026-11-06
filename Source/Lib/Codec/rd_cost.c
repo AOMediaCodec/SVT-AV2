@@ -211,17 +211,6 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
 #endif
 }
 
-uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl) {
-    // TODO: Update chroma fast rate
-    UNUSED(pcs);
-    UNUSED(ctx);
-    UNUSED(cand_bf);
-    UNUSED(use_accurate_cfl);
-    // return 1 b/c cost can't be 0
-    return 1;
-}
-
 static AVM_INLINE void estimate_ref_frame_costs(const AV2_COMMON* cm, const MACROBLOCKD* xd,
                                                 const ModeCosts* mode_costs, unsigned int* ref_costs_single,
                                                 unsigned int (*ref_costs_comp)[MAX_COMPOUND_REF_INDEX]) {
