@@ -14,7 +14,6 @@
 #define HIGH_8x8_DIST_VAR_TH 50000
 #define MAX_LDP0_LVL 8 // Max supported ldp0 levels
 #define MAX_INTRA_LEVEL 10
-static const uint8_t angular_pred_level[MAX_INTRA_LEVEL] = {0, 1, 2, 2, 3, 4, 4, 4, 4, 0};
 
 // Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
 // the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
@@ -2830,28 +2829,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
     }
 }
 
-static void set_pf_controls(ModeDecisionContext* ctx, uint8_t pf_level) {
-    PfCtrls* pf_ctrls = &ctx->pf_ctrls;
-
-    switch (pf_level) {
-    case 0:
-        pf_ctrls->pf_shape = ONLY_DC_SHAPE;
-        break;
-    case 1:
-        pf_ctrls->pf_shape = DEFAULT_SHAPE;
-        break;
-    case 2:
-        pf_ctrls->pf_shape = N2_SHAPE;
-        break;
-    case 3:
-        pf_ctrls->pf_shape = N4_SHAPE;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
 /*
  * Control Subpel search of ME MV(s)
  */
@@ -2943,48 +2920,11 @@ static void set_rdoq_controls(ModeDecisionContext* ctx, uint8_t rdoq_level) {
         rdoq_ctrls->enabled = 0;
         break;
     case 1:
-        rdoq_ctrls->enabled      = 1;
-        rdoq_ctrls->cut_off_num  = 0;
-        rdoq_ctrls->skip_uv      = 0;
-        rdoq_ctrls->dct_dct_only = 0;
-        rdoq_ctrls->eob_th       = (uint8_t)~0;
-        rdoq_ctrls->eob_fast_th  = (uint8_t)~0;
-        break;
     case 2:
-        rdoq_ctrls->enabled       = 1;
-        rdoq_ctrls->cut_off_num   = 80;
-        rdoq_ctrls->cut_off_denum = 100;
-        rdoq_ctrls->skip_uv       = 0;
-        rdoq_ctrls->dct_dct_only  = 0;
-        rdoq_ctrls->eob_th        = (uint8_t)~0;
-        rdoq_ctrls->eob_fast_th   = (uint8_t)~0;
-        break;
     case 3:
-        rdoq_ctrls->enabled       = 1;
-        rdoq_ctrls->cut_off_num   = 60;
-        rdoq_ctrls->cut_off_denum = 100;
-        rdoq_ctrls->skip_uv       = 1;
-        rdoq_ctrls->dct_dct_only  = 1;
-        rdoq_ctrls->eob_th        = (uint8_t)~0;
-        rdoq_ctrls->eob_fast_th   = (uint8_t)~0;
-        break;
     case 4:
-        rdoq_ctrls->enabled       = 1;
-        rdoq_ctrls->cut_off_num   = 60;
-        rdoq_ctrls->cut_off_denum = 100;
-        rdoq_ctrls->skip_uv       = 1;
-        rdoq_ctrls->dct_dct_only  = 1;
-        rdoq_ctrls->eob_th        = (uint8_t)~0;
-        rdoq_ctrls->eob_fast_th   = 30;
-        break;
     case 5:
-        rdoq_ctrls->enabled       = 1;
-        rdoq_ctrls->cut_off_num   = 60;
-        rdoq_ctrls->cut_off_denum = 100;
-        rdoq_ctrls->skip_uv       = 1;
-        rdoq_ctrls->dct_dct_only  = 1;
-        rdoq_ctrls->eob_th        = 85;
-        rdoq_ctrls->eob_fast_th   = 0;
+        rdoq_ctrls->enabled = 1;
         break;
     default:
         assert(0);
@@ -5382,87 +5322,46 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
 
     switch (intra_level) {
     case 0:
-        ctrls->enable_intra       = 0;
-        ctrls->intra_mode_end     = DC_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 0;
+        ctrls->intra_mode_end = DC_PRED;
         break;
     case 1:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = PAETH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = PAETH_PRED;
         break;
     case 2:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_H_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
-        // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
-            int            sb_ang_intra_count;
-            PredictionMode sb_max_intra;
-            int            sb_intra_count;
-            if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                // if SB has angluar modes, use full search
-                if (sb_ang_intra_count) {
-                    ctrls->angular_pred_level = 1;
-                } else {
-                    ctrls->angular_pred_level = 3;
-                }
-            }
-        }
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_H_PRED;
         break;
     case 3:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = PAETH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = PAETH_PRED;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
             if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                // if SB has angluar modes, use full search
-                if (sb_ang_intra_count) {
-                    ctrls->angular_pred_level = 1;
-                } else {
-                    ctrls->angular_pred_level = 3;
-                }
                 ctrls->intra_mode_end = sb_max_intra;
             }
         }
         break;
     case 4:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_H_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_H_PRED;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
             if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                int tpl_blk_size = ppcs->tpl_ctrls.dispenser_search_level == 0 ? 16
-                    : ppcs->tpl_ctrls.dispenser_search_level == 1              ? 32
-                                                                               : 64;
-                // Get actual SB width (for cases of incomplete SBs)
-                int sb_cols = get_visible_sb_width(ppcs, ctx->sb_origin_x) / tpl_blk_size;
-                int sb_rows = get_visible_sb_height(ppcs, ctx->sb_origin_y) / tpl_blk_size;
-
-                // if more than a quarter of SB is angular, use safe intra_level
-                if (sb_ang_intra_count > ((sb_rows * sb_cols) >> 2)) {
-                    ctrls->angular_pred_level = 1;
-                } else if (sb_ang_intra_count > 2) {
-                    ctrls->angular_pred_level = 2;
-                } else {
-                    ctrls->angular_pred_level = 4;
-                }
                 ctrls->intra_mode_end = sb_max_intra;
             }
         }
         break;
     case 5:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_PRED;
         // There is no check that all TPL modes are checked, so should only use info about
         // general intra modes, not the specific intra mode selected or whether it's angular
         if (ppcs->tpl_ctrls.enable) {
@@ -5471,34 +5370,28 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
             int            sb_intra_count;
             if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
                 if (sb_intra_count > 0) {
-                    ctrls->angular_pred_level = 2;
-                    ctrls->intra_mode_end     = PAETH_PRED;
+                    ctrls->intra_mode_end = PAETH_PRED;
                 } else if (pcs->ref_intra_percentage < 30) {
-                    ctrls->angular_pred_level = 0;
-                    ctrls->intra_mode_end     = SMOOTH_PRED;
+                    ctrls->intra_mode_end = SMOOTH_PRED;
                 }
             }
         }
         break;
     case 6:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_PRED;
         break;
     case 7:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_PRED;
         break;
     case 8:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = SMOOTH_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = SMOOTH_PRED;
         break;
     case MAX_INTRA_LEVEL - 1:
-        ctrls->enable_intra       = 1;
-        ctrls->intra_mode_end     = DC_PRED;
-        ctrls->angular_pred_level = angular_pred_level[intra_level];
+        ctrls->enable_intra   = 1;
+        ctrls->intra_mode_end = DC_PRED;
         break;
     default:
         assert(0);
@@ -6262,9 +6155,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
-    uint8_t pf_level = 1;
-    set_pf_controls(ctx, pf_level);
-
     md_me_refinement_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_me_refinement_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
@@ -6368,9 +6258,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->md_allow_intrabc = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
     ctx->md_palette_level = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
-    uint8_t pf_level = 1;
-    set_pf_controls(ctx, pf_level);
-
     md_me_refinement_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_me_refinement_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
@@ -6465,9 +6352,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
-
-    uint8_t pf_level = 1;
-    set_pf_controls(ctx, pf_level);
 
     md_me_refinement_controls(ctx, 0);
     svt_aom_md_pme_search_controls(ctx, 0);

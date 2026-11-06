@@ -236,10 +236,6 @@ typedef struct FrameHeader {
     /*!< Specifies how the transform size is determined */
     TxMode tx_mode;
 
-    /*!< 1, specifies that the frame is restricted to a reduced subset of the
-     * full set of transform types */
-    uint8_t reduced_tx_set;
-
     /*!< Film Grain Parameters */
     AomFilmGrain film_grain_params;
 } FrameHeader;

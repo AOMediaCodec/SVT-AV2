@@ -74,7 +74,6 @@ typedef struct SharpnessCtrls {
     uint8_t tf;
     uint8_t cdef;
     uint8_t restoration;
-    uint8_t rdoq;
 } SharpnessCtrls;
 
 typedef struct VqCtrls {
@@ -345,7 +344,6 @@ enum {
 #define TF_MAX_L1_REF_PICS_6L 2 // Max additional tf pics at each side for L1 for 6L hierarchy
 #define TF_MAX_L1_REF_PICS_SUB_6L 1 // Max additional tf pics at each side for L1 for sub-6L hierarchy
 
-#define MAX_TXB_COUNT 16 // Maximum number of transform blocks per depth
 #define MAX_PAL_CAND 14 // 7 dominant-color + 7 k-means palette candidates per block
 #define MAX_TXB_COUNT_UV 4 // Maximum number of transform blocks per depth for chroma planes
 #define MAX_LAD 120 // max lookahead-distance 2x60fps

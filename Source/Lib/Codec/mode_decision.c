@@ -5938,8 +5938,6 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.uv_mode                    = UV_DC_PRED;
         cand->block_mi.cfl_alpha_signs            = 0;
         cand->block_mi.cfl_alpha_idx              = 0;
-        cand->transform_type[0]                   = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-        cand->transform_type_uv                   = DCT_DCT;
         cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
         cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
         cand->block_mi.mode                       = SV1_DC_PRED;
@@ -6022,8 +6020,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     cand->block_mi.angle_delta[PLANE_TYPE_UV] = 0;
     cand->block_mi.cfl_alpha_signs            = 0;
     cand->block_mi.cfl_alpha_idx              = 0;
-    cand->transform_type[0]                   = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-    cand->transform_type_uv                   = DCT_DCT;
     cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
     cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
     cand->block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;

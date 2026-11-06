@@ -911,7 +911,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 
     frm_hdr->all_lossless   = 0;
     frm_hdr->coded_lossless = 0;
-    frm_hdr->reduced_tx_set = 0;
     if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
         pcs->scs->static_config.intra_period_length != -1) {
         pcs->frame_offset = pcs->picture_number % (pcs->scs->static_config.intra_period_length + 1);

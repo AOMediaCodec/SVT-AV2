@@ -232,10 +232,6 @@ typedef struct Pd0Info {
     uint8_t    refine_down;
 } Pd0Info;
 
-typedef struct PfCtrls {
-    TxCoeffShape pf_shape;
-} PfCtrls;
-
 typedef struct MdMeRefinementCtrls {
     // 0: MD ME refinement OFF; 1: refine blocks without an exact PA ME footprint
     uint8_t enabled;
@@ -289,16 +285,6 @@ typedef struct MdSubPelSearchCtrls {
 
 typedef struct RdoqCtrls {
     uint8_t enabled;
-    // 0: do not apply cutoff; >=1: apply RDOQ only to the percentage of coefficients near EOB defined by cut_off_num / cut_off_denum, skipping the rest (low frequencies)
-    uint16_t cut_off_num;
-    uint16_t cut_off_denum;
-    // [MD Only] 0: RDOQ for both Luma & Chroma, 1: RDOQ for only Luma
-    uint8_t skip_uv;
-    // [MD Only] 0: RDOQ for All txt type(s), 1: RDOQ for only DCT_DCT
-    uint8_t dct_dct_only;
-    // eob_th beyond which RDOQ is shut
-    uint8_t eob_th;
-    uint8_t eob_fast_th;
 } RdoqCtrls;
 
 typedef struct NicScalingCtrls {
@@ -596,8 +582,6 @@ typedef struct IntraCtrls {
     uint8_t enable_intra;
     // the last intra prediciton mode generated starting from SV1_DC_PRED, min: SV1_DC_PRED, max: SV1_PAETH_PRED
     uint8_t intra_mode_end;
-    // 0: angular off; 1: angular full; 2/3: limit num. angular candidates; 4: H + V only
-    uint8_t angular_pred_level;
     int8_t  skip_angular_delta1_th;
     int8_t  skip_angular_delta2_th;
     int8_t  skip_angular_delta3_th;
@@ -963,7 +947,6 @@ typedef struct ModeDecisionContext {
     uint32_t  md_stage_3_total_count;
     CandClass target_class;
     uint8_t   perform_mds1;
-    uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_skip_opfl;
@@ -993,7 +976,6 @@ typedef struct ModeDecisionContext {
     // SVT-AV1 palette_cand_array/palette_size_array_0: one palette per injected candidate
     PALETTE_MODE_INFO* palette_cand_pmi;
     DepthRemovalCtrls  depth_removal_ctrls;
-    PfCtrls            pf_ctrls;
     // Control signals for MD ME refinement of blocks without an exact PA ME footprint
     MdMeRefinementCtrls md_me_refinement_ctrls;
     MdPmeCtrls          md_pme_ctrls;
