@@ -5783,6 +5783,15 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             depth_refinement_level = is_not_last_layer ? 3 : 4;
         } else if (enc_mode <= ENC_M3) {
             depth_refinement_level = 4;
+        } else if (enc_mode <= ENC_M4) {
+            // Tighter refinement for the complex pictures; the base layer of the others keeps level 5
+            if (pcs->coeff_lvl == HIGH_LVL) {
+                depth_refinement_level = 7;
+            } else if (pcs->coeff_lvl == NORMAL_LVL) {
+                depth_refinement_level = pcs->temporal_layer_index == 0 ? 5 : 6;
+            } else {
+                depth_refinement_level = 5;
+            }
         } else {
             depth_refinement_level = 5;
         }
