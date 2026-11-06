@@ -5694,7 +5694,7 @@ int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resoluti
     } else if (enc_mode <= ENC_M3) {
         part_level = 6;
     } else if (enc_mode <= ENC_M4) {
-        part_level = 7;
+        part_level = 6;
     } else if (enc_mode <= ENC_M5) {
         part_level = 8;
     } else {
