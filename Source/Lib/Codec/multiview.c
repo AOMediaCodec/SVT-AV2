@@ -27,6 +27,8 @@ typedef char multiview_needs_implicit_output_and_dpb_update[USE_IMPLICIT_OUTPUT 
 
 // lcr_local_id of the layer configuration record, activated by seq_lcr_id in the sequence header
 #define MULTIVIEW_LCR_ID 1
+// Most views of a random access stream: with more views, the DPB plan holds less than 2 hierarchical levels
+#define MULTIVIEW_MAX_RA_VIEWS 4
 
 uint8_t svt_multiview_profile(uint8_t num_views) {
     // Main_420_10_IP1 allows 2 embedded layers, Main_420_10_IP2 allows 3 and the configurable profile allows 8
@@ -187,6 +189,101 @@ SvtErrorType svt_multiview_check_level(const SequenceControlSet* scs) {
     return SVT_ErrorBadParameter;
 }
 
+SvtErrorType svt_multiview_check_config(const SequenceControlSet* scs) {
+    const SvtAv2EncConfiguration* config = &scs->static_config;
+    SvtErrorType                  ret    = SVT_ErrorNone;
+    // Prediction structure: random access, where the DPB plan holds the hierarchy of up to MULTIVIEW_MAX_RA_VIEWS views
+    if (scs->allintra || config->pred_structure == ALL_INTRA) {
+        SVT_ERROR(
+            "Multi-view coding predicts the views from each other in inter frames: all-intra coding (keyint 1, intra "
+            "period 0 or avif) is not supported\n");
+        ret = SVT_ErrorBadParameter;
+    } else if (config->pred_structure != RANDOM_ACCESS) {
+        SVT_ERROR("Multi-view coding does not support the low delay prediction structure yet\n");
+        ret = SVT_ErrorBadParameter;
+    } else if (config->num_views > MULTIVIEW_MAX_RA_VIEWS) {
+        SVT_ERROR("Multi-view coding in random access supports [2-%d] views\n", MULTIVIEW_MAX_RA_VIEWS);
+        ret = SVT_ErrorBadParameter;
+    }
+    // Rate control: the dependent pictures take the q-index of the view-0 picture of their time instant
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR) {
+        SVT_ERROR("Multi-view coding does not support VBR rate control (nor its look-ahead pass)\n");
+        ret = SVT_ErrorBadParameter;
+    } else if (config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
+        SVT_ERROR("Multi-view coding does not support CBR rate control\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->max_bit_rate) {
+        SVT_ERROR("Multi-view coding does not support capped CRF (maximum bit rate)\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->pass != ENC_SINGLE_PASS || config->rc_stats_buffer.buf) {
+        SVT_ERROR("Multi-view coding does not support 2-pass encoding\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->rtc || scs->use_flat_ipp) {
+        SVT_ERROR("Multi-view coding does not support the RTC mode (flat prediction structure)\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    // Key frames and frame types: closed GOPs, every frame shown or output implicitly, one frame size
+    if (config->intra_refresh_type != SVT_AV2_KF_REFRESH) {
+        SVT_ERROR(
+            "Multi-view coding supports closed GOPs (intra refresh type 2) only: forward key frames are not "
+            "supported\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->sframe_dist || config->sframe_posi.sframe_posis) {
+        SVT_ERROR("Multi-view coding does not support switch frames\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    // Without switch frames too, these modes make every mini-GOP after a key frame flat (decide_sframe_mg() in
+    // pd_process.c), and a flat mini-GOP can refresh slots outside the base slot set of the DPB plan
+    if (IS_SFRAME_FLEXIBLE_INSERT(config->sframe_mode)) {
+        SVT_ERROR(
+            "Multi-view coding does not support switch frame modes 3 and 4, which change the mini-GOP structure\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->enable_overlays) {
+        SVT_ERROR("Multi-view coding does not support overlay frames\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->resize_mode != RESIZE_NONE) {
+        SVT_ERROR("Multi-view coding does not support resize or reference scaling\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    // Coding tools and inputs
+    if (config->aq_mode == 1) {
+        // Its decoded pictures differ from the reconstructed ones with a single view too
+        SVT_ERROR("Multi-view coding does not support variance AQ (aq-mode 1)\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->film_grain_denoise_strength || config->fgs_table) {
+        SVT_ERROR("Multi-view coding does not support film grain synthesis\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->lossless) {
+        SVT_ERROR("Multi-view coding does not support lossless coding\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->use_qp_file) {
+        SVT_ERROR("Multi-view coding does not support q-index files\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->enable_roi_map) {
+        SVT_ERROR("Multi-view coding does not support ROI maps\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->encoder_color_format != SVT_YUV420) {
+        SVT_ERROR("Multi-view coding supports 4:2:0 input only\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    if (config->encoder_bit_depth > SVT_TEN_BIT) {
+        SVT_ERROR("Multi-view coding supports 8-bit and 10-bit input only\n");
+        ret = SVT_ErrorBadParameter;
+    }
+    return ret;
+}
+
 // Levels 2 to 4 have two sub-levels, the higher levels have four
 const char* svt_multiview_level_name(uint8_t seq_level_idx) {
     if (seq_level_idx >= SEQ_LEVELS) {
@@ -314,6 +411,7 @@ void svt_multiview_init(SequenceControlSet* scs) {
     multiview->dep_qindex_offset = config->multiview_dep_qindex_offset;
 
     // Inter-view coding knobs
+    multiview->iv_me_dist   = 4;
     multiview->max_iv_refs  = 2;
     multiview->dep_iv_first = true;
 
@@ -592,7 +690,7 @@ void svt_multiview_build_dep_refs(const MultiviewDpbModel* model, const Multivie
     for (; i < base_ref_count; i++) {
         add_ref(model, find_pic(model, pool, base_ref_time[i], view), max_count, refs);
     }
-    // finalize_rps() reads every entry: the unused ones repeat the first reference, as set_ref_count() does
+    // svt_aom_finalize_rps() reads every entry: the unused ones repeat the first reference, as set_ref_count() does
     for (int j = refs->count; j < INTER_REFS_PER_FRAME; j++) {
         refs->slot[j]           = refs->slot[0];
         refs->view_id[j]        = refs->view_id[0];

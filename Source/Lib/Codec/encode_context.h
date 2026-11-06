@@ -101,6 +101,11 @@ typedef struct EncodeContext {
     // max size of reorder queue
     uint32_t picture_decision_reorder_queue_size;
     uint32_t picture_decision_reorder_queue_head_index;
+    // Multi-view: picture decision park table. The PPCS wrappers of the pictures of the views > 0 wait here, outside
+    // the reorder queue, until picture decision attaches them to their view-0 picture: view v of picture p is at
+    // entry (p % picture_decision_reorder_queue_size) * (num_views - 1) + v - 1. NULL with a single view (size 0).
+    ObjectWrapper** multiview_park;
+    uint32_t        multiview_park_size;
     //hold undisplayed frame for show existing frame. It's ordered with pts Descend.
     ObjectWrapper* picture_decision_undisplayed_queue[UNDISP_QUEUE_SIZE];
     uint32_t       picture_decision_undisplayed_queue_count;

@@ -148,6 +148,12 @@ typedef struct PictureDecisionContext {
     int64_t tip_first_prev_pic_decode_order;
     uint8_t tip_first_prev_pic_layer;
     int64_t tip_first_child_decode_order[MAX_TEMPORAL_LAYERS];
+    // Multi-view (num_views > 1): the decoder-output model of the DPB, which picture decision updates in lockstep with
+    // dpb[], and the pictures of the views of the current mini-GOP in decode order (each view-0 picture followed by the
+    // dependent pictures of its time instant)
+    MultiviewDpbModel        multiview_dpb;
+    PictureParentControlSet* multiview_coding_order[(1 << MAX_TEMPORAL_LAYERS) * SVT_AV2_MAX_NUM_VIEWS];
+    uint32_t                 multiview_coding_order_count;
 } PictureDecisionContext;
 
 #endif // pd_process_h

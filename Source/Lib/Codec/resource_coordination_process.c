@@ -1747,6 +1747,12 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         pcs->is_alt_ref         = 0;
         pcs->transition_present = -1;
         pcs->is_noise_level     = 0;
+        // Multi-view links: picture decision sets them for the pictures of a multi-view time instant
+        if (scs->static_config.num_views > 1) {
+            pcs->multiview_base_ppcs    = NULL;
+            pcs->multiview_base_started = false;
+            memset(pcs->multiview_dep, 0, sizeof(pcs->multiview_dep));
+        }
         if (loop_index) {
             pcs->is_overlay = 1;
             // set the overlay_ppcs_ptr in the original (ALT_REF) ppcs to the current ppcs

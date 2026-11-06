@@ -847,8 +847,9 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             if (svt_multiview_check_hierarchy(scs) != SVT_ErrorNone) {
                 return_error = SVT_ErrorBadParameter;
             }
-            SVT_ERROR("Multi-view (num_views > 1) is not yet supported\n");
-            return_error = SVT_ErrorBadParameter;
+            if (svt_multiview_check_config(scs) != SVT_ErrorNone) {
+                return_error = SVT_ErrorBadParameter;
+            }
         }
     }
     if (config->multiview_dep_qindex_offset < -64 || config->multiview_dep_qindex_offset > 64) {

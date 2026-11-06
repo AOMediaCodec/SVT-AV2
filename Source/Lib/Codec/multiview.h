@@ -54,6 +54,7 @@ typedef struct MultiviewConfig {
     uint16_t vis[SVT_AV2_MAX_NUM_VIEWS]; // slots each view may reference
 
     // Inter-view coding knobs
+    uint8_t iv_me_dist; // picture distance assumed by motion estimation for inter-view (distance 0) references
     uint8_t max_iv_refs; // maximum number of inter-view references of a dependent picture (1 or 2)
     bool    dep_iv_first; // put the inter-view reference first in the reference list of a dependent picture
 } MultiviewConfig;
@@ -86,6 +87,14 @@ void svt_multiview_fill_lcr(LayerConfigurationRecord* lcr, uint8_t num_views, co
 /* Checks the configured level of a multi-view configuration: a level below the one svt_multiview_select_level() selects
  * for the views is an error. */
 SvtErrorType svt_multiview_check_level(const struct SequenceControlSet* scs);
+
+/* Checks that a multi-view configuration uses only what multi-view coding supports: 2 to 4 views coded in random access
+ * with CQP or CRF, from 8- or 10-bit 4:2:0 input. Every other mode or feature (all-intra, low delay, more views, VBR,
+ * CBR, capped CRF, 2-pass, RTC, forward key frames, switch frames and the switch frame modes that change the mini-GOP
+ * structure, overlays, resize and reference scaling, variance AQ, film grain, lossless, q-index files, ROI maps, other
+ * chroma formats, 12-bit) is an error, reported with its own message. Changes on the fly are rejected when they are
+ * sent (svt_av2_enc_send_picture()). */
+SvtErrorType svt_multiview_check_config(const struct SequenceControlSet* scs);
 
 /* Name of an AV2 seq_level_idx, "max" for SEQ_LEVEL_MAX. */
 const char* svt_multiview_level_name(uint8_t seq_level_idx);
@@ -161,9 +170,10 @@ bool svt_multiview_dpb_apply(MultiviewDpbModel* model, const MultiviewDpbPic* pi
 
 struct DpbEntry;
 
-/* Whether the model holds the pictures the DPB array of picture decision (REF_FRAMES entries, see update_dpb() in
- * pd_process.c) holds: the same valid slots, and the same picture_number, view, decode_order and temporal layer in
- * each valid slot. Picture decision applies every picture to both, so the caller asserts that they match. */
+/* Whether the model holds the pictures the DPB array of picture decision (REF_FRAMES entries, see
+ * svt_aom_update_dpb() in pd_process.c) holds: the same valid slots, and the same picture_number, view, decode_order
+ * and temporal layer in each valid slot. Picture decision applies every picture to both, so the caller asserts that
+ * they match. */
 bool svt_multiview_dpb_matches(const MultiviewDpbModel* model, const struct DpbEntry* dpb);
 
 /* Slot of the pool of view (> 0) that a dependent picture of the view refreshes, chosen from the slots that do not hold
@@ -183,8 +193,8 @@ int svt_multiview_dep_storage(const MultiviewDpbModel* model, const MultiviewCon
                               bool base_is_ref, bool* is_ref, bool* iv_ref);
 
 /* References of a dependent picture, in priority order. Every entry is set: the entries from count on repeat the first
- * reference, as set_ref_count() leaves the unused references of a view-0 picture, because finalize_rps() reads all
- * INTER_REFS_PER_FRAME of them. */
+ * reference, as set_ref_count() leaves the unused references of a view-0 picture, because svt_aom_finalize_rps() reads
+ * all INTER_REFS_PER_FRAME of them. */
 typedef struct MultiviewDepRefs {
     uint8_t  count;
     uint8_t  slot[INTER_REFS_PER_FRAME];

@@ -16,6 +16,8 @@
 #include <limits.h>
 
 #include "pd_process.h"
+#include "pd_process_internal.h"
+#include "pd_multiview.h"
 #include "definitions.h"
 #include "enc_handle.h"
 #include "pcs.h"
@@ -193,6 +195,11 @@ SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, co
     pd_ctx->sframe_last_arf                   = 0;
     pd_ctx->next_arf_is_s                     = false;
     pd_ctx->current_input_poc                 = -1;
+    // Multi-view: decoder-output model of the DPB, empty until the first key frame
+    const uint8_t num_views = enc_handle_ptr->scs_instance->scs->static_config.num_views;
+    if (num_views > 1) {
+        svt_multiview_dpb_init(&pd_ctx->multiview_dpb, num_views);
+    }
     return SVT_ErrorNone;
 }
 
@@ -1462,7 +1469,7 @@ static void set_ranked_refs(PictureParentControlSet* pcs, const PictureDecisionC
 
 // Set the frame header fields that follow from the final RPS: frame type, refresh flags, output flags, reference
 // mapping, reference distances and display order hints
-static void finalize_rps(PictureParentControlSet* pcs) {
+void svt_aom_finalize_rps(PictureParentControlSet* pcs) {
     const Av1RpsNode*  av1_rps = &pcs->av1_ref_signal;
     const FrameHeader* frm_hdr = &pcs->frm_hdr;
     AV2_COMMON*        cm      = pcs->av2_cm;
@@ -1481,6 +1488,10 @@ static void finalize_rps(PictureParentControlSet* pcs) {
     assert(IMPLIES(pcs->slice_type != I_SLICE, pcs->av2_cm->ref_frames_info.num_total_refs));
     // Only exit for KEY_FRAME types; intra only frames could get here, but shouldn't have any ref frames
     assert(IMPLIES(frame_is_intra_only(pcs->av2_cm), pcs->av2_cm->ref_frames_info.num_total_refs == 0));
+    // A picture references pictures of its view and of the lower views only
+    for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
+        assert(av1_rps->ref_view[i] <= pcs->view_id);
+    }
 #if !UPDATE_DPB
     pcs->av2_cm->ref_frames_info.num_total_refs = 1;
 #endif
@@ -1537,6 +1548,9 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     const uint8_t       hierarchical_levels = pcs->hierarchical_levels;
     const uint8_t       temporal_layer      = pcs->temporal_layer_index;
     const uint8_t       more_5L_refs        = pcs->scs->mrp_ctrls.more_5L_refs;
+    // Only view 0 comes here: the dependent views get their references from svt_multiview_build_dep_refs(), which takes
+    // them from the view and the lower views
+    assert(pcs->view_id == 0);
     if (scs->allintra) {
         pcs->is_ref = false;
     } else {
@@ -3012,7 +3026,12 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         set_ranked_refs(pcs, ctx);
     }
 
-    finalize_rps(pcs);
+    // Multi-view: the references and the refresh of a view-0 picture (a non-reference picture is stored in the scratch
+    // slot)
+    if (scs->static_config.num_views > 1) {
+        svt_multiview_pd_complete_base_rps(pcs, ctx);
+    }
+    svt_aom_finalize_rps(pcs);
 }
 
 /***************************************************************************************************
@@ -3780,8 +3799,8 @@ bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     return similar_brightness_refs;
 }
 
-static SvtErrorType send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                     PictureDecisionContext* ctx) {
+SvtErrorType svt_aom_send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs,
+                                      PictureDecisionContext* ctx) {
     ObjectWrapper* me_wrapper          = NULL;
     ObjectWrapper* out_results_wrapper = NULL;
 
@@ -3942,6 +3961,11 @@ static PaReferenceEntry* search_ref_in_ref_queue_pa(EncodeContext* enc_ctx, uint
  * Copy TF params: scs -> pcs
  */
 static void copy_tf_params(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
+    // Dependent pictures of a multi-view stream (view > 0) are not temporally filtered
+    if (pcs->view_id > 0) {
+        pcs->tf_ctrls.enabled = 0;
+        return;
+    }
     // Map TF settings scs -> pcs
     if (scs->static_config.pred_structure == LOW_DELAY) {
         if (pcs->slice_type != I_SLICE && pcs->temporal_layer_index == 0) {
@@ -4031,10 +4055,10 @@ static void update_rc_param_queue(PictureParentControlSet* ppcs, EncodeContext* 
 }
 
 /****************************************************************************************
-* set_layer_depth()
+* svt_aom_set_layer_depth()
 * Set the layer depth per frame based on frame type, temporal layer
 ****************************************************************************************/
-static void set_layer_depth(PictureParentControlSet* ppcs) {
+void svt_aom_set_layer_depth(PictureParentControlSet* ppcs) {
     // SequenceControlSet *scs = ppcs->scs;
     if (ppcs->frm_hdr.frame_type == KEY_FRAME) {
         ppcs->layer_depth = 0;
@@ -4068,9 +4092,9 @@ static void set_frame_update_type(PictureParentControlSet* ppcs) {
     }
 }
 
-static void set_gf_group_param(PictureParentControlSet* ppcs) {
+void svt_aom_set_gf_group_param(PictureParentControlSet* ppcs) {
     set_frame_update_type(ppcs);
-    set_layer_depth(ppcs);
+    svt_aom_set_layer_depth(ppcs);
 }
 
 static void process_first_pass(SequenceControlSet* scs, EncodeContext* enc_ctx) {
@@ -4374,7 +4398,7 @@ static void set_tip_first_order(PictureParentControlSet* pcs, PictureDecisionCon
 
 // Derive settings used to encode the picture
 // Both normative (e.g. frame header info) and non-normative (e.g. feature levels) are set here
-static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
+void svt_aom_init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
     pcs->av1_cm->mi_cols = pcs->aligned_width >> MI_SIZE_LOG2;
     pcs->av1_cm->mi_rows = pcs->aligned_height >> MI_SIZE_LOG2;
 
@@ -4397,7 +4421,8 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
         : rtc_tune ? svt_aom_sig_deriv_multi_processes_rtc(scs, pcs)
                    : svt_aom_sig_deriv_multi_processes_default(scs, pcs);
 
-    if (ctx->transition_detected == 1) {
+    // A dependent picture (multi-view, view > 0) takes transition_present from the view-0 picture of its time instant
+    if (ctx->transition_detected == 1 && pcs->view_id == 0) {
         if (pcs->temporal_layer_index == 0) {
             pcs->transition_present  = 1;
             ctx->transition_detected = 0;
@@ -4617,9 +4642,17 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
     if (ctx->prev_delayed_intra) {
         pcs                     = ctx->prev_delayed_intra;
         ctx->prev_delayed_intra = NULL;
-        const SvtErrorType status = send_picture_out(scs, pcs, ctx);
+        const SvtErrorType status = svt_aom_send_picture_out(scs, pcs, ctx);
         if (status != SVT_ErrorNone) {
             return status;
+        }
+        // Multi-view: the dependent pictures of its time instant follow it (decode order). An intra picture: global
+        // motion leaves its gm_pp_detected
+        if (scs->static_config.num_views > 1) {
+            const SvtErrorType multiview_status = svt_multiview_pd_send_dependents(scs, ctx, pcs, pcs->gm_pp_detected);
+            if (multiview_status != SVT_ErrorNone) {
+                return multiview_status;
+            }
         }
     }
 
@@ -4659,9 +4692,17 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
                 pcs->ext_mg_size = 1;
             }
             pcs->gm_pp_detected       = ctx->gm_pp_last_detected;
-            const SvtErrorType status = send_picture_out(scs, pcs, ctx);
+            const SvtErrorType status = svt_aom_send_picture_out(scs, pcs, ctx);
             if (status != SVT_ErrorNone) {
                 return status;
+            }
+            // Multi-view: the dependent pictures of its time instant follow it (decode order)
+            if (scs->static_config.num_views > 1) {
+                const SvtErrorType multiview_status = svt_multiview_pd_send_dependents(
+                    scs, ctx, pcs, ctx->gm_pp_last_detected);
+                if (multiview_status != SVT_ErrorNone) {
+                    return multiview_status;
+                }
             }
         }
     }
@@ -4671,7 +4712,7 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
 }
 
 // update the DPB stored in the PD context
-static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
+void svt_aom_update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
     Av1RpsNode* av1_rps = &pcs->av1_ref_signal;
 #if UPDATE_DPB
     if (!av1_rps->refresh_frame_mask) {
@@ -4863,7 +4904,11 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
         // Since the prior Picture Analysis processes stage is multithreaded, inputs to the Picture Decision Process
         // can arrive out-of-display-order, so a the Picture Decision Reordering Queue is used to enforce processing of
         // pictures in display order
-        if (!pcs->is_overlay) {
+        // Multi-view: a dependent picture (view > 0) waits outside the reorder queue for the view-0 picture of its time
+        // instant, so it touches none of the state of the view-0 pictures (scene change detection, mini-GOPs, TF, TPL)
+        if (pcs->view_id > 0) {
+            svt_multiview_pd_park(enc_ctx, in_results_ptr->pcs_wrapper);
+        } else if (!pcs->is_overlay) {
             int queue_entry_index =
                 (int)(pcs->picture_number -
                       enc_ctx->picture_decision_reorder_queue[enc_ctx->picture_decision_reorder_queue_head_index]
@@ -4888,6 +4933,12 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
         queue_entry_ptr = enc_ctx->picture_decision_reorder_queue[enc_ctx->picture_decision_reorder_queue_head_index];
 
         while (queue_entry_ptr->ppcs_wrapper != NULL) {
+            // Multi-view: the view-0 picture waits until the dependent pictures of its time instant have arrived
+            if (scs->static_config.num_views > 1 &&
+                !svt_multiview_pd_deps_ready(enc_ctx,
+                                             (PictureParentControlSet*)queue_entry_ptr->ppcs_wrapper->object_ptr)) {
+                break;
+            }
             if (scs->lap_rc) {
                 process_first_pass(scs, enc_ctx);
             }
@@ -5165,6 +5216,10 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                             pcs->decode_order = pcs->picture_number_alt;
                         }
                         pcs->temporal_unit_decode_order = pcs->decode_order;
+                        // Multi-view: the dependent pictures of the time instant follow it in decode order
+                        if (scs->static_config.num_views > 1) {
+                            pcs->decode_order *= scs->multiview.num_views;
+                        }
 
                         perform_sc_detection(scs, pcs, ctx);
                         // Update the RC param queue
@@ -5190,6 +5245,8 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                     store_mg_picture_arrays(ctx);
 
                     const unsigned int mg_size = ctx->mg_size;
+                    // Multi-view: the loop also lists the pictures of every view in decode order
+                    ctx->multiview_coding_order_count = 0;
                     for (uint32_t pic_i = 0; pic_i < mg_size; ++pic_i) {
                         // Loop over pics in decode order
                         pcs = ctx->mg_pictures_array[pic_i];
@@ -5210,25 +5267,43 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                             pcs->ref_order_remap[i] = (uint8_t)i;
                         }
                         pcs->av2_cm->implicit_ref_frame_map = 0;
-                        set_layer_depth(pcs);
-                        update_dpb(pcs, ctx);
+                        svt_aom_set_layer_depth(pcs);
+                        svt_aom_update_dpb(pcs, ctx);
                         set_tip_first_order(pcs, ctx);
+                        // Multi-view: the decoder-output model follows the DPB
+                        if (scs->static_config.num_views > 1) {
+                            svt_multiview_pd_apply_dpb(pcs, ctx);
+                        }
 
                         // Set picture settings, incl. normative frame header fields and feature levels in signal_derivation function
-                        init_pic_settings(scs, pcs, ctx);
+                        svt_aom_init_pic_settings(scs, pcs, ctx);
+                        // Multi-view: the dependent pictures of the time instant are coded right after the picture
+                        if (scs->static_config.num_views > 1) {
+                            svt_multiview_pd_setup_dependents(scs, pcs, ctx);
+                        }
                     }
 
                     for (uint32_t pic_i = 0; pic_i < mg_size; ++pic_i) {
                         PictureParentControlSet* pcs_1 = ctx->mg_pictures_array_disp_order[pic_i];
                         pcs_1->first_frame_in_minigop  = !pic_i;
-                        set_gf_group_param(pcs_1);
+                        svt_aom_set_gf_group_param(pcs_1);
                         if (pcs_1->is_alt_ref) {
                             ctx->mg_pictures_array_disp_order[pic_i - 1]->has_show_existing = false;
                         }
                     }
+                    // Multi-view: the dependent pictures follow the final settings of their view-0 pictures
+                    if (scs->static_config.num_views > 1) {
+                        svt_multiview_pd_complete_dependents(ctx);
+                    }
 
                     // Loop over pics in MG and assign their PA reference buffers; release buffers when no longer needed
-                    assign_and_release_pa_refs(enc_ctx, ctx->mg_pictures_array, ctx->mg_size);
+                    // (multi-view: the pictures of every view, so a dependent picture finds its view-0 picture)
+                    if (scs->static_config.num_views > 1) {
+                        assign_and_release_pa_refs(
+                            enc_ctx, ctx->multiview_coding_order, ctx->multiview_coding_order_count);
+                    } else {
+                        assign_and_release_pa_refs(enc_ctx, ctx->mg_pictures_array, ctx->mg_size);
+                    }
 
                     // Send the pictures in the MG to TF and ME
                     const SvtErrorType process_status = process_pics(scs, ctx);

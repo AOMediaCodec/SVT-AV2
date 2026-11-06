@@ -23,6 +23,7 @@ set(all_files
     MultiEncoderTest.cc
     SvtAv2EncApiTest.cc
     SvtAv2EncApiTest.h
+    SvtAv2EncMultiviewApiTest.cc
     SvtAv2EncOnTheFlyApiTest.cc
     SvtAv2EncParamsTest.cc
     params.h

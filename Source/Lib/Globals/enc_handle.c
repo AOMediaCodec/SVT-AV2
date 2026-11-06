@@ -319,6 +319,10 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     set_segments_numbers(scs);
 
     const bool is_low_delay = (scs->static_config.pred_structure == LOW_DELAY);
+    // Multi-view: every time instant is coded as num_views pictures, so the picture counts below are multiplied by
+    // num_views, and the DPB terms use the DPB size of the multi-view DPB plan. With a single view the counts are
+    // unchanged.
+    const uint8_t num_views = scs->static_config.num_views;
 
     //#====================== Data Structures and Picture Buffers ======================
 
@@ -331,14 +335,15 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     const uint8_t overlay = scs->static_config.enable_overlays ? 1 : 0;
 
     /*To accomodate FFMPEG EOS, 1 frame delay is needed in Resource coordination for RA (for the low delay mode, buffering for receiving EOS does not happen).
+      With several views, the delay is the num_views pictures of 1 time instant.
       Note that we have the option to not add 1 frame delay of Resource Coordination. In this case we have wait for first I frame
       to be released back to be able to start first base(16). Anyway poc16 needs to wait for poc0 to finish.*/
-    const uint8_t eos_delay = is_low_delay || scs->allintra ? 0 : 1;
+    const uint8_t eos_delay = is_low_delay || scs->allintra ? 0 : num_views;
 
     //Minimum input pictures needed in the pipeline
     uint16_t lad_mg_pictures = (1 + mg_size + overlay) *
-        scs->lad_mg; //Unit= 1(provision for a potential delayI) + prediction struct + potential overlay        return_ppcs = (1 + mg_size) * (scs->lad_mg + 1)  + scs->scd_delay + eos_delay;
-    uint32_t return_ppcs = (1 + mg_size) * (scs->lad_mg + 1) + scs->scd_delay + eos_delay;
+        scs->lad_mg; //Unit= 1(provision for a potential delayI) + prediction struct + potential overlay
+    uint32_t return_ppcs = num_views * ((1 + mg_size) * (scs->lad_mg + 1) + scs->scd_delay) + eos_delay;
     //scs->input_buffer_fifo_init_count = return_ppcs;
 
     min_input = return_ppcs;
@@ -351,15 +356,20 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     }
 
     //Pic-Manager will inject one child at a time.
-    min_child                          = 1;
-    const uint16_t num_ref_from_cur_mg = get_num_refs_in_one_mg(scs->static_config.hierarchical_levels,
-                                                                scs->mrp_ctrls.referencing_scheme) +
-        1; //+1: to accomodate one for a delayed-I
-    const uint16_t num_ref_lad_mgs = num_ref_from_cur_mg * scs->lad_mg;
-    const uint8_t  dpb_frames =
-        SV1_REF_FRAMES; // up to dpb_frame refs from prev MGs can be used (AV1 spec allows holding up to 8 frames for references)
-    min_ref     = (scs->enable_dec_order) ? dpb_frames + 1 : num_ref_from_cur_mg + num_ref_lad_mgs + dpb_frames;
-    min_tpl_ref = scs->tpl ? dpb_frames + 1 : 0; // TPL pictures are processed in decode order
+    min_child = 1;
+    // The reference pictures of a mini-GOP of each view (+1: to accommodate one for a delayed-I). With a scratch slot,
+    // also the pictures it stores for inter-view prediction only: the non-reference view-0 pictures (at most half of
+    // the mini-GOP), each with the pictures of the views 1 to num_views - 2 of its time instant.
+    const uint32_t num_ref_from_cur_mg = num_views *
+            (get_num_refs_in_one_mg(scs->static_config.hierarchical_levels, scs->mrp_ctrls.referencing_scheme) + 1) +
+        (num_views > 1 && scs->multiview.scratch_slot >= 0 ? (num_views - 1) * (mg_size / 2) : 0);
+    const uint32_t num_ref_lad_mgs = num_ref_from_cur_mg * scs->lad_mg;
+    // up to dpb_frames refs from prev MGs can be used (AV1 spec allows holding up to 8 frames for references; the
+    // multi-view DPB plan holds more)
+    const uint32_t dpb_frames = num_views > 1 ? scs->multiview.ref_frames : SV1_REF_FRAMES;
+    min_ref = (scs->enable_dec_order) ? dpb_frames + 1 : num_ref_from_cur_mg + num_ref_lad_mgs + dpb_frames;
+    // TPL pictures are processed in decode order. TPL runs on view 0 only, which references the single-view slots.
+    min_tpl_ref = scs->tpl ? SV1_REF_FRAMES + 1 : 0;
     if (scs->tpl) {
         // PictureDecisionContext.mg_size = mg_size + overlay; see EbPictureDecisionProcess.c line 5680
         min_me = 1 + // potential delay I
@@ -368,11 +378,12 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     } else {
         min_me = 1;
     }
+    min_me *= num_views; // the pictures of the views > 0 hold ME data as well
 
     //PA REF
     const uint16_t num_pa_ref_from_cur_mg =
         mg_size; //ref+nref; nRef PA buffers are processed in PicAnalysis and used in TF
-    min_paref = num_pa_ref_from_cur_mg + lad_mg_pictures + scs->scd_delay + eos_delay + dpb_frames;
+    min_paref = num_views * (num_pa_ref_from_cur_mg + lad_mg_pictures + scs->scd_delay) + eos_delay + dpb_frames;
 
     if (scs->static_config.enable_overlays) {
         // Need an extra PA ref buffer for each overlay picture. Overlay pics use the same DPB as
@@ -386,32 +397,35 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
 
     if (is_low_delay) {
         uint32_t low_delay_tf_frames = scs->tf_params_per_type[1].max_num_past_pics;
-        min_input = min_parent = 1 + low_delay_tf_frames + scs->scd_delay + eos_delay;
+        min_input = min_parent = num_views * (1 + low_delay_tf_frames + scs->scd_delay) + eos_delay;
         min_child              = 1; // max_child is 1 for LD
         uint8_t max_refs       = dpb_frames;
-        // For special, known, RPS structures and ref frame counts, we can reduce the number of ref buffers
-        if (scs->use_flat_ipp) {
-            max_refs = scs->mrp_ctrls.flat_max_refs;
-            // For flat IPP the previous frame is always used as a reference. Therefore, that picture does
-            // not require a special buffer for use as a TF ref.
-            if (low_delay_tf_frames) {
-                low_delay_tf_frames -= 1;
+        // For special, known, RPS structures and ref frame counts, we can reduce the number of ref buffers. These are
+        // single-view structures: with several views, the pictures of the views > 0 can fill the other DPB slots.
+        if (num_views == 1) {
+            if (scs->use_flat_ipp) {
+                max_refs = scs->mrp_ctrls.flat_max_refs;
+                // For flat IPP the previous frame is always used as a reference. Therefore, that picture does
+                // not require a special buffer for use as a TF ref.
+                if (low_delay_tf_frames) {
+                    low_delay_tf_frames -= 1;
+                }
+            } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
+                max_refs = 4;
+            } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
+                max_refs = 2;
             }
-        } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
-            max_refs = 4;
-        } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
-            max_refs = 2;
         }
 
         min_ref   = 1 /*current pic*/ + max_refs;
-        min_me    = 1;
-        min_paref = 1 /*current pic*/ + low_delay_tf_frames + max_refs + scs->scd_delay + eos_delay;
+        min_me    = num_views;
+        min_paref = num_views * (1 /*current pic*/ + low_delay_tf_frames + scs->scd_delay) + max_refs + eos_delay;
     }
     //Configure max needed buffers to process 1+n_extra_mg Mini-Gops in the pipeline. n extra MGs to feed to picMgr on top of current one.
     // Low delay mode has no extra minigops to process.
     const uint32_t n_extra_mg = (lp <= PARALLEL_LEVEL_3 || is_low_delay) ? 0 : 1;
 
-    max_input  = min_input + (1 + mg_size) * n_extra_mg;
+    max_input  = min_input + num_views * (1 + mg_size) * n_extra_mg;
     max_parent = max_input;
     max_child  = (mg_size / 2) * (n_extra_mg + 1);
     max_child  = MAX(max_child, 1); //have at least one child for mg_size<2
@@ -422,13 +436,13 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
 
     // max_ref defines here to avoid cppcheck warning
     uint32_t max_ref = min_ref + num_ref_from_cur_mg * n_extra_mg;
-    max_paref        = min_paref + (1 + mg_size) * n_extra_mg;
-    max_me           = min_me + (1 + mg_size) * n_extra_mg;
+    max_paref        = min_paref + num_views * (1 + mg_size) * n_extra_mg;
+    max_me           = min_me + num_views * (1 + mg_size) * n_extra_mg;
     max_recon        = max_ref;
     // if tpl_la is disabled, input speed is much faster than recon output speed,
-    // recon_output_fifo might be full and freeze at svt_aom_recon_output()
+    // recon_output_fifo might be full and freeze at svt_aom_recon_output() (keep 30 recon buffers per view)
     if (!scs->tpl && scs->static_config.recon_enabled) {
-        max_recon = min_recon = MAX(max_ref, 30);
+        max_recon = min_recon = MAX(max_ref, 30u * num_views);
     }
 
     //#====================== Process Buffers ======================
@@ -1206,7 +1220,7 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
 
     // Create reference list for Picture Manager
     // When decode-order is not enforced at pic mgr, each reference picture must have an allocated reference buffer (for at least one mini-gop) so the
-    // list can be enough to hold only the reference buffers.  When decode-order is enforced, only 9 reference buffers are used, so the list must be at least 1 mini-gop
+    // list can be enough to hold only the reference buffers.  When decode-order is enforced, only DPB size + 1 reference buffers are used (9 for a single view), so the list must be at least 1 mini-gop
     // otherwise ref_buffer_available_semaphore will block all required pics from being passed to pic mgr.
     const uint32_t ref_pic_list_length = scs->enable_dec_order ? scs->pa_reference_picture_buffer_init_count
                                                                : scs->reference_picture_buffer_init_count;
@@ -1682,6 +1696,13 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             SVT_NEW(scs->enc_ctx->picture_decision_reorder_queue[picture_index],
                     svt_aom_picture_decision_reorder_entry_ctor,
                     picture_index);
+        }
+        // Multi-view: picture decision parks the pictures of the views > 0 outside the reorder queue, in a table with
+        // num_views - 1 entries per reorder queue entry (no table with a single view)
+        if (scs->static_config.num_views > 1) {
+            scs->enc_ctx->multiview_park_size = scs->enc_ctx->picture_decision_reorder_queue_size *
+                (scs->multiview.num_views - 1);
+            SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->multiview_park, scs->enc_ctx->multiview_park_size);
         }
     }
 

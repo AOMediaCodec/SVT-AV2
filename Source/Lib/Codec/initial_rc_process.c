@@ -153,6 +153,18 @@ static void irc_send_picture_out(ObjectWrapper* out_results_wrapper, PicturePare
     svt_post_full_object(out_results_wrapper);
 }
 
+/* send a dependent view (view > 0) as soon as its ME is done: it is in no TPL group, so it does not wait in the LAD
+ * queue. The picture manager starts it only after the view-0 picture of its time instant. */
+static SvtErrorType irc_send_dependent_view(InitialRateControlContext* ctx, PictureParentControlSet* pcs) {
+    ObjectWrapper*     out_results_wrapper = NULL;
+    const SvtErrorType reserve_status      = irc_reserve_picture_out(ctx, &out_results_wrapper);
+    if (reserve_status != SVT_ErrorNone) {
+        return reserve_status;
+    }
+    irc_send_picture_out(out_results_wrapper, pcs);
+    return SVT_ErrorNone;
+}
+
 static SvtErrorType preserve_initial_rc_input_on_backpressure(InitialRateControlContext* ctx,
                                                               ObjectWrapper*             in_results_wrapper,
                                                               SvtErrorType               output_status) {
@@ -320,6 +332,11 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
     if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         tpl_ctrls->r0_adjust_factor *= 1.25;
         tpl_ctrls->r0_adjust_factor = MIN(3, tpl_ctrls->r0_adjust_factor);
+    }
+    // TPL runs on view 0 only: a dependent picture of a multi-view stream (view > 0) is in no TPL group, so it gets no
+    // r0-based QPS/QPM
+    if (pcs->view_id > 0) {
+        tpl_ctrls->enable = 0;
     }
     memcpy(&pcs->tpl_ctrls, tpl_ctrls, sizeof(TplControls));
     return tpl_ctrls->synth_blk_size;
@@ -845,7 +862,8 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
             }
             // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
             // then adjusted per TU prior of the quantization depending on the qindex offset(s)
-            if (pcs->picture_number == 0) {
+            // (by the first picture of view 0: the views of a time instant share picture_number)
+            if (pcs->picture_number == 0 && pcs->view_id == 0) {
                 AV2_COMMON* cm = pcs->av2_cm;
                 av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
             }
@@ -853,8 +871,8 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
             if (scs->lap_rc) {
                 set_1pvbr_param(pcs);
             }
-            // 16-bit TPL source: high bit depth only
-            if (scs->tpl && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
+            // 16-bit TPL source: high bit depth only (TPL runs on view 0 only)
+            if (scs->tpl && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && pcs->view_id == 0) {
                 prepare_tpl_source(pcs);
             }
             if (pcs->tpl_ctrls.enable) {
@@ -871,14 +889,18 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
             pcs->frames_in_sw           = 0;
             pcs->end_of_sequence_region = false;
 
-            push_to_lad_queue(pcs, context_ptr);
+            // The LAD queue holds the view-0 pictures, from which the TPL groups are built
+            if (pcs->view_id == 0) {
+                push_to_lad_queue(pcs, context_ptr);
+            }
 #if LAD_MG_PRINT
             print_lad_queue(context_ptr, 0);
 #endif
         }
 
         const uint8_t      lad_queue_pass_thru = !pcs->tpl_ctrls.enable;
-        const SvtErrorType output_status       = process_lad_queue(context_ptr, lad_queue_pass_thru);
+        const SvtErrorType output_status       = pcs->view_id > 0 ? irc_send_dependent_view(context_ptr, pcs)
+                                                                  : process_lad_queue(context_ptr, lad_queue_pass_thru);
         if (output_status != SVT_ErrorNone) {
             return preserve_initial_rc_input_on_backpressure(context_ptr, in_results_wrapper_ptr, output_status);
         }

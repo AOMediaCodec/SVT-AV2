@@ -67,6 +67,9 @@ static void encode_context_dctor(Ptr p) {
     SVT_DELETE(obj->prediction_structure_group_ptr);
     SVT_DELETE_PTR_ARRAY(obj->picture_decision_reorder_queue, obj->picture_decision_reorder_queue_size);
     obj->picture_decision_reorder_queue_size = 0;
+    // The parked wrappers belong to the PPCS pool: only the table is freed
+    SVT_FREE(obj->multiview_park);
+    obj->multiview_park_size = 0;
     SVT_FREE(obj->pre_assignment_buffer);
     SVT_DELETE_PTR_ARRAY(obj->pic_mgr_input_pic_list, obj->pic_mgr_input_pic_list_size);
     obj->pic_mgr_input_pic_list_size = 0;
@@ -107,6 +110,9 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
     }
     SVT_CALLOC_ARRAY(enc_ctx->enc_quant_dequant_params, 1);
     enc_ctx->picture_decision_reorder_queue_size = 0;
+    // multi-view park table allocated in svt_av2_enc_init based on the reorder queue size and the number of views
+    enc_ctx->multiview_park      = NULL;
+    enc_ctx->multiview_park_size = 0;
     SVT_ALLOC_PTR_ARRAY(enc_ctx->pre_assignment_buffer, PRE_ASSIGNMENT_MAX_DEPTH);
 
     // input pic list allocated in svt_av2_enc_init based on number of ppcs
