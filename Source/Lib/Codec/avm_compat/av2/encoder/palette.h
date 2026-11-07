@@ -177,6 +177,10 @@ uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBL
                                      int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
                                      bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
                                      PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands);
+uint32_t svt_av2_search_palette_luma_hbd(const uint16_t* src, int src_stride, MACROBLOCKD* const xd, BLOCK_SIZE bsize,
+                                         int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
+                                         bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
+                                         PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands);
 
 #ifdef __cplusplus
 } // extern "C"

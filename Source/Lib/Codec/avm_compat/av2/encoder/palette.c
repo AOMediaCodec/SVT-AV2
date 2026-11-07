@@ -622,28 +622,12 @@ static void palette_rd_y(const int* data, int* centroids, int n, int rows, int c
 static const uint8_t pal_coarse_start_n[PALETTE_MAX_SIZE + 1] = {0, 0, 0, 3, 3, 2, 3, 3, 2};
 static const uint8_t pal_coarse_step[PALETTE_MAX_SIZE + 1]    = {0, 0, 0, 3, 3, 3, 3, 3, 3};
 
-uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBLOCKD* const xd, BLOCK_SIZE bsize,
-                                     int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
-                                     bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
-                                     PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands) {
+static uint32_t search_palette_luma_cands(MACROBLOCKD* const xd, BLOCK_SIZE bsize, int bit_depth, int* count_buf,
+                                          int hist_bins, int colors, int lb, int ub, uint8_t dominant_color_step,
+                                          uint8_t kmean_color_step, bool coarse_sweep, int* data, uint8_t* cand_map,
+                                          int cand_map_stride, PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands) {
     int block_width, block_height, rows, cols;
     av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
-
-    int       count_buf[1 << 8];
-    const int colors = svt_av2_count_colors(src, src_stride, rows, cols, count_buf);
-    if (colors <= 1 || colors > 64) {
-        return 0;
-    }
-
-    int lb = src[0], ub = src[0];
-    for (int r = 0; r < rows; ++r) {
-        for (int c = 0; c < cols; ++c) {
-            const int val      = src[r * src_stride + c];
-            data[r * cols + c] = val;
-            lb                 = AVMMIN(lb, val);
-            ub                 = AVMMAX(ub, val);
-        }
-    }
 
     uint16_t  color_cache[2 * PALETTE_MAX_SIZE];
     const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
@@ -659,7 +643,7 @@ uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBL
         int top_colors[PALETTE_MAX_SIZE] = {0};
         for (int i = 0; i < max_n; ++i) {
             int max_count = 0;
-            for (int j = 0; j < (1 << 8); ++j) {
+            for (int j = 0; j < hist_bins; ++j) {
                 if (count_buf[j] > max_count) {
                     max_count     = count_buf[j];
                     top_colors[i] = j;
@@ -730,4 +714,120 @@ uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBL
         }
     }
     return n_cands;
+}
+
+uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBLOCKD* const xd, BLOCK_SIZE bsize,
+                                     int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
+                                     bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
+                                     PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands) {
+    int block_width, block_height, rows, cols;
+    av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
+
+    int       count_buf[1 << 8];
+    const int colors = svt_av2_count_colors(src, src_stride, rows, cols, count_buf);
+    if (colors <= 1 || colors > 64) {
+        return 0;
+    }
+
+    int lb = src[0], ub = src[0];
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            const int val      = src[r * src_stride + c];
+            data[r * cols + c] = val;
+            lb                 = AVMMIN(lb, val);
+            ub                 = AVMMAX(ub, val);
+        }
+    }
+    return search_palette_luma_cands(xd,
+                                     bsize,
+                                     bit_depth,
+                                     count_buf,
+                                     1 << 8,
+                                     colors,
+                                     lb,
+                                     ub,
+                                     dominant_color_step,
+                                     kmean_color_step,
+                                     coarse_sweep,
+                                     data,
+                                     cand_map,
+                                     cand_map_stride,
+                                     cand_pmi,
+                                     max_cands);
+}
+
+static void count_colors_highbd(const uint16_t* src, int stride, int rows, int cols, int bit_depth, int* val_count,
+                                int* bin_val_count, int* num_color_bins, int* num_colors) {
+    assert(bit_depth <= 12);
+    const int max_bin_val = 1 << 8;
+    const int max_pix_val = 1 << bit_depth;
+    memset(bin_val_count, 0, max_bin_val * sizeof(bin_val_count[0]));
+    memset(val_count, 0, max_pix_val * sizeof(val_count[0]));
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            const int this_val = src[r * stride + c] >> (bit_depth - 8);
+            assert(this_val < max_bin_val);
+            if (this_val >= max_bin_val) {
+                continue;
+            }
+            ++bin_val_count[this_val];
+            ++val_count[src[r * stride + c]];
+        }
+    }
+    int n = 0;
+    for (int i = 0; i < max_bin_val; ++i) {
+        if (bin_val_count[i]) {
+            ++n;
+        }
+    }
+    *num_color_bins = n;
+    n               = 0;
+    for (int i = 0; i < max_pix_val; ++i) {
+        if (val_count[i]) {
+            ++n;
+        }
+    }
+    *num_colors = n;
+}
+
+uint32_t svt_av2_search_palette_luma_hbd(const uint16_t* src, int src_stride, MACROBLOCKD* const xd, BLOCK_SIZE bsize,
+                                         int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
+                                         bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
+                                         PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands) {
+    int block_width, block_height, rows, cols;
+    av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
+
+    int count_buf[1 << 12];
+    int count_buf_8bit[1 << 8];
+    int colors_threshold, colors;
+    count_colors_highbd(src, src_stride, rows, cols, bit_depth, count_buf, count_buf_8bit, &colors_threshold, &colors);
+    if (colors_threshold <= 1 || colors_threshold > 64) {
+        return 0;
+    }
+
+    int lb = src[0], ub = src[0];
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            const int val      = src[r * src_stride + c];
+            data[r * cols + c] = val;
+            lb                 = AVMMIN(lb, val);
+            ub                 = AVMMAX(ub, val);
+        }
+    }
+    return search_palette_luma_cands(xd,
+                                     bsize,
+                                     bit_depth,
+                                     count_buf,
+                                     1 << bit_depth,
+                                     colors,
+                                     lb,
+                                     ub,
+                                     dominant_color_step,
+                                     kmean_color_step,
+                                     coarse_sweep,
+                                     data,
+                                     cand_map,
+                                     cand_map_stride,
+                                     cand_pmi,
+                                     max_cands);
 }
