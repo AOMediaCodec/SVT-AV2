@@ -47,6 +47,28 @@ static const uint8_t av2_to_av1_qindex[MAXQ_8_BITS + 1] = {
 };
 // clang-format on
 
+// SVT-AV1 8-bit SAD (fast) lambda by AV1 q-index, used where SVT-AV1 compared RD costs with fast_lambda
+// clang-format off
+static const uint16_t av1_sad_lambda_8bit[MAXQ_8_BITS + 1] = {
+       86,   173,   173,   194,   216,   238,   259,   259,   281,   303,   324,   346,   368,   389,   411,   411,
+      433,   454,   476,   498,   519,   541,   563,   563,   584,   606,   628,   649,   671,   693,   693,   714,
+      736,   758,   779,   801,   823,   823,   844,   866,   888,   909,   931,   931,   953,   974,   996,  1018,
+     1039,  1039,  1061,  1083,  1104,  1126,  1148,  1148,  1169,  1191,  1213,  1234,  1234,  1256,  1278,  1299,
+     1321,  1343,  1343,  1364,  1386,  1408,  1429,  1429,  1451,  1473,  1494,  1516,  1516,  1538,  1559,  1581,
+     1603,  1603,  1624,  1646,  1668,  1689,  1689,  1711,  1733,  1754,  1754,  1776,  1798,  1819,  1841,  1841,
+     1884,  1906,  1949,  1993,  2014,  2058,  2079,  2123,  2144,  2188,  2209,  2253,  2274,  2318,  2339,  2383,
+     2404,  2448,  2469,  2513,  2534,  2556,  2599,  2621,  2664,  2707,  2751,  2794,  2837,  2902,  2946,  2989,
+     3032,  3076,  3119,  3162,  3206,  3249,  3292,  3336,  3379,  3422,  3487,  3552,  3596,  3661,  3726,  3769,
+     3834,  3899,  3942,  4007,  4051,  4116,  4159,  4224,  4311,  4376,  4441,  4506,  4571,  4636,  4701,  4766,
+     4831,  4896,  4982,  5047,  5134,  5199,  5264,  5351,  5416,  5481,  5567,  5654,  5740,  5827,  5892,  5979,
+     6065,  6152,  6239,  6325,  6412,  6499,  6585,  6694,  6780,  6867,  6975,  7062,  7149,  7257,  7365,  7452,
+     7560,  7669,  7777,  7885,  7994,  8102,  8210,  8319,  8427,  8557,  8665,  8795,  8903,  9033,  9163,  9293,
+     9423,  9553,  9683,  9835,  9987, 10117, 10290, 10442, 10593, 10767, 10940, 11113, 11308, 11481, 11676, 11893,
+    12110, 12326, 12543, 12781, 13041, 13301, 13561, 13865, 14168, 14471, 14818, 15164, 15533, 15944, 16356, 16789,
+    17244, 17742, 18262, 18826, 19411, 20039, 20689, 21404, 22140, 22920, 23787, 24675, 25650, 26690, 27773, 28943
+};
+// clang-format on
+
 uint32_t svt_aom_get_av1_equivalent_qindex(uint32_t qindex, uint32_t bit_depth) {
     return av2_to_av1_qindex[normalize_qindex_to_8bit(qindex, bit_depth)];
 }
@@ -2699,14 +2721,24 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             // dev_32x32_to_8x8_th = f(dev_32x32_to_16x16_th); a bit higher
             dev_32x32_to_8x8_th = (dev_32x32_to_16x16_th * ((1 << 2) + 1)) >> 2;
 
+            // SVT-AV1 compared RD costs here: RDCOST(fast_lambda, 1 << 13, th) against RDCOST(fast_lambda, 0, dist),
+            // i.e. dist < th + fast_lambda / 8. Use the SVT-AV1 SAD lambda of the AV1 q-index with the same quantizer
+            // step as the SB q-index (the q-index MD uses for its lambda).
+            uint16_t lambda_qindex = base_q_idx;
+            if (pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag || pcs->ppcs->r0_delta_qp_md) {
+                lambda_qindex = ctx->sb_ptr->qindex;
+            }
+            const uint32_t av1_qindex = svt_aom_get_av1_equivalent_qindex(lambda_qindex,
+                                                                          pcs->scs->static_config.encoder_bit_depth);
+            const uint64_t lambda_th  = av1_sad_lambda_8bit[av1_qindex] >> 3;
             uint64_t disallow_below_16x16_cost_th = disallow_below_16x16_cost_th_multiplier
-                ? (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier
+                ? (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier + lambda_th
                 : 0;
             uint64_t disallow_below_32x32_cost_th = disallow_below_32x32_cost_th_multiplier
-                ? (sb_size >> 3) * disallow_below_32x32_cost_th_multiplier
+                ? (sb_size >> 3) * disallow_below_32x32_cost_th_multiplier + lambda_th
                 : 0;
             uint64_t disallow_below_64x64_cost_th = disallow_below_64x64_cost_th_multiplier
-                ? (sb_size >> 3) * disallow_below_64x64_cost_th_multiplier
+                ? (sb_size >> 3) * disallow_below_64x64_cost_th_multiplier + lambda_th
                 : 0;
 
             uint64_t cost_64x64 = dist_64;
@@ -2746,7 +2778,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 : 0;
 
             if (disallow_4x4_cost_th_multiplier) {
-                uint64_t disallow_4x4_cost_th = (sb_size >> 1) * disallow_4x4_cost_th_multiplier;
+                uint64_t disallow_4x4_cost_th = (sb_size >> 1) * disallow_4x4_cost_th_multiplier + lambda_th;
 
                 if (cost_8x8 < disallow_4x4_cost_th && me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
                     depth_removal_ctrls->disallow_below_8x8 = 1;
