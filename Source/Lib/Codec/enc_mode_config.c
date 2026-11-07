@@ -7044,10 +7044,22 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for the distance-based red pruning
     if (pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 2) {
-        if (enc_mode <= ENC_MR) {
-            pcs->dist_based_ref_pruning = 0;
+        if (sc_class1) {
+            if (enc_mode <= ENC_MR) {
+                pcs->dist_based_ref_pruning = 0;
+            } else if (enc_mode <= ENC_M0) {
+                pcs->dist_based_ref_pruning = is_not_last_layer ? 0 : 3;
+            } else if (enc_mode <= ENC_M1) {
+                pcs->dist_based_ref_pruning = is_not_last_layer ? 2 : 3;
+            } else {
+                pcs->dist_based_ref_pruning = is_base ? 2 : 3;
+            }
         } else {
-            pcs->dist_based_ref_pruning = is_base ? 2 : 3;
+            if (enc_mode <= ENC_MR) {
+                pcs->dist_based_ref_pruning = 0;
+            } else {
+                pcs->dist_based_ref_pruning = is_base ? 2 : 3;
+            }
         }
     } else {
         pcs->dist_based_ref_pruning = 0;
