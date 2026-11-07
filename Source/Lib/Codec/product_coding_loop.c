@@ -357,7 +357,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
         }
     }
 
-    //svt_aom_neighbor_array_unit_reset(pcs->md_y_dcs_na[depth]);
     svt_aom_copy_neigh_arr_pu(pcs->md_y_dcs_na[src_idx][tile_idx],
                               pcs->md_y_dcs_na[dst_idx][tile_idx],
                               blk_org_x,
@@ -374,7 +373,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                   bwidth_uv,
                                   bheight_uv,
                                   NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-        //svt_aom_neighbor_array_unit_reset(pcs->md_cr_dc_sign_level_coeff_na[depth]);
 
         svt_aom_copy_neigh_arr_pu(pcs->md_cr_dc_sign_level_coeff_na[src_idx][tile_idx],
                                   pcs->md_cr_dc_sign_level_coeff_na[dst_idx][tile_idx],
