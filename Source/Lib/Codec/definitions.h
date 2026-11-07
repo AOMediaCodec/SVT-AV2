@@ -725,12 +725,6 @@ typedef int32_t TranLow;
 // Offset a possibly-NULL pointer without forming NULL + offset (UB).
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
 
-typedef enum ATTRIBUTE_PACKED {
-    UNIDIR_COMP_REFERENCE,
-    BIDIR_COMP_REFERENCE,
-    COMP_REFERENCE_TYPES,
-} CompReferenceType;
-
 #define MAX_UPSAMPLE_SZ 16
 
 typedef enum ATTRIBUTE_PACKED {
@@ -783,8 +777,6 @@ typedef struct {
 
 #define DEFAULT_DELTA_Q_RES 1
 
-#define SV1_REF_CAT_LEVEL 640
-
 // frame types
 enum {
     SV1_NONE_FRAME = -1,
@@ -817,41 +809,12 @@ enum {
     SV1_SINGLE_REFS = SV1_FWD_REFS + SV1_BWD_REFS,
 };
 
-#define REF_FRAMES_LOG2 3
 #define REFS_PER_FRAME 7
-
-typedef enum ATTRIBUTE_PACKED {
-    LAST_LAST2_FRAMES, // { SV1_LAST_FRAME, SV1_LAST2_FRAME }
-    LAST_LAST3_FRAMES, // { SV1_LAST_FRAME, SV1_LAST3_FRAME }
-    LAST_GOLDEN_FRAMES, // { SV1_LAST_FRAME, SV1_GOLDEN_FRAME }
-    BWDREF_ALTREF_FRAMES, // { SV1_BWDREF_FRAME, SV1_ALTREF_FRAME }
-    LAST2_LAST3_FRAMES, // { SV1_LAST2_FRAME, SV1_LAST3_FRAME }
-    LAST2_GOLDEN_FRAMES, // { SV1_LAST2_FRAME, SV1_GOLDEN_FRAME }
-    LAST3_GOLDEN_FRAMES, // { SV1_LAST3_FRAME, SV1_GOLDEN_FRAME }
-    BWDREF_ALTREF2_FRAMES, // { SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME }
-    ALTREF2_ALTREF_FRAMES, // { SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME }
-    TOTAL_UNIDIR_COMP_REFS,
-    // NOTE: UNIDIR_COMP_REFS is the number of uni-directional reference pairs
-    //       that are explicitly signaled.
-    UNIDIR_COMP_REFS = BWDREF_ALTREF_FRAMES + 1,
-} UniDirCompRef;
-
-#define TOTAL_COMP_REFS (SV1_FWD_REFS * SV1_BWD_REFS + TOTAL_UNIDIR_COMP_REFS)
-
-#define COMP_REFS (SV1_FWD_REFS * SV1_BWD_REFS + UNIDIR_COMP_REFS)
-
-// NOTE: A limited number of unidirectional reference pairs can be signalled for
-//       compound prediction. The use of skip mode, on the other hand, makes it
-//       possible to have a reference pair not listed for explicit signaling.
-#define SV1_MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
 
 #define SCALE_NUMERATOR 8
 #define NUM_RESIZE_SCALES 9 // number of resize scales, index 0~8 means 8/8~8/16 and index 9 means 3/4 for dynamic mode
 #define SCALE_DENOMINATOR_MAX 16 // maximum scaling denominator is 16
 #define SCALE_THREE_QUATER 17 // 3/4 of resize dynamic mode is defined as 17
-
-//**********************************************************************************************************************//
-// onyxc_int.h
 
 // A parked frame is redeemed by a show_existing_frame naming a dpb index, and the queue is filled
 // in decode order, so no more than REF_FRAMES can be outstanding
@@ -1061,21 +1024,6 @@ typedef enum ATTRIBUTE_PACKED {
 } SliceType;
 
 #define SPEED_CONTROL_INIT_MOD ENC_M5;
-typedef enum ATTRIBUTE_PACKED {
-    REF_LIST_0 = 0,
-    REF_LIST_1 = 1,
-    TOTAL_NUM_OF_REF_LISTS = 2,
-    INVALID_LIST = 0xFF
-} RefList;
-
-typedef enum ATTRIBUTE_PACKED {
-    UNI_PRED_LIST_0 = 0,
-    UNI_PRED_LIST_1 = 1,
-    BI_PRED = 2,
-    SVT_PREDDIRECTION_TOTAL = 3,
-    INVALID_PRED_DIRECTION = 0xFF
-} PredDirection;
-
 
 /** The Handle type is used to define OS object handles for threads,
 semaphores, mutexs, etc.
@@ -1096,12 +1044,6 @@ object_init_data_ptr is a Ptr to a data structure used to initialize the object.
 typedef SvtErrorType(*Creator)(
     Ptr *object_dbl_ptr,
     Ptr object_init_data_ptr);
-
-typedef enum DistCalcType {
-    DIST_CALC_RESIDUAL = 0,    // SSE(Coefficients - ReconCoefficients)
-    DIST_CALC_PREDICTION = 1,    // SSE(Coefficients) *Note - useful in modes that don't send residual coeff bits
-    DIST_CALC_TOTAL = 2
-} DistCalcType;
 
 typedef enum DistType {
     DIST_SSD = 0,

@@ -896,14 +896,6 @@ bool svt_aom_is_pic_skipped(PictureParentControlSet* pcs) {
     return false;
 }
 
-MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
-    if (list == REF_LIST_0) {
-        return ref_idx;
-    } else {
-        return ref_idx + 4;
-    }
-};
-
 static void av2_set_all_ref_frame_type(PictureParentControlSet* ppcs, MV_REFERENCE_FRAME ref_frame_arr[],
                                        int* tot_ref_frames) {
     AV2_COMMON* cm = ppcs->av2_cm;

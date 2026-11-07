@@ -64,7 +64,6 @@ void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd,
 void               get_uv_intra_mode_set(MB_MODE_INFO* mi, uint8_t* uv_intra_mode_list);
 void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
 int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
-MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
 // From rdopt.c
 static INLINE int is_compound_mode_disallowed(PREDICTION_MODE mode, int ref_frame0, int ref_frame1) {

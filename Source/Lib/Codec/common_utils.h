@@ -21,8 +21,6 @@
 extern "C" {
 #endif
 
-extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
-
 extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
@@ -32,14 +30,6 @@ extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
 static INLINE TxSize svt_av2_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {
     const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
     return plane_bsize < BLOCK_SIZES_ALL ? (TxSize)max_txsize_rect_lookup[plane_bsize] : SV1_TX_INVALID;
-}
-
-/* clang-format off */
-static INLINE bool is_chroma_reference(int mi_row, int mi_col, BLOCK_SIZE bsize, int ss_x, int ss_y) {
-    const int bw = mi_size_wide[bsize];
-    const int bh = mi_size_high[bsize];
-    return ((mi_row & 0x01) || !(bh & 0x01) || !ss_y) &&
-        ((mi_col & 0x01) || !(bw & 0x01) || !ss_x);
 }
 
 #ifdef __cplusplus
