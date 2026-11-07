@@ -6241,6 +6241,9 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
                                                 pcs->ppcs->scs->static_config.qp,
                                                 pcs->ppcs->scs->static_config.encoder_bit_depth);
         int offset = MAX(0, (30 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
+        if (pcs->enc_mode == ENC_M4) {
+            offset = MAX(0, (7 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
+        }
         if (ctrls->current_depth_split_cost_th) {
             ctrls->current_depth_split_cost_th = MAX(ctrls->current_depth_split_cost_th - offset, 1);
         }
