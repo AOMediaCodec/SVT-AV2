@@ -11,16 +11,6 @@
  */
 #include "common_utils.h"
 
-const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL] = {
-    TX_4X4,   TX_4X8,   TX_8X4,   TX_8X8,  TX_8X16,  TX_16X8,  TX_16X16, TX_16X32, TX_32X16, TX_32X32,
-    TX_32X64, TX_64X32, TX_64X64,
-    TX_64X64, //TX_64X128,
-    TX_64X64, //TX_128X64,
-    TX_64X64, //TX_128X128,
-    TX_64X64, //TX_128X256,
-    TX_64X64, //TX_256X128,
-    TX_64X64, //TX_256X256,
-    TX_4X16,  TX_16X4,  TX_8X32,  TX_32X8, TX_16X64, TX_64X16, TX_4X32,  TX_32X4,  TX_8X64,  TX_64X8};
 const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64,
 };
