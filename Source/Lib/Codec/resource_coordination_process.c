@@ -711,7 +711,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     // TODO: Set enable_ccso from get_ccso_level function
     const uint8_t seq_ccso_level = scs->allintra ? svt_aom_get_ccso_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_ccso_level_rtc(scs->static_config.enc_mode)
-                                                 : svt_aom_get_ccso_level_default(scs->static_config.enc_mode);
+                                                 : svt_aom_get_ccso_level_default(scs->static_config.enc_mode, 1);
     p->enable_ccso               = seq_ccso_level ? 1 : 0;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
