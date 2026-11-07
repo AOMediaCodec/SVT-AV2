@@ -6162,19 +6162,39 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
         return;
     }
 
-    const uint32_t n_cands = svt_av2_search_palette_luma(src,
-                                                         in->y_stride,
-                                                         xd,
-                                                         bsize,
-                                                         cm->seq_params.bit_depth,
-                                                         pcs->ppcs->palette_ctrls.dominant_color_step,
-                                                         pcs->ppcs->palette_ctrls.kmean_color_step,
-                                                         pcs->ppcs->palette_ctrls.coarse_sweep,
-                                                         ctx->palette_kmeans_data,
-                                                         ctx->palette_cand_map,
-                                                         MAX_PALETTE_SQUARE,
-                                                         pmi,
-                                                         MAX_PAL_CAND);
+    uint32_t n_cands;
+    if (ctx->hbd_md) {
+        PictureBufferDesc* const in16  = pcs->input_frame16bit;
+        const uint16_t* const    src16 = (const uint16_t*)in16->y_buffer + (uint32_t)ctx->blk_org_y * in16->y_stride +
+            ctx->blk_org_x;
+        n_cands = svt_av2_search_palette_luma_hbd(src16,
+                                                  in16->y_stride,
+                                                  xd,
+                                                  bsize,
+                                                  cm->seq_params.bit_depth,
+                                                  pcs->ppcs->palette_ctrls.dominant_color_step,
+                                                  pcs->ppcs->palette_ctrls.kmean_color_step,
+                                                  pcs->ppcs->palette_ctrls.coarse_sweep,
+                                                  ctx->palette_kmeans_data,
+                                                  ctx->palette_cand_map,
+                                                  MAX_PALETTE_SQUARE,
+                                                  pmi,
+                                                  MAX_PAL_CAND);
+    } else {
+        n_cands = svt_av2_search_palette_luma(src,
+                                              in->y_stride,
+                                              xd,
+                                              bsize,
+                                              cm->seq_params.bit_depth,
+                                              pcs->ppcs->palette_ctrls.dominant_color_step,
+                                              pcs->ppcs->palette_ctrls.kmean_color_step,
+                                              pcs->ppcs->palette_ctrls.coarse_sweep,
+                                              ctx->palette_kmeans_data,
+                                              ctx->palette_cand_map,
+                                              MAX_PALETTE_SQUARE,
+                                              pmi,
+                                              MAX_PAL_CAND);
+    }
 
     for (uint32_t cand_i = 0; cand_i < n_cands; ++cand_i) {
         ModeDecisionCandidate* const cand    = &cand_array[*cand_total_cnt];
@@ -6218,7 +6238,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             inject_intra_candidates(pcs, ctx, &cand_total_cnt);
         }
 
-        if (!ctx->hbd_md && ctx->md_palette_level &&
+        if (ctx->md_palette_level &&
             av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, ctx->blk_geom->bsize)) {
             inject_palette_candidates(pcs, ctx, &cand_total_cnt);
         }

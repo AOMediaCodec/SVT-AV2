@@ -1624,7 +1624,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M0)) {
         if (enc_mode <= ENC_M3) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M9) {
@@ -1785,7 +1785,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M0)) {
         pcs->palette_level = is_islice ? 3 : 0;
     } else {
         pcs->palette_level = 0;
@@ -1903,7 +1903,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M0)) {
         if (enc_mode <= ENC_M5) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M6) {
