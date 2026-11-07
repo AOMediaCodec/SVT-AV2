@@ -104,7 +104,6 @@ set(all_files
     temporal_filtering_avx2.c
     trellis_quant_avx2.c
     transforms_intrin_avx2.c
-    transpose_avx2.h
     variance_avx2.c
     variance_impl_avx2.c
     warp_plane_avx2.c

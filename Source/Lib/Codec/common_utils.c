@@ -11,28 +11,6 @@
  */
 #include "common_utils.h"
 
-const TxSize svt_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
-    SV1_TX_4X4, // SV1_TX_4X4
-    SV1_TX_4X4, // SV1_TX_8X8
-    SV1_TX_8X8, // SV1_TX_16X16
-    SV1_TX_16X16, // SV1_TX_32X32
-    SV1_TX_32X32, // SV1_TX_64X64
-    SV1_TX_4X4, // SV1_TX_4X8
-    SV1_TX_4X4, // SV1_TX_8X4
-    SV1_TX_8X8, // SV1_TX_8X16
-    SV1_TX_8X8, // SV1_TX_16X8
-    SV1_TX_16X16, // SV1_TX_16X32
-    SV1_TX_16X16, // SV1_TX_32X16
-    SV1_TX_32X32, // SV1_TX_32X64
-    SV1_TX_32X32, // SV1_TX_64X32
-    SV1_TX_4X8, // SV1_TX_4X16
-    SV1_TX_8X4, // SV1_TX_16X4
-    SV1_TX_8X16, // SV1_TX_8X32
-    SV1_TX_16X8, // SV1_TX_32X8
-    SV1_TX_16X32, // SV1_TX_16X64
-    SV1_TX_32X16, // SV1_TX_64X16
-};
-
 const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL] = {
     TX_4X4,   TX_4X8,   TX_8X4,   TX_8X8,  TX_8X16,  TX_16X8,  TX_16X16, TX_16X32, TX_32X16, TX_32X32,
     TX_32X64, TX_64X32, TX_64X64,

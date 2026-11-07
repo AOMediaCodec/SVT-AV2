@@ -76,7 +76,6 @@ void av2_update_states_avx2(const tcq_node_t* decision, int col, struct tcq_ctx_
 RTCD_EXTERN void (*av2_update_states)(const tcq_node_t* decision, int col, struct tcq_ctx_t* tcq_ctx);
 void av2_get_coeff_ctx_c(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
 void av2_get_coeff_ctx_avx2(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
-RTCD_EXTERN void (*av2_get_coeff_ctx)(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
 void av2_get_rate_dist_def_luma_c(const struct tcq_param_t* p, const struct prequant_t* pq,    const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);
 void av2_get_rate_dist_def_luma_avx2(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);
 RTCD_EXTERN void (*av2_get_rate_dist_def_luma)(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);

@@ -100,7 +100,6 @@ set(all_files
         coding_loop.h
         coding_unit.c
         coding_unit.h
-        coefficients.h
         common_dsp_rtcd.c
         common_dsp_rtcd.h
         common_utils.c
@@ -171,7 +170,6 @@ set(all_files
         inter_prediction.h
         intra_prediction.c
         intra_prediction.h
-        inv_transforms.c
         inv_transforms.h
         mathutils.h
         mcomp.c

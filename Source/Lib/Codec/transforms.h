@@ -14,7 +14,6 @@
 #define transforms_h
 
 #include "definitions.h"
-#include "coefficients.h"
 #include "inv_transforms.h"
 
 #ifdef __cplusplus
