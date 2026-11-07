@@ -1457,14 +1457,15 @@ static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO*
     return buf[(*cnt)++];
 }
 
-// svt 8-bit path
+// 8-bit version of the avm path below: the same predictions from the 8-bit reference pictures
 static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            ModeDecisionCandidate* cand) {
-    SequenceControlSet* const scs     = pcs->scs;
-    MACROBLOCK* const         x       = ctx->av2x;
-    PictureBufferDesc* const  src_pic = pcs->ppcs->enhanced_pic;
-    const uint32_t            bwidth  = ctx->blk_geom->bwidth;
-    const uint32_t            bheight = ctx->blk_geom->bheight;
+    MACROBLOCK* const        x       = ctx->av2x;
+    MACROBLOCKD* const       xd      = &x->e_mbd;
+    const BLOCK_SIZE         bsize   = ctx->blk_geom->bsize;
+    PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
+    const uint32_t           bwidth  = ctx->blk_geom->bwidth;
+    const uint32_t           bheight = ctx->blk_geom->bheight;
     PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
     if (!ref_pic_0 || !ref_pic_1) {
@@ -1478,42 +1479,39 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
     ctx->pred0           = (uint16_t*)pred0;
     ctx->pred1           = (uint16_t*)pred1;
 
-    PictureBufferDesc pred_desc;
-    pred_desc.border   = 0;
-    pred_desc.y_stride = bwidth;
+    if (!found0 || !found1) {
+        // As in the avm path, point xd at this candidate and at the 8-bit views of the reference pictures for the
+        // duration of the call.
+        MB_MODE_INFO*             mi0org;
+        struct macroblockd_plane* pd         = &xd->plane[0];
+        const struct buf_2d       saved_pre0 = pd->pre[0];
+        const struct buf_2d       saved_pre1 = pd->pre[1];
 
-    for (int ref = 0; ref < 2; ref++) {
-        if (ref ? found1 : found0) {
-            continue;
+        SAVE_MI(mi0org, xd->mi[0]);
+        SET_MI(xd->mi[0], &cand->mbmi);
+
+        for (int ref = 0; ref < 2; ref++) {
+            const PictureBufferDesc* const ref_pic = ref ? ref_pic_1 : ref_pic_0;
+            pd->pre[ref].buf0                      = NULL;
+            pd->pre[ref].buf                       = NULL;
+            pd->pre[ref].stride                    = 0;
+            pd->pre[ref].width                     = (int)ref_pic->width;
+            pd->pre[ref].height                    = (int)ref_pic->height;
+            pd->pre[ref].crop_width                = (int)ref_pic->width;
+            pd->pre[ref].crop_height               = (int)ref_pic->height;
+            pd->pre[ref].buf8                      = ref_pic->y_buffer;
+            pd->pre[ref].stride8                   = (int)ref_pic->y_stride;
         }
-        // Copy the candidate and force it to be the unipred candidate for this ref.
-        BlockModeInfo block_mi = cand->block_mi;
-        if (ref) {
-            block_mi.mv[0]        = block_mi.mv[1];
-            block_mi.ref_frame[0] = block_mi.ref_frame[1];
+        if (!found0) {
+            av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 0, pred0, (int)bwidth);
         }
-        block_mi.ref_frame[1]   = SV1_NONE_FRAME;
-        block_mi.mode           = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
-        block_mi.interp_filters = 0;
-        pred_desc.y_buffer      = ref ? pred1 : pred0;
-        svt_aom_inter_prediction(scs,
-                                 pcs,
-                                 &block_mi,
-                                 ref ? &cand->wm_params_l1 : &cand->wm_params_l0,
-                                 NULL,
-                                 ctx->blk_ptr,
-                                 ctx->blk_geom->bsize,
-                                 ctx,
-                                 ref ? ref_pic_1 : ref_pic_0,
-                                 NULL, // unipred prediction
-                                 ctx->blk_org_x,
-                                 ctx->blk_org_y,
-                                 &pred_desc, //output
-                                 0, //output org_x
-                                 0, //output org_y
-                                 PICTURE_BUFFER_DESC_LUMA_MASK,
-                                 SVT_EIGHT_BIT,
-                                 0); // is_16bit_pipeline
+        if (!found1) {
+            av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 1, pred1, (int)bwidth);
+        }
+
+        RESTORE_MI(xd->mi[0], mi0org);
+        pd->pre[0] = saved_pre0;
+        pd->pre[1] = saved_pre1;
     }
 
     // Skip the mask search when the two predictions are nearly identical. Taken before the
