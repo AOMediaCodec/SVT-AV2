@@ -1389,7 +1389,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
 
                 cand_bf->cand->transform_type_uv = DCT_DCT;
                 memset(cand_bf->cand->cctx_type, CCTX_NONE, sizeof(cand_bf->cand->cctx_type));
-                //memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
                 memset(cand_bf->eob_per_tx, 0, sizeof(cand_bf->eob_per_tx));
                 // A skip_txfm block hands an all-zero entropy context to its neighbors (see
                 // av2_reset_entropy_context() on the entropy coding side), not the one its encode left.
@@ -1400,9 +1399,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
         // Add the rate for signalling skip_txfm. This is always signaled for inter blocks (and never for intra blocks).
         coeff_rate += ctx->md_rate_est_ctx->mode_costs
                           .skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
-        //if (!cand_bf->block_has_coeff) {
-        //    mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
-        //}
     }
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
