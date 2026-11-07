@@ -23,6 +23,34 @@ uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
     return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
 }
 
+// AV1 q-index with the same AC quantizer step as each 8-bit AV2 q-index. The AV2 step doubles every 24 q-index (its
+// table carries QUANT_TABLE_BITS more bits), so q-index differences are coarser than in AV1: thresholds tuned in
+// SVT-AV1 on q-index differences must go through this table. Steps beyond AV1's range map to 255.
+// clang-format off
+static const uint8_t av2_to_av1_qindex[MAXQ_8_BITS + 1] = {
+      0,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   2,   2,   2,   2,   3,   3,   3,   4,   4,   4,   5,   5,
+      5,   6,   6,   6,   7,   7,   8,   8,   8,   9,   9,  10,  10,  11,  11,  12,
+     12,  13,  13,  14,  15,  15,  16,  17,  17,  18,  19,  20,  20,  21,  22,  23,
+     24,  25,  26,  27,  28,  29,  30,  31,  32,  33,  34,  36,  37,  38,  40,  41,
+     42,  44,  45,  47,  48,  50,  52,  53,  55,  57,  59,  61,  63,  65,  67,  69,
+     71,  73,  75,  79,  81,  83,  87,  89,  91,  95,  96,  98,  99, 101, 103, 104,
+    106, 108, 110, 112, 114, 116, 118, 120, 121, 123, 124, 127, 128, 129, 132, 133,
+    135, 137, 138, 140, 141, 143, 145, 146, 148, 150, 152, 153, 155, 157, 158, 160,
+    161, 162, 164, 166, 168, 169, 171, 173, 174, 176, 177, 179, 180, 182, 184, 185,
+    186, 188, 190, 191, 193, 194, 196, 197, 199, 200, 201, 204, 205, 206, 209, 210,
+    211, 213, 214, 216, 217, 219, 221, 221, 223, 225, 226, 228, 230, 231, 232, 234,
+    235, 237, 238, 240, 241, 243, 245, 246, 247, 249, 250, 252, 253, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
+};
+// clang-format on
+
+uint32_t svt_aom_get_av1_equivalent_qindex(uint32_t qindex, uint32_t bit_depth) {
+    return av2_to_av1_qindex[normalize_qindex_to_8bit(qindex, bit_depth)];
+}
+
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
                                              uint32_t* ret_q_weight_denom, uint32_t qindex,
                                              uint32_t encoder_bit_depth) {
@@ -2429,7 +2457,10 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
 
         // modulate the depth-removal level using: (1) tpl-information, specifically the SB delta-qp, and (2) the high-freq information
         if (pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag || pcs->ppcs->r0_delta_qp_md) {
-            int diff = ctx->sb_ptr->qindex - base_q_idx;
+            // in AV1 q-index steps, the scale the thresholds below were tuned on
+            const uint32_t bd   = pcs->scs->static_config.encoder_bit_depth;
+            int            diff = (int)svt_aom_get_av1_equivalent_qindex(ctx->sb_ptr->qindex, bd) -
+                (int)svt_aom_get_av1_equivalent_qindex(base_q_idx, bd);
 
             if (diff <= -12) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 4);
@@ -2649,7 +2680,9 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             }
 
             //dev_16x16_to_8x8_th , dev_32x32_to_16x16_th = f(me_8x8_cost_variance)
-            me_8x8_cost_variance /= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1)), 1);
+            // signed: 63 - (qp + 10) drops below 1 at high QP and must clamp to 1, not wrap around
+            const int32_t qp_term = MAX(63 - ((int32_t)(normalized_base_q_idx >> 2) + 10), 1);
+            me_8x8_cost_variance /= qp_term;
             if (me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
                 dev_16x16_to_8x8_th = dev_16x16_to_8x8_th << 2;
             } else if (me_8x8_cost_variance < HIGH_8x8_DIST_VAR_TH) {
@@ -2661,8 +2694,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             }
 
             //dev_16x16_to_8x8_th , dev_32x32_to_16x16_th = f(QP)
-            dev_16x16_to_8x8_th *= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1) >> 4), 1) * qp_scale_factor;
-            dev_32x32_to_16x16_th *= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1) >> 4), 1) * qp_scale_factor;
+            dev_16x16_to_8x8_th *= MAX(qp_term >> 4, 1) * qp_scale_factor;
+            dev_32x32_to_16x16_th *= MAX(qp_term >> 4, 1) * qp_scale_factor;
             // dev_32x32_to_8x8_th = f(dev_32x32_to_16x16_th); a bit higher
             dev_32x32_to_8x8_th = (dev_32x32_to_16x16_th * ((1 << 2) + 1)) >> 2;
 
