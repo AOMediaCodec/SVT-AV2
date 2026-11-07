@@ -340,9 +340,7 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
     // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
     // coef_info is a per-coefficient parity-hiding scratch buffer
-    // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
-    // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
-    // though parity hiding is off in SVT, so the pointer must be valid.
+    // sized for MAX_TX_SQUARE (64x64 = 4096 entries).
     x->coef_info = ctx->rdoq_coef_info_buf;
 
     copy_cand_to_xd(cand_bf, xd);
