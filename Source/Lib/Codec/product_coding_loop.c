@@ -556,8 +556,11 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
     return (satd_cost);
 }
 
-void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs, ModeDecisionContext* ctx,
-                    PictureBufferDesc* input_pic, BlockLocation* loc) {
+// Returns true when the candidate is pruned by the MDS0 distortion check. A pruned candidate gets no rate (its
+// fast_luma_rate/fast_chroma_rate are left as the previous candidate of the buffer set them), so it must not be
+// processed by the subsequent MD stages.
+static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs, ModeDecisionContext* ctx,
+                           PictureBufferDesc* input_pic, BlockLocation* loc) {
     const uint32_t input_origin_index = loc->input_origin_index;
     uint64_t       luma_fast_dist;
     // AV2 lambda is already bit-depth adjusted, so use the active MD lambda directly.
@@ -615,8 +618,8 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
                                (int64_t)ctx->mds0_best_cost_per_class[cand_bf->cand->cand_class])) >
                     ((int64_t)ctx->mds0_best_cost_per_class[cand_bf->cand->cand_class] *
                      ctx->mds0_ctrls.per_class_dist_to_cost_th[cand_bf->cand->cand_class])) {
-                    *(cand_bf->fast_cost) = MAX_MODE_COST;
-                    return;
+                    *(cand_bf->fast_cost) = MAX_CU_COST;
+                    return true;
                 }
             }
         } else {
@@ -624,8 +627,8 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
                 const uint64_t distortion_cost = RDCOST(full_lambda, 0, luma_fast_dist);
                 if ((100 * (int64_t)((int64_t)distortion_cost - (int64_t)ctx->mds0_best_cost)) >
                     ((int64_t)ctx->mds0_best_cost * ctx->mds0_ctrls.dist_to_cost_th)) {
-                    *(cand_bf->fast_cost) = MAX_MODE_COST;
-                    return;
+                    *(cand_bf->fast_cost) = MAX_CU_COST;
+                    return true;
                 }
             }
         }
@@ -643,6 +646,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
 
     // Init full cost in case we bypass stage1/stage2
     *(cand_bf->full_cost) = *(cand_bf->fast_cost);
+    return false;
 }
 
 /* Set the max number of NICs for each MD stage, based on the picture type and scaling settings.
@@ -950,8 +954,11 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 continue;
             }
 
-            // Perform prediction and calculate cost
-            fast_loop_core(cand_bf, pcs, ctx, input_pic, loc);
+            // Perform prediction and calculate cost. A pruned candidate is not counted, so it is not processed by
+            // the subsequent MD stages, and its buffer is reused by the next candidate.
+            if (fast_loop_core(cand_bf, pcs, ctx, input_pic, loc)) {
+                continue;
+            }
 
             tot_processed_cand++;
 
@@ -3633,10 +3640,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             pcs->slice_type != I_SLICE)
         ? SSIM_LVL_3
         : SSIM_LVL_0;
-
-    //if(pcs->picture_number==2  && ctx->blk_geom->bsize == BLOCK_16X16/*&& ctx->blk_org_x==56 && ctx->blk_org_y==200*/){
-    //    SVT_LOG("");
-    //}
 
     // MDS3 adds the chroma cost, so the MDS2 best cost is a lower bound for MDS3, not an upper
     // bound: it cannot seed the TXS budget
