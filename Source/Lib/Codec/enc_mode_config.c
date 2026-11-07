@@ -6097,6 +6097,11 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     PdPass pd_pass = ctx->pd_pass;
 
     int part_level = get_partition_level_default(enc_mode, ppcs->input_resolution, is_not_last_layer);
+    // M4: partition level 0 in the low QP band
+    if (pcs->scs->seq_qp_mod && enc_mode > ENC_M3 && enc_mode <= ENC_M4 &&
+        (int32_t)pcs->scs->static_config.qp <= 125 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+        part_level = 0;
+    }
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
