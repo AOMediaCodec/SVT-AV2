@@ -275,12 +275,6 @@ typedef struct PictureControlSet {
     NeighborArrayUnit** mdleaf_partition_na_chroma[NA_TOT_CNT];
 
     // Encode Pass Neighbor Arrays
-    NeighborArrayUnit** ep_luma_recon_na;
-    NeighborArrayUnit** ep_cb_recon_na;
-    NeighborArrayUnit** ep_cr_recon_na;
-    NeighborArrayUnit** ep_luma_recon_na_16bit;
-    NeighborArrayUnit** ep_cb_recon_na_16bit;
-    NeighborArrayUnit** ep_cr_recon_na_16bit;
     NeighborArrayUnit** ep_luma_dc_sign_level_coeff_na_update;
     NeighborArrayUnit** ep_cr_dc_sign_level_coeff_na_update;
     NeighborArrayUnit** ep_cb_dc_sign_level_coeff_na_update;

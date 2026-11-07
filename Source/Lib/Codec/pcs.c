@@ -152,9 +152,6 @@ static void picture_control_set_dctor(Ptr p) {
         }
     }
     SVT_DELETE_PTR_ARRAY(obj->enc_dec_segment_ctrl, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na_update, tile_cnt);
@@ -164,9 +161,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->cr_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->cb_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE(obj->segmentation_neighbor_map); // Jing, double check here
-    SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na_16bit, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na_16bit, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na_16bit, tile_cnt);
     // SVT_DELETE(obj->ep_partition_context_na); //Jing: Double check here
     SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na_chroma, tile_cnt);
@@ -530,7 +524,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint16_t       sb_origin_y;
     SvtErrorType   return_error;
 
-    bool           is_16bit      = init_data_ptr->bit_depth > 8 ? true : false;
     const uint16_t subsampling_x = (init_data_ptr->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t subsampling_y = (init_data_ptr->color_format >= SVT_YUV422 ? 0 : 1);
 
@@ -843,9 +836,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     }
     // EncDec Neighbor
     //EncDec
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
@@ -857,39 +847,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cr_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cb_dc_sign_level_coeff_na, total_tile_cnt);
-    if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
-        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na_16bit, total_tile_cnt);
-        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na_16bit, total_tile_cnt);
-        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na_16bit, total_tile_cnt);
-    }
 
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
         InitData data0[] = {
-            {
-                &object_ptr->ep_luma_recon_na[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(uint8_t),
-                SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-            },
-            {
-                &object_ptr->ep_cb_recon_na[tile_idx],
-                na_max_pic_w >> subsampling_x,
-                na_max_pic_h >> subsampling_y,
-                sizeof(uint8_t),
-                SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-            },
-            {
-
-                &object_ptr->ep_cr_recon_na[tile_idx],
-                na_max_pic_w >> subsampling_x,
-                na_max_pic_h >> subsampling_y,
-                sizeof(uint8_t),
-                SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-            },
             // for each 4x4
             {
                 &object_ptr->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
@@ -983,43 +943,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         return_error = create_neighbor_array_units(data0, DIM(data0));
         if (return_error == SVT_ErrorInsufficientResources) {
             return SVT_ErrorInsufficientResources;
-        }
-
-        if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
-            InitData data[] = {
-                {
-                    &object_ptr->ep_luma_recon_na_16bit[tile_idx],
-                    na_max_pic_w,
-                    na_max_pic_h,
-                    sizeof(uint16_t),
-                    SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                    NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                },
-                {
-                    &object_ptr->ep_cb_recon_na_16bit[tile_idx],
-                    na_max_pic_w >> subsampling_x,
-                    na_max_pic_h >> subsampling_y,
-                    sizeof(uint16_t),
-                    SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                    NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                },
-                {
-                    &object_ptr->ep_cr_recon_na_16bit[tile_idx],
-                    na_max_pic_w >> subsampling_x,
-                    na_max_pic_h >> subsampling_y,
-                    sizeof(uint16_t),
-                    SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                    NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                },
-            };
-            return_error = create_neighbor_array_units(data, DIM(data));
-            if (return_error == SVT_ErrorInsufficientResources) {
-                return SVT_ErrorInsufficientResources;
-            }
-        } else {
-            object_ptr->ep_luma_recon_na_16bit = 0;
-            object_ptr->ep_cb_recon_na_16bit   = 0;
-            object_ptr->ep_cr_recon_na_16bit   = 0;
         }
     }
     //Segmentation neighbor arrays
