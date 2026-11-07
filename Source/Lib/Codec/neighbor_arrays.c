@@ -60,23 +60,6 @@ SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, ui
     return SVT_ErrorNone;
 }
 
-/*************************************************
- * Neighbor Array Unit Reset
- *************************************************/
-void svt_aom_neighbor_array_unit_reset(NeighborArrayUnit* na_unit_ptr) {
-    if (na_unit_ptr->left_array) {
-        svt_memset(na_unit_ptr->left_array, ~0, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);
-    }
-
-    if (na_unit_ptr->top_array) {
-        svt_memset(na_unit_ptr->top_array, ~0, na_unit_ptr->unit_size * na_unit_ptr->top_array_size);
-    }
-
-    if (na_unit_ptr->top_left_array) {
-        svt_memset(na_unit_ptr->top_left_array, ~0, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
-    }
-}
-
 // Zero-initialise top/left/top-left arrays so that context value 0 (no
 // neighbour) is used at tile/frame boundaries.
 void svt_aom_neighbor_array_unit_reset_zero(NeighborArrayUnit* na_unit_ptr) {

@@ -820,33 +820,25 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
         // AVM's partition_plane_context() reads xd->above_partition_context/left_partition_context
         // (wired directly to this array's storage, see init_ctx_na_ptrs_from_pcs(),
         // product_coding_loop.c) with raw bit-shift ops that expect a 0 baseline for "no
-        // neighbour", not SVT's usual 0xFF (INVALID_NEIGHBOR_DATA) sentinel - same reasoning as the
-        // dc-sign-level-coeff arrays below (USE_AV2_RDOQ comment).
+        // neighbour" - same reasoning as the dc-sign-level-coeff arrays below.
         svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na_chroma[depth][tile_idx]);
         if (pcs->hbd_md != SVT_10_BIT_MD) {
-            svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_luma_recon_na[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_recon_na[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_recon_na[depth][tile_idx]);
         }
         if (pcs->hbd_md > SVT_8_BIT_MD || (pcs->scs->encoder_bit_depth > SVT_EIGHT_BIT && pcs->pic_bypass_encdec)) {
-            svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na_16bit[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na_16bit[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na_16bit[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_luma_recon_na_16bit[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_recon_na_16bit[depth][tile_idx]);
+            svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_recon_na_16bit[depth][tile_idx]);
         }
 
-#if USE_AV2_RDOQ
-        // AVM get_txb_ctx asserts (value >> COEFF_CONTEXT_BITS) <= 2.
-        // SVT's reset fills with 0xFF, which yields 31 and trips the
-        // assertion, so these are zero-initialized.
+        // AVM get_txb_ctx asserts (value >> COEFF_CONTEXT_BITS) <= 2, so a 0xFF fill (31) would
+        // trip it; 0 is "no neighbour".
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_y_dcs_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
-#else
-        svt_aom_neighbor_array_unit_reset(pcs->md_y_dcs_na[depth][tile_idx]);
-        svt_aom_neighbor_array_unit_reset(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
-        svt_aom_neighbor_array_unit_reset(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
-#endif
     }
 
     return;
