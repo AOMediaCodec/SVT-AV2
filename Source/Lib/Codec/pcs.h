@@ -100,44 +100,6 @@ typedef struct DownScaledBufDescPtrArray {
     uint64_t           picture_number;
 } DownScaledBufDescPtrArray;
 
-// The Quants structure is used only for internal quantizer setup in
-// av1_quantize.c.
-// All of its fields use the same coefficient shift/scaling at TX.
-typedef struct Quants {
-    // 0: dc 1: ac 2-8: ac repeated to SIMD width
-    DECLARE_ALIGNED(32, int32_t, y_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, y_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, y_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, y_round[QINDEX_RANGE][8]);
-
-    // if we want to deprecate the current use of y_quant.
-    DECLARE_ALIGNED(32, int32_t, y_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, u_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, y_round_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, u_round_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_round_fp[QINDEX_RANGE][8]);
-
-    DECLARE_ALIGNED(32, int32_t, u_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, u_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, u_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, u_round[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(32, int32_t, v_round[QINDEX_RANGE][8]);
-} Quants;
-
-// The SV1_Dequants structure is used only for internal quantizer setup in
-// av1_quantize.c.
-// Fields are sufffixed according to whether or not they're expressed in
-// the same coefficient shift/precision as TX or a fixed Q3 format.
-typedef struct SV1_Dequants {
-    DECLARE_ALIGNED(32, int32_t, y_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-    DECLARE_ALIGNED(32, int32_t, u_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-    DECLARE_ALIGNED(32, int32_t, v_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-} SV1_Dequants;
-
 typedef struct MacroblockdPlane {
     // TranLow *dqcoeff;
     PlaneType plane_type;

@@ -237,7 +237,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_decide_states, av2_decide_states_c, av2_decide_states_avx2);
     SET_AVX2(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c, av2_update_nbr_diagonal_avx2);
     SET_AVX2(av2_update_states, av2_update_states_c, av2_update_states_avx2);
-    SET_AVX2(av2_get_coeff_ctx, av2_get_coeff_ctx_c, av2_get_coeff_ctx_avx2);
     SET_AVX2(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c, av2_get_rate_dist_def_luma_avx2);
     SET_AVX2(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c, av2_get_rate_dist_lf_luma_avx2);
     SET_AVX2(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c, av2_trellis_loop_diagonal_st8_avx2);
@@ -693,7 +692,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_decide_states, av2_decide_states_c);
     SET_ONLY_C(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c);
     SET_ONLY_C(av2_update_states, av2_update_states_c);
-    SET_ONLY_C(av2_get_coeff_ctx, av2_get_coeff_ctx_c);
     SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
     SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
     SET_NEON(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c, av2_trellis_loop_diagonal_st8_neon);
@@ -1154,7 +1152,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_decide_states, av2_decide_states_c);
     SET_ONLY_C(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c);
     SET_ONLY_C(av2_update_states, av2_update_states_c);
-    SET_ONLY_C(av2_get_coeff_ctx, av2_get_coeff_ctx_c);
     SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
     SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
     SET_ONLY_C(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c);

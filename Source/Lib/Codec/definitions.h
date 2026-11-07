@@ -377,14 +377,6 @@ enum {
 
 #define OP_POINTS_CNT_MINUS_1_BITS 5
 #define OP_POINTS_IDC_BITS 12
-#define TX_SIZE_LUMA_MIN (SV1_TX_4X4)
-/* We don't need to code a transform size unless the allowed size is at least
-one more than the minimum. */
-#define TX_SIZE_CTX_MIN (TX_SIZE_LUMA_MIN + 1)
-
-// Maximum tx_size categories
-#define MAX_TX_CATS (SV1_TX_SIZES - TX_SIZE_CTX_MIN)
-#define MAX_TX_DEPTH 2
 
 #define MAX_TX_SIZE_LOG2 (6)
 #define MAX_TX_SIZE (1 << MAX_TX_SIZE_LOG2)

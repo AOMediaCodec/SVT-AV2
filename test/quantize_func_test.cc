@@ -22,7 +22,9 @@
 #include "pcs.h"
 #include "transforms.h"
 #include "unit_test_utility.h"
+#include "av2/common/idct.h"
 #include "av2/common/scan.h"
+#include "av2/encoder/av2_quantize.h"
 
 namespace {
 using svt_av2_test_tool::SVTRandom;
@@ -43,8 +45,8 @@ typedef tuple<QuantizeHbdFunc, QuantizeHbdFunc, TxSize, QuantType, SvtBitDepth>
     QuantizeHbdParam;
 
 typedef struct {
-    Quants quant;
-    SV1_Dequants dequant;
+    QUANTS quant;
+    Dequants dequant;
 } QuanTable;
 
 const int kTestNum = 1000;
@@ -81,8 +83,17 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
     }
 
     void InitQuantizer() {
-        svt_av2_build_quantizer(
-            bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
+        av2_build_quantizer((avm_bit_depth_t)bd_,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            &qtab_->quant,
+                            &qtab_->dequant);
     }
 
     virtual void QuantizeRun(bool is_loop, int q = 0, int test_num = 1) = 0;
@@ -193,7 +204,7 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
         }
 
         const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
-        const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+        const int32_t *dequant = qtab_->dequant.y_dequant_QTX[q];
 
         for (int i = 0; i < test_num; ++i) {
             if (is_loop)
@@ -213,7 +224,7 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
                        &eob[0],
                        sc->scan,
                        sc->iscan,
-                       av1_get_tx_scale(tx_size_));
+                       av2_get_tx_scale((TX_SIZE)tx_size_));
 
             quant_(coeff_ptr,
                    n_coeffs,
@@ -227,7 +238,7 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
                    &eob[1],
                    sc->scan,
                    sc->iscan,
-                   av1_get_tx_scale(tx_size_));
+                   av2_get_tx_scale((TX_SIZE)tx_size_));
 
             for (int j = 0; j < n_coeffs; ++j) {
                 ASSERT_EQ(qcoeff_ref[j], qcoeff[j])
@@ -300,7 +311,7 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
     const int32_t *round_fp = qtab_->quant.y_round_fp[q];
     const int32_t *quant_fp = qtab_->quant.y_quant_fp[q];
     const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
-    const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+    const int32_t *dequant = qtab_->dequant.y_dequant_QTX[q];
     const int kNumTests = 5000000;
     double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
@@ -327,7 +338,7 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
                        eob,
                        sc->scan,
                        sc->iscan,
-                       av1_get_tx_scale(tx_size_));
+                       av2_get_tx_scale((TX_SIZE)tx_size_));
         }
 
         svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
@@ -345,7 +356,7 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
                    eob,
                    sc->scan,
                    sc->iscan,
-                   av1_get_tx_scale(tx_size_));
+                   av2_get_tx_scale((TX_SIZE)tx_size_));
         }
         svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
         time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,

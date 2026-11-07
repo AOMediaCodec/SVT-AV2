@@ -43,18 +43,6 @@ static inline __m128i mm_clip_pixel_highbd_epu16_sse(__m128i pixels, int bd) {
     return clipped_at_max;
 }
 
-#if USE_TRANSPOSE_VERT
-// Helper function: clip_pixel_highbd for SIMD 32-bit unsigned integers (SSE
-// version)
-static inline __m128i mm_clip_pixel_highbd_epu32_sse(__m128i pixels, int bd) {
-    const __m128i zero           = _mm_setzero_si128();
-    const __m128i max_val        = _mm_set1_epi32((1 << bd) - 1);
-    __m128i       clipped_at_min = _mm_max_epi32(pixels, zero);
-    __m128i       clipped_at_max = _mm_min_epi32(clipped_at_min, max_val);
-    return clipped_at_max;
-}
-#endif // USE_TRANSPOSE_VERT
-
 static void filt_generic_asym_highbd_hor_4px_sse4_1(int q_threshold, int filter_len_neg, int filter_len_pos,
                                                     uint16_t* src, const int stride, int bd) {
     if (filter_len_neg < 1 || filter_len_pos < 1) {
@@ -196,36 +184,6 @@ static inline void transpose_4x4_epi32(__m128i r0, __m128i r1, __m128i r2, __m12
     *c2 = _mm_unpacklo_epi64(tmp2, tmp3); // [r0e2, r1e2, r2e2, r3e2] (Column 2)
     *c3 = _mm_unpackhi_epi64(tmp2, tmp3); // [r0e3, r1e3, r2e3, r3e3] (Column 3)
 }
-
-#if USE_TRANSPOSE_VERT
-// Transpose a 4x4 matrix of __m128i registers where each holds 4 epi16
-// elements. Input: r0, r1, r2, r3 are rows. Output: c01, c23 are columns.
-static inline void transpose_4x4_epi16_to_epi32(__m128i r0, __m128i r1, __m128i r2, __m128i r3, __m128i* c0,
-                                                __m128i* c1, __m128i* c2, __m128i* c3) {
-    __m128i tmp0 = _mm_unpacklo_epi16(r0, r1); // [r0e0, r1e0, r0e1, r1e1]
-    __m128i tmp1 = _mm_unpacklo_epi16(r2, r3); // [r2e0, r3e0, r2e1, r3e1]
-
-    __m128i c01 = _mm_unpacklo_epi32(tmp0, tmp1); // Column 0 and 1
-    __m128i c23 = _mm_unpackhi_epi32(tmp0, tmp1); // Column 2 and 3
-
-    *c0 = _mm_cvtepu16_epi32(c01);
-    *c1 = _mm_cvtepu16_epi32(_mm_srli_si128(c01, 8));
-    *c2 = _mm_cvtepu16_epi32(c23);
-    *c3 = _mm_cvtepu16_epi32(_mm_srli_si128(c23, 8));
-}
-
-static inline void transpose_4x4_epi32_to_packed_epi16(__m128i r0, __m128i r1, __m128i r2, __m128i r3, __m128i* c01,
-                                                       __m128i* c23) {
-    __m128i packed_01 = _mm_packs_epi32(r0, r1);
-    __m128i packed_23 = _mm_packs_epi32(r2, r3);
-
-    __m128i tmp0 = _mm_unpacklo_epi16(packed_01, _mm_srli_si128(packed_01, 8));
-    __m128i tmp1 = _mm_unpacklo_epi16(packed_23, _mm_srli_si128(packed_23, 8));
-
-    *c01 = _mm_unpacklo_epi32(tmp0, tmp1); // Column 0 and 1
-    *c23 = _mm_unpackhi_epi32(tmp0, tmp1); // Column 2 and 3
-}
-#endif // USE_TRANSPOSE_VERT
 
 static const uint8_t reverse_mask[16] = {14, 15, 12, 13, 10, 11, 8, 9, 6, 7, 4, 5, 2, 3, 0, 1};
 
@@ -433,107 +391,6 @@ static INLINE void filt_generic_asym_highbd_ver_4px_sse4_1(int q_threshold, int 
         }
     }
 }
-
-#if USE_TRANSPOSE_VERT
-static INLINE void transpose_filt_generic_asym_highbd_ver_4px_sse4_1(int q_threshold, int filter_len_neg,
-                                                                     int filter_len_pos, uint16_t* src,
-                                                                     const int stride, int bd) {
-    if (filter_len_neg < 1 || filter_len_pos < 1) {
-        return;
-    }
-    int filter_len = AVMMAX(filter_len_neg, filter_len_pos);
-
-    // Transpose the rows into columns
-    __m128i xmm_transposed_cols_32[16];
-
-    int num_neg = (filter_len_neg + 3) / 4 * 4;
-    int num_pos = (filter_len_pos + 3) / 4 * 4;
-
-    for (int col = -num_neg; col < num_pos; col += 4) {
-        __m128i xmm_r0 = _mm_loadl_epi64((__m128i*)(src + col));
-        __m128i xmm_r1 = _mm_loadl_epi64((__m128i*)(src + stride + col));
-        __m128i xmm_r2 = _mm_loadl_epi64((__m128i*)(src + 2 * stride + col));
-        __m128i xmm_r3 = _mm_loadl_epi64((__m128i*)(src + 3 * stride + col));
-
-        transpose_4x4_epi16_to_epi32(xmm_r0,
-                                     xmm_r1,
-                                     xmm_r2,
-                                     xmm_r3,
-                                     &xmm_transposed_cols_32[col + 8],
-                                     &xmm_transposed_cols_32[col + 9],
-                                     &xmm_transposed_cols_32[col + 10],
-                                     &xmm_transposed_cols_32[col + 11]);
-    }
-
-    // Constants for calculation: 3 and 4
-    __m128i xmm_three = _mm_set1_epi32(3);
-    __m128i xmm_four  = _mm_set1_epi32(4);
-
-    // delta_m2_tmp =
-    //   (3 * (src[0] - src[-stride]) - (src[stride] - src[-2*stride]))
-    __m128i xmm_diff1        = _mm_sub_epi32(xmm_transposed_cols_32[8], xmm_transposed_cols_32[7]);
-    __m128i xmm_term1        = _mm_mullo_epi32(xmm_three, xmm_diff1);
-    __m128i xmm_diff2        = _mm_sub_epi32(xmm_transposed_cols_32[9], xmm_transposed_cols_32[6]);
-    __m128i xmm_delta_m2_tmp = _mm_sub_epi32(xmm_term1, xmm_diff2);
-    __m128i xmm_delta_m2     = _mm_mullo_epi32(xmm_delta_m2_tmp, xmm_four);
-
-    // Clamp delta_m2
-    int scalar_q_thresh_val = q_threshold * q_thresh_mults[filter_len - 1];
-
-    __m128i xmm_q_clamp_val     = _mm_set1_epi32(scalar_q_thresh_val);
-    __m128i xmm_neg_q_clamp_val = _mm_set1_epi32(-scalar_q_thresh_val);
-
-    xmm_delta_m2 = _mm_max_epi32(xmm_delta_m2, xmm_neg_q_clamp_val);
-    xmm_delta_m2 = _mm_min_epi32(xmm_delta_m2, xmm_q_clamp_val);
-
-    // Scaled deltas: delta_m2_neg and delta_m2_pos
-    int scalar_w_mult_neg = w_mult[filter_len_neg - 1];
-    int scalar_w_mult_pos = w_mult[filter_len_pos - 1];
-
-    __m128i xmm_w_mult_neg = _mm_set1_epi32(scalar_w_mult_neg);
-    __m128i xmm_w_mult_pos = _mm_set1_epi32(scalar_w_mult_pos);
-
-    __m128i xmm_delta_m2_neg = _mm_mullo_epi32(xmm_delta_m2, xmm_w_mult_neg);
-    __m128i xmm_delta_m2_pos = _mm_mullo_epi32(xmm_delta_m2, xmm_w_mult_pos);
-
-    // Apply modifications
-
-    // Negative side filtering
-    for (int col = 0; col < filter_len_neg; ++col) {
-        __m128i xmm_filter_coeff = _mm_set1_epi32(filter_len_neg - col);
-        __m128i xmm_adj_term_neg = _mm_mullo_epi32(xmm_delta_m2_neg, xmm_filter_coeff);
-        xmm_adj_term_neg         = mm_round_power_of_two_epi32_sse(xmm_adj_term_neg, 3 + DF_SHIFT);
-        __m128i xmm_result_neg   = _mm_add_epi32(xmm_transposed_cols_32[8 - col - 1], xmm_adj_term_neg);
-
-        xmm_transposed_cols_32[8 - col - 1] = mm_clip_pixel_highbd_epu32_sse(xmm_result_neg, bd);
-    }
-
-    // Positive side filtering
-    for (int col = 0; col < filter_len_pos; ++col) {
-        __m128i xmm_filter_coeff = _mm_set1_epi32(filter_len_pos - col);
-        __m128i xmm_adj_term_pos = _mm_mullo_epi32(xmm_delta_m2_pos, xmm_filter_coeff);
-        xmm_adj_term_pos         = mm_round_power_of_two_epi32_sse(xmm_adj_term_pos, 3 + DF_SHIFT);
-        __m128i xmm_result_pos   = _mm_sub_epi32(xmm_transposed_cols_32[8 + col], xmm_adj_term_pos);
-
-        xmm_transposed_cols_32[8 + col] = mm_clip_pixel_highbd_epu32_sse(xmm_result_pos, bd);
-    }
-
-    for (int col = -num_neg; col < num_pos; col += 4) {
-        __m128i xmm_r01, xmm_r23;
-        transpose_4x4_epi32_to_packed_epi16(xmm_transposed_cols_32[col + 8],
-                                            xmm_transposed_cols_32[col + 9],
-                                            xmm_transposed_cols_32[col + 10],
-                                            xmm_transposed_cols_32[col + 11],
-                                            &xmm_r01,
-                                            &xmm_r23);
-
-        _mm_storel_epi64((__m128i*)(src + col), xmm_r01);
-        _mm_storel_epi64((__m128i*)(src + stride + col), _mm_srli_si128(xmm_r01, 8));
-        _mm_storel_epi64((__m128i*)(src + 2 * stride + col), xmm_r23);
-        _mm_storel_epi64((__m128i*)(src + 3 * stride + col), _mm_srli_si128(xmm_r23, 8));
-    }
-}
-#endif // USE_TRANSPOSE_VERT
 
 #define CALC_FILT_CHOICE_MASK_HORZ(xmm_neg, xmm_pos, xmm_row_m1p0_sub_m2p1_mult, xmm_out) \
     {                                                                                     \

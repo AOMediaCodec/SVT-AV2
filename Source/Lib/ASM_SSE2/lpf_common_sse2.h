@@ -14,40 +14,6 @@
 
 #include <emmintrin.h> // SSE2
 
-static INLINE void highbd_transpose6x6_sse2(__m128i* x0, __m128i* x1, __m128i* x2, __m128i* x3, __m128i* x4,
-                                            __m128i* x5, __m128i* d0, __m128i* d1, __m128i* d2, __m128i* d3,
-                                            __m128i* d4, __m128i* d5) {
-    __m128i w0, w1, w2, w3, w4, w5, ww0;
-
-    // 00 01 02 03 04 05 xx xx
-    // 10 11 12 13 14 15 xx xx
-    // 20 21 22 23 24 25 xx xx
-    // 30 31 32 33 34 35 xx xx
-    // 40 41 42 43 44 45 xx xx
-    // 50 51 52 53 54 55 xx xx
-
-    w0 = _mm_unpacklo_epi16(*x0, *x1); // 00 10 01 11 02 12 03 13
-    w1 = _mm_unpacklo_epi16(*x2, *x3); // 20 30 21 31 22 32 23 33
-    w2 = _mm_unpacklo_epi16(*x4, *x5); // 40 50 41 51 42 52 43 53
-
-    ww0 = _mm_unpacklo_epi32(w0, w1); // 00 10 20 30 01 11 21 31
-    *d0 = _mm_unpacklo_epi64(ww0, w2); // 00 10 20 30 40 50 41 51
-    *d1 = _mm_unpackhi_epi64(ww0, _mm_srli_si128(w2, 4)); // 01 11 21 31 41 51 xx xx
-
-    ww0 = _mm_unpackhi_epi32(w0, w1); // 02 12 22 32 03 13 23 33
-    *d2 = _mm_unpacklo_epi64(ww0, _mm_srli_si128(w2, 8)); // 02 12 22 32 42 52 xx xx
-
-    w3 = _mm_unpackhi_epi16(*x0, *x1); // 04 14 05 15 xx xx xx xx
-    w4 = _mm_unpackhi_epi16(*x2, *x3); // 24 34 25 35 xx xx xx xx
-    w5 = _mm_unpackhi_epi16(*x4, *x5); // 44 54 45 55 xx xx xx xx
-
-    *d3 = _mm_unpackhi_epi64(ww0, _mm_srli_si128(w2, 4)); // 03 13 23 33 43 53
-
-    ww0 = _mm_unpacklo_epi32(w3, w4); //  04 14 24 34 05 15 25 35
-    *d4 = _mm_unpacklo_epi64(ww0, w5); //  04 14 24 34 44 54 45 55
-    *d5 = _mm_unpackhi_epi64(ww0, _mm_slli_si128(w5, 4)); // 05 15 25 35 45 55 xx xx
-}
-
 static INLINE void highbd_transpose4x8_8x4_low_sse2(__m128i* x0, __m128i* x1, __m128i* x2, __m128i* x3, __m128i* d0,
                                                     __m128i* d1, __m128i* d2, __m128i* d3) {
     __m128i zero = _mm_setzero_si128();
