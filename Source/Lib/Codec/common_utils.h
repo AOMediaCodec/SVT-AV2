@@ -21,7 +21,6 @@
 extern "C" {
 #endif
 
-extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];

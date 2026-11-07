@@ -163,7 +163,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->luma_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->cr_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->cb_dc_sign_level_coeff_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->txfm_context_array, tile_cnt);
     SVT_DELETE(obj->segmentation_neighbor_map); // Jing, double check here
     SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na_16bit, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na_16bit, tile_cnt);
@@ -187,7 +186,6 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->md_y_dcs_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cr_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
     SVT_FREE_ARRAY(obj->coeff_buffer_base);
     SVT_FREE_ARRAY(obj->coeff_buffer_tcoeff);
@@ -709,7 +707,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_y_dcs_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_dc_sign_level_coeff_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_dc_sign_level_coeff_na[depth], total_tile_cnt);
-        SVT_ALLOC_PTR_ARRAY(object_ptr->md_txfm_context_array[depth], total_tile_cnt);
         if (init_data_ptr->hbd_md != SVT_10_BIT_MD) {
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na[depth], total_tile_cnt);
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na[depth], total_tile_cnt);
@@ -770,14 +767,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                     na_max_pic_w,
                     na_max_pic_h,
                     sizeof(uint8_t),
-                    PU_NEIGHBOR_ARRAY_GRANULARITY,
-                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-                },
-                {
-                    &object_ptr->md_txfm_context_array[depth][tile_idx],
-                    na_max_pic_w,
-                    na_max_pic_h,
-                    sizeof(TXFM_CONTEXT),
                     PU_NEIGHBOR_ARRAY_GRANULARITY,
                     NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
                 },
@@ -868,7 +857,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cr_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cb_dc_sign_level_coeff_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->txfm_context_array, total_tile_cnt);
     if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
         SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na_16bit, total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na_16bit, total_tile_cnt);
@@ -988,14 +976,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                 na_max_pic_w,
                 na_max_pic_h,
                 sizeof(uint8_t),
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-            },
-            {
-                &object_ptr->txfm_context_array[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(TXFM_CONTEXT),
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
             },

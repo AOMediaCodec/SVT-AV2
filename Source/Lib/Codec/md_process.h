@@ -812,7 +812,6 @@ typedef struct ModeDecisionContext {
     // Stored per 4x4. 8 bit: lower 6 bits(COEFF_CONTEXT_BITS), shows if there is at least one Coef.
     // Top 2 bit store the sign of DC as follow: 0->0,1->-1,2-> 1
     NeighborArrayUnit*    cb_dc_sign_level_coeff_na;
-    NeighborArrayUnit*    txfm_context_array;
     NeighborArrayUnit*    leaf_partition_na;
     NeighborArrayUnit*    leaf_partition_na_chroma; // SDP chroma-tree partition context
     struct EncDecContext* ed_ctx;

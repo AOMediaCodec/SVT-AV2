@@ -69,7 +69,6 @@ static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_
     svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->txfm_context_array[tile_idx]);
 }
 
 // Load the frame context the tile is coded from: the primary ref frame context averaged with the secondary one

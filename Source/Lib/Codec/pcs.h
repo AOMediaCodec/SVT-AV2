@@ -270,7 +270,6 @@ typedef struct PictureControlSet {
     NeighborArrayUnit** md_y_dcs_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cb_dc_sign_level_coeff_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cr_dc_sign_level_coeff_na[NA_TOT_CNT];
-    NeighborArrayUnit** md_txfm_context_array[NA_TOT_CNT];
     NeighborArrayUnit** mdleaf_partition_na[NA_TOT_CNT];
     // SDP: partition contexts of the chroma tree (xd->above/left_partition_context[1])
     NeighborArrayUnit** mdleaf_partition_na_chroma[NA_TOT_CNT];
@@ -300,7 +299,6 @@ typedef struct PictureControlSet {
     // Stored per 4x4. 8 bit: lower 6 bits(COEFF_CONTEXT_BITS), shows if there is at least one Coef.
     // Top 2 bit store the sign of DC as follow: 0->0,1->-1,2-> 1
     NeighborArrayUnit** cb_dc_sign_level_coeff_na;
-    NeighborArrayUnit** txfm_context_array;
 
     SegmentationNeighborMap* segmentation_neighbor_map;
 

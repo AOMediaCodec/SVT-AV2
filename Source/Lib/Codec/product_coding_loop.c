@@ -173,17 +173,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                        bheight_uv >> 2);
         }
     }
-    if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT && has_luma) {
-        uint8_t      tx_size = blk_size_to_tx_size[bsize];
-        TXFM_CONTEXT bw      = tx_size_wide[tx_size];
-        TXFM_CONTEXT bh      = tx_size_high[tx_size];
-
-        svt_aom_neighbor_array_unit_mode_write_pu(
-            ctx->txfm_context_array, (uint8_t*)&bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
-
-        svt_aom_neighbor_array_unit_mode_write_pu(
-            ctx->txfm_context_array, (uint8_t*)&bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
-    }
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         if (!ctx->hbd_md) {
             if (has_luma) {
@@ -395,15 +384,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                   bheight_uv,
                                   NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
-
-    //svt_aom_neighbor_array_unit_reset(pcs->md_txfm_context_array[depth]);
-    svt_aom_copy_neigh_arr_pu(pcs->md_txfm_context_array[src_idx][tile_idx],
-                              pcs->md_txfm_context_array[dst_idx][tile_idx],
-                              blk_org_x,
-                              blk_org_y,
-                              bwidth,
-                              bheight,
-                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 }
 
 // Update the neighbour arrays with the data from the passed block. Assumes the block is valid
@@ -3275,7 +3255,6 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
     ctx->luma_dc_sign_level_coeff_na = pcs->md_y_dcs_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
     ctx->cb_dc_sign_level_coeff_na   = pcs->md_cb_dc_sign_level_coeff_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
     ctx->cr_dc_sign_level_coeff_na   = pcs->md_cr_dc_sign_level_coeff_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-    ctx->txfm_context_array          = pcs->md_txfm_context_array[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
 }
 
 /*
