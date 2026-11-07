@@ -5688,6 +5688,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const bool    allintra          = scs->allintra;
     const int32_t sq_qp             = scs->static_config.qp;
     const uint8_t sc_class1         = pcs->ppcs->sc_class1;
+    const uint8_t is_base           = pcs->temporal_layer_index == 0;
     const uint8_t is_not_last_layer = !pcs->ppcs->is_highest_layer;
 
     // Multi-Pass PD: set depth_refinement_level.
@@ -5709,9 +5710,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             depth_refinement_level = 4;
         } else if (enc_mode <= ENC_M4) {
             if (pcs->coeff_lvl == HIGH_LVL) {
-                depth_refinement_level = 7;
+                depth_refinement_level = is_not_last_layer ? 7 : 8;
             } else if (pcs->coeff_lvl == NORMAL_LVL) {
-                depth_refinement_level = pcs->temporal_layer_index == 0 ? 5 : 6;
+                depth_refinement_level = is_base ? 5 : is_not_last_layer ? 6 : 8;
             } else {
                 depth_refinement_level = 5;
             }
