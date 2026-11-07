@@ -23,11 +23,6 @@ extern "C" {
 
 extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
 
-// Transform block width in unit
-extern const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL];
-// Transform block height in unit
-extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
-
 extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];

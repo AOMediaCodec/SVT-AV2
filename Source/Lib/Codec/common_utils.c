@@ -11,15 +11,6 @@
  */
 #include "common_utils.h"
 
-// Transform block width in unit
-const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL] = {
-    1, 2, 4, 8, 16, 1, 2, 2, 4, 4, 8, 8, 16, 1, 4, 2, 8, 4, 16,
-};
-// Transform block height in unit
-const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL] = {
-    1, 2, 4, 8, 16, 2, 1, 4, 2, 8, 4, 16, 8, 4, 1, 8, 2, 16, 4,
-};
-
 const TxSize svt_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_4X4, // SV1_TX_4X4
     SV1_TX_4X4, // SV1_TX_8X8
