@@ -1124,15 +1124,17 @@ static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_lev
     }
 }
 
-uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode, uint8_t is_base) {
 #if SHUT_CCSO
     return 0;
 #endif
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_M1) {
         ccso_lvl = 1;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         ccso_lvl = 3;
+    } else if (enc_mode <= ENC_M3) {
+        ccso_lvl = is_base ? 3 : 4;
     } else if (enc_mode <= ENC_M4) {
         ccso_lvl = 4;
     } else {
@@ -1193,15 +1195,17 @@ uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
 }
 
 // Returns the level for Wiener restoration filter
-static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution) {
+static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution, uint8_t is_base) {
     uint8_t wn_filter_lvl = 0;
 
     if (enc_mode <= ENC_MR) {
         wn_filter_lvl = 1;
     } else if (enc_mode <= ENC_M1) {
         wn_filter_lvl = 4;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         wn_filter_lvl = 5;
+    } else if (enc_mode <= ENC_M3) {
+        wn_filter_lvl = is_base ? 5 : 6;
     } else if (enc_mode <= ENC_M4) {
         wn_filter_lvl = 6;
     } else {
@@ -1733,12 +1737,12 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         svt_aom_derive_input_resolution(&init_input_resolution,
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
-        wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution);
+        wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution, is_base);
     }
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
 
-    uint8_t ccso_lvl  = svt_aom_get_ccso_level_default(enc_mode);
+    uint8_t ccso_lvl  = svt_aom_get_ccso_level_default(enc_mode, is_base);
     uint8_t gdf_level = svt_aom_get_gdf_level_default(
         enc_mode, (int8_t)scs->static_config.enable_gdf, scs->static_config.fast_decode, scs->input_resolution);
     // TUNE_VMAF: CCSO and GDF are off on the highest temporal layer
@@ -2262,7 +2266,7 @@ uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_e
         return config_enable_restoration;
     }
 
-    return svt_aom_get_wn_filter_level_default(enc_mode, input_resolution) > 0;
+    return svt_aom_get_wn_filter_level_default(enc_mode, input_resolution, 1) > 0;
 }
 
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
@@ -2731,13 +2735,13 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             const uint32_t av1_qindex = svt_aom_get_av1_equivalent_qindex(lambda_qindex,
                                                                           pcs->scs->static_config.encoder_bit_depth);
             const uint64_t lambda_th  = av1_sad_lambda_8bit[av1_qindex] >> 3;
-            uint64_t disallow_below_16x16_cost_th = disallow_below_16x16_cost_th_multiplier
+            uint64_t       disallow_below_16x16_cost_th = disallow_below_16x16_cost_th_multiplier
                 ? (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier + lambda_th
                 : 0;
-            uint64_t disallow_below_32x32_cost_th = disallow_below_32x32_cost_th_multiplier
+            uint64_t       disallow_below_32x32_cost_th = disallow_below_32x32_cost_th_multiplier
                 ? (sb_size >> 3) * disallow_below_32x32_cost_th_multiplier + lambda_th
                 : 0;
-            uint64_t disallow_below_64x64_cost_th = disallow_below_64x64_cost_th_multiplier
+            uint64_t       disallow_below_64x64_cost_th = disallow_below_64x64_cost_th_multiplier
                 ? (sb_size >> 3) * disallow_below_64x64_cost_th_multiplier + lambda_th
                 : 0;
 
@@ -5887,7 +5891,13 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         } else if (enc_mode <= ENC_M2) {
             depth_refinement_level = is_not_last_layer ? 3 : 4;
         } else if (enc_mode <= ENC_M3) {
-            depth_refinement_level = 4;
+            if (pcs->coeff_lvl == HIGH_LVL) {
+                depth_refinement_level = is_not_last_layer ? 4 : 8;
+            } else if (pcs->coeff_lvl == NORMAL_LVL) {
+                depth_refinement_level = is_not_last_layer ? 4 : 8;
+            } else {
+                depth_refinement_level = is_not_last_layer ? 4 : 5;
+            }
         } else if (enc_mode <= ENC_M4) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 7 : 8;
@@ -5904,10 +5914,11 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
-    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) && enc_mode <= ENC_M3 && !rtc_tune && !allintra &&
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) &&
+               (enc_mode <= ENC_M2 || (enc_mode <= ENC_M3 && is_not_last_layer)) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
-    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M3) && !rtc_tune && !allintra &&
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M2) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(8, depth_refinement_level) : depth_refinement_level;
     }
