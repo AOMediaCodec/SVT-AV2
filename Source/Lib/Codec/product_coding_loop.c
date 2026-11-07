@@ -494,12 +494,12 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
 
     uint32_t satd_cost = 0;
 
-    const TxSize tx_size = AOMMIN(TX_32X32, max_txsize_lookup[bsize]);
+    const TX_SIZE tx_size = AOMMIN(TX_32X32, max_txsize_lookup[bsize]);
 
-    const int stepr = svt_tx_size_high_unit[tx_size];
-    const int stepc = svt_tx_size_wide_unit[tx_size];
-    const int txbw  = SV1_tx_size_wide[tx_size];
-    const int txbh  = SV1_tx_size_high[tx_size];
+    const int stepr = tx_size_high_unit[tx_size];
+    const int stepc = tx_size_wide_unit[tx_size];
+    const int txbw  = tx_size_wide[tx_size];
+    const int txbh  = tx_size_high[tx_size];
 
     const int max_blocks_wide = block_size_wide[bsize] >> MI_SIZE_LOG2;
     const int max_blocks_high = block_size_high[bsize] >> MI_SIZE_LOG2;
@@ -526,26 +526,26 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
                                     txbh);
 
             switch (tx_size) {
-            case SV1_TX_4X4:
+            case TX_4X4:
                 svt_aom_hadamard_4x4(res_ptr, cand_bf->residual->y_stride, &(coeff_ptr[0]));
                 break;
 
-            case SV1_TX_8X8:
+            case TX_8X8:
                 svt_aom_hadamard_8x8(res_ptr, cand_bf->residual->y_stride, &(coeff_ptr[0]));
                 break;
 
-            case SV1_TX_16X16:
+            case TX_16X16:
                 svt_aom_hadamard_16x16(res_ptr, cand_bf->residual->y_stride, &(coeff_ptr[0]));
                 break;
 
-            case SV1_TX_32X32:
+            case TX_32X32:
                 svt_aom_hadamard_32x32(res_ptr, cand_bf->residual->y_stride, &(coeff_ptr[0]));
                 break;
 
             default:
                 assert(0);
             }
-            satd_cost += svt_aom_satd(&(coeff_ptr[0]), SV1_tx_size_2d[tx_size]);
+            satd_cost += svt_aom_satd(&(coeff_ptr[0]), tx_size_2d[tx_size]);
         }
     }
     return (satd_cost);
