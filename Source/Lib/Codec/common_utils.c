@@ -28,20 +28,3 @@ const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
 const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16,
 };
-
-const uint8_t intra_mode_context[SV1_INTRA_MODES] = {
-    0,
-    1,
-    2,
-    3,
-    4,
-    4,
-    4,
-    4,
-    3,
-    0,
-    1,
-    2,
-    0,
-};
-
