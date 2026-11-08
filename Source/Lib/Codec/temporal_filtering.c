@@ -1523,8 +1523,8 @@ static void tf_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, P
     // The reference luma at the picture origin: the 16-bit copy for a 10-bit search, else the 8-bit picture
     const int       ref_stride = (int)pic_ptr_ref->y_stride;
     uint16_t* const ref16      = search_8bit
-             ? NULL
-             : pcs_ref->altref_buffer_highbd[PLANE_Y] + (size_t)pic_ptr_ref->border * ref_stride + pic_ptr_ref->border;
+        ? NULL
+        : pcs_ref->altref_buffer_highbd[PLANE_Y] + (size_t)pic_ptr_ref->border * ref_stride + pic_ptr_ref->border;
 
     xd->bd = search_bd;
 
@@ -1569,8 +1569,7 @@ static void tf_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, P
         ms_params.iters_per_step = 2;
 
         FullMvLimits full_mv_limits;
-        av2_set_mv_limits(
-            &mi_params, &full_mv_limits, xd->mi_row, xd->mi_col, bsize_mi, bsize_mi, pic_ptr_ref->border);
+        av2_set_mv_limits(&mi_params, &full_mv_limits, xd->mi_row, xd->mi_col, bsize_mi, bsize_mi, pic_ptr_ref->border);
         av2_set_subpel_mv_search_range(&ms_params.mv_limits, &full_mv_limits, &start_mv, MV_PRECISION_ONE_EIGHTH_PEL);
 
         ms_params.mv_cost_params.ref_mv          = &start_mv;
@@ -1581,8 +1580,7 @@ static void tf_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, P
         ms_params.var_params.vfp     = search_8bit ? NULL : svt_get_avm_vfp(bsize_av2, (avm_bit_depth_t)search_bd);
         ms_params.var_params.vfp_lbd = search_8bit ? svt_get_avm_vfp_lbd(bsize_av2) : NULL;
         // The 2-tap filter speed feature only applies to the 64x64 and 32x32 searches
-        ms_params.var_params.subpel_search_type = (me_ctx->tf_ctrls.use_2tap && bsize >= 32) ? USE_2_TAPS
-                                                                                             : USE_8_TAPS;
+        ms_params.var_params.subpel_search_type = (me_ctx->tf_ctrls.use_2tap && bsize >= 32) ? USE_2_TAPS : USE_8_TAPS;
         ms_params.var_params.ms_buffers.src     = &src_buf;
         ms_params.var_params.ms_buffers.ref     = &ref_buf;
         ms_params.var_params.w                  = (int)bsize;
@@ -1659,10 +1657,9 @@ static void tf_av2_build_predictor(PictureParentControlSet* pcs, MeContext* me_c
         const int ref_w = (pcs->av1_cm->mi_cols * MI_SIZE) >> ssx;
         const int ref_h = (pcs->av1_cm->mi_rows * MI_SIZE) >> ssy;
         // The reference plane at the picture origin: the 16-bit copy for 10-bit, else the 8-bit picture
-        uint16_t* const ref16 = is_highbd
-            ? pcs_ref->altref_buffer_highbd[plane] + (pic_ptr_ref->border >> ssy) * ref_stride +
-                (pic_ptr_ref->border >> ssx)
-            : NULL;
+        uint16_t* const         ref16   = is_highbd ? pcs_ref->altref_buffer_highbd[plane] +
+                (pic_ptr_ref->border >> ssy) * ref_stride + (pic_ptr_ref->border >> ssx)
+                                          : NULL;
         const struct buf_2d     ref_buf = {ref16, ref16, ref_w, ref_h, ref_w, ref_h, ref_stride, NULL, 0};
         const struct buf_2d_lbd pre_lbd = {pic_ptr_ref->buffer[plane], ref_stride};
 
@@ -1937,6 +1934,14 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     SVT_CALLOC_ARRAY(tf_xd, 1);
     SVT_MALLOC_ALIGNED_ARRAY(tf_xd->tmp_upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE);
     tf_xd->tmp_upsample_pred8 = (uint8_t*)tf_xd->tmp_upsample_pred;
+    // A temporary block info used to store state in temporal filtering process. The xd->mi is checked in
+    // avm_upsampled_pred_sse2 since xd is non-NULL, but it is not actually used because it is not a scaled
+    // block (but must be allocated to prevent crash in debug mode).
+    MB_MODE_INFO* tmp_mb_mode_info;
+    SVT_CALLOC_ARRAY(tmp_mb_mode_info, 1);
+    tf_xd->mi        = &tmp_mb_mode_info;
+    tf_xd->tree_type = SHARED_PART;
+
     Byte pred[MAX_PLANES] = {
         predictor, ADD_OFFSET_OR_NULL(predictor, BLK_PELS), ADD_OFFSET_OR_NULL(predictor, BLK_PELS << 1)};
     uint16_t* pred_16bit[MAX_PLANES] = {predictor_16bit,
@@ -2269,20 +2274,19 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
 
                         if (ctx->tf_use_pred_64x64_only_th &&
                             (ctx->tf_use_pred_64x64_only_th == (uint8_t)~0 || tf_use_64x64_pred(ctx))) {
-                            tf_sub_pel_search(
-                                centre_pcs,
-                                ctx,
-                                pcs_list[frame_index],
-                                list_input_picture_ptr[frame_index],
-                                src_center_ptr,
-                                altref_buffer_highbd_ptr,
-                                stride,
-                                tf_xd,
-                                (uint32_t)blk_col * TF_BW,
-                                (uint32_t)blk_row * TF_BH,
-                                (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
-                                64,
-                                64);
+                            tf_sub_pel_search(centre_pcs,
+                                              ctx,
+                                              pcs_list[frame_index],
+                                              list_input_picture_ptr[frame_index],
+                                              src_center_ptr,
+                                              altref_buffer_highbd_ptr,
+                                              stride,
+                                              tf_xd,
+                                              (uint32_t)blk_col * TF_BW,
+                                              (uint32_t)blk_row * TF_BH,
+                                              (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
+                                              64,
+                                              64);
 
                             // Perform MC using the information acquired using the ME step
                             tf_inter_prediction(centre_pcs,
@@ -2309,20 +2313,19 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                              is_highbd);
                         } else {
                             // 64x64 Sub-Pel search
-                            tf_sub_pel_search(
-                                centre_pcs,
-                                ctx,
-                                pcs_list[frame_index],
-                                list_input_picture_ptr[frame_index],
-                                src_center_ptr,
-                                altref_buffer_highbd_ptr,
-                                stride,
-                                tf_xd,
-                                (uint32_t)blk_col * TF_BW,
-                                (uint32_t)blk_row * TF_BH,
-                                (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
-                                64,
-                                64);
+                            tf_sub_pel_search(centre_pcs,
+                                              ctx,
+                                              pcs_list[frame_index],
+                                              list_input_picture_ptr[frame_index],
+                                              src_center_ptr,
+                                              altref_buffer_highbd_ptr,
+                                              stride,
+                                              tf_xd,
+                                              (uint32_t)blk_col * TF_BW,
+                                              (uint32_t)blk_row * TF_BH,
+                                              (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
+                                              64,
+                                              64);
 
                             // 32x32 Sub-Pel search
                             for (int block_row = 0; block_row < 2; block_row++) {
@@ -2401,21 +2404,20 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                 16);
 
                                             if (ctx->tf_ctrls.enable_8x8_pred) {
-                                                tf_sub_pel_search(centre_pcs,
-                                                                  ctx,
-                                                                  pcs_list[frame_index],
-                                                                  list_input_picture_ptr[frame_index],
-                                                                  src_center_ptr,
-                                                                  altref_buffer_highbd_ptr,
-                                                                  stride,
-                                                                  tf_xd,
-                                                                  (uint32_t)blk_col * TF_BW,
-                                                                  (uint32_t)blk_row * TF_BH,
-                                                                  (ctx->tf_ctrls.use_8bit_subpel)
-                                                                      ? SVT_EIGHT_BIT
-                                                                      : encoder_bit_depth,
-                                                                  32,
-                                                                  8);
+                                                tf_sub_pel_search(
+                                                    centre_pcs,
+                                                    ctx,
+                                                    pcs_list[frame_index],
+                                                    list_input_picture_ptr[frame_index],
+                                                    src_center_ptr,
+                                                    altref_buffer_highbd_ptr,
+                                                    stride,
+                                                    tf_xd,
+                                                    (uint32_t)blk_col * TF_BW,
+                                                    (uint32_t)blk_row * TF_BH,
+                                                    (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
+                                                    32,
+                                                    8);
                                             }
 
                                             // Derive tf_32x32_block_split_flag
@@ -2491,6 +2493,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
         SVT_FREE_ALIGNED_ARRAY(predictor_16bit);
     }
     SVT_FREE_ALIGNED_ARRAY(tf_xd->tmp_upsample_pred);
+    SVT_FREE_ARRAY(tmp_mb_mode_info);
     SVT_FREE_ARRAY(tf_xd);
     return SVT_ErrorNone;
 }
