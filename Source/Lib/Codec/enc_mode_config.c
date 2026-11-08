@@ -23,56 +23,6 @@ uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
     return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
 }
 
-// AV1 q-index with the same AC quantizer step as each 8-bit AV2 q-index. The AV2 step doubles every 24 q-index (its
-// table carries QUANT_TABLE_BITS more bits), so q-index differences are coarser than in AV1: thresholds tuned in
-// SVT-AV1 on q-index differences must go through this table. Steps beyond AV1's range map to 255.
-// clang-format off
-static const uint8_t av2_to_av1_qindex[MAXQ_8_BITS + 1] = {
-      0,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
-      1,   1,   1,   1,   2,   2,   2,   2,   3,   3,   3,   4,   4,   4,   5,   5,
-      5,   6,   6,   6,   7,   7,   8,   8,   8,   9,   9,  10,  10,  11,  11,  12,
-     12,  13,  13,  14,  15,  15,  16,  17,  17,  18,  19,  20,  20,  21,  22,  23,
-     24,  25,  26,  27,  28,  29,  30,  31,  32,  33,  34,  36,  37,  38,  40,  41,
-     42,  44,  45,  47,  48,  50,  52,  53,  55,  57,  59,  61,  63,  65,  67,  69,
-     71,  73,  75,  79,  81,  83,  87,  89,  91,  95,  96,  98,  99, 101, 103, 104,
-    106, 108, 110, 112, 114, 116, 118, 120, 121, 123, 124, 127, 128, 129, 132, 133,
-    135, 137, 138, 140, 141, 143, 145, 146, 148, 150, 152, 153, 155, 157, 158, 160,
-    161, 162, 164, 166, 168, 169, 171, 173, 174, 176, 177, 179, 180, 182, 184, 185,
-    186, 188, 190, 191, 193, 194, 196, 197, 199, 200, 201, 204, 205, 206, 209, 210,
-    211, 213, 214, 216, 217, 219, 221, 221, 223, 225, 226, 228, 230, 231, 232, 234,
-    235, 237, 238, 240, 241, 243, 245, 246, 247, 249, 250, 252, 253, 255, 255, 255,
-    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
-};
-// clang-format on
-
-// SVT-AV1 8-bit SAD (fast) lambda by AV1 q-index, used where SVT-AV1 compared RD costs with fast_lambda
-// clang-format off
-static const uint16_t av1_sad_lambda_8bit[MAXQ_8_BITS + 1] = {
-       86,   173,   173,   194,   216,   238,   259,   259,   281,   303,   324,   346,   368,   389,   411,   411,
-      433,   454,   476,   498,   519,   541,   563,   563,   584,   606,   628,   649,   671,   693,   693,   714,
-      736,   758,   779,   801,   823,   823,   844,   866,   888,   909,   931,   931,   953,   974,   996,  1018,
-     1039,  1039,  1061,  1083,  1104,  1126,  1148,  1148,  1169,  1191,  1213,  1234,  1234,  1256,  1278,  1299,
-     1321,  1343,  1343,  1364,  1386,  1408,  1429,  1429,  1451,  1473,  1494,  1516,  1516,  1538,  1559,  1581,
-     1603,  1603,  1624,  1646,  1668,  1689,  1689,  1711,  1733,  1754,  1754,  1776,  1798,  1819,  1841,  1841,
-     1884,  1906,  1949,  1993,  2014,  2058,  2079,  2123,  2144,  2188,  2209,  2253,  2274,  2318,  2339,  2383,
-     2404,  2448,  2469,  2513,  2534,  2556,  2599,  2621,  2664,  2707,  2751,  2794,  2837,  2902,  2946,  2989,
-     3032,  3076,  3119,  3162,  3206,  3249,  3292,  3336,  3379,  3422,  3487,  3552,  3596,  3661,  3726,  3769,
-     3834,  3899,  3942,  4007,  4051,  4116,  4159,  4224,  4311,  4376,  4441,  4506,  4571,  4636,  4701,  4766,
-     4831,  4896,  4982,  5047,  5134,  5199,  5264,  5351,  5416,  5481,  5567,  5654,  5740,  5827,  5892,  5979,
-     6065,  6152,  6239,  6325,  6412,  6499,  6585,  6694,  6780,  6867,  6975,  7062,  7149,  7257,  7365,  7452,
-     7560,  7669,  7777,  7885,  7994,  8102,  8210,  8319,  8427,  8557,  8665,  8795,  8903,  9033,  9163,  9293,
-     9423,  9553,  9683,  9835,  9987, 10117, 10290, 10442, 10593, 10767, 10940, 11113, 11308, 11481, 11676, 11893,
-    12110, 12326, 12543, 12781, 13041, 13301, 13561, 13865, 14168, 14471, 14818, 15164, 15533, 15944, 16356, 16789,
-    17244, 17742, 18262, 18826, 19411, 20039, 20689, 21404, 22140, 22920, 23787, 24675, 25650, 26690, 27773, 28943
-};
-// clang-format on
-
-uint32_t svt_aom_get_av1_equivalent_qindex(uint32_t qindex, uint32_t bit_depth) {
-    return av2_to_av1_qindex[normalize_qindex_to_8bit(qindex, bit_depth)];
-}
-
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
                                              uint32_t* ret_q_weight_denom, uint32_t qindex,
                                              uint32_t encoder_bit_depth) {
@@ -2483,16 +2433,15 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
 
         // modulate the depth-removal level using: (1) tpl-information, specifically the SB delta-qp, and (2) the high-freq information
         if (pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag || pcs->ppcs->r0_delta_qp_md) {
-            // in AV1 q-index steps, the scale the thresholds below were tuned on
-            const uint32_t bd   = pcs->scs->static_config.encoder_bit_depth;
-            int            diff = (int)svt_aom_get_av1_equivalent_qindex(ctx->sb_ptr->qindex, bd) -
-                (int)svt_aom_get_av1_equivalent_qindex(base_q_idx, bd);
+            // The AV2 quantizer step doubles every 24 q-index (~3% per step). -8 / -4 / -2 steps (a ~20% / ~10% / ~5%
+            // smaller quantizer) match the -12 / -6 / -3 q-index thresholds SVT-AV1 uses at the test QPs.
+            const int diff = (int)ctx->sb_ptr->qindex - (int)base_q_idx;
 
-            if (diff <= -12) {
+            if (diff <= -8) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 4);
-            } else if (diff <= -6) {
+            } else if (diff <= -4) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 3);
-            } else if (diff <= -3) {
+            } else if (diff <= -2) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 2);
             } else if (diff < 0) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 1);
@@ -2725,16 +2674,11 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             // dev_32x32_to_8x8_th = f(dev_32x32_to_16x16_th); a bit higher
             dev_32x32_to_8x8_th = (dev_32x32_to_16x16_th * ((1 << 2) + 1)) >> 2;
 
-            // SVT-AV1 compared RD costs here: RDCOST(fast_lambda, 1 << 13, th) against RDCOST(fast_lambda, 0, dist),
-            // i.e. dist < th + fast_lambda / 8. Use the SVT-AV1 SAD lambda of the AV1 q-index with the same quantizer
-            // step as the SB q-index (the q-index MD uses for its lambda).
-            uint16_t lambda_qindex = base_q_idx;
-            if (pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag || pcs->ppcs->r0_delta_qp_md) {
-                lambda_qindex = ctx->sb_ptr->qindex;
-            }
-            const uint32_t av1_qindex = svt_aom_get_av1_equivalent_qindex(lambda_qindex,
-                                                                          pcs->scs->static_config.encoder_bit_depth);
-            const uint64_t lambda_th  = av1_sad_lambda_8bit[av1_qindex] >> 3;
+            // QP term of the thresholds: the SAD worth of 256 bits at the SB q-index (8-bit sad-per-bit, as the ME
+            // distortions are 8-bit)
+            const uint32_t sb_q8     = normalize_qindex_to_8bit(ctx->sb_ptr->qindex,
+                                                                pcs->scs->static_config.encoder_bit_depth);
+            const uint64_t lambda_th = (uint64_t)svt_aom_get_sad_per_bit(sb_q8, 0) << 8;
             uint64_t       disallow_below_16x16_cost_th = disallow_below_16x16_cost_th_multiplier
                 ? (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier + lambda_th
                 : 0;
@@ -6322,7 +6266,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
                                                 pcs->ppcs->scs->static_config.qp,
                                                 pcs->ppcs->scs->static_config.encoder_bit_depth);
         int offset = MAX(0, (30 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
-        if (pcs->enc_mode == ENC_M4) {
+        if (pcs->enc_mode >= ENC_M4) {
             offset = MAX(0, (7 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
         }
         if (ctrls->current_depth_split_cost_th) {
