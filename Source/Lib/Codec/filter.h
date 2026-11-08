@@ -59,20 +59,6 @@ static const uint8_t bilinear_filters_2t[BIL_SUBPEL_SHIFTS][2] = {
 // Without CONFIG_DUAL_FILTER,
 typedef uint32_t InterpFilters;
 
-static INLINE InterpFilter av1_extract_interp_filter(InterpFilters filters, int32_t x_filter) {
-    return (InterpFilter)((filters >> (x_filter ? 16 : 0)) & 0xffff);
-}
-
-static INLINE InterpFilters av1_make_interp_filters(InterpFilter y_filter, InterpFilter x_filter) {
-    uint16_t y16 = y_filter & 0xffff;
-    uint16_t x16 = x_filter & 0xffff;
-    return y16 | ((uint32_t)x16 << 16);
-}
-
-static INLINE InterpFilters av1_broadcast_interp_filter(InterpFilter filter) {
-    return av1_make_interp_filters(filter, filter);
-}
-
 #define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
 #define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
 

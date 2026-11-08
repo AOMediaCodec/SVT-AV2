@@ -48,10 +48,6 @@ typedef struct ObuHeader {
 } ObuHeader;
 
 typedef struct SV1_OrderHintInfo {
-    /*!<1: Indicates that tools based on the values of order hints may be used.
-     *  0: Indicates that tools based on order hints are disabled */
-    uint8_t enable_order_hint;
-
     /*!< 1: Indicates that the use_ref_frame_mvs syntax element may be present.
      *   0: Indicates that the use_ref_frame_mvs syntax element will not be
             present */

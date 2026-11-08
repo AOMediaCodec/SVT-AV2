@@ -27,7 +27,6 @@ target_sources(
   PUBLIC compound_convolve_neon.c
   PUBLIC compute_sad_neon.c
   PUBLIC convolve_neon.c
-  PUBLIC convolve_scale_neon.c
   PUBLIC corner_match_neon.c
   PUBLIC dav1d_asm.S
   PUBLIC dav1d_util.S
@@ -35,7 +34,6 @@ target_sources(
   PUBLIC hadamard_path_neon.c
   PUBLIC highbd_blend_a64_mask_neon.c
   PUBLIC highbd_convolve_neon.c
-  PUBLIC highbd_convolve_scale_neon.c
   PUBLIC highbd_inter_prediction_neon.c
   PUBLIC highbd_intra_prediction_neon.c
   PUBLIC highbd_jnt_convolve_neon.c

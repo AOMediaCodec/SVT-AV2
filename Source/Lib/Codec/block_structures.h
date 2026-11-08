@@ -49,7 +49,6 @@ typedef struct BlockModeInfo {
     /*! \brief The reference frames for the MV */
     MvReferenceFrame ref_frame[2];
     /*! \brief Filter used in subpel interpolation. */
-    uint32_t interp_filters;
     /*! \brief Struct that stores the data used in interinter compound mode. */
     InterInterCompoundData interinter_comp;
     /*! \brief The motion mode used by the inter prediction. */

@@ -57,40 +57,6 @@ class AV1WarpFilterTest : public ::testing::TestWithParam<WarpTestParams> {
 
 }  // namespace AV1WarpFilter
 
-namespace AV1HighbdWarpFilter {
-typedef void (*highbd_warp_affine_func)(
-    const int32_t *mat, const uint8_t *ref8b, const uint8_t *ref2b, int width,
-    int height, int stride8b, int stride2b, uint16_t *pred, int p_col,
-    int p_row, int p_width, int p_height, int p_stride, int subsampling_x,
-    int subsampling_y, int bd, ConvolveParams *conv_params, int16_t alpha,
-    int16_t beta, int16_t gamma, int16_t delta);
-
-typedef std::tuple<int, int, int, int, highbd_warp_affine_func>
-    HighbdWarpTestParam;
-typedef std::tuple<HighbdWarpTestParam, int, int, int, int>
-    HighbdWarpTestParams;
-
-::testing::internal::ParamGenerator<HighbdWarpTestParams> BuildParams(
-    highbd_warp_affine_func filter);
-
-class AV1HighbdWarpFilterTest
-    : public ::testing::TestWithParam<HighbdWarpTestParams> {
-  public:
-    virtual ~AV1HighbdWarpFilterTest();
-    virtual void SetUp();
-
-    virtual void TearDown();
-
-  protected:
-    void RunCheckOutput(highbd_warp_affine_func test_impl);
-    void RunSpeedTest(highbd_warp_affine_func test_impl);
-
-    svt_av2_test_tool::SVTRandom *rnd_;
-};
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1HighbdWarpFilterTest);
-
-}  // namespace AV1HighbdWarpFilter
-
 }  // namespace libaom_test
 
 #endif  // AOM_TEST_WARP_FILTER_TEST_UTIL_H_

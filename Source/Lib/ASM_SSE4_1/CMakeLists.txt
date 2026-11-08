@@ -30,7 +30,6 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Intel" AND NOT WIN32)
 endif()
 
 set(all_files
-    av1_convolve_scale_sse4.c
     av1_quantize_sse4_1.c
     avm_blend_a64_mask_sse4.c
     avm_encodetxb_sse4_1.c

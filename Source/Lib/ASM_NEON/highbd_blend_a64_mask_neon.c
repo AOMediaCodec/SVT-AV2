@@ -228,26 +228,3 @@
 HBD_BLEND_A64_D16_MASK(10, ROUND0_BITS)
 // 8 bitdepth
 HBD_BLEND_A64_D16_MASK(8, ROUND0_BITS)
-
-void svt_aom_highbd_blend_a64_d16_mask_neon(uint8_t* dst_8, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
-                                            uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
-                                            const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
-                                            ConvolveParams* conv_params, const int bd) {
-    (void)conv_params;
-    assert(h >= 1);
-    assert(w >= 1);
-    assert(IS_POWER_OF_TWO(h));
-    assert(IS_POWER_OF_TWO(w));
-
-    uint16_t* dst = (uint16_t*)dst_8;
-    assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-    assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
-
-    if (bd == 10) {
-        highbd_10_blend_a64_d16_mask_neon(
-            dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, mask_stride, w, h, subw, subh);
-    } else {
-        highbd_8_blend_a64_d16_mask_neon(
-            dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, mask_stride, w, h, subw, subh);
-    }
-}

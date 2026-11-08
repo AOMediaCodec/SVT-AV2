@@ -14,9 +14,8 @@
  * @file CompoundUtilTest.cc
  *
  * @brief Unit test for util functions in wedge prediction:
- * - av1_build_compound_diffwtd_mask_{, d16}avx2
+ * - av1_build_compound_diffwtd_mask_avx2
  * - svt_aom_lowbd_blend_a64_d16_mask_avx2
- * - svt_aom_highbd_blend_a64_d16_mask_avx2
  * - svt_aom_blend_a64_hmask_sse4_1/svt_aom_blend_a64_vmask_sse4_1
  * -
  *svt_aom_highbd_blend_a64_hmask_16bit_sse4_1/svt_aom_highbd_blend_a64_vmask_16bit_sse4_1
@@ -228,88 +227,6 @@ INSTANTIATE_TEST_SUITE_P(
                                     svt_aom_lowbd_blend_a64_d16_mask_neon)}));
 #endif  // ARCH_AARCH64
 
-using HbdBlendA64D16MaskFunc = void (*)(uint8_t *, uint32_t,
-                                        const CONV_BUF_TYPE *, uint32_t,
-                                        const CONV_BUF_TYPE *, uint32_t,
-                                        const uint8_t *, uint32_t, int, int,
-                                        int, int, ConvolveParams *, const int);
-
-class HbdCompBlendD16Test
-    : public CompBlendTest<uint16_t, uint16_t, HbdBlendA64D16MaskFunc,
-                           MAKE_PARAM(HbdBlendA64D16MaskFunc)> {
-  public:
-    HbdCompBlendD16Test() {
-        bd_ = 10;
-        func_ref_ = TEST_GET_PARAM(0);
-        func_tst_ = TEST_GET_PARAM(1);
-        is_d16_ = true;
-    }
-
-    void run_hbd_test(uint8_t bd) {
-        bd_ = bd;
-        run_test();
-    }
-
-    void run_blend(int subw, int subh) override {
-        ConvolveParams conv_params;
-        conv_params.round_0 = ROUND0_BITS;
-        conv_params.round_1 = COMPOUND_ROUND1_BITS;
-        func_tst_((uint8_t *)tst_dst_,
-                  dst_stride_,
-                  src0_,
-                  src_stride_,
-                  src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh,
-                  &conv_params,
-                  bd_);
-        func_ref_((uint8_t *)ref_dst_,
-                  dst_stride_,
-                  src0_,
-                  src_stride_,
-                  src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh,
-                  &conv_params,
-                  bd_);
-    }
-};
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HbdCompBlendD16Test);
-
-TEST_P(HbdCompBlendD16Test, BlendA64MaskD16) {
-    run_hbd_test(8);
-    run_hbd_test(10);
-}
-
-#ifdef ARCH_X86_64
-INSTANTIATE_TEST_SUITE_P(SSE4_1, HbdCompBlendD16Test,
-                         ::testing::ValuesIn({make_tuple(
-                             svt_aom_highbd_blend_a64_d16_mask_c,
-                             svt_aom_highbd_blend_a64_d16_mask_sse4_1)}));
-
-INSTANTIATE_TEST_SUITE_P(
-    AVX2, HbdCompBlendD16Test,
-    ::testing::ValuesIn({make_tuple(svt_aom_highbd_blend_a64_d16_mask_c,
-                                    svt_aom_highbd_blend_a64_d16_mask_avx2)}));
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-INSTANTIATE_TEST_SUITE_P(
-    NEON, HbdCompBlendD16Test,
-    ::testing::ValuesIn({make_tuple(svt_aom_highbd_blend_a64_d16_mask_c,
-                                    svt_aom_highbd_blend_a64_d16_mask_neon)}));
-#endif  // ARCH_AARCH64
-
 typedef void (*BuildCompDiffwtdMaskedFunc)(uint8_t *mask,
                                            DIFFWTD_MASK_TYPE mask_type,
                                            const uint8_t *src0, int src0_stride,
@@ -482,124 +399,6 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_highbd_neon)));
-#endif  // ARCH_AARCH64
-
-// test svt_av2_build_compound_diffwtd_mask_d16_avx2
-typedef void (*BuildCompDiffwtdMaskD16Func)(
-    uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE *src0,
-    int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
-    ConvolveParams *conv_params, int bd);
-
-typedef ::testing::tuple<int, BuildCompDiffwtdMaskD16Func, BLOCK_SIZE>
-    BuildCompDiffwtdMaskD16Param;
-
-class BuildCompDiffwtdMaskD16Test
-    : public ::testing::TestWithParam<BuildCompDiffwtdMaskD16Param> {
-  public:
-    BuildCompDiffwtdMaskD16Test() : rnd_(16, false) {
-    }
-
-    ~BuildCompDiffwtdMaskD16Test() {
-    }
-
-    void TearDown() override {
-    }
-
-  protected:
-    void run_test() {
-        BuildCompDiffwtdMaskD16Func tst_func = TEST_GET_PARAM(1);
-        const int block_size = TEST_GET_PARAM(2);
-        // 256xN blocks are not coded yet and their SIMD kernels stop at 128
-        if (block_size_wide[block_size] > 128 ||
-            block_size_high[block_size] > 128) {
-            GTEST_SKIP() << "256xN blocks are not coded";
-        }
-        const int bd = TEST_GET_PARAM(0);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
-        DECLARE_ALIGNED(16, uint8_t, mask_ref[2 * MAX_SB_SQUARE]);
-        DECLARE_ALIGNED(16, uint8_t, mask_test[2 * MAX_SB_SQUARE]);
-        DECLARE_ALIGNED(32, uint16_t, src0[MAX_SB_SQUARE]);
-        DECLARE_ALIGNED(32, uint16_t, src1[MAX_SB_SQUARE]);
-
-        ConvolveParams conv_params =
-            SV1_get_conv_params_no_round(0 /*unused*/, 0, 0, NULL, 0, 1, bd);
-
-        int in_precision = bd + 2 * FILTER_BITS - conv_params.round_0 -
-                           conv_params.round_1 + 2;
-
-        for (int i = 0; i < MAX_SB_SQUARE; i++) {
-            src0[i] = rnd_.random() & ((1 << in_precision) - 1);
-            src1[i] = rnd_.random() & ((1 << in_precision) - 1);
-        }
-
-        for (int mask_type = 0; mask_type < DIFFWTD_MASK_TYPES; mask_type++) {
-            svt_av2_build_compound_diffwtd_mask_d16_c(
-                mask_ref,
-                (DIFFWTD_MASK_TYPE)mask_type,
-                src0,
-                width,
-                src1,
-                width,
-                height,
-                width,
-                &conv_params,
-                bd);
-
-            tst_func(mask_test,
-                     (DIFFWTD_MASK_TYPE)mask_type,
-                     src0,
-                     width,
-                     src1,
-                     width,
-                     height,
-                     width,
-                     &conv_params,
-                     bd);
-
-            for (int r = 0; r < height; ++r) {
-                for (int c = 0; c < width; ++c) {
-                    ASSERT_EQ(mask_ref[c + r * width], mask_test[c + r * width])
-                        << "Mismatch at unit tests for "
-                           "BuildCompDiffwtdMaskD16Test\n"
-                        << " Pixel mismatch at index "
-                        << "[" << r << "," << c << "] "
-                        << " @ " << width << "x" << height << " inv "
-                        << mask_type;
-                }
-            }
-        }
-    }
-    SVTRandom rnd_;
-};  // class BuildCompDiffwtdMaskD16Test
-
-TEST_P(BuildCompDiffwtdMaskD16Test, MatchTest) {
-    run_test();
-}
-
-#ifdef ARCH_X86_64
-INSTANTIATE_TEST_SUITE_P(
-    SSE4_1, BuildCompDiffwtdMaskD16Test,
-    ::testing::Combine(
-        ::testing::Range(8, 11, 2),
-        ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_sse4_1),
-        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
-
-INSTANTIATE_TEST_SUITE_P(
-    AVX2, BuildCompDiffwtdMaskD16Test,
-    ::testing::Combine(
-        ::testing::Range(8, 11, 2),
-        ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_avx2),
-        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-INSTANTIATE_TEST_SUITE_P(
-    NEON, BuildCompDiffwtdMaskD16Test,
-    ::testing::Combine(
-        ::testing::Range(8, 11, 2),
-        ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_neon),
-        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
 #endif  // ARCH_AARCH64
 
 typedef int64_t (*AomSseFunc)(const uint8_t *, int, const uint8_t *, int, int,

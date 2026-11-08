@@ -28,10 +28,7 @@ const int percents[2][FIXED_QP_OFFSET_COUNT] = {
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
-    SVT_FREE_ALIGNED_ARRAY(obj->tmp_conv_buf);
     SVT_FREE_ARRAY(obj->part_boundaries);
-    SVT_FREE_ALIGNED_ARRAY(obj->inter_pred_packed_buf);
-    SVT_FREE_ALIGNED_ARRAY(obj->seg_mask_buf);
 
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
@@ -455,15 +452,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // The SB-sized scratch is sized for the sequence SB, the largest one a frame can use
     const uint32_t sb_square = (uint32_t)sb_size * sb_size;
 
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, sb_square);
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
-    ctx->inter_pred_packed_buf = NULL;
-    if (encoder_bit_depth > SVT_EIGHT_BIT || enable_hbd_mode_decision) {
-        // The packed reference of a block, up to 2x scaled, with the interpolation margins
-        const uint32_t packed_dim = (uint32_t)sb_size + (INTERPOLATION_OFFSET << 1);
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->inter_pred_packed_buf, packed_dim * packed_dim * 4);
-    }
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->seg_mask_buf, 2 * sb_square);
     (void)color_format;
 
     ctx->hbd_md = enable_hbd_mode_decision;

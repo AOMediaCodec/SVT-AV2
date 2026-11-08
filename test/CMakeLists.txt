@@ -111,7 +111,6 @@ set(multi_arch_files
     VarianceTest.cc
     VmafTest.cc
     WedgeUtilTest.cc
-    av1_convolve_scale_test.cc
     av2_highbd_convolve_test.cc
     cdef_test.cc
     compute_mean_test.cc
