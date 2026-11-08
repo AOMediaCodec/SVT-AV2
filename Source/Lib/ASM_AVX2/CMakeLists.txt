@@ -51,6 +51,7 @@ set(all_files
     avm_highbd_convolve_2d_avx2.c
     avm_highbd_convolve_avx2.c
     avm_highbd_fwd_txfm_avx2.c
+    avm_highbd_fwd_txfm_x86.h
     avm_highbd_intrapred_avx2.c
     avm_highbd_inv_txfm_avx2.c
     avm_highbd_jnt_convolve_avx2.c

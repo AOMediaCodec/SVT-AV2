@@ -1360,7 +1360,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
 
     SET_AVX2(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c, av2_lossless_fwd_idtx_avx2);
-    SET_AVX2(fwd_txfm, fwd_txfm_c, fwd_txfm_avx2);
+    SET_AVX2_AVX512(fwd_txfm, fwd_txfm_c, fwd_txfm_avx2, fwd_txfm_avx512);
     SET_SSE41_AVX2(fwd_stxfm, fwd_stxfm_c, fwd_stxfm_sse4_1, fwd_stxfm_avx2);
     SET_SSE41_AVX2(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c, av2_highbd_inv_txfm_add_sse4_1, av2_highbd_inv_txfm_add_avx2);
     SET_AVX2(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c, av2_lossless_inv_idtx_add_avx2);

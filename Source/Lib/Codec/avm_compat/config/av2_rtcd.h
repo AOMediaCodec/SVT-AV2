@@ -815,6 +815,7 @@ RTCD_EXTERN void (*av2_lossless_fwd_idtx)(const int16_t* src_diff, tran_low_t* c
 
 void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 void fwd_txfm_avx2(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
+void fwd_txfm_avx512(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 RTCD_EXTERN void (*fwd_txfm)(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 
 void fwd_stxfm_c(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx, const int size,
