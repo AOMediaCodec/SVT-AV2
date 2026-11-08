@@ -1658,6 +1658,58 @@ static void tf_subpel_search(TF_SUBPEL_SEARCH_PARAMS* tf_sp_param, PictureParent
     }
 }
 
+/*
+ * One block of the TF partition tree: where it sits inside the 64x64 TF block and where its MV and error are stored.
+ * 64 is the whole TF block and 32 the current 32x32 quadrant (me_ctx->idx_32x32); the 16x16 blocks are numbered
+ * blk_idx = idx_16x16 and the 8x8 blocks blk_idx = 4 * idx_16x16 + idx_8x8 inside that quadrant.
+ */
+typedef struct TfBlock {
+    uint32_t  local_x;
+    uint32_t  local_y;
+    int16_t*  mv_x;
+    int16_t*  mv_y;
+    uint64_t* error;
+} TfBlock;
+
+static void tf_get_block(MeContext* me_ctx, uint32_t bsize, uint32_t blk_idx, TfBlock* blk) {
+    const uint32_t idx_32x32 = me_ctx->idx_32x32;
+    switch (bsize) {
+    case 64:
+        blk->local_x = 0;
+        blk->local_y = 0;
+        blk->mv_x    = &me_ctx->tf_64x64_mv_x;
+        blk->mv_y    = &me_ctx->tf_64x64_mv_y;
+        blk->error   = &me_ctx->tf_64x64_block_error;
+        break;
+    case 32:
+        blk->local_x = (idx_32x32 & 0x1) * 32;
+        blk->local_y = (idx_32x32 >> 1) * 32;
+        blk->mv_x    = &me_ctx->tf_32x32_mv_x[idx_32x32];
+        blk->mv_y    = &me_ctx->tf_32x32_mv_y[idx_32x32];
+        blk->error   = &me_ctx->tf_32x32_block_error[idx_32x32];
+        break;
+    case 16: {
+        const uint32_t pu_index = idx_32x32_to_idx_16x16[idx_32x32][blk_idx];
+        blk->local_x            = subblock_xy_16x16[pu_index][1] * 16;
+        blk->local_y            = subblock_xy_16x16[pu_index][0] * 16;
+        blk->mv_x               = &me_ctx->tf_16x16_mv_x[idx_32x32 * 4 + blk_idx];
+        blk->mv_y               = &me_ctx->tf_16x16_mv_y[idx_32x32 * 4 + blk_idx];
+        blk->error              = &me_ctx->tf_16x16_block_error[idx_32x32 * 4 + blk_idx];
+        break;
+    }
+    default: {
+        assert(bsize == 8);
+        const uint32_t pu_index = idx_32x32_to_idx_8x8[idx_32x32][blk_idx >> 2][blk_idx & 0x3];
+        blk->local_x            = subblock_xy_8x8[pu_index][1] * 8;
+        blk->local_y            = subblock_xy_8x8[pu_index][0] * 8;
+        blk->mv_x               = &me_ctx->tf_8x8_mv_x[idx_32x32 * 16 + blk_idx];
+        blk->mv_y               = &me_ctx->tf_8x8_mv_y[idx_32x32 * 16 + blk_idx];
+        blk->error              = &me_ctx->tf_8x8_block_error[idx_32x32 * 16 + blk_idx];
+        break;
+    }
+    }
+}
+
 static void tf_64x64_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, PictureParentControlSet* pcs_ref,
                                     PictureBufferDesc* pic_ptr_ref, Byte* pred, uint16_t** pred_16bit,
                                     uint32_t* stride_pred, Byte* src, uint16_t** src_16bit, uint32_t* stride_src,
@@ -2205,10 +2257,39 @@ static void tf_av2_build_predictor(PictureParentControlSet* pcs, MeContext* me_c
     }
 }
 
-static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* me_ctx, PictureParentControlSet* pcs_ref,
-                                      PictureBufferDesc* pic_ptr_ref, Byte* pred, uint16_t** pred_16bit,
-                                      const uint32_t* stride_pred, uint32_t sb_origin_x, uint32_t sb_origin_y,
-                                      uint32_t ss_x, uint32_t ss_y, int encoder_bit_depth) {
+/*
+ * Builds the TF prediction of block blk_idx of size bsize (see TfBlock), following the partition: a split 32x32
+ * quadrant is predicted as its 16x16 blocks, and a split 16x16 block as its 8x8 blocks.
+ */
+static void tf_inter_prediction(PictureParentControlSet* pcs, MeContext* me_ctx, PictureParentControlSet* pcs_ref,
+                                PictureBufferDesc* pic_ptr_ref, Byte* pred, uint16_t** pred_16bit,
+                                const uint32_t* stride_pred, uint32_t sb_origin_x, uint32_t sb_origin_y, uint32_t ss_x,
+                                uint32_t ss_y, int encoder_bit_depth, uint32_t bsize, uint32_t blk_idx) {
+    const bool split = (bsize == 32 && me_ctx->tf_32x32_block_split_flag[me_ctx->idx_32x32]) ||
+        (bsize == 16 && me_ctx->tf_16x16_block_split_flag[me_ctx->idx_32x32][blk_idx]);
+    if (split) {
+        const uint32_t first_sub_idx = bsize == 32 ? 0 : 4 * blk_idx;
+        for (uint32_t i = 0; i < 4; i++) {
+            tf_inter_prediction(pcs,
+                                me_ctx,
+                                pcs_ref,
+                                pic_ptr_ref,
+                                pred,
+                                pred_16bit,
+                                stride_pred,
+                                sb_origin_x,
+                                sb_origin_y,
+                                ss_x,
+                                ss_y,
+                                encoder_bit_depth,
+                                bsize >> 1,
+                                first_sub_idx + i);
+        }
+        return;
+    }
+
+    TfBlock blk;
+    tf_get_block(me_ctx, bsize, blk_idx, &blk);
     tf_av2_build_predictor(pcs,
                            me_ctx,
                            pcs_ref,
@@ -2216,106 +2297,16 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                            pred,
                            pred_16bit,
                            stride_pred,
-                           sb_origin_x,
-                           sb_origin_y,
-                           0, // local_origin_x
-                           0, // local_origin_y
-                           64,
-                           me_ctx->tf_64x64_mv_x,
-                           me_ctx->tf_64x64_mv_y,
+                           sb_origin_x + blk.local_x,
+                           sb_origin_y + blk.local_y,
+                           blk.local_x,
+                           blk.local_y,
+                           bsize,
+                           *blk.mv_x,
+                           *blk.mv_y,
                            ss_x,
                            ss_y,
                            encoder_bit_depth);
-}
-
-static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* me_ctx, PictureParentControlSet* pcs_ref,
-                                      PictureBufferDesc* pic_ptr_ref, Byte* pred, uint16_t** pred_16bit,
-                                      const uint32_t* stride_pred, uint32_t sb_origin_x, uint32_t sb_origin_y,
-                                      uint32_t ss_x, uint32_t ss_y, int encoder_bit_depth) {
-    uint32_t idx_32x32 = me_ctx->idx_32x32;
-    if (me_ctx->tf_32x32_block_split_flag[idx_32x32]) {
-        for (uint32_t idx_16x16 = 0; idx_16x16 < 4; idx_16x16++) {
-            if (me_ctx->tf_16x16_block_split_flag[idx_32x32][idx_16x16]) {
-                uint32_t bsize = 8;
-
-                for (uint32_t idx_8x8 = 0; idx_8x8 < 4; idx_8x8++) {
-                    uint32_t pu_index = idx_32x32_to_idx_8x8[idx_32x32][idx_16x16][idx_8x8];
-
-                    uint32_t idx_y          = subblock_xy_8x8[pu_index][0];
-                    uint32_t idx_x          = subblock_xy_8x8[pu_index][1];
-                    uint16_t local_origin_x = idx_x * bsize;
-                    uint16_t local_origin_y = idx_y * bsize;
-                    tf_av2_build_predictor(pcs,
-                                           me_ctx,
-                                           pcs_ref,
-                                           pic_ptr_ref,
-                                           pred,
-                                           pred_16bit,
-                                           stride_pred,
-                                           sb_origin_x + local_origin_x,
-                                           sb_origin_y + local_origin_y,
-                                           local_origin_x,
-                                           local_origin_y,
-                                           bsize,
-                                           me_ctx->tf_8x8_mv_x[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8],
-                                           me_ctx->tf_8x8_mv_y[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8],
-                                           ss_x,
-                                           ss_y,
-                                           encoder_bit_depth);
-                }
-            } else {
-                uint32_t bsize    = 16;
-                uint32_t pu_index = idx_32x32_to_idx_16x16[idx_32x32][idx_16x16];
-
-                uint32_t idx_y          = subblock_xy_16x16[pu_index][0];
-                uint32_t idx_x          = subblock_xy_16x16[pu_index][1];
-                uint16_t local_origin_x = idx_x * bsize;
-                uint16_t local_origin_y = idx_y * bsize;
-                tf_av2_build_predictor(pcs,
-                                       me_ctx,
-                                       pcs_ref,
-                                       pic_ptr_ref,
-                                       pred,
-                                       pred_16bit,
-                                       stride_pred,
-                                       sb_origin_x + local_origin_x,
-                                       sb_origin_y + local_origin_y,
-                                       local_origin_x,
-                                       local_origin_y,
-                                       bsize,
-                                       me_ctx->tf_16x16_mv_x[idx_32x32 * 4 + idx_16x16],
-                                       me_ctx->tf_16x16_mv_y[idx_32x32 * 4 + idx_16x16],
-                                       ss_x,
-                                       ss_y,
-                                       encoder_bit_depth);
-            }
-        }
-    } else {
-        uint32_t bsize = 32;
-
-        uint32_t idx_x = idx_32x32 & 0x1;
-        uint32_t idx_y = idx_32x32 >> 1;
-
-        uint16_t local_origin_x = idx_x * bsize;
-        uint16_t local_origin_y = idx_y * bsize;
-        tf_av2_build_predictor(pcs,
-                               me_ctx,
-                               pcs_ref,
-                               pic_ptr_ref,
-                               pred,
-                               pred_16bit,
-                               stride_pred,
-                               sb_origin_x + local_origin_x,
-                               sb_origin_y + local_origin_y,
-                               local_origin_x,
-                               local_origin_y,
-                               bsize,
-                               me_ctx->tf_32x32_mv_x[idx_32x32],
-                               me_ctx->tf_32x32_mv_y[idx_32x32],
-                               ss_x,
-                               ss_y,
-                               encoder_bit_depth);
-    }
 }
 
 void svt_aom_get_final_filtered_pixels_c(MeContext* me_ctx, Byte* src_center_ptr_start,
@@ -2861,18 +2852,20 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                 (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth);
 
                             // Perform MC using the information acquired using the ME step
-                            tf_64x64_inter_prediction(centre_pcs,
-                                                      ctx,
-                                                      pcs_list[frame_index],
-                                                      list_input_picture_ptr[frame_index],
-                                                      pred,
-                                                      pred_16bit,
-                                                      stride_pred,
-                                                      (uint32_t)blk_col * TF_BW,
-                                                      (uint32_t)blk_row * TF_BH,
-                                                      ss_x,
-                                                      ss_y,
-                                                      encoder_bit_depth);
+                            tf_inter_prediction(centre_pcs,
+                                                ctx,
+                                                pcs_list[frame_index],
+                                                list_input_picture_ptr[frame_index],
+                                                pred,
+                                                pred_16bit,
+                                                stride_pred,
+                                                (uint32_t)blk_col * TF_BW,
+                                                (uint32_t)blk_row * TF_BH,
+                                                ss_x,
+                                                ss_y,
+                                                encoder_bit_depth,
+                                                64,
+                                                0);
                             convert_64x64_info_to_32x32_info(centre_pcs,
                                                              ctx,
                                                              pred,
@@ -2928,18 +2921,20 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                 ctx->tf_32x32_block_error[3];
                             if ((ctx->tf_64x64_block_error * 14 < sum_32x32_block_error * 16) &&
                                 ctx->tf_64x64_block_error < (1 << 18)) {
-                                tf_64x64_inter_prediction(centre_pcs,
-                                                          ctx,
-                                                          pcs_list[frame_index],
-                                                          list_input_picture_ptr[frame_index],
-                                                          pred,
-                                                          pred_16bit,
-                                                          stride_pred,
-                                                          (uint32_t)blk_col * TF_BW,
-                                                          (uint32_t)blk_row * TF_BH,
-                                                          ss_x,
-                                                          ss_y,
-                                                          encoder_bit_depth);
+                                tf_inter_prediction(centre_pcs,
+                                                    ctx,
+                                                    pcs_list[frame_index],
+                                                    list_input_picture_ptr[frame_index],
+                                                    pred,
+                                                    pred_16bit,
+                                                    stride_pred,
+                                                    (uint32_t)blk_col * TF_BW,
+                                                    (uint32_t)blk_row * TF_BH,
+                                                    ss_x,
+                                                    ss_y,
+                                                    encoder_bit_depth,
+                                                    64,
+                                                    0);
                                 convert_64x64_info_to_32x32_info(centre_pcs,
                                                                  ctx,
                                                                  pred,
@@ -3000,18 +2995,20 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                             derive_tf_32x32_block_split_flag(ctx);
                                         }
                                         // Perform MC using the information acquired using the ME step
-                                        tf_32x32_inter_prediction(centre_pcs,
-                                                                  ctx,
-                                                                  pcs_list[frame_index],
-                                                                  list_input_picture_ptr[frame_index],
-                                                                  pred,
-                                                                  pred_16bit,
-                                                                  stride_pred,
-                                                                  (uint32_t)blk_col * TF_BW,
-                                                                  (uint32_t)blk_row * TF_BH,
-                                                                  ss_x,
-                                                                  ss_y,
-                                                                  encoder_bit_depth);
+                                        tf_inter_prediction(centre_pcs,
+                                                            ctx,
+                                                            pcs_list[frame_index],
+                                                            list_input_picture_ptr[frame_index],
+                                                            pred,
+                                                            pred_16bit,
+                                                            stride_pred,
+                                                            (uint32_t)blk_col * TF_BW,
+                                                            (uint32_t)blk_row * TF_BH,
+                                                            ss_x,
+                                                            ss_y,
+                                                            encoder_bit_depth,
+                                                            32,
+                                                            0);
                                     }
                                 }
                             }
@@ -3321,18 +3318,20 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                     ctx->tf_64x64_mv_x = 0;
                     ctx->tf_64x64_mv_y = 0;
 
-                    tf_64x64_inter_prediction(centre_pcs,
-                                              ctx,
-                                              pcs_list[frame_index],
-                                              list_input_picture_ptr[frame_index],
-                                              pred,
-                                              pred_16bit,
-                                              stride_pred,
-                                              (uint32_t)blk_col * TF_BW,
-                                              (uint32_t)blk_row * TF_BH,
-                                              ss_x,
-                                              ss_y,
-                                              encoder_bit_depth);
+                    tf_inter_prediction(centre_pcs,
+                                        ctx,
+                                        pcs_list[frame_index],
+                                        list_input_picture_ptr[frame_index],
+                                        pred,
+                                        pred_16bit,
+                                        stride_pred,
+                                        (uint32_t)blk_col * TF_BW,
+                                        (uint32_t)blk_row * TF_BH,
+                                        ss_x,
+                                        ss_y,
+                                        encoder_bit_depth,
+                                        64,
+                                        0);
 
                     ctx->tf_32x32_mv_x[0] = ctx->tf_64x64_mv_x;
                     ctx->tf_32x32_mv_y[0] = ctx->tf_64x64_mv_y;
