@@ -380,14 +380,6 @@ static INLINE void prepare_coeffs_8tap_avx2(const SV1_InterpFilterParams* const 
     coeffs[3] = _mm256_shuffle_epi32(coeff, 0xff);
 }
 
-static INLINE void load_16bit_5rows_avx2(const int16_t* const src, const ptrdiff_t stride, __m256i dst[5]) {
-    dst[0] = _mm256_loadu_si256((__m256i*)(src + 0 * stride));
-    dst[1] = _mm256_loadu_si256((__m256i*)(src + 1 * stride));
-    dst[2] = _mm256_loadu_si256((__m256i*)(src + 2 * stride));
-    dst[3] = _mm256_loadu_si256((__m256i*)(src + 3 * stride));
-    dst[4] = _mm256_loadu_si256((__m256i*)(src + 4 * stride));
-}
-
 static INLINE void load_16bit_7rows_avx2(const int16_t* const src, const ptrdiff_t stride, __m256i dst[7]) {
     dst[0] = _mm256_loadu_si256((__m256i*)(src + 0 * stride));
     dst[1] = _mm256_loadu_si256((__m256i*)(src + 1 * stride));
@@ -560,15 +552,6 @@ static INLINE __m256i convolve16_8tap_avx2(const __m256i ss[4], const __m256i co
     const __m256i res_0123 = _mm256_add_epi32(res_01, res_23);
     const __m256i res_4567 = _mm256_add_epi32(res_45, res_67);
     return _mm256_add_epi32(res_0123, res_4567);
-}
-
-static INLINE __m256i x_convolve_4tap_avx2(const __m256i data, const __m256i coeffs[2], const __m256i filt[2]) {
-    __m256i ss[2];
-
-    ss[0] = _mm256_shuffle_epi8(data, filt[0]);
-    ss[1] = _mm256_shuffle_epi8(data, filt[1]);
-
-    return convolve_4tap_avx2(ss, coeffs);
 }
 
 static INLINE __m256i x_convolve_6tap_avx2(const __m256i data, const __m256i coeffs[3], const __m256i filt[3]) {
@@ -1335,12 +1318,6 @@ static INLINE void xy_y_convolve_2tap_16x2_half_pel_avx2(const int16_t* const sr
     r[0]     = _mm256_add_epi16(s_256[0], s_256[1]);
     s_256[0] = _mm256_loadu_si256((__m256i*)(src + 2 * 16));
     r[1]     = _mm256_add_epi16(s_256[1], s_256[0]);
-}
-
-static INLINE void xy_y_store_16x2_avx2(const __m256i r[2], uint8_t* const dst, const ptrdiff_t stride) {
-    const __m256i t = _mm256_packus_epi16(r[0], r[1]);
-    const __m256i d = _mm256_permute4x64_epi64(t, 0xD8);
-    storeu_u8_16x2_avx2(d, dst, stride);
 }
 
 static INLINE void xy_y_convolve_2tap_16x2_avx2(const int16_t* const src, __m256i s[2], const __m256i coeffs[1],

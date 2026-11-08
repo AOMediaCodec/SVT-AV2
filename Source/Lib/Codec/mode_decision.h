@@ -125,9 +125,6 @@ void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, struct ModeDecisionCo
 void generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                               const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 
-uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                             const ModeDecisionCandidate* equal_arm, int8_t* weights);
-
 uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BLOCK_SIZE bsize,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16);
 bool     svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_results, int ref);

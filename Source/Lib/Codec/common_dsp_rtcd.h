@@ -210,7 +210,6 @@ typedef uint64_t(*SpatialFullDistType)(
     uint32_t   area_width,
     uint32_t   area_height);
 RTCD_EXTERN void(*svt_residual_kernel16bit)(uint16_t *input, uint32_t input_stride, uint16_t *pred, uint32_t pred_stride, int16_t *residual, uint32_t residual_stride, uint32_t area_width, uint32_t area_height);
-RTCD_EXTERN void(*avc_style_luma_interpolation_filter)(Byte ref_pic, uint32_t src_stride, Byte dst, uint32_t dst_stride, uint32_t pu_width, uint32_t pu_height, Byte temp_buf, uint32_t frac_pos, uint8_t choice);
 void calc_wienerns_ds_luma_420_c(const uint16_t *src, int32_t src_stride, uint16_t *const dst, int32_t dst_stride, int32_t ds_type, int32_t height_uv, int32_t width_uv, int32_t ss_x, int32_t ss_y, int32_t col_start);
 void calc_wienerns_ds_luma_420_avx2(const uint16_t *src, int32_t src_stride, uint16_t *const dst, int32_t dst_stride, int32_t ds_type, int32_t height_uv, int32_t width_uv, int32_t ss_x, int32_t ss_y, int32_t col_start);
 RTCD_EXTERN void(*calc_wienerns_ds_luma_420)(const uint16_t *src, int32_t src_stride, uint16_t *const dst, int32_t dst_stride, int32_t ds_type, int32_t height_uv, int32_t width_uv, int32_t ss_x, int32_t ss_y, int32_t col_start);
@@ -252,8 +251,6 @@ void svt_aom_convolve8_vert_c(const uint8_t *src, ptrdiff_t src_stride, uint8_t 
 RTCD_EXTERN void(*svt_aom_convolve8_vert)(const uint8_t *src, ptrdiff_t src_stride, uint8_t *dst, ptrdiff_t dst_stride, const int16_t *filter_x, int x_step_q4, const int16_t *filter_y, int y_step_q4, int w, int h);
 void svt_av2_build_compound_diffwtd_mask_c(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w);
 RTCD_EXTERN void(*svt_av2_build_compound_diffwtd_mask)(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w);
-void svt_av2_build_compound_diffwtd_mask_highbd_c(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w, int bd);
-RTCD_EXTERN void(*svt_av2_build_compound_diffwtd_mask_highbd)(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w, int bd);
 uint64_t svt_av2_wedge_sse_from_residuals_c(const int16_t *r1, const int16_t *d, const uint8_t *m, int N);
 RTCD_EXTERN uint64_t(*svt_av2_wedge_sse_from_residuals)(const int16_t *r1, const int16_t *d, const uint8_t *m, int N);
 void svt_aom_subtract_block_c(int rows, int cols, int16_t *diff_ptr, ptrdiff_t diff_stride, const uint8_t *src_ptr, ptrdiff_t src_stride, const uint8_t *pred_ptr, ptrdiff_t pred_stride);
@@ -1994,7 +1991,6 @@ void svt_memcpy_neon(void *dst_ptr, void const *src_ptr, size_t size);
 void svt_memset_neon(void *dst_ptr, int c, size_t size);
 
 void svt_av2_build_compound_diffwtd_mask_neon(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w);
-void svt_av2_build_compound_diffwtd_mask_highbd_neon(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w, int bd);
 
 void svt_av2_convolve_2d_sr_neon(const uint8_t *src, int32_t src_stride, uint8_t *dst, int32_t dst_stride, int32_t w, int32_t h, const SV1_InterpFilterParams *filter_params_x, const SV1_InterpFilterParams *filter_params_y, const int32_t subpel_x_q4, const int32_t subpel_y_q4, ConvolveParams *conv_params);
 
@@ -2399,12 +2395,6 @@ extern void svt_residual_kernel16bit_avx2(uint16_t *input, uint32_t input_stride
     uint32_t pred_stride, int16_t *residual,
     uint32_t residual_stride, uint32_t area_width,
     uint32_t area_height);
-void avc_style_luma_interpolation_filter_helper_ssse3(Byte ref_pic, uint32_t src_stride,
-    Byte dst, uint32_t dst_stride,
-    uint32_t pu_width, uint32_t pu_height,
-    Byte temp_buf,
-    uint32_t frac_pos,
-    uint8_t  fractional_position);
 
 
 
@@ -2476,8 +2466,6 @@ void svt_aom_convolve8_vert_ssse3(const uint8_t *src, ptrdiff_t src_stride, uint
 
 void svt_av2_build_compound_diffwtd_mask_sse4_1(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w);
 void svt_av2_build_compound_diffwtd_mask_avx2(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w);
-void svt_av2_build_compound_diffwtd_mask_highbd_ssse3(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w, int bd);
-void svt_av2_build_compound_diffwtd_mask_highbd_avx2(uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0, int src0_stride, const uint8_t *src1, int src1_stride, int h, int w, int bd);
 uint64_t svt_av2_wedge_sse_from_residuals_sse2(const int16_t *r1, const int16_t *d, const uint8_t *m, int N);
 uint64_t svt_av2_wedge_sse_from_residuals_avx2(const int16_t *r1, const int16_t *d, const uint8_t *m, int N);
 

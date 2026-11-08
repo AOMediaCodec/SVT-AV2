@@ -42,7 +42,6 @@ set(all_files
     highbd_intrapred_intrin_ssse3.c
     intrapred_ssse3.c
     jnt_convolve_ssse3.c
-    reconinter_ssse3.c
     variance_impl_ssse3.c
     )
 

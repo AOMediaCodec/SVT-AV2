@@ -373,12 +373,6 @@ static INLINE __m512i xy_y_round_avx512(const __m512i src) {
     return _mm512_srai_epi32(dst, 11);
 }
 
-static INLINE __m512i xy_y_round_16_avx512(const __m512i r0, const __m512i r1) {
-    const __m512i d0 = xy_y_round_avx512(r0);
-    const __m512i d1 = xy_y_round_avx512(r1);
-    return _mm512_packs_epi32(d0, d1);
-}
-
 static INLINE __m512i xy_y_round_32_avx512(const __m512i r[2]) {
     const __m512i r0 = xy_y_round_avx512(r[0]);
     const __m512i r1 = xy_y_round_avx512(r[1]);
@@ -484,15 +478,6 @@ static INLINE void x_convolve_2tap_64_avx512(const uint8_t* const src, const __m
 
     r[0] = convolve_2tap_avx512(&ss0, coeffs);
     r[1] = convolve_2tap_avx512(&ss1, coeffs);
-}
-
-static INLINE __m512i x_convolve_4tap_avx512(const __m512i data, const __m512i coeffs[2], const __m512i filt[2]) {
-    __m512i ss[2];
-
-    ss[0] = _mm512_shuffle_epi8(data, filt[0]);
-    ss[1] = _mm512_shuffle_epi8(data, filt[1]);
-
-    return convolve_4tap_avx512(ss, coeffs);
 }
 
 static INLINE __m512i x_convolve_6tap_avx512(const __m512i data, const __m512i coeffs[3], const __m512i filt[3]) {

@@ -311,26 +311,6 @@ static const uint16_t SV1_div_lut[SV1_DIV_LUT_NUM + 1] = {
     8192,
 };
 
-// Decomposes a divisor D such that 1/D = y/2^shift, where y is returned
-// at precision of SV1_DIV_LUT_PREC_BITS along with the shift.
-// Renamed to sv1_ to avoid clashing with the AV2 divisor helper, as for _32 below.
-static int16_t sv1_resolve_divisor_64(uint64_t D, int16_t* shift) {
-    int64_t f;
-    *shift = (int16_t)((D >> 32) ? get_msb((unsigned int)(D >> 32)) + 32 : get_msb((unsigned int)D));
-    // e is obtained from D after resetting the most significant 1 bit.
-    const int64_t e = D - ((uint64_t)1 << *shift);
-    // Get the most significant SV1_DIV_LUT_BITS (8) bits of e into f
-    if (*shift > SV1_DIV_LUT_BITS) {
-        f = ROUND_POWER_OF_TWO_64(e, *shift - SV1_DIV_LUT_BITS);
-    } else {
-        f = e << (SV1_DIV_LUT_BITS - *shift);
-    }
-    assert(f <= SV1_DIV_LUT_NUM);
-    *shift += SV1_DIV_LUT_PREC_BITS;
-    // Use f as lookup into the precomputed table of multipliers
-    return SV1_div_lut[f];
-}
-
 // Renamed to sv1_ to avoid clashing with the AV2 divisor helper supplied by the
 // ported avm_compat warp_motion2.h; this is the distinct AV1 (257-entry) variant.
 static int16_t sv1_resolve_divisor_32(uint32_t D, int16_t* shift) {
@@ -362,128 +342,6 @@ int svt_is_affine_shear_allowed(int16_t alpha, int16_t beta, int16_t gamma, int1
     } else {
         return 1;
     }
-}
-
-static int find_affine_int(int np, const int* pts1, const int* pts2, BLOCK_SIZE bsize, Mv mv, WarpedMotionParams* wm,
-                           int mi_row, int mi_col) {
-    int32_t A[2][2] = {{0, 0}, {0, 0}};
-    int32_t bx[2]   = {0, 0};
-    int32_t by[2]   = {0, 0};
-    int     i;
-
-    const int bw   = block_size_wide[bsize];
-    const int bh   = block_size_high[bsize];
-    const int rsuy = (AOMMAX(bh, MI_SIZE) / 2 - 1);
-    const int rsux = (AOMMAX(bw, MI_SIZE) / 2 - 1);
-    const int suy  = rsuy * 8;
-    const int sux  = rsux * 8;
-    const int duy  = suy + mv.y;
-    const int dux  = sux + mv.x;
-    const int isuy = (mi_row * MI_SIZE + rsuy);
-    const int isux = (mi_col * MI_SIZE + rsux);
-
-    // Assume the center pixel of the block has exactly the same motion vector
-    // as transmitted for the block. First shift the origin of the source
-    // points to the block center, and the origin of the destination points to
-    // the block center added to the motion vector transmitted.
-    // Let (xi, yi) denote the source points and (xi', yi') denote destination
-    // points after origin shfifting, for i = 0, 1, 2, .... n-1.
-    // Then if  P = [x0, y0,
-    //               x1, y1
-    //               x2, y1,
-    //                ....
-    //              ]
-    //          q = [x0', x1', x2', ... ]'
-    //          r = [y0', y1', y2', ... ]'
-    // the least squares problems that need to be solved are:
-    //          [h1, h2]' = inv(P'P)P'q and
-    //          [h3, h4]' = inv(P'P)P'r
-    // where the affine transformation is given by:
-    //          x' = h1.x + h2.y
-    //          y' = h3.x + h4.y
-    //
-    // The loop below computes: A = P'P, bx = P'q, by = P'r
-    // We need to just compute inv(A).bx and inv(A).by for the solutions.
-    // Contribution from neighbor block
-    for (i = 0; i < np; i++) {
-        const int dx = pts2[i * 2] - dux;
-        const int dy = pts2[i * 2 + 1] - duy;
-        const int sx = pts1[i * 2] - sux;
-        const int sy = pts1[i * 2 + 1] - suy;
-        if (abs(sx - dx) < LS_MV_MAX && abs(sy - dy) < LS_MV_MAX) {
-            A[0][0] += LS_SQUARE(sx);
-            A[0][1] += LS_PRODUCT1(sx, sy);
-            A[1][1] += LS_SQUARE(sy);
-            bx[0] += LS_PRODUCT2(sx, dx);
-            bx[1] += LS_PRODUCT1(sy, dx);
-            by[0] += LS_PRODUCT1(sx, dy);
-            by[1] += LS_PRODUCT2(sy, dy);
-        }
-    }
-
-    // Just for debugging, and can be removed later.
-    assert(A[0][0] >= LS_MAT_MIN && A[0][0] <= LS_MAT_MAX);
-    assert(A[0][1] >= LS_MAT_MIN && A[0][1] <= LS_MAT_MAX);
-    assert(A[1][1] >= LS_MAT_MIN && A[1][1] <= LS_MAT_MAX);
-    assert(bx[0] >= LS_MAT_MIN && bx[0] <= LS_MAT_MAX);
-    assert(bx[1] >= LS_MAT_MIN && bx[1] <= LS_MAT_MAX);
-    assert(by[0] >= LS_MAT_MIN && by[0] <= LS_MAT_MAX);
-    assert(by[1] >= LS_MAT_MIN && by[1] <= LS_MAT_MAX);
-
-    int64_t det;
-    int16_t i_det, shift;
-
-    // Compute Determinant of A
-    det = (int64_t)A[0][0] * A[1][1] - (int64_t)A[0][1] * A[0][1];
-    if (det == 0) {
-        return 1;
-    }
-    i_det = sv1_resolve_divisor_64(llabs(det), &shift) * (det < 0 ? -1 : 1);
-    shift -= WARPEDMODEL_PREC_BITS;
-    if (shift < 0) {
-        i_det <<= (-shift);
-        shift = 0;
-    }
-
-    int64_t p_x[2], p_y[2];
-
-    // These divided by the det, are the least squares solutions
-    p_x[0] = (int64_t)A[1][1] * bx[0] - (int64_t)A[0][1] * bx[1];
-    p_x[1] = -(int64_t)A[0][1] * bx[0] + (int64_t)A[0][0] * bx[1];
-    p_y[0] = (int64_t)A[1][1] * by[0] - (int64_t)A[0][1] * by[1];
-    p_y[1] = -(int64_t)A[0][1] * by[0] + (int64_t)A[0][0] * by[1];
-
-    wm->wmmat[2] = get_mult_shift_diag(p_x[0], i_det, shift);
-    wm->wmmat[3] = get_mult_shift_ndiag(p_x[1], i_det, shift);
-    wm->wmmat[4] = get_mult_shift_ndiag(p_y[0], i_det, shift);
-    wm->wmmat[5] = get_mult_shift_diag(p_y[1], i_det, shift);
-
-    // Note: In the vx, vy expressions below, the max value of each of the
-    // 2nd and 3rd terms are (2^16 - 1) * (2^13 - 1). That leaves enough room
-    // for the first term so that the overall sum in the worst case fits
-    // within 32 bits overall.
-    int32_t vx = mv.x * (1 << (WARPEDMODEL_PREC_BITS - 3)) -
-        (isux * (wm->wmmat[2] - (1 << WARPEDMODEL_PREC_BITS)) + isuy * wm->wmmat[3]);
-    int32_t vy = mv.y * (1 << (WARPEDMODEL_PREC_BITS - 3)) -
-        (isux * wm->wmmat[4] + isuy * (wm->wmmat[5] - (1 << WARPEDMODEL_PREC_BITS)));
-    wm->wmmat[0] = clamp(vx, -SV1_WARPEDMODEL_TRANS_CLAMP, SV1_WARPEDMODEL_TRANS_CLAMP - 1);
-    wm->wmmat[1] = clamp(vy, -SV1_WARPEDMODEL_TRANS_CLAMP, SV1_WARPEDMODEL_TRANS_CLAMP - 1);
-
-    return 0;
-}
-
-bool svt_find_projection(int np, int* pts1, int* pts2, BLOCK_SIZE bsize, Mv mv, WarpedMotionParams* wm_params,
-                         int mi_row, int mi_col) {
-    if (find_affine_int(np, pts1, pts2, bsize, mv, wm_params, mi_row, mi_col)) {
-        return 1;
-    }
-
-    // check compatibility with the fast warp filter
-    if (!svt_get_shear_params(wm_params)) {
-        return 1;
-    }
-
-    return 0;
 }
 
 /* The warp filter for ROTZOOM and AFFINE models works as follows:
@@ -744,27 +602,4 @@ int svt_get_shear_params(WarpedMotionParams* wm) {
     }
 
     return 1;
-}
-
-// Select samples according to the motion vector difference.
-uint8_t svt_aom_select_samples(Mv mv, int* pts, int* pts_inref, int len, BLOCK_SIZE bsize) {
-    const int bw     = block_size_wide[bsize];
-    const int bh     = block_size_high[bsize];
-    const int thresh = clamp(AOMMAX(bw, bh), 16, 112);
-    uint8_t   ret    = 0;
-
-    // Only keep the samples with MV differences within threshold.
-    for (int i = 0; i < len; ++i) {
-        const int diff = abs(pts_inref[2 * i] - pts[2 * i] - mv.x) + abs(pts_inref[2 * i + 1] - pts[2 * i + 1] - mv.y);
-        if (diff > thresh) {
-            continue;
-        }
-        if (ret != i) {
-            memcpy(pts + 2 * ret, pts + 2 * i, 2 * sizeof(pts[0]));
-            memcpy(pts_inref + 2 * ret, pts_inref + 2 * i, 2 * sizeof(pts_inref[0]));
-        }
-        ++ret;
-    }
-    // Keep at least 1 sample.
-    return AOMMAX(ret, 1);
 }

@@ -64,81 +64,6 @@ static void diffwtd_mask(uint8_t* mask, int which_inverse, int mask_base, const 
     }
 }
 
-static AOM_FORCE_INLINE void diffwtd_mask_highbd(uint8_t* mask, int which_inverse, int mask_base, const uint16_t* src0,
-                                                 int src0_stride, const uint16_t* src1, int src1_stride, int h, int w,
-                                                 const unsigned int bd) {
-    assert(bd >= 8);
-    if (bd == 8) {
-        if (which_inverse) {
-            for (int i = 0; i < h; ++i) {
-                for (int j = 0; j < w; ++j) {
-                    int          diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
-                    unsigned int m    = negative_to_zero(mask_base + diff);
-                    m                 = AOMMIN(m, AOM_BLEND_A64_MAX_ALPHA);
-                    mask[j]           = AOM_BLEND_A64_MAX_ALPHA - m;
-                }
-                src0 += src0_stride;
-                src1 += src1_stride;
-                mask += w;
-            }
-        } else {
-            for (int i = 0; i < h; ++i) {
-                for (int j = 0; j < w; ++j) {
-                    int          diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
-                    unsigned int m    = negative_to_zero(mask_base + diff);
-                    m                 = AOMMIN(m, AOM_BLEND_A64_MAX_ALPHA);
-                    mask[j]           = m;
-                }
-                src0 += src0_stride;
-                src1 += src1_stride;
-                mask += w;
-            }
-        }
-    } else {
-        const unsigned int bd_shift = bd - 8;
-        if (which_inverse) {
-            for (int i = 0; i < h; ++i) {
-                for (int j = 0; j < w; ++j) {
-                    int          diff = (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
-                    unsigned int m    = negative_to_zero(mask_base + diff);
-                    m                 = AOMMIN(m, AOM_BLEND_A64_MAX_ALPHA);
-                    mask[j]           = AOM_BLEND_A64_MAX_ALPHA - m;
-                }
-                src0 += src0_stride;
-                src1 += src1_stride;
-                mask += w;
-            }
-        } else {
-            for (int i = 0; i < h; ++i) {
-                for (int j = 0; j < w; ++j) {
-                    int          diff = (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
-                    unsigned int m    = negative_to_zero(mask_base + diff);
-                    m                 = AOMMIN(m, AOM_BLEND_A64_MAX_ALPHA);
-                    mask[j]           = m;
-                }
-                src0 += src0_stride;
-                src1 += src1_stride;
-                mask += w;
-            }
-        }
-    }
-}
-
-void svt_av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
-                                                  int src0_stride, const uint8_t* src1, int src1_stride, int h, int w,
-                                                  int bd) {
-    switch (mask_type) {
-    case DIFFWTD_38:
-        diffwtd_mask_highbd(mask, 0, 38, (uint16_t*)src0, src0_stride, (uint16_t*)src1, src1_stride, h, w, bd);
-        break;
-    case DIFFWTD_38_INV:
-        diffwtd_mask_highbd(mask, 1, 38, (uint16_t*)src0, src0_stride, (uint16_t*)src1, src1_stride, h, w, bd);
-        break;
-    default:
-        assert(0);
-    }
-}
-
 void svt_av2_build_compound_diffwtd_mask_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                            int src0_stride, const uint8_t* src1, int src1_stride, int h, int w) {
     switch (mask_type) {
@@ -956,7 +881,6 @@ DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4smooth[SUBPEL_SHIFTS])
                                                                                     {0, 0, 4, 40, 62, 22, 0, 0},
                                                                                     {0, 0, 4, 36, 62, 26, 0, 0},
                                                                                     {0, 0, 2, 34, 62, 30, 0, 0}};
-BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y);
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col) {
     (void)mi_col;
