@@ -2494,10 +2494,10 @@ static void init_me_luts_bd(int* bit16lut, int range, SvtBitDepth bit_depth) {
     int i;
     // Initialize the sad lut tables using a formulaic calculation for now.
     // This is to make it easier to resolve the impact of experimental changes
-    // to the quantizer tables.
+    // to the quantizer tables. Same formula as libavm (av2/encoder/rd.c).
     for (i = 0; i < range; i++) {
         const double q = svt_av2_convert_qindex_to_q(i, bit_depth);
-        bit16lut[i]    = (int)(0.0418 * q + 2.4107);
+        bit16lut[i]    = (int)(0.0836 * q + 2.4107);
     }
 }
 
