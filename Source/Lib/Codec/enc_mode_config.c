@@ -4661,7 +4661,7 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, boo
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
     } else if (enc_mode <= ENC_M1) {
@@ -6112,15 +6112,15 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     ctx->chroma_blind = pd_pass == PD_PASS_0;
     set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
-    set_uv_mode_search_ctrls(ctx, pd_pass == PD_PASS_0 || enc_mode > ENC_M0 ? 0 : 1);
+    set_uv_mode_search_ctrls(ctx, pd_pass == PD_PASS_0 || enc_mode > ENC_MR ? 0 : 1);
     set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
 
     ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
     ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
     ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
     ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
-    // M0: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
-    ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_M0) ? 0 : 1;
+    // MR: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
+    ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MR) ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
@@ -6749,7 +6749,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->rdoq_level = 1;
 
     // Set TCQ level
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         pcs->tcq_level = 1;
     } else if (enc_mode <= ENC_M3) {
         pcs->tcq_level = is_base ? 1 : 2;
