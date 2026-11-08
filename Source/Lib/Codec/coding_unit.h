@@ -88,7 +88,6 @@ typedef struct MacroBlockD {
     int32_t        mb_to_bottom_edge;
     int            mi_row; // Row position in mi units
     int            mi_col; // Column position in mi units
-    uint8_t        neighbors_ref_counts[SV1_TOTAL_REFS_PER_FRAME];
     MbModeInfo*    above_mbmi;
     MbModeInfo*    left_mbmi;
     MbModeInfo*    chroma_above_mbmi;
@@ -173,8 +172,7 @@ typedef struct BlkStruct {
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
     TokenExtra* palette_tok;
 
-    BlockModeInfo block_mi;
-    MB_MODE_INFO  mbmi;
+    MB_MODE_INFO mbmi;
 
     uint16_t qindex;
     uint8_t  segment_id;

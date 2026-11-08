@@ -645,13 +645,8 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         (mi_col >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
     pcs->mi_grid_base[offset] = pcs->mip + mip_offset;
 
-    MbModeInfo*    mbmi     = *(pcs->mi_grid_base + offset);
-    BlockModeInfo* block_mi = &(mbmi->block_mi);
-
-    // copy mbmi data
-    svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
-
-    mbmi->bsize = bsize;
+    MbModeInfo* mbmi = *(pcs->mi_grid_base + offset);
+    mbmi->bsize      = bsize;
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
             // predict and update segment id if current coding block has no ceoff
@@ -663,8 +658,8 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
-    // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first block_mi
-    // then use change the mi block pointers of the remaining blocks ot point to the first block_mi. All data that
-    // is used from block_mi should be updated above.
+    // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first mi
+    // block, then change the mi block pointers of the remaining blocks to point to the first one. All data that is
+    // used from the mi block should be updated above.
     svt_copy_mi_map_grid((pcs->mi_grid_base + offset), mi_stride, (bheight >> MI_SIZE_LOG2), (bwidth >> MI_SIZE_LOG2));
 }

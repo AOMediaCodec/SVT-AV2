@@ -446,16 +446,6 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
     }
 }
 
-/*******************************************
- * Coding Loop - Fast Loop Initialization
- *******************************************/
-static void product_coding_loop_init_fast_loop(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    // Generate Split, Skip and intra mode contexts for the rate estimation
-    svt_aom_coding_loop_context_generation(pcs, ctx);
-
-    return;
-}
-
 uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
     PictureBufferDesc* pred = cand_bf->pred;
@@ -540,7 +530,8 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
     PictureBufferDesc*     pred        = cand_bf->pred;
     // Prediction
     ctx->uv_intra_comp_only = false;
-    product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc](
+    product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) ||
+                                 is_intrabc_block(&cand->mbmi, ctx->av2x->e_mbd.tree_type)](
         ctx->hbd_md, ctx, pcs, cand_bf);
 
     //if (ctx->mds0_use_hadamard_blk) {
@@ -574,7 +565,7 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
     // Extended SDP: the best luma prediction of the intra and of the inter candidates
     if (is_inter_mode(cand->mbmi.mode)) {
         ctx->mds0_best_inter_dist = MIN(ctx->mds0_best_inter_dist, cand_bf->luma_fast_dist);
-    } else if (!cand->block_mi.use_intrabc) {
+    } else if (!is_intrabc_block(&cand->mbmi, ctx->av2x->e_mbd.tree_type)) {
         ctx->mds0_best_intra_dist = MIN(ctx->mds0_best_intra_dist, cand_bf->luma_fast_dist);
     }
     if (ctx->mds0_ctrls.pruning_method_th) {
@@ -1111,8 +1102,7 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
 
 static void md_me_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                              uint32_t input_origin_index, MV_REFERENCE_FRAME ref, int16_t* me_mv_x, int16_t* me_mv_y) {
-    const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
-    assert(rf < SV1_REF_FRAMES); // Must be unipred
+    assert(ref >= 0 && ref < INTER_REFS_PER_FRAME); // Must be unipred
     const Mv      inherited_mv = {{*me_mv_x, *me_mv_y}};
     Mv            mvc_array[MAX_MD_ME_SEARCH_MVS];
     const uint8_t mvc_count = svt_aom_get_me_search_mvs(
@@ -1123,7 +1113,7 @@ static void md_me_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, P
     uint64_t           search_center_cost = MAX_CU_COST;
     uint8_t            hbd_md             = SVT_8_BIT_MD;
     ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[ref]->object_ptr;
-    PictureBufferDesc* ref_pic            = svt_aom_get_ref_pic_buffer(pcs, rf);
+    PictureBufferDesc* ref_pic            = svt_aom_get_ref_pic_buffer(pcs, ref);
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
     // -------
@@ -1261,7 +1251,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // prediction path does not support scaled references yet either.
     struct macroblockd_plane* const pd = &xd->plane[0];
     if (xd->bd == AVM_BITS_8) {
-        PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, av2_ref_to_av1_ref(ref));
+        PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, ref);
         pd->pre[0].buf8        = ref_pic8->buffer[0] + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic8->y_stride;
         pd->pre[0].stride8     = ref_pic8->y_stride;
         pd->pre[0].buf0        = NULL;
@@ -1272,7 +1262,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
         pd->pre[0].crop_width  = ref_pic8->width;
         pd->pre[0].crop_height = ref_pic8->height;
     } else {
-        PictureBufferDesc* const ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, av2_ref_to_av1_ref(ref));
+        PictureBufferDesc* const ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, ref);
         uint16_t* const          ref_base  = (uint16_t*)ref_pic16->buffer[0];
         pd->pre[0].buf0                    = ref_base;
         pd->pre[0].buf                     = ref_base + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic16->y_stride;
@@ -1354,10 +1344,8 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
 
     ctx->md_me_dist = (uint32_t)~0;
     for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
-        const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
-
         ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
-        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf);
+        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, ref);
         // -------
         // Use scaled references if resolution of the reference is different from that of the input
         // -------
@@ -1582,12 +1570,10 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
     const BlockGeom*   blk_geom       = ctx->blk_geom;
     const bool         shut_fast_rate = ctx->shut_fast_rate;
     for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
-        const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
-
         const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
 
         ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
-        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf);
+        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, ref);
         // -------
         // Use scaled references if resolution of the reference is different from that of the input
         // -------
@@ -1681,15 +1667,13 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
     for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
-        const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
-
         // Reset search variable(s)
         uint32_t best_mvp_cost           = (int32_t)~0;
         uint64_t pme_mv_cost             = MAX_CU_COST;
         uint32_t me_mv_cost              = (int32_t)~0;
         uint32_t post_subpel_pme_mv_cost = (int32_t)~0;
 
-        uint8_t ref_idx        = get_ref_frame_idx(rf);
+        uint8_t ref_idx        = get_ref_frame_idx(ref);
         ctx->valid_pme_mv[ref] = 0;
 
         if (pcs->ppcs->scs->mrp_ctrls.pme_ref0_only && pcs->temporal_layer_index > 0) {
@@ -1699,7 +1683,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         }
 
         ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
-        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf);
+        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, ref);
         // -------
         // Use scaled references if resolution of the reference is different from that of the input
         // -------
@@ -2781,7 +2765,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             svt2_generate_mvp_table(ctx, pcs);
         }
     }
-    product_coding_loop_init_fast_loop(pcs, ctx);
     // Chroma intra mode search: the chroma RD of each chroma mode is computed once per block
     memset(ctx->uv_rd_valid, 0, sizeof(ctx->uv_rd_valid));
     // the ME / PME distortions are only read by the MDS0 pruning method (and the IntraBC gate)
@@ -3073,12 +3056,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
 
     // One candidate: the luma-tree mode info at the top-left of the block, whose chroma fields are searched
     ModeDecisionCandidate* const cand = &ctx->fast_cand_array[0];
-    memset(&cand->block_mi, 0, sizeof(cand->block_mi));
-    cand->block_mi.mode         = SV1_DC_PRED;
-    cand->block_mi.uv_mode      = UV_DC_PRED;
-    cand->block_mi.ref_frame[0] = SV1_INTRA_FRAME;
-    cand->block_mi.ref_frame[1] = SV1_NONE_FRAME;
-    cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
     cand->cand_class            = CAND_CLASS_0;
     cand->palette_map_idx       = 0;
     memset(cand->cctx_type, CCTX_NONE, sizeof(cand->cctx_type));
@@ -3096,7 +3073,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     blk_ptr->total_rate        = cand_bf->total_rate;
     blk_ptr->cost              = RDCOST(full_lambda, cand_bf->total_rate, cand_bf->full_dist);
     blk_ptr->full_dist         = cand_bf->full_dist;
-    svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
     blk_ptr->block_has_coeff = cand_bf->block_has_coeff;
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);

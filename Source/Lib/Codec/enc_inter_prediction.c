@@ -173,29 +173,19 @@ void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, ModeDecisionContext* ct
     *height   = recon16->height;
 }
 
-// Convert from AV1 list_idx/ref_idx style to AV2 style ref
-// TODO: Replace AV1 ref types with AV2 types and remove this conversion
-#define MAX_REF_IDX 4
-#define AV1_TO_AV2_REF_IDX(list_idx, ref_idx) ((list_idx) * MAX_REF_IDX + (ref_idx))
-
-PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
-    if (rf <= SV1_INTRA_FRAME || rf >= SV1_REF_FRAMES) {
+// NULL unless rf is a single (non-TIP) inter reference
+PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf) {
+    if (rf < 0 || rf >= INTER_REFS_PER_FRAME) {
         return NULL;
     }
-    const uint8_t list_idx = get_list_idx(rf);
-    const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[AV1_TO_AV2_REF_IDX(list_idx, ref_idx)]->object_ptr))
-        ->reference_picture;
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[rf]->object_ptr))->reference_picture;
 }
 
-PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
-    if (rf <= SV1_INTRA_FRAME || rf >= SV1_REF_FRAMES) {
+PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf) {
+    if (rf < 0 || rf >= INTER_REFS_PER_FRAME) {
         return NULL;
     }
-    const uint8_t list_idx = get_list_idx(rf);
-    const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[AV1_TO_AV2_REF_IDX(list_idx, ref_idx)]->object_ptr))
-        ->reference_picture16b;
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[rf]->object_ptr))->reference_picture16b;
 }
 
 // The 8-bit reference picture of a TIP reference: the ReferenceObject whose avm_ref_buf is ref_buf
@@ -205,11 +195,8 @@ PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf) 
     return ref_obj->reference_picture;
 }
 
-PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
-    const uint8_t list_idx = get_list_idx(rf);
-    const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[AV1_TO_AV2_REF_IDX(list_idx, ref_idx)]->object_ptr))
-        ->reference_picture;
+PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf) {
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[rf]->object_ptr))->reference_picture;
 }
 
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
@@ -435,14 +422,14 @@ static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO*
 // 8-bit version of the avm path below: the same predictions from the 8-bit reference pictures
 static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            ModeDecisionCandidate* cand) {
-    MACROBLOCK* const        x         = ctx->av2x;
-    MACROBLOCKD* const       xd        = &x->e_mbd;
-    const BLOCK_SIZE         bsize     = ctx->blk_geom->bsize;
-    PictureBufferDesc* const src_pic   = pcs->ppcs->enhanced_pic;
-    const uint32_t           bwidth    = ctx->blk_geom->bwidth;
-    const uint32_t           bheight   = ctx->blk_geom->bheight;
-    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    MACROBLOCK* const        x       = ctx->av2x;
+    MACROBLOCKD* const       xd      = &x->e_mbd;
+    const BLOCK_SIZE         bsize   = ctx->blk_geom->bsize;
+    PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
+    const uint32_t           bwidth  = ctx->blk_geom->bwidth;
+    const uint32_t           bheight = ctx->blk_geom->bheight;
+    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[1]);
     if (!ref_pic_0 || !ref_pic_1) {
         return true;
     }
@@ -520,8 +507,8 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
         return calc_pred_masked_compound_8bit(pcs, ctx, cand);
     }
 
-    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[1]);
     if (!ref_pic_0 || !ref_pic_1) {
         return true;
     }
@@ -895,7 +882,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
     for (int ref = 0; ref < (pu->ibc_pred ? 0 : 1 + (pu->is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {
         const PictureBufferDesc* ref_pic = pu->is_tip_pred
             ? svt_aom_get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
-            : svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
+            : svt_aom_get_ref_pic8_buffer(pcs, cand->mbmi.ref_frame[ref]);
         // The 8-bit views, of the 3 planes: the chroma refinement reads the luma one
         for (int plane = AVM_PLANE_Y; plane <= AVM_PLANE_V; ++plane) {
             xd->plane[plane].pre[ref].buf8    = ref_pic->buffer[plane];
@@ -1054,7 +1041,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
     for (int ref = 0; ref < (pu->ibc_pred ? 0 : 1 + (pu->is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {
         const PictureBufferDesc* ref_pic = pu->is_tip_pred
             ? NULL
-            : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[ref]);
+            : svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[ref]);
         for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
             struct macroblockd_plane* pd = &xd->plane[plane];
             if (pu->is_tip_pred) {

@@ -39,11 +39,10 @@ struct PC_TREE;
     * Mode Decision Candidate
     **************************************/
 typedef struct ModeDecisionCandidate {
-    BlockModeInfo      block_mi;
     MB_MODE_INFO       mbmi;
-    WarpedMotionParams     wm_params_l0;
-    WarpedMotionParams     wm_params_l1;
-    CctxType               cctx_type[MAX_TXB_COUNT_UV];
+    WarpedMotionParams wm_params_l0;
+    WarpedMotionParams wm_params_l1;
+    CctxType           cctx_type[MAX_TXB_COUNT_UV];
 
     CandClass cand_class;
     uint8_t   palette_map_idx;
@@ -177,7 +176,6 @@ struct CodingLoopContext_s;
     */
 #define INVALID_REF 0xF
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
-MvReferenceFrame av2_ref_to_av1_ref(MV_REFERENCE_FRAME rf_av2);
 int              svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd);
 
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id);

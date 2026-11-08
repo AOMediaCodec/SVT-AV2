@@ -28,7 +28,6 @@ extern "C" {
 #endif
 int      svt_aom_calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
                                        const ModeCosts* mode_costs);
-void     svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx);
 
 void svt_aom_init_partition_costs(const MACROBLOCKD* xd, const PC_TREE* pc_tree, TREE_TYPE tree_type,
                                   const ModeCosts* const mode_costs, int allowed_part_count,
