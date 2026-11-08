@@ -218,19 +218,9 @@ typedef struct TfControls {
     // Specifies the accuracy of the ME search (note that ME performs a HME search, then a Full -
     // Pel search).
     uint8_t hme_me_level;
-    // Specifies the accuracy of the Half-Pel search (0: OFF, 1 : perform refinement for the 8
-    // neighboring positions, 2/3 : perform refinement for the 2 horizontal-neighboring positions
-    // and for the 2 vertical-neighboring positions, but not for all the 4 diagonal-neighboring
-    // positions = function(horizontal & vertical distortions)
-    uint8_t half_pel_mode;
-    // Specifies the accuracy of the Quarter-Pel search (0: OFF, 1 : perform refinement for the 8
-    // neighboring positions, 2/3 : perform refinement for the 2 horizontal-neighboring positions
-    // and for the 2 vertical-neighboring positions, but not for all the 4 diagonal-neighboring
-    // positions = function(horizontal & vertical distortions)
-    uint8_t quarter_pel_mode;
-    // Specifies the accuracy of the Eight-Pel search (0: OFF, 1 : perform refinement for the 8
-    // neighboring positions)
-    uint8_t eight_pel_mode;
+    // Specifies the refinement precision (or number of rounds) of the Sub-Pel search, a SUBPEL_FORCE_STOP
+    // (0: 1/8-Pel (3 rounds), 1: 1/4-Pel (2 rounds), 2: 1/2-Pel (1 round), 3: Full-Pel-no refinement (0 round))
+    uint8_t max_precision;
     // Specifies whether the Sub-Pel search for a 10bit input will be performed in 8bit
     // resolution(0: OFF, 1 : ON, NA if 8bit input)
     uint8_t use_8bit_subpel;
@@ -240,9 +230,6 @@ typedef struct TfControls {
     // Specifies the Sub-Pel search filter type(0: regular, 1 : bilinear, NA if 16x16 block or if
     // the Sub - Pel mode is set to 1)
     uint8_t use_2tap;
-    // Specifies whether sub-sampled input / prediction will be used at the distortion computation
-    // of the Sub-Pel search
-    uint8_t sub_sampling_shift;
     // Specifies the 32x32 prediction error(after subpel) under which the subpel for the 16x16
     // block(s) is bypassed
     uint64_t pred_error_32x32_th;
@@ -258,9 +245,6 @@ typedef struct TfControls {
     // deviation between the 64x64 ME distortion and the sum of the 4 32x32 ME distortions is less
     // than use_pred_64x64_only_th then perform Sub - Pel search for only the 64x64 block
     uint8_t use_pred_64x64_only_th;
-    // Exit the subpel search if per-pixel distortion/variance is less than the TH (i.e. if the search results so far are "good enough")
-    // 0 is off; higher is more aggressive
-    uint8_t subpel_early_exit_th;
     // Specifies whether to skip reference frame e.g. 1 = use all frames, 2 = use every other frame, 4 = use 1/4 frames, etc.
     uint8_t ref_frame_factor;
     // Specifies whether to tune the params using qp (0: OFF, 1: ON)

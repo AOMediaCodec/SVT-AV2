@@ -99,24 +99,6 @@ void svt_av2_apply_temporal_filter_planewise_medium_hbd_c(
 
 int32_t svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
 
-typedef struct {
-    uint8_t      subpel_pel_mode;
-    signed short xd;
-    signed short yd;
-    signed short mv_x;
-    signed short mv_y;
-    uint32_t     interp_filters;
-    uint16_t     pu_origin_x;
-    uint16_t     pu_origin_y;
-    uint16_t     local_origin_x;
-    uint16_t     local_origin_y;
-    uint32_t     bsize;
-    uint8_t      is_highbd;
-    uint8_t      encoder_bit_depth;
-    uint8_t      subsampling_shift;
-    uint32_t     idx_x;
-    uint32_t     idx_y;
-} TF_SUBPEL_SEARCH_PARAMS;
 #ifdef __cplusplus
 }
 #endif

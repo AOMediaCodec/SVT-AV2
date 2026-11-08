@@ -31,6 +31,8 @@
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/reconinter_enc.h"
+#include "avm_compat/av2/encoder/mcomp2.h"
+#include "avm_compat/av2/encoder/encoder_utils.h"
 #include "svt_log.h"
 #include <limits.h>
 #include "pack_unpack_c.h"
@@ -1426,239 +1428,6 @@ static void apply_filtering_block_plane_wise(MeContext* me_ctx, int block_row, i
 }
 
 /*
- * Perform compensation and compute variance for a single block; used in TF subpel search.
- * If the searched MV has a better distortion than the passed best_dist, update best_mv_x,
- * best_mv_y, and best_dist.
- */
-static void svt_check_position(TF_SUBPEL_SEARCH_PARAMS* tf_sp_param, PictureParentControlSet* pcs, MeContext* me_ctx,
-                               BlkStruct* blk_ptr, PictureBufferDesc* pic_ptr_ref, PictureBufferDesc* prediction_ptr,
-                               Byte* pred, uint16_t** pred_16bit, uint32_t* stride_pred, Byte* src,
-                               uint16_t** src_16bit, uint32_t* stride_src, uint64_t* best_dist, int16_t* best_mv_x,
-                               int16_t* best_mv_y) {
-    if (tf_sp_param->subpel_pel_mode >= 2 && tf_sp_param->xd != 0 && tf_sp_param->yd != 0) {
-        return;
-    }
-
-    // If the best distortion is already 0, the new point cannot beat it, so no need to test
-    if (*best_dist == 0) {
-        return;
-    }
-
-    // If previously checked position is good enough then quit
-    if (me_ctx->tf_subpel_early_exit_th) {
-        uint64_t dist = *best_dist;
-        if (dist <
-            (((tf_sp_param->bsize * tf_sp_param->bsize) * me_ctx->tf_subpel_early_exit_th) << tf_sp_param->is_highbd)) {
-            return;
-        }
-    }
-
-    SequenceControlSet* scs = pcs->scs;
-    Mv                  mv;
-    mv.x = tf_sp_param->mv_x + tf_sp_param->xd;
-    mv.y = tf_sp_param->mv_y + tf_sp_param->yd;
-
-    svt_aom_simple_luma_unipred(scs,
-                                scs->sf_identity,
-                                tf_sp_param->interp_filters,
-                                blk_ptr,
-                                mv,
-                                tf_sp_param->pu_origin_x,
-                                tf_sp_param->pu_origin_y,
-                                tf_sp_param->bsize,
-                                tf_sp_param->bsize,
-                                pic_ptr_ref,
-                                prediction_ptr,
-                                tf_sp_param->local_origin_x,
-                                tf_sp_param->local_origin_y,
-                                (uint8_t)tf_sp_param->encoder_bit_depth,
-                                tf_sp_param->xd == 0 && tf_sp_param->yd == 0 ? tf_sp_param->subsampling_shift : 0);
-
-    BLOCK_SIZE block_size = BLOCK_64X64;
-    switch (tf_sp_param->bsize) {
-    case 64:
-        block_size = tf_sp_param->subsampling_shift ? BLOCK_64X32 : BLOCK_64X64;
-        break;
-    case 32:
-        block_size = tf_sp_param->subsampling_shift ? BLOCK_32X16 : BLOCK_32X32;
-        break;
-    case 16:
-        block_size = tf_sp_param->subsampling_shift ? BLOCK_16X8 : BLOCK_16X16;
-        break;
-    case 8:
-        block_size = tf_sp_param->subsampling_shift ? BLOCK_8X4 : BLOCK_8X8;
-        break;
-    default:
-        assert(0);
-    }
-    uint64_t distortion;
-    if (!tf_sp_param->is_highbd) {
-        uint8_t* pred_y_ptr = pred[PLANE_Y] + tf_sp_param->bsize * tf_sp_param->idx_y * stride_pred[PLANE_Y] +
-            tf_sp_param->bsize * tf_sp_param->idx_x;
-        uint8_t* src_y_ptr = src[PLANE_Y] + tf_sp_param->bsize * tf_sp_param->idx_y * stride_src[PLANE_Y] +
-            tf_sp_param->bsize * tf_sp_param->idx_x;
-        const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[block_size];
-        unsigned int            sse;
-        distortion = fn_ptr->vf(pred_y_ptr,
-                                stride_pred[PLANE_Y] << tf_sp_param->subsampling_shift,
-                                src_y_ptr,
-                                stride_src[PLANE_Y] << tf_sp_param->subsampling_shift,
-                                &sse)
-            << tf_sp_param->subsampling_shift;
-    } else {
-        uint16_t* pred_y_ptr = pred_16bit[PLANE_Y] + tf_sp_param->bsize * tf_sp_param->idx_y * stride_pred[PLANE_Y] +
-            tf_sp_param->bsize * tf_sp_param->idx_x;
-        uint16_t* src_y_ptr = src_16bit[PLANE_Y] + tf_sp_param->bsize * tf_sp_param->idx_y * stride_src[PLANE_Y] +
-            tf_sp_param->bsize * tf_sp_param->idx_x;
-        const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[block_size];
-
-        unsigned int sse;
-
-        distortion = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_y_ptr),
-                                       stride_pred[PLANE_Y] << tf_sp_param->subsampling_shift,
-                                       CONVERT_TO_BYTEPTR(src_y_ptr),
-                                       stride_src[PLANE_Y] << tf_sp_param->subsampling_shift,
-                                       &sse)
-            << tf_sp_param->subsampling_shift;
-    }
-
-    // If the new point is better than the old, update MV and distortion
-    if (distortion < *best_dist) {
-        *best_dist = distortion;
-        *best_mv_x = mv.x;
-        *best_mv_y = mv.y;
-    }
-}
-
-/*
- * Perform subpel search for a given block.  The starting MV is passed as
- * (best_mv_x, best_mv_y).  The starting point will always be searched, so the
- * starting distortion (passed through best_dist) can be MAX.
- */
-static void tf_subpel_search(TF_SUBPEL_SEARCH_PARAMS* tf_sp_param, PictureParentControlSet* pcs, MeContext* me_ctx,
-                             BlkStruct* blk_ptr, PictureBufferDesc* pic_ptr_ref, PictureBufferDesc* prediction_ptr,
-                             Byte* pred, uint16_t** pred_16bit, uint32_t* stride_pred, Byte* src, uint16_t** src_16bit,
-                             uint32_t* stride_src, uint64_t* best_dist, int16_t* best_mv_x, int16_t* best_mv_y) {
-    // Check centre position
-    tf_sp_param->subpel_pel_mode = pcs->tf_ctrls.half_pel_mode;
-    tf_sp_param->mv_x            = *best_mv_x;
-    tf_sp_param->mv_y            = *best_mv_y;
-    tf_sp_param->xd              = 0;
-    tf_sp_param->yd              = 0;
-    svt_check_position(tf_sp_param,
-                       pcs,
-                       me_ctx,
-                       blk_ptr,
-                       pic_ptr_ref,
-                       prediction_ptr,
-                       pred,
-                       pred_16bit,
-                       stride_pred,
-                       src,
-                       src_16bit,
-                       stride_src,
-                       best_dist,
-                       best_mv_x,
-                       best_mv_y);
-
-    // Perform 1/2 Pel MV Refinement
-    if (pcs->tf_ctrls.half_pel_mode) {
-        tf_sp_param->subpel_pel_mode = pcs->tf_ctrls.half_pel_mode;
-        tf_sp_param->mv_x            = *best_mv_x;
-        tf_sp_param->mv_y            = *best_mv_y;
-        for (signed short i = -4; i <= 4; i = i + 4) {
-            for (signed short j = -4; j <= 4; j = j + 4) {
-                if (i == 0 && j == 0) { // point already searched
-                    continue;
-                }
-
-                tf_sp_param->xd = i;
-                tf_sp_param->yd = j;
-                svt_check_position(tf_sp_param,
-                                   pcs,
-                                   me_ctx,
-                                   blk_ptr,
-                                   pic_ptr_ref,
-                                   prediction_ptr,
-                                   pred,
-                                   pred_16bit,
-                                   stride_pred,
-                                   src,
-                                   src_16bit,
-                                   stride_src,
-                                   best_dist,
-                                   best_mv_x,
-                                   best_mv_y);
-            }
-        }
-    }
-
-    // Perform 1/4 Pel MV Refinement
-    if (pcs->tf_ctrls.quarter_pel_mode) {
-        tf_sp_param->subpel_pel_mode = pcs->tf_ctrls.quarter_pel_mode;
-        tf_sp_param->mv_x            = *best_mv_x;
-        tf_sp_param->mv_y            = *best_mv_y;
-        for (signed short i = -2; i <= 2; i = i + 2) {
-            for (signed short j = -2; j <= 2; j = j + 2) {
-                if (i == 0 && j == 0) { // point already searched
-                    continue;
-                }
-
-                tf_sp_param->xd = i;
-                tf_sp_param->yd = j;
-                svt_check_position(tf_sp_param,
-                                   pcs,
-                                   me_ctx,
-                                   blk_ptr,
-                                   pic_ptr_ref,
-                                   prediction_ptr,
-                                   pred,
-                                   pred_16bit,
-                                   stride_pred,
-                                   src,
-                                   src_16bit,
-                                   stride_src,
-                                   best_dist,
-                                   best_mv_x,
-                                   best_mv_y);
-            }
-        }
-    }
-
-    // Perform 1/8 Pel MV Refinement
-    if (pcs->tf_ctrls.eight_pel_mode) {
-        tf_sp_param->subpel_pel_mode = pcs->tf_ctrls.eight_pel_mode;
-        tf_sp_param->mv_x            = *best_mv_x;
-        tf_sp_param->mv_y            = *best_mv_y;
-        for (signed short i = -1; i <= 1; i++) {
-            for (signed short j = -1; j <= 1; j++) {
-                if (i == 0 && j == 0) { // point already searched
-                    continue;
-                }
-
-                tf_sp_param->xd = i;
-                tf_sp_param->yd = j;
-                svt_check_position(tf_sp_param,
-                                   pcs,
-                                   me_ctx,
-                                   blk_ptr,
-                                   pic_ptr_ref,
-                                   prediction_ptr,
-                                   pred,
-                                   pred_16bit,
-                                   stride_pred,
-                                   src,
-                                   src_16bit,
-                                   stride_src,
-                                   best_dist,
-                                   best_mv_x,
-                                   best_mv_y);
-            }
-        }
-    }
-}
-
-/*
  * One block of the TF partition tree: where it sits inside the 64x64 TF block, the ME MV that seeds its sub-pel
  * search, and where its refined MV and error are stored. 64 is the whole TF block and 32 the current 32x32 quadrant
  * (me_ctx->idx_32x32); the 16x16 blocks are numbered blk_idx = idx_16x16 and the 8x8 blocks
@@ -1725,118 +1494,110 @@ static void tf_get_block(MeContext* me_ctx, uint32_t bsize, uint32_t blk_idx, Tf
 }
 
 /*
- * Sub-pel refinement of the ME MVs of the bsize x bsize TF blocks (see TfBlock) making up a total_pred_size area:
- * 64 is the whole TF block (bsize 64), 32 the current 32x32 quadrant (bsize 32, 16 or 8).
+ * Sub-pel refinement of the ME MVs of the bsize x bsize TF blocks (see TfBlock) making up a total_pred_size area (64:
+ * the whole TF block, bsize 64; 32: the current 32x32 quadrant, bsize 32, 16 or 8), with the search mode decision
+ * uses: av2_find_best_sub_pixel_tree(), or its 8-bit twin when search_bd is 8 (8-bit content, or 10-bit content
+ * searched on its 8-bit planes under tf_ctrls.use_8bit_subpel). As in libavm's TF, it compares pure distortion
+ * (MV_COST_NONE). tf_ctrls.max_precision sets how far it refines, and use_2tap selects the bilinear filter (64x64
+ * and 32x32 only).
  */
 static void tf_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, PictureParentControlSet* pcs_ref,
-                              PictureBufferDesc* pic_ptr_ref, Byte* pred, uint16_t** pred_16bit, uint32_t* stride_pred,
-                              Byte* src, uint16_t** src_16bit, uint32_t* stride_src, uint32_t sb_origin_x,
-                              uint32_t sb_origin_y, uint32_t ss_x, int encoder_bit_depth, uint32_t total_pred_size,
-                              uint32_t bsize) {
-    // The 2-tap filter speed feature only applies to the 64x64 and 32x32 searches
-    InterpFilters interp_filters;
-    if (me_ctx->tf_ctrls.use_2tap && bsize >= 32) {
-        interp_filters = av1_make_interp_filters(BILINEAR, BILINEAR);
-    } else {
-        interp_filters = av1_make_interp_filters(EIGHTTAP_REGULAR, EIGHTTAP_REGULAR);
-    }
+                              PictureBufferDesc* pic_ptr_ref, Byte* src, uint16_t** src_16bit, uint32_t* stride_src,
+                              MACROBLOCKD* xd, uint32_t sb_origin_x, uint32_t sb_origin_y, int search_bd,
+                              uint32_t total_pred_size, uint32_t bsize) {
+    AV2_COMMON* const cm          = pcs->av2_cm;
+    const bool        search_8bit = search_bd == SVT_EIGHT_BIT;
+    const int32_t     bsize_mi    = (int32_t)(bsize >> MI_SIZE_LOG2);
+    const BLOCK_SIZE  bsize_av2   = bsize == 64 ? BLOCK_64X64
+        : bsize == 32                           ? BLOCK_32X32
+        : bsize == 16                           ? BLOCK_16X16
+                                                : BLOCK_8X8;
 
-    bool        is_highbd = (encoder_bit_depth == 8) ? (uint8_t)false : (uint8_t)true;
-    BlkStruct   blk_struct;
-    MacroBlockD av1xd;
-    blk_struct.av1xd = &av1xd;
-    PictureBufferDesc reference_ptr;
-    PictureBufferDesc prediction_ptr;
+    // mi_params is not populated this early in the pipeline (it is filled in pic_manager_process), so the MV limits
+    // are fed the open-loop mi dimensions
+    CommonModeInfoParams mi_params;
+    memset(&mi_params, 0, sizeof(mi_params));
+    mi_params.mi_rows = pcs->av1_cm->mi_rows;
+    mi_params.mi_cols = pcs->av1_cm->mi_cols;
 
-    prediction_ptr.border   = 0;
-    prediction_ptr.y_stride = TF_BW;
-    prediction_ptr.u_stride = (uint16_t)TF_BW >> ss_x;
-    prediction_ptr.v_stride = (uint16_t)TF_BW >> ss_x;
-    if (!is_highbd) {
-        assert(src[PLANE_Y] != NULL);
-        assert(IMPLIES(me_ctx->tf_chroma, src[PLANE_U] != NULL));
-        assert(IMPLIES(me_ctx->tf_chroma, src[PLANE_V] != NULL));
-        prediction_ptr.y_buffer = pred[PLANE_Y];
-        prediction_ptr.u_buffer = pred[PLANE_U];
-        prediction_ptr.v_buffer = pred[PLANE_V];
-    } else {
-        assert(src_16bit[PLANE_Y] != NULL);
-        assert(IMPLIES(me_ctx->tf_chroma, src_16bit[PLANE_U] != NULL));
-        assert(IMPLIES(me_ctx->tf_chroma, src_16bit[PLANE_V] != NULL));
-        prediction_ptr.y_buffer = (uint8_t*)pred_16bit[PLANE_Y];
-        prediction_ptr.u_buffer = (uint8_t*)pred_16bit[PLANE_U];
-        prediction_ptr.v_buffer = (uint8_t*)pred_16bit[PLANE_V];
-        reference_ptr.y_buffer  = (uint8_t*)ADD_OFFSET_OR_NULL(
-            pcs_ref->altref_buffer_highbd[PLANE_Y],
-            pic_ptr_ref->border + (pic_ptr_ref->y_stride * pic_ptr_ref->border));
-        reference_ptr.u_buffer = (uint8_t*)ADD_OFFSET_OR_NULL(
-            pcs_ref->altref_buffer_highbd[PLANE_U],
-            (pic_ptr_ref->border >> ss_x) + (pic_ptr_ref->u_stride * (pic_ptr_ref->border >> ss_x)));
-        reference_ptr.v_buffer = (uint8_t*)ADD_OFFSET_OR_NULL(
-            pcs_ref->altref_buffer_highbd[PLANE_V],
-            (pic_ptr_ref->border >> ss_x) + (pic_ptr_ref->v_stride * (pic_ptr_ref->border >> ss_x)));
-        reference_ptr.border           = pic_ptr_ref->border;
-        reference_ptr.y_stride         = pic_ptr_ref->y_stride;
-        reference_ptr.u_stride         = pic_ptr_ref->u_stride;
-        reference_ptr.v_stride         = pic_ptr_ref->v_stride;
-        reference_ptr.width            = pic_ptr_ref->width;
-        reference_ptr.height           = pic_ptr_ref->height;
-        reference_ptr.y_buffer_bit_inc = NULL;
-        reference_ptr.u_buffer_bit_inc = NULL;
-        reference_ptr.v_buffer_bit_inc = NULL;
-    }
+    // The reference luma at the picture origin: the 16-bit copy for a 10-bit search, else the 8-bit picture
+    const int       ref_stride = (int)pic_ptr_ref->y_stride;
+    uint16_t* const ref16      = search_8bit
+             ? NULL
+             : pcs_ref->altref_buffer_highbd[PLANE_Y] + (size_t)pic_ptr_ref->border * ref_stride + pic_ptr_ref->border;
 
-    const int32_t  bsize_mi   = (int32_t)(bsize >> MI_SIZE_LOG2);
+    xd->bd = search_bd;
+
     const uint32_t num_blocks = (total_pred_size / bsize) * (total_pred_size / bsize);
     for (uint32_t blk_idx = 0; blk_idx < num_blocks; blk_idx++) {
         TfBlock blk;
         tf_get_block(me_ctx, bsize, blk_idx, &blk);
 
-        uint16_t local_origin_x = (uint16_t)blk.local_x;
-        uint16_t local_origin_y = (uint16_t)blk.local_y;
-        uint16_t pu_origin_x    = sb_origin_x + local_origin_x;
-        uint16_t pu_origin_y    = sb_origin_y + local_origin_y;
-        int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
-        int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
+        const uint32_t pu_origin_x = sb_origin_x + blk.local_x;
+        const uint32_t pu_origin_y = sb_origin_y + blk.local_y;
+        xd->mi_row                 = (int)(pu_origin_y >> MI_SIZE_LOG2);
+        xd->mi_col                 = (int)(pu_origin_x >> MI_SIZE_LOG2);
 
-        blk_struct.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
-        blk_struct.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bsize_mi - mirow) * MI_SIZE) * 8;
-        blk_struct.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
-        blk_struct.av1xd->mb_to_right_edge  = ((pcs->av1_cm->mi_cols - bsize_mi - micol) * MI_SIZE) * 8;
+        // The block in the picture being filtered and in the reference
+        const size_t  src_offset = (size_t)blk.local_y * stride_src[PLANE_Y] + blk.local_x;
+        const size_t  ref_offset = (size_t)pu_origin_y * ref_stride + pu_origin_x;
+        struct buf_2d src_buf;
+        struct buf_2d ref_buf;
+        memset(&src_buf, 0, sizeof(src_buf));
+        memset(&ref_buf, 0, sizeof(ref_buf));
+        src_buf.width = src_buf.crop_width = ref_buf.width = ref_buf.crop_width = (int)pic_ptr_ref->width;
+        src_buf.height = src_buf.crop_height = ref_buf.height = ref_buf.crop_height = (int)pic_ptr_ref->height;
+        if (search_8bit) {
+            src_buf.buf8    = src[PLANE_Y] + src_offset;
+            src_buf.stride8 = (int)stride_src[PLANE_Y];
+            ref_buf.buf8    = pic_ptr_ref->y_buffer + ref_offset;
+            ref_buf.stride8 = ref_stride;
+        } else {
+            src_buf.buf = src_buf.buf0 = src_16bit[PLANE_Y] + src_offset;
+            src_buf.stride             = (int)stride_src[PLANE_Y];
+            ref_buf.buf                = ref16 + ref_offset;
+            ref_buf.buf0               = ref16;
+            ref_buf.stride             = ref_stride;
+        }
 
-        // Set the starting MV and distortion
-        *blk.error = INT_MAX;
-        *blk.mv_x  = blk.me_mv_x;
-        *blk.mv_y  = blk.me_mv_y;
+        // The ME MV seeds the search and centres the MV limits on it; with MV_COST_NONE it costs nothing
+        const MV start_mv = {blk.me_mv_y, blk.me_mv_x};
 
-        TF_SUBPEL_SEARCH_PARAMS tf_sp_param;
-        tf_sp_param.subsampling_shift = pcs->tf_ctrls.sub_sampling_shift;
-        tf_sp_param.interp_filters    = (uint32_t)interp_filters;
-        tf_sp_param.pu_origin_x       = pu_origin_x;
-        tf_sp_param.pu_origin_y       = pu_origin_y;
-        tf_sp_param.local_origin_x    = local_origin_x;
-        tf_sp_param.local_origin_y    = local_origin_y;
-        tf_sp_param.bsize             = bsize;
-        tf_sp_param.is_highbd         = is_highbd;
-        tf_sp_param.encoder_bit_depth = encoder_bit_depth;
-        tf_sp_param.idx_x             = blk.local_x / bsize;
-        tf_sp_param.idx_y             = blk.local_y / bsize;
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+        memset(&ms_params, 0, sizeof(ms_params));
+        ms_params.forced_stop    = (SUBPEL_FORCE_STOP)pcs->tf_ctrls.max_precision;
+        ms_params.iters_per_step = 2;
 
-        tf_subpel_search(&tf_sp_param,
-                         pcs,
-                         me_ctx,
-                         &blk_struct,
-                         !is_highbd ? pic_ptr_ref : &reference_ptr,
-                         &prediction_ptr,
-                         pred,
-                         pred_16bit,
-                         stride_pred,
-                         src,
-                         src_16bit,
-                         stride_src,
-                         blk.error,
-                         blk.mv_x,
-                         blk.mv_y);
+        FullMvLimits full_mv_limits;
+        av2_set_mv_limits(
+            &mi_params, &full_mv_limits, xd->mi_row, xd->mi_col, bsize_mi, bsize_mi, pic_ptr_ref->border);
+        av2_set_subpel_mv_search_range(&ms_params.mv_limits, &full_mv_limits, &start_mv, MV_PRECISION_ONE_EIGHTH_PEL);
+
+        ms_params.mv_cost_params.ref_mv          = &start_mv;
+        ms_params.mv_cost_params.full_ref_mv     = get_fullmv_from_mv(&start_mv);
+        ms_params.mv_cost_params.mv_cost_type    = MV_COST_NONE;
+        ms_params.mv_cost_params.pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+
+        ms_params.var_params.vfp     = search_8bit ? NULL : svt_get_avm_vfp(bsize_av2, (avm_bit_depth_t)search_bd);
+        ms_params.var_params.vfp_lbd = search_8bit ? svt_get_avm_vfp_lbd(bsize_av2) : NULL;
+        // The 2-tap filter speed feature only applies to the 64x64 and 32x32 searches
+        ms_params.var_params.subpel_search_type = (me_ctx->tf_ctrls.use_2tap && bsize >= 32) ? USE_2_TAPS
+                                                                                             : USE_8_TAPS;
+        ms_params.var_params.ms_buffers.src     = &src_buf;
+        ms_params.var_params.ms_buffers.ref     = &ref_buf;
+        ms_params.var_params.w                  = (int)bsize;
+        ms_params.var_params.h                  = (int)bsize;
+
+        fractional_mv_step_fp* const find_best_sub_pixel_tree = search_8bit ? av2_find_best_sub_pixel_tree_lbd
+                                                                            : av2_find_best_sub_pixel_tree;
+
+        MV           best_mv;
+        int          distortion;
+        unsigned int sse;
+        *blk.error = (uint64_t)find_best_sub_pixel_tree(
+            xd, cm, &ms_params, start_mv, &best_mv, &distortion, &sse, NULL /* last_mv_search_list */);
+        *blk.mv_x = best_mv.col;
+        *blk.mv_y = best_mv.row;
     }
 }
 
@@ -2068,9 +1829,8 @@ int8_t tf_use_64x64_pred(MeContext* me_ctx) {
     }
 }
 
-static void convert_64x64_info_to_32x32_info(PictureParentControlSet* pcs, MeContext* ctx, Byte* pred,
-                                             uint16_t** pred_16bit, uint32_t* stride_pred, Byte* src,
-                                             uint16_t** src_16bit, uint32_t* stride_src, bool is_highbd) {
+static void convert_64x64_info_to_32x32_info(MeContext* ctx, Byte* pred, uint16_t** pred_16bit, uint32_t* stride_pred,
+                                             Byte* src, uint16_t** src_16bit, uint32_t* stride_src, bool is_highbd) {
     ctx->tf_32x32_mv_x[0] = ctx->tf_64x64_mv_x;
     ctx->tf_32x32_mv_y[0] = ctx->tf_64x64_mv_y;
 
@@ -2100,30 +1860,22 @@ static void convert_64x64_info_to_32x32_info(PictureParentControlSet* pcs, MeCon
                 uint8_t* pred_y_ptr = pred[PLANE_Y] + bsize * block_row * stride_pred[PLANE_Y] + bsize * block_col;
                 uint8_t* src_y_ptr  = src[PLANE_Y] + bsize * block_row * stride_src[PLANE_Y] + bsize * block_col;
 
-                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[BLOCK_32X16]
-                                                                                  : &svt_aom_mefn_ptr[BLOCK_32X32];
+                const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[BLOCK_32X32];
                 unsigned int            sse;
-                distortion = fn_ptr->vf(pred_y_ptr,
-                                        stride_pred[PLANE_Y] << pcs->tf_ctrls.sub_sampling_shift,
-                                        src_y_ptr,
-                                        stride_src[PLANE_Y] << pcs->tf_ctrls.sub_sampling_shift,
-                                        &sse)
-                    << pcs->tf_ctrls.sub_sampling_shift;
+                distortion = fn_ptr->vf(pred_y_ptr, stride_pred[PLANE_Y], src_y_ptr, stride_src[PLANE_Y], &sse);
             } else {
                 uint16_t* pred_y_ptr = pred_16bit[PLANE_Y] + bsize * block_row * stride_pred[PLANE_Y] +
                     bsize * block_col;
                 uint16_t* src_y_ptr = src_16bit[PLANE_Y] + bsize * block_row * stride_src[PLANE_Y] + bsize * block_col;
-                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[BLOCK_32X16]
-                                                                                  : &svt_aom_mefn_ptr[BLOCK_32X32];
+                const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[BLOCK_32X32];
 
                 unsigned int sse;
 
                 distortion = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_y_ptr),
-                                               stride_pred[PLANE_Y] << pcs->tf_ctrls.sub_sampling_shift,
+                                               stride_pred[PLANE_Y],
                                                CONVERT_TO_BYTEPTR(src_y_ptr),
-                                               stride_src[PLANE_Y] << pcs->tf_ctrls.sub_sampling_shift,
-                                               &sse)
-                    << pcs->tf_ctrls.sub_sampling_shift;
+                                               stride_src[PLANE_Y],
+                                               &sse);
             }
             ctx->tf_32x32_block_error[ctx->idx_32x32] = distortion;
         }
@@ -2178,6 +1930,13 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     if (is_highbd) {
         SVT_MALLOC_ALIGNED_ARRAY(predictor_16bit, BLK_PELS * MAX_PLANES);
     }
+
+    // The MACROBLOCKD of the sub-pel search, which only reads the bit depth, the block position and the upsample
+    // scratch from it; sizeof(MACROBLOCKD) is far too large for the stack
+    MACROBLOCKD* tf_xd;
+    SVT_CALLOC_ARRAY(tf_xd, 1);
+    SVT_MALLOC_ALIGNED_ARRAY(tf_xd->tmp_upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE);
+    tf_xd->tmp_upsample_pred8 = (uint8_t*)tf_xd->tmp_upsample_pred;
     Byte pred[MAX_PLANES] = {
         predictor, ADD_OFFSET_OR_NULL(predictor, BLK_PELS), ADD_OFFSET_OR_NULL(predictor, BLK_PELS << 1)};
     uint16_t* pred_16bit[MAX_PLANES] = {predictor_16bit,
@@ -2497,7 +2256,6 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                         ctx->tf_me_exit_th                             = centre_pcs->tf_ctrls.me_exit_th;
                         ;
                         ctx->tf_use_pred_64x64_only_th = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
-                        ctx->tf_subpel_early_exit_th   = centre_pcs->tf_ctrls.subpel_early_exit_th;
                         // Perform ME - context_ptr will store the outputs (MVs, buffers, etc)
                         // Block-based MC using open-loop HME + refinement
                         // set default hme search params
@@ -2516,15 +2274,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                 ctx,
                                 pcs_list[frame_index],
                                 list_input_picture_ptr[frame_index],
-                                pred,
-                                pred_16bit,
-                                stride_pred,
                                 src_center_ptr,
                                 altref_buffer_highbd_ptr,
                                 stride,
+                                tf_xd,
                                 (uint32_t)blk_col * TF_BW,
                                 (uint32_t)blk_row * TF_BH,
-                                ss_x,
                                 (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
                                 64,
                                 64);
@@ -2544,8 +2299,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                 encoder_bit_depth,
                                                 64,
                                                 0);
-                            convert_64x64_info_to_32x32_info(centre_pcs,
-                                                             ctx,
+                            convert_64x64_info_to_32x32_info(ctx,
                                                              pred,
                                                              pred_16bit,
                                                              stride_pred,
@@ -2560,15 +2314,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                 ctx,
                                 pcs_list[frame_index],
                                 list_input_picture_ptr[frame_index],
-                                pred,
-                                pred_16bit,
-                                stride_pred,
                                 src_center_ptr,
                                 altref_buffer_highbd_ptr,
                                 stride,
+                                tf_xd,
                                 (uint32_t)blk_col * TF_BW,
                                 (uint32_t)blk_row * TF_BH,
-                                ss_x,
                                 (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
                                 64,
                                 64);
@@ -2583,15 +2334,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                         ctx,
                                         pcs_list[frame_index],
                                         list_input_picture_ptr[frame_index],
-                                        pred,
-                                        pred_16bit,
-                                        stride_pred,
                                         src_center_ptr,
                                         altref_buffer_highbd_ptr,
                                         stride,
+                                        tf_xd,
                                         (uint32_t)blk_col * TF_BW,
                                         (uint32_t)blk_row * TF_BH,
-                                        ss_x,
                                         (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
                                         32,
                                         32);
@@ -2617,8 +2365,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                     encoder_bit_depth,
                                                     64,
                                                     0);
-                                convert_64x64_info_to_32x32_info(centre_pcs,
-                                                                 ctx,
+                                convert_64x64_info_to_32x32_info(ctx,
                                                                  pred,
                                                                  pred_16bit,
                                                                  stride_pred,
@@ -2643,15 +2390,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                 ctx,
                                                 pcs_list[frame_index],
                                                 list_input_picture_ptr[frame_index],
-                                                pred,
-                                                pred_16bit,
-                                                stride_pred,
                                                 src_center_ptr,
                                                 altref_buffer_highbd_ptr,
                                                 stride,
+                                                tf_xd,
                                                 (uint32_t)blk_col * TF_BW,
                                                 (uint32_t)blk_row * TF_BH,
-                                                ss_x,
                                                 (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth,
                                                 32,
                                                 16);
@@ -2661,15 +2405,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                                   ctx,
                                                                   pcs_list[frame_index],
                                                                   list_input_picture_ptr[frame_index],
-                                                                  pred,
-                                                                  pred_16bit,
-                                                                  stride_pred,
                                                                   src_center_ptr,
                                                                   altref_buffer_highbd_ptr,
                                                                   stride,
+                                                                  tf_xd,
                                                                   (uint32_t)blk_col * TF_BW,
                                                                   (uint32_t)blk_row * TF_BH,
-                                                                  ss_x,
                                                                   (ctx->tf_ctrls.use_8bit_subpel)
                                                                       ? SVT_EIGHT_BIT
                                                                       : encoder_bit_depth,
@@ -2749,6 +2490,8 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     if (is_highbd) {
         SVT_FREE_ALIGNED_ARRAY(predictor_16bit);
     }
+    SVT_FREE_ALIGNED_ARRAY(tf_xd->tmp_upsample_pred);
+    SVT_FREE_ARRAY(tf_xd);
     return SVT_ErrorNone;
 }
 
@@ -2997,7 +2740,6 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                     ctx->me_ds_ref_array[0].picture_number           = ref_object->picture_number;
                     ctx->tf_me_exit_th                               = centre_pcs->tf_ctrls.me_exit_th;
                     ctx->tf_use_pred_64x64_only_th                   = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
-                    ctx->tf_subpel_early_exit_th                     = centre_pcs->tf_ctrls.subpel_early_exit_th;
                     ctx->search_results[0].hme_sc_x                  = 0;
                     ctx->search_results[0].hme_sc_y                  = 0;
 
@@ -3049,34 +2791,24 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                 uint8_t* src_y_ptr = src_center_ptr[PLANE_Y] + bsize * block_row * stride[PLANE_Y] +
                                     bsize * block_col;
 
-                                const AomVarianceFnPtr* fn_ptr = centre_pcs->tf_ctrls.sub_sampling_shift
-                                    ? &svt_aom_mefn_ptr[BLOCK_32X16]
-                                    : &svt_aom_mefn_ptr[BLOCK_32X32];
+                                const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[BLOCK_32X32];
                                 unsigned int            sse;
-                                distortion = fn_ptr->vf(pred_y_ptr,
-                                                        stride_pred[PLANE_Y] << centre_pcs->tf_ctrls.sub_sampling_shift,
-                                                        src_y_ptr,
-                                                        stride[PLANE_Y] << centre_pcs->tf_ctrls.sub_sampling_shift,
-                                                        &sse)
-                                    << centre_pcs->tf_ctrls.sub_sampling_shift;
+                                distortion = fn_ptr->vf(
+                                    pred_y_ptr, stride_pred[PLANE_Y], src_y_ptr, stride[PLANE_Y], &sse);
                             } else {
                                 uint16_t* pred_y_ptr = pred_16bit[PLANE_Y] + bsize * block_row * stride_pred[PLANE_Y] +
                                     bsize * block_col;
                                 uint16_t* src_y_ptr = altref_buffer_highbd_ptr[PLANE_Y] +
                                     bsize * block_row * stride[PLANE_Y] + bsize * block_col;
-                                const AomVarianceFnPtr* fn_ptr = centre_pcs->tf_ctrls.sub_sampling_shift
-                                    ? &svt_aom_mefn_ptr[BLOCK_32X16]
-                                    : &svt_aom_mefn_ptr[BLOCK_32X32];
+                                const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[BLOCK_32X32];
 
                                 unsigned int sse;
 
-                                distortion = fn_ptr->vf_hbd_10(
-                                                 CONVERT_TO_BYTEPTR(pred_y_ptr),
-                                                 stride_pred[PLANE_Y] << centre_pcs->tf_ctrls.sub_sampling_shift,
-                                                 CONVERT_TO_BYTEPTR(src_y_ptr),
-                                                 stride[PLANE_Y] << centre_pcs->tf_ctrls.sub_sampling_shift,
-                                                 &sse)
-                                    << centre_pcs->tf_ctrls.sub_sampling_shift;
+                                distortion = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_y_ptr),
+                                                               stride_pred[PLANE_Y],
+                                                               CONVERT_TO_BYTEPTR(src_y_ptr),
+                                                               stride[PLANE_Y],
+                                                               &sse);
                             }
                             ctx->tf_32x32_block_error[ctx->idx_32x32] = distortion;
                         }

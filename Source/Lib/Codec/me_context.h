@@ -239,7 +239,6 @@ typedef struct MeContext {
     uint8_t  reduce_hme_l0_sr_th_max;
     uint32_t tf_me_exit_th;
     uint8_t  tf_use_pred_64x64_only_th;
-    uint8_t  tf_subpel_early_exit_th;
     uint32_t zz_sad[INTER_REFS_PER_FRAME];
     uint32_t me_early_exit_th;
     uint32_t me_safe_limit_zz_th;
