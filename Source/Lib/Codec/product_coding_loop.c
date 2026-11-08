@@ -3312,8 +3312,6 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-double av2_convert_qindex_to_q(int qindex, avm_bit_depth_t bit_depth);
-
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                             PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
@@ -3361,8 +3359,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     svt_aom_init_xd(pcs, ctx, pc_tree);
     av2_set_error_per_bit(&ctx->md_rate_est_ctx->mv_costs,
                           ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
-    ctx->md_rate_est_ctx->mv_costs.sadperbit =
-        (int)(0.0836 * av2_convert_qindex_to_q(ctx->qp_index, (avm_bit_depth_t)ctx->encoder_bit_depth) + 2.4107);
+    ctx->md_rate_est_ctx->mv_costs.sadperbit = svt_aom_get_sad_per_bit(ctx->qp_index,
+                                                                       ctx->encoder_bit_depth > SVT_EIGHT_BIT);
 
     // Extended SDP: a block of an intra region has no inter candidates, so no use for the MV references, ME and PME
     // (but IntraBC reads the MV references of INTRA_FRAME)
