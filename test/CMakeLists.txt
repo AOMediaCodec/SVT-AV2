@@ -81,6 +81,7 @@ set(arch_neutral_files
 
 set(multi_arch_files
     AdaptiveScanTest.cc
+    AvmFwdTxfm2dTest.cc
     AvmHbdSadTest.cc
     AvmIntraDipTest.cc
     AvmLbdConvolveTest.cc
