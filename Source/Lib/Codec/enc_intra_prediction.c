@@ -17,7 +17,6 @@
 #include "common_dsp_rtcd.h"
 #include "transforms.h"
 #include "recon_intra.h"
-#include "common_utils.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/encoder/intra_mode_search_utils.h"

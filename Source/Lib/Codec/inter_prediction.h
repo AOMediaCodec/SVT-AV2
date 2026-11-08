@@ -17,7 +17,6 @@
 #include "object.h"
 #include "filter.h"
 #include "convolve.h"
-#include "common_utils.h"
 
 #ifdef __cplusplus
 extern "C" {

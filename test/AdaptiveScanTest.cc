@@ -24,7 +24,7 @@
 #include "definitions.h"
 #include "transforms.h"
 #include "aom_dsp_rtcd.h"
-#include "common_utils.h"
+#include "avm_compat/av2/common/common_data.h"
 #include "util.h"
 #include "random.h"
 
@@ -46,8 +46,8 @@ class CopyMiMapGridTest : public ::testing::TestWithParam<CopyMiMapGridParam> {
         MbModeInfo *mi_grid_ref[max_size * max_size];
         MbModeInfo *mi_grid_tst[max_size * max_size];
 
-        const int txb_height = AOMMIN(32, SV1_tx_size_high[tx_size_]);
-        const int txb_width = AOMMIN(32, SV1_tx_size_wide[tx_size_]);
+        const int txb_height = AOMMIN(32, tx_size_high[tx_size_]);
+        const int txb_width = AOMMIN(32, tx_size_wide[tx_size_]);
         uint32_t stride = txb_width + rnd.random() % 10;
 
         memset(mi_grid_ref, 0xcd, sizeof(mi_grid_ref));
@@ -93,15 +93,15 @@ TEST_P(CopyMiMapGridTest, test_match) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, CopyMiMapGridTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
-                                        static_cast<int>(SV1_TX_SIZES_ALL)),
+    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
+                                        static_cast<int>(TX_SIZES_ALL)),
                        ::testing::Values(svt_copy_mi_map_grid_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, CopyMiMapGridTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
-                                        static_cast<int>(SV1_TX_SIZES_ALL)),
+    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
+                                        static_cast<int>(TX_SIZES_ALL)),
                        ::testing::Values(svt_copy_mi_map_grid_neon)));
 #endif  // ARCH_AARCH64

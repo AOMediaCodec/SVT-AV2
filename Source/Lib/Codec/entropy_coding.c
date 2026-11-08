@@ -19,7 +19,6 @@
 #include "utility.h"
 #include "transforms.h"
 #include "ec_process.h"
-#include "common_utils.h"
 #include "adaptive_mv_pred.h"
 #include "rd_cost.h"
 #include "svt_log.h"

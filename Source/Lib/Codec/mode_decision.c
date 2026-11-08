@@ -17,7 +17,6 @@
 #include <limits.h>
 
 #include "svt_av2_debug_macros.h"
-#include "common_utils.h"
 #include "definitions.h"
 #include "sequence_control_set.h"
 #include "mode_decision.h"

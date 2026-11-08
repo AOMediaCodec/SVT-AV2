@@ -1064,6 +1064,14 @@ void svt_aom_init_intra_dc_predictors_c_internal(void) {
     svt_aom_dc_pred[1][1][SV1_TX_64X32] = svt_aom_dc_predictor_64x32;
 }
 
+// Transform block width and height in pixels, by AV1 TX size
+static const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
+    4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64,
+};
+static const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL] = {
+    4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16,
+};
+
 void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above, const uint8_t* left,
                           int32_t upsample_above, int32_t upsample_left, int32_t angle) {
     const int32_t dx = get_dx(angle);

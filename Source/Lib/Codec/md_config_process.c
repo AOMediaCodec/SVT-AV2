@@ -22,7 +22,6 @@
 #include "md_process.h"
 #include "av1me.h"
 #include "svt_log.h"
-#include "common_utils.h"
 #include "resize.h"
 #include "inv_transforms.h"
 #include "enc_mode_config.h"

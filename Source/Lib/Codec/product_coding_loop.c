@@ -23,7 +23,6 @@
 #include "aom_dsp_rtcd.h"
 #include "coding_loop.h"
 #include "svt_log.h"
-#include "common_utils.h"
 #include "resize.h"
 #include "tx_loop.h"
 #include "mv.h"
