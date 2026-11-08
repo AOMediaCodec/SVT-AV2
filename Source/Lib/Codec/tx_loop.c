@@ -1172,7 +1172,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
 
     if (winner == CAND_NON_CFL) {
-        // Restore the original non-CFL chroma mode-info (cand->mbmi/block_mi were never modified).
+        // Restore the original non-CFL chroma mode-info (cand->mbmi was never modified).
         mbmi->uv_mode         = non_cfl_uv_mode;
         mbmi->uv_mode_idx     = orig_uv_mode_idx;
         mbmi->cfl_idx         = orig_cfl_idx;
@@ -1182,31 +1182,26 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         const uint8_t joint_sign        = (uint8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
         const uint8_t packed_alpha_idx  = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) |
                                                     best_idx[CFL_PRED_V]);
-        mbmi->uv_mode                   = UV_CFL_PRED;
-        mbmi->cfl_idx                   = CFL_EXPLICIT;
-        mbmi->cfl_alpha_signs           = joint_sign;
-        mbmi->cfl_alpha_idx             = packed_alpha_idx;
-        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
-        cand_bf->cand->block_mi.cfl_alpha_signs = joint_sign;
-        cand_bf->cand->block_mi.cfl_alpha_idx   = packed_alpha_idx;
-        cand_bf->cand->mbmi.uv_mode             = UV_CFL_PRED;
-        cand_bf->cand->mbmi.cfl_idx             = CFL_EXPLICIT;
-        cand_bf->cand->mbmi.cfl_alpha_signs     = joint_sign;
-        cand_bf->cand->mbmi.cfl_alpha_idx       = packed_alpha_idx;
+        mbmi->uv_mode                       = UV_CFL_PRED;
+        mbmi->cfl_idx                       = CFL_EXPLICIT;
+        mbmi->cfl_alpha_signs               = joint_sign;
+        mbmi->cfl_alpha_idx                 = packed_alpha_idx;
+        cand_bf->cand->mbmi.uv_mode         = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx         = CFL_EXPLICIT;
+        cand_bf->cand->mbmi.cfl_alpha_signs = joint_sign;
+        cand_bf->cand->mbmi.cfl_alpha_idx   = packed_alpha_idx;
     } else if (winner == CAND_DERIVED) {
-        mbmi->uv_mode                   = UV_CFL_PRED;
-        mbmi->cfl_idx                   = CFL_DERIVED_ALPHA;
-        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
-        cand_bf->cand->mbmi.uv_mode     = UV_CFL_PRED;
-        cand_bf->cand->mbmi.cfl_idx     = CFL_DERIVED_ALPHA;
+        mbmi->uv_mode               = UV_CFL_PRED;
+        mbmi->cfl_idx               = CFL_DERIVED_ALPHA;
+        cand_bf->cand->mbmi.uv_mode = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx = CFL_DERIVED_ALPHA;
     } else {
-        mbmi->uv_mode                   = UV_CFL_PRED;
-        mbmi->cfl_idx                   = CFL_MULTI_PARAM;
-        mbmi->mh_dir                    = best_mh_dir;
-        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
-        cand_bf->cand->mbmi.uv_mode     = UV_CFL_PRED;
-        cand_bf->cand->mbmi.cfl_idx     = CFL_MULTI_PARAM;
-        cand_bf->cand->mbmi.mh_dir      = best_mh_dir;
+        mbmi->uv_mode               = UV_CFL_PRED;
+        mbmi->cfl_idx               = CFL_MULTI_PARAM;
+        mbmi->mh_dir                = best_mh_dir;
+        cand_bf->cand->mbmi.uv_mode = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx = CFL_MULTI_PARAM;
+        cand_bf->cand->mbmi.mh_dir  = best_mh_dir;
     }
 
     if (ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd)) {
@@ -1435,14 +1430,12 @@ static void av2_search_uv_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
     set_cctx_coeff_buffers(ctx, ctx->av2x, cand_bf);
     svt_av2_pick_uv_intra_mode(pcs, ctx, xd, cand_bf, true);
 
-    ModeDecisionCandidate* const cand         = cand_bf->cand;
-    cand->mbmi.uv_mode                        = mbmi->uv_mode;
-    cand->mbmi.uv_mode_idx                    = mbmi->uv_mode_idx;
-    cand->mbmi.angle_delta[PLANE_TYPE_UV]     = mbmi->angle_delta[PLANE_TYPE_UV];
-    cand->block_mi.uv_mode                    = (UvPredictionMode)mbmi->uv_mode;
-    cand->block_mi.angle_delta[PLANE_TYPE_UV] = mbmi->angle_delta[PLANE_TYPE_UV];
-    cand_bf->fast_chroma_rate                 = intra_uv_mode_rate(cm, xd, mbmi, &ctx->md_rate_est_ctx->mode_costs);
-    ctx->uv_intra_comp_only                   = saved_comp_only;
+    ModeDecisionCandidate* const cand     = cand_bf->cand;
+    cand->mbmi.uv_mode                    = mbmi->uv_mode;
+    cand->mbmi.uv_mode_idx                = mbmi->uv_mode_idx;
+    cand->mbmi.angle_delta[PLANE_TYPE_UV] = mbmi->angle_delta[PLANE_TYPE_UV];
+    cand_bf->fast_chroma_rate             = intra_uv_mode_rate(cm, xd, mbmi, &ctx->md_rate_est_ctx->mode_costs);
+    ctx->uv_intra_comp_only               = saved_comp_only;
 }
 
 // The luma and the chroma are coded at the MD bit depth, in place in cand_bf->recon
@@ -1681,7 +1674,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     MB_MODE_INFO*      mbmi = xd->mi[0];
 
     uint32_t      rdmult   = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int32_t is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc) ? true : false;
+    const int32_t is_inter = is_inter_mode(cand->mbmi.mode) || is_intrabc_block(&cand->mbmi, xd->tree_type);
     cand_bf->full_dist     = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     // The prediction is in cand_bf->pred, only IFS, chroma and a luma built without optical flow predict again
@@ -1692,7 +1685,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     } else if (ctx->mds_do_chroma) {
         ctx->uv_intra_comp_only = true;
         // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
-        product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
+        product_prediction_fun_table[is_intrabc_block(&cand->mbmi, xd->tree_type)](ctx->hbd_md, ctx, pcs, cand_bf);
     }
 
     // Initialize luma CBF

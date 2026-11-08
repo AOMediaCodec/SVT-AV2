@@ -117,35 +117,6 @@ const uint8_t SV1_eob_to_pos_large[17] = {
     11 // 513-
 };
 
-/************************************************************************************************/
-// blockd.h
-
-/*******************************************************************************
-* The mode info data structure has a one element border above and to the
-* left of the entries corresponding to real macroblocks.
-* The prediction flags in these dummy entries are initialized to 0.
-* 0 - inter/inter, inter/--, --/inter, --/--
-* 1 - intra/inter, inter/intra
-* 2 - intra/--, --/intra
-* 3 - intra/intra
- ******************************************************************************/
-uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
-    const MbModeInfo* const above_mbmi = xd->above_mbmi;
-    const MbModeInfo* const left_mbmi  = xd->left_mbmi;
-    const int               has_above  = xd->up_available;
-    const int               has_left   = xd->left_available;
-
-    if (has_above && has_left) { // both edges available
-        const int above_intra = !SV1_is_inter_block(&above_mbmi->block_mi);
-        const int left_intra  = !SV1_is_inter_block(&left_mbmi->block_mi);
-        return left_intra && above_intra ? 3 : left_intra || above_intra;
-    } else if (has_above || has_left) { // one edge available
-        return 2 * !SV1_is_inter_block(has_above ? &above_mbmi->block_mi : &left_mbmi->block_mi);
-    } else {
-        return 0;
-    }
-}
-
 static void entropy_tile_info_dctor(Ptr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;
     SVT_DELETE(obj->ec);
@@ -204,35 +175,6 @@ SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) 
 
     return SVT_ErrorNone;
 }
-
-void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
-    av1_zero(xd->neighbors_ref_counts);
-
-    uint8_t* const ref_counts = xd->neighbors_ref_counts;
-
-    const MbModeInfo* const above_mbmi     = xd->above_mbmi;
-    const MbModeInfo* const left_mbmi      = xd->left_mbmi;
-    const int               above_in_image = xd->up_available;
-    const int               left_in_image  = xd->left_available;
-
-    // Above neighbor
-    if (above_in_image && SV1_is_inter_block(&above_mbmi->block_mi)) {
-        ref_counts[above_mbmi->block_mi.ref_frame[0]]++;
-        if (SV1_has_second_ref(&above_mbmi->block_mi)) {
-            ref_counts[above_mbmi->block_mi.ref_frame[1]]++;
-        }
-    }
-
-    // Left neighbor
-    if (left_in_image && SV1_is_inter_block(&left_mbmi->block_mi)) {
-        ref_counts[left_mbmi->block_mi.ref_frame[0]]++;
-        if (SV1_has_second_ref(&left_mbmi->block_mi)) {
-            ref_counts[left_mbmi->block_mi.ref_frame[1]]++;
-        }
-    }
-}
-
-#define WRITE_REF_BIT(bname, pname) aom_write_symbol(w, bname, svt_aom_get_pred_cdf_##pname(xd), 2)
 
 /***************************************************************************************/
 

@@ -33,72 +33,10 @@ typedef struct SV1_TileInfo {
     int32_t tile_rs_index; //tile index in raster order
 } SV1_TileInfo;
 
-typedef struct BlockModeInfo {
-    /*! \brief The prediction mode used */
-    PredictionMode mode;
-    /*! \brief The UV mode when intra is used */
-    UvPredictionMode uv_mode; // Only for INTRA blocks
-
-    /*****************************************************************************
-   * \name Inter Mode Info
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief The motion vectors used by the current inter mode. Unipred MV stored
-   in idx 0.*/
-    Mv mv[2];
-    /*! \brief The reference frames for the MV */
-    MvReferenceFrame ref_frame[2];
-    /*! \brief Filter used in subpel interpolation. */
-    /*! \brief Struct that stores the data used in interinter compound mode. */
-    InterInterCompoundData interinter_comp;
-    /*! \brief The motion mode used by the inter prediction. */
-    MotionMode motion_mode;
-
-    /*****************************************************************************
-     * \name Intra Mode Info
-     ****************************************************************************/
-    /**@{*/
-    /*! \brief Directional mode delta: the angle is base angle + (angle_delta *
-      * step). */
-    int8_t angle_delta[PLANE_TYPES];
-    /*! \brief Chroma from Luma: Joint sign of alpha Cb and alpha Cr */
-    uint8_t cfl_alpha_signs;
-    /*! \brief Chroma from Luma: Index of the alpha Cb and alpha Cr combination */
-    uint8_t cfl_alpha_idx;
-
-    /*! \brief Indicates if masked compound is used(1) or not (0). */
-    uint8_t comp_group_idx : 1;
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-    /*!< 0 indicates that a distance based weighted scheme should be used for blending.
-     *   1 indicates that the averaging scheme should be used for blending.*/
-    uint8_t compound_idx : 1;
-#endif
-    /*! \brief Whether intrabc is used. */
-    uint8_t use_intrabc : 1;
-} BlockModeInfo;
-
 typedef struct MbModeInfo {
-    BlockModeInfo       block_mi;
-    BLOCK_SIZE          bsize;
-    uint8_t             segment_id;
+    BLOCK_SIZE bsize;
+    uint8_t    segment_id;
 } MbModeInfo;
-
-static AOM_INLINE int SV1_has_second_ref(const BlockModeInfo* block_mi) {
-    return block_mi->ref_frame[1] > SV1_INTRA_FRAME;
-}
-
-static AOM_INLINE int has_uni_comp_refs(const BlockModeInfo* block_mi) {
-    return SV1_has_second_ref(block_mi) &&
-        (!((block_mi->ref_frame[0] >= SV1_BWDREF_FRAME) ^ (block_mi->ref_frame[1] >= SV1_BWDREF_FRAME)));
-}
-
-static AOM_INLINE int SV1_is_intrabc_block(const BlockModeInfo* block_mi) {
-    return block_mi->use_intrabc;
-}
-
-static AOM_INLINE int SV1_is_inter_block(const BlockModeInfo* block_mi) {
-    return SV1_is_intrabc_block(block_mi) || block_mi->ref_frame[0] > SV1_INTRA_FRAME;
-}
 
 void svt_aom_tile_set_col(SV1_TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);
 void svt_aom_tile_set_row(SV1_TileInfo* tile, TilesInfo* tiles_info, int32_t mi_rows, int row);

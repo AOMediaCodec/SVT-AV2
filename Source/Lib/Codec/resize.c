@@ -1493,7 +1493,7 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
 
         uint64_t ref_picture_number = ppcs->ref_pic_poc_array[ref];
 
-        PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, av2_ref_to_av1_ref(ref));
+        PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, ref);
         // if the size of the reference pic is different than the size of the input pic, then scale references
         if (ref_pic_ptr->width != input_pic->width) {
             bool do_resize = false;

@@ -623,25 +623,25 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const bool skip_txfm = blk_ptr->mbmi.skip_txfm[md_ctx->av2x->e_mbd.tree_type == CHROMA_PART];
 
     if (!pcs->scs->allintra && !chroma_tree) {
-        if (is_intra_mode(blk_ptr->block_mi.mode)) {
+        if (!is_inter_mode(blk_ptr->mbmi.mode)) {
             ctx->tot_intra_coded_area += blk_geom->bwidth * blk_geom->bheight;
             pcs->sb_intra[sb_index] = 1;
         } else {
             if (cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
-                bool hp = (blk_ptr->block_mi.mv[0].x % 2 != 0 || blk_ptr->block_mi.mv[0].y % 2 != 0);
-                if (!hp && SV1_has_second_ref(&blk_ptr->block_mi)) {
-                    hp = (blk_ptr->block_mi.mv[1].x % 2 != 0 || blk_ptr->block_mi.mv[1].y % 2 != 0);
+                bool hp = (blk_ptr->mbmi.mv[0].as_mv.col % 2 != 0 || blk_ptr->mbmi.mv[0].as_mv.row % 2 != 0);
+                if (!hp && has_second_ref(&blk_ptr->mbmi)) {
+                    hp = (blk_ptr->mbmi.mv[1].as_mv.col % 2 != 0 || blk_ptr->mbmi.mv[1].as_mv.row % 2 != 0);
                 }
                 if (hp) {
                     ctx->tot_hp_coded_area += blk_geom->bwidth * blk_geom->bheight;
                 }
             }
             bool is_zero_mv = 0;
-            if (abs(blk_ptr->block_mi.mv[0].x) < 8 && abs(blk_ptr->block_mi.mv[0].y) < 8) {
+            if (abs(blk_ptr->mbmi.mv[0].as_mv.col) < 8 && abs(blk_ptr->mbmi.mv[0].as_mv.row) < 8) {
                 is_zero_mv = 1;
             }
-            if (SV1_has_second_ref(&blk_ptr->block_mi)) {
-                if (abs(blk_ptr->block_mi.mv[1].x) < 8 && abs(blk_ptr->block_mi.mv[1].y) < 8) {
+            if (has_second_ref(&blk_ptr->mbmi)) {
+                if (abs(blk_ptr->mbmi.mv[1].as_mv.col) < 8 && abs(blk_ptr->mbmi.mv[1].as_mv.row) < 8) {
                     is_zero_mv = 1;
                 }
             }

@@ -88,21 +88,22 @@ extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
 
 /*
+      The list and the index in it of each AV2 single reference (0..REFS_PER_FRAME-1)
       |----------------------------------------------------------------|
       | ref_idx          0            1           2            3       |
-      | List0            LAST        LAST2        LAST3        GOLD    |
-      | List1            BWD         ALT2         ALT                  |
+      | List0            0            1           2            3       |
+      | List1            4            5           6                    |
       |----------------------------------------------------------------|
 */
-static uint8_t ref_type_to_list_idx[REFS_PER_FRAME + 1] = {0, 0, 0, 0, 0, 1, 1, 1};
+static uint8_t ref_type_to_list_idx[REFS_PER_FRAME] = {0, 0, 0, 0, 1, 1, 1};
 
-static INLINE uint8_t get_list_idx(uint8_t ref_type) {
+static INLINE uint8_t get_list_idx(MV_REFERENCE_FRAME ref_type) {
     return ref_type_to_list_idx[ref_type];
 }
 
-static uint8_t ref_type_to_ref_idx[REFS_PER_FRAME + 1] = {0, 0, 1, 2, 3, 0, 1, 2};
+static uint8_t ref_type_to_ref_idx[REFS_PER_FRAME] = {0, 1, 2, 3, 0, 1, 2};
 
-static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
+static INLINE uint8_t get_ref_frame_idx(MV_REFERENCE_FRAME ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
 

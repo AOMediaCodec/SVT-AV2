@@ -1177,17 +1177,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     return;
 }
 
-/************************************************************
- * Coding Loop Context Generation
- ************************************************************/
-void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    BlkStruct* blk_ptr = ctx->blk_ptr;
-    // Collect Neighbor ref cout
-    if (pcs->slice_type != I_SLICE || pcs->ppcs->av2_cm->features.allow_intrabc) {
-        svt_aom_collect_neighbors_ref_counts_new(blk_ptr->av1xd);
-    }
-}
-
 /*clang-format off*/
 /*
  * Computes the rate of signalling each partition type for the given block. Returns the rates in partition_cost.

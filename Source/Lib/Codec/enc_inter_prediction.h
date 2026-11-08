@@ -34,12 +34,12 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct
 SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
 
-PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf);
 // 16-bit (uint16_t per sample) copy of the reference, which the AVM prediction and sub-pel
 // search kernels require regardless of the encoder bit depth.
-PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf);
 // The 8-bit reference picture of rf (reference_picture16b is its 16-bit copy)
-PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MV_REFERENCE_FRAME rf);
 // The 8-bit reference picture of a TIP reference
 PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);

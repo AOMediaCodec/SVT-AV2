@@ -98,12 +98,6 @@ static INLINE int SV1_get_eob_pos_token(const int eob, int* const extra) {
     return t;
 }
 
-//*******************************************************************************************//
-// blockd.h
-// blockd.h
-
-void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
-
 /*!\brief Writes a valid metadata object to the AV1 bitstream.
  * \param[in]    bitstream_ptr       AV1 bitstream
  * \param[in]    metadata            Metadata array object
