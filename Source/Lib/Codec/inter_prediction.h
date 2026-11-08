@@ -83,8 +83,6 @@ static INLINE int valid_ref_frame_size(int ref_width, int ref_height, int this_w
         this_height <= 16 * ref_height;
 }
 
-extern aom_highbd_convolve_fn_t convolve_hbd[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
-
 extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);

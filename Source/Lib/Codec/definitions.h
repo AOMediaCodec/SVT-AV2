@@ -54,8 +54,6 @@ void svt_aom_assert_err(uint32_t condition, char* err_msg);
 #define HIGH_PRECISION_REF_PERC_TH 50
 // Actions in the second pass: Frame and SB QP assignment and temporal filtering strenght change
 #define AOM_INTERP_EXTEND 4
-#define AOM_LEFT_TOP_MARGIN_PX(subsampling) ((AOM_BORDER_IN_PIXELS >> subsampling) - AOM_INTERP_EXTEND)
-#define AOM_LEFT_TOP_MARGIN_SCALED(subsampling) (AOM_LEFT_TOP_MARGIN_PX(subsampling) << SCALE_SUBPEL_BITS)
 
 #define DS_SC_FACT 23
 
@@ -337,9 +335,6 @@ enum {
 
 #define SB_STRIDE_Y MAX_SB_SIZE
 #define SB_STRIDE_UV (MAX_SB_SIZE >> 1)
-
-#define INTERPOLATION_OFFSET 8
-#define STRIDE_PACK (MAX_SB_SIZE + (INTERPOLATION_OFFSET << 1))
 
 // Maximum size of a loop restoration tile
 #define RESTORATION_TILESIZE_MAX 256
@@ -718,8 +713,6 @@ typedef enum ATTRIBUTE_PACKED {
 #define AOM_BLEND_A64_ROUND_BITS 6
 #define AOM_BLEND_A64_MAX_ALPHA (1 << AOM_BLEND_A64_ROUND_BITS) // 64
 
-#define AOM_BLEND_A64(a, v0, v1) \
-    ROUND_POWER_OF_TWO((a) * (v0) + (AOM_BLEND_A64_MAX_ALPHA - (a)) * (v1), AOM_BLEND_A64_ROUND_BITS)
 #define DIFF_FACTOR_LOG2 4
 #define DIFF_FACTOR (1 << DIFF_FACTOR_LOG2)
 #define AOM_BLEND_AVG(v0, v1) ROUND_POWER_OF_TWO((v0) + (v1), 1)

@@ -27,9 +27,6 @@
 extern "C" {
 #endif
 
-#define SV1_INVALID_MV 0x80008000
-#define SV1_CHECK_MV_EQUAL(mv1, mv2) (((mv1).y == (mv2).y) && ((mv1).x == (mv2).x))
-
 // Keep natural alignment: x/y are read as int16_t through pointers into Mv arrays
 // (e.g. clip_mv_on_pic_boundary), so the type must not be byte-packed.
 typedef union Mv {
@@ -40,12 +37,6 @@ typedef union Mv {
 
     uint32_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
-
-typedef struct CandidateMv {
-    Mv      this_mv;
-    Mv      comp_mv;
-    int32_t weight;
-} CandidateMv;
 
 static AOM_INLINE Mv SV1_get_fullmv_from_mv(const Mv* subpel_mv) {
     const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};

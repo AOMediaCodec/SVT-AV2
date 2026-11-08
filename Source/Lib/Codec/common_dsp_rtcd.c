@@ -629,7 +629,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSSE3_AVX2(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c, svt_aom_convolve8_vert_ssse3, svt_aom_convolve8_vert_avx2);
     SET_SSE41_AVX2(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c, svt_av2_build_compound_diffwtd_mask_sse4_1, svt_av2_build_compound_diffwtd_mask_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSSE3_AVX2(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c, svt_av2_build_compound_diffwtd_mask_highbd_ssse3, svt_av2_build_compound_diffwtd_mask_highbd_avx2);
 #endif
     SET_SSE2_AVX2(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c, svt_av2_wedge_sse_from_residuals_sse2, svt_av2_wedge_sse_from_residuals_avx2);
     SET_AVX2(svt_aom_subtract_block, svt_aom_subtract_block_c, svt_aom_subtract_block_avx2);
@@ -1535,7 +1534,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c, svt_aom_convolve8_vert_neon, svt_aom_convolve8_vert_neon_dotprod, svt_aom_convolve8_vert_neon_i8mm);
     SET_NEON(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c, svt_av2_build_compound_diffwtd_mask_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c, svt_av2_build_compound_diffwtd_mask_highbd_neon);
 #endif
     SET_NEON_SVE(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c, svt_av2_wedge_sse_from_residuals_neon, svt_av2_wedge_sse_from_residuals_sve);
     SET_NEON(svt_aom_subtract_block, svt_aom_subtract_block_c, svt_aom_subtract_block_neon);
@@ -2434,7 +2432,6 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c);
     SET_ONLY_C(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c);
 #endif
     SET_ONLY_C(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c);
     SET_ONLY_C(svt_aom_subtract_block, svt_aom_subtract_block_c);

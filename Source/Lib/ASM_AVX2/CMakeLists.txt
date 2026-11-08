@@ -91,7 +91,6 @@ set(all_files
     itx_lbd.h
     jnt_convolve_2d_avx2.c
     jnt_convolve_avx2.c
-    mc.h
     memory_avx2.h
     noise_model_avx2.c
     pack_unpack_intrinsic_avx2.c
@@ -110,8 +109,6 @@ set(all_files
 
 set(asm_files
     itx_avx2.asm
-    itx16_avx2.asm
-    mc_avx2.asm
-    mc16_avx2.asm)
+    itx16_avx2.asm)
 add_library(ASM_AVX2 OBJECT ${all_files})
 asm_compile_to_target(ASM_AVX2 ${asm_files})

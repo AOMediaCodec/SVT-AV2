@@ -91,11 +91,6 @@ static INLINE ConvolveParams get_conv_params_wiener(int32_t bd) {
     return conv_params;
 }
 
-void av1_highbd_convolve_2d_facade(const uint8_t* src8, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                   int32_t h, InterpFilters interp_filters, const int32_t subpel_x_q4,
-                                   int32_t x_step_q4, const int32_t subpel_y_q4, int32_t y_step_q4, int32_t scaled,
-                                   ConvolveParams* conv_params, const struct scale_factors* sf, int32_t bd);
-
 #ifdef __cplusplus
 } // extern "C"
 #endif

@@ -228,8 +228,6 @@ typedef struct AomCodecFrameBuffer {
     */
 typedef int32_t (*AomGetFrameBufferCbFn)(void* priv, size_t min_size, AomCodecFrameBuffer* fb);
 
-#define AOM_BORDER_IN_PIXELS 288
-
 /************************************
  * PictureBufferDesc Init Data
  ************************************/

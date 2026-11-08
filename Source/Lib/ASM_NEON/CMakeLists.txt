@@ -34,7 +34,6 @@ target_sources(
   PUBLIC hadamard_path_neon.c
   PUBLIC highbd_blend_a64_mask_neon.c
   PUBLIC highbd_convolve_neon.c
-  PUBLIC highbd_inter_prediction_neon.c
   PUBLIC highbd_intra_prediction_neon.c
   PUBLIC highbd_jnt_convolve_neon.c
   PUBLIC highbd_sse_neon.c

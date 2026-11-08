@@ -94,8 +94,6 @@ static INLINE __m128i blend_16_u8(const uint8_t* src0, const uint8_t* src1, cons
     return v_res;
 }
 
-typedef __m128i (*BlendUnitFn)(const uint16_t* src0, const uint16_t* src1, const __m128i v_m0_w, const __m128i v_m1_w);
-
 static INLINE __m128i blend_4_b10(const uint16_t* src0, const uint16_t* src1, const __m128i v_m0_w,
                                   const __m128i v_m1_w) {
     const __m128i v_s0_w = xx_loadl_64(src0);

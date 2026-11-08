@@ -21,7 +21,6 @@
 #include "blend_sse4.h"
 
 #include "common_dsp_rtcd.h"
-#include "mc.h"
 
 /*Functions from convolve_avx2.c*/
 static INLINE void blend_a64_d16_mask_w16_avx2(uint8_t* dst, const CONV_BUF_TYPE* src0, const CONV_BUF_TYPE* src1,
