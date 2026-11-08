@@ -1602,9 +1602,9 @@ static void tf_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ctx, P
 }
 
 /*
- * The UMV border clamp of the AV1 inter prediction path (SV1_clamp_mv_to_umv_border_sb()) for one plane of a TF
- * block, returned in the luma 1/8-pel units av2_enc_build_one_inter_predictor() takes: the MV may push the block at
- * most AOM_INTERP_EXTEND + the block size of the plane outside the frame. Handed no MACROBLOCKD, the AV2 predictor
+ * The UMV border clamp the inter predictors apply through MACROBLOCKD::mb_to_*_edge, for one plane of a TF block,
+ * returned in the luma 1/8-pel units av2_enc_build_one_inter_predictor() takes: the MV may push the block at most
+ * AOM_INTERP_EXTEND + the block size of the plane outside the frame. Handed no MACROBLOCKD, the AV2 predictor
  * only clamps the position against AVM's frame border (AVM_BORDER_IN_PIXELS), far outside the padding of the TF
  * reference pictures. The clamp bounds are whole samples of the plane, so the conversion back is exact.
  */

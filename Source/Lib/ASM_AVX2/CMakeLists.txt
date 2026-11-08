@@ -85,8 +85,6 @@ set(all_files
     highbd_jnt_convolve_avx2.c
     highbd_quantize_intrin_avx2.c
     highbd_variance_avx2.c
-    highbd_warp_affine_avx2.c
-    inter_prediction_com_avx2.c
     intra_pred_intrin_avx2.c
     itx_hbd.h
     itx_lbd.h

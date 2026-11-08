@@ -12,7 +12,6 @@
 #include "gtest/gtest.h"
 #include "warp_filter_test_util.h"
 
-using libaom_test::AV1HighbdWarpFilter::AV1HighbdWarpFilterTest;
 using libaom_test::AV1WarpFilter::AV1WarpFilterTest;
 using std::make_tuple;
 using std::tuple;
@@ -31,14 +30,6 @@ INSTANTIATE_TEST_SUITE_P(
     C, AV1WarpFilterTest,
     libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_c));
 
-TEST_P(AV1HighbdWarpFilterTest, CheckOutput) {
-    RunCheckOutput(std::get<4>(TEST_GET_PARAM(0)));
-}
-
-TEST_P(AV1HighbdWarpFilterTest, DISABLED_Speed) {
-    RunSpeedTest(std::get<4>(TEST_GET_PARAM(0)));
-}
-
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AV1WarpFilterTest,
@@ -47,24 +38,12 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, AV1WarpFilterTest,
     libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_sse4_1));
-
-INSTANTIATE_TEST_SUITE_P(AVX2, AV1HighbdWarpFilterTest,
-                         libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av2_highbd_warp_affine_avx2));
-
-INSTANTIATE_TEST_SUITE_P(SSE4_1, AV1HighbdWarpFilterTest,
-                         libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av2_highbd_warp_affine_sse4_1));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AV1WarpFilterTest,
     libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_neon));
-
-INSTANTIATE_TEST_SUITE_P(NEON, AV1HighbdWarpFilterTest,
-                         libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av2_highbd_warp_affine_neon));
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(
@@ -76,10 +55,6 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     SVE, AV1WarpFilterTest,
     libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_sve));
-
-INSTANTIATE_TEST_SUITE_P(SVE, AV1HighbdWarpFilterTest,
-                         libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av2_highbd_warp_affine_sve));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 

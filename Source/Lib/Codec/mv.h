@@ -57,10 +57,6 @@ static AOM_INLINE Mv SV1_get_mv_from_fullmv(const Mv* full_mv) {
     return subpel_mv;
 }
 
-static INLINE void SV1_clamp_mv(Mv* mv, int32_t min_col, int32_t max_col, int32_t min_row, int32_t max_row) {
-    mv->x = clamp(mv->x, min_col, max_col);
-    mv->y = clamp(mv->y, min_row, max_row);
-}
 #ifdef __cplusplus
 } // extern "C"
 #endif

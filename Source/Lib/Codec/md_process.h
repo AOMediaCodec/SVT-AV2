@@ -1120,9 +1120,6 @@ typedef struct ModeDecisionContext {
 
     PictureControlSet* pcs;
 
-    uint16_t* tmp_conv_buf; // hoisted inter-pred conv scratch (MAX_SB_SQUARE uint16)
-    uint16_t* inter_pred_packed_buf; // packed split-reference scratch (PACKED_BUFFER_SIZE * 4)
-    uint8_t*  seg_mask_buf; // hoisted masked-compound seg mask (2 * MAX_SB_SQUARE)
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;

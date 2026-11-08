@@ -1248,7 +1248,6 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
 }
 
 void init_fn_ptr(void);
-void svt_av2_init_wedge_masks(void);
 void av2_init_wedge_masks(void);
 void init_cwp_masks(void);
 void av2_init_stxfm_kernels(void);
@@ -1262,7 +1261,6 @@ static ONCE_ROUTINE(init_global_tables) {
     svt_av2_init_me_luts();
     av2_rc_init_minq_luts();
     init_fn_ptr();
-    svt_av2_init_wedge_masks();
 
     // INIT AV2 tables
     av2_init_wedge_masks();

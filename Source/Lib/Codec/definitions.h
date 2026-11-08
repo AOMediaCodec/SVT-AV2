@@ -331,7 +331,6 @@ enum {
 #define MAX_PAL_CAND 14 // 7 dominant-color + 7 k-means palette candidates per block
 #define MAX_TXB_COUNT_UV 4 // Maximum number of transform blocks per depth for chroma planes
 #define MAX_LAD 120 // max lookahead-distance 2x60fps
-#define ROUND_UV(x) (((x) >> 3) << 3)
 #define CONFIG_BITSTREAM_DEBUG 0
 #define CONFIG_COEFFICIENT_RANGE_CHECKING 0
 #define CONFIG_ENTROPY_STATS 0
@@ -341,7 +340,6 @@ enum {
 
 #define INTERPOLATION_OFFSET 8
 #define STRIDE_PACK (MAX_SB_SIZE + (INTERPOLATION_OFFSET << 1))
-#define PACKED_BUFFER_SIZE ((MAX_SB_SIZE + (INTERPOLATION_OFFSET << 1)) * (MAX_SB_SIZE + (INTERPOLATION_OFFSET << 1)))
 
 // Maximum size of a loop restoration tile
 #define RESTORATION_TILESIZE_MAX 256
@@ -725,13 +723,7 @@ typedef enum ATTRIBUTE_PACKED {
 #define DIFF_FACTOR_LOG2 4
 #define DIFF_FACTOR (1 << DIFF_FACTOR_LOG2)
 #define AOM_BLEND_AVG(v0, v1) ROUND_POWER_OF_TWO((v0) + (v1), 1)
-#define SV1_MAX_WEDGE_TYPES (1 << 4)
-#define SV1_MAX_WEDGE_SIZE_LOG2 5 // 32x32
-#define SV1_MAX_WEDGE_SIZE (1 << SV1_MAX_WEDGE_SIZE_LOG2)
-#define SV1_MAX_WEDGE_SQUARE (SV1_MAX_WEDGE_SIZE * SV1_MAX_WEDGE_SIZE)
 #define WEDGE_WEIGHT_BITS 6
-#define MASK_PRIMARY_SIZE ((SV1_MAX_WEDGE_SIZE) << 1)
-#define MASK_PRIMARY_STRIDE (MASK_PRIMARY_SIZE)
 
 enum {
     MD_COMP_AVG,
