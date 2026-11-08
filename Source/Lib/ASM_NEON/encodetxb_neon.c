@@ -12,7 +12,6 @@
 #include <arm_neon.h>
 #include "definitions.h"
 #include "block_structures.h"
-#include "common_utils.h"
 #include "mem_neon.h"
 #include "motion_estimation.h" //svt_aom_downsample_2d_c()
 

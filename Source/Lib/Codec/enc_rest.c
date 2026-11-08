@@ -19,7 +19,6 @@
 #include "pcs.h"
 #include "resize_util.h"
 #include "sequence_control_set.h"
-#include "common_utils.h"
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/avm_scale/yv12config.h"
 #include "avm_compat/av2/common/av2_common_int.h"

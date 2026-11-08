@@ -2920,10 +2920,6 @@ static void set_rdoq_controls(ModeDecisionContext* ctx, uint8_t rdoq_level) {
         rdoq_ctrls->enabled = 0;
         break;
     case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
         rdoq_ctrls->enabled = 1;
         break;
     default:
@@ -6750,11 +6746,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     // Set RDOQ level
-    if (enc_mode <= ENC_M10) {
-        pcs->rdoq_level = 1;
-    } else {
-        pcs->rdoq_level = 2;
-    }
+    pcs->rdoq_level = 1;
 
     // Set TCQ level
     if (enc_mode <= ENC_M0) {
@@ -7329,10 +7321,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->rdoq_level = 1;
     } else if (pcs->coeff_lvl == HIGH_LVL) {
         pcs->rdoq_level = 0;
-    } else if (pcs->coeff_lvl == NORMAL_LVL) {
-        pcs->rdoq_level = 3;
     } else {
-        pcs->rdoq_level = 2;
+        pcs->rdoq_level = 1;
     }
 
     // Set TCQ level

@@ -1106,8 +1106,6 @@ typedef struct ModeDecisionContext {
     uint8_t cfl_complexity;
     uint8_t corrupted_mv_check;
     uint8_t pred_mode_depth_refine;
-    // used to signal when the N4 shortcut can be used for rtc, works in conjunction with use_tx_shortcuts_mds3 flag
-    uint8_t rtc_use_N4_dct_dct_shortcut;
     // SSIM_LVL_0: off
     // SSIM_LVL_1: use ssim cost to find best candidate in product_full_mode_decision()
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
