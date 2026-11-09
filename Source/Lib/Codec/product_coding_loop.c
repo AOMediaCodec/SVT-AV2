@@ -2084,6 +2084,28 @@ static INLINE void disable_mds_txs(ModeDecisionContext* ctx) {
     memset(&ctx->mds_txs_ctrls, 0, sizeof(ctx->mds_txs_ctrls));
 }
 
+// Refine the warp and refresh prediction, rates, and TX state if changed.
+static bool refine_warp_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                  ModeDecisionCandidateBuffer* cand_bf) {
+    if (!svt_aom_refine_warp_candidate(pcs, ctx, cand_bf->cand)) {
+        return false;
+    }
+    // The old TX decisions no longer match the refined prediction.
+    cand_bf->valid_tx_part                                                   = false;
+    cand_bf->prev_luma_no_coeff                                              = false;
+    cand_bf->cand->mbmi.skip_txfm[ctx->av2x->e_mbd.tree_type == CHROMA_PART] = 0;
+    ctx->uv_intra_comp_only                                                  = false;
+    ctx->uv_inter_comp_only                                                  = false;
+    product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
+    if (ctx->shut_fast_rate) {
+        cand_bf->fast_luma_rate   = 0;
+        cand_bf->fast_chroma_rate = 0;
+    } else {
+        svt_av2_fast_rate(pcs, ctx, cand_bf);
+    }
+    return true;
+}
+
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -2103,6 +2125,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
+        refine_warp_candidate(pcs, ctx, cand_bf);
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
     }
 }
@@ -2135,7 +2158,9 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf     = cand_bf_ptr_array[cand_bf_idx];
         ModeDecisionCandidate*       cand        = cand_bf->cand;
-        if (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra) {
+        const bool                   warp_refined = refine_warp_candidate(pcs, ctx, cand_bf);
+        // Recompute RD for a changed warp instead of reusing MDS1's cost.
+        if (!warp_refined && (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra)) {
             continue;
         }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
@@ -2183,6 +2208,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             *(cand_bf->full_cost) = MAX_MODE_COST;
             continue;
         }
+        refine_warp_candidate(pcs, ctx, cand_bf);
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         if (ctx->txt_ctrls.skip_tx_search_prev_no_coeff && cand_bf->prev_luma_no_coeff) {
@@ -2891,7 +2917,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
-    if (ctx->wm_ctrls.six_param_winner_min_pyr || ctx->wm_ctrls.four_param_winner_min_pyr) {
+    if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0 &&
+        (ctx->wm_ctrls.six_param_winner_min_pyr || ctx->wm_ctrls.four_param_winner_min_pyr)) {
         warp_delta_winner_search(pcs, ctx, input_pic, &loc, &best_md_stage_cost);
     }
 

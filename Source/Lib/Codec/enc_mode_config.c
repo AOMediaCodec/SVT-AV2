@@ -4069,6 +4069,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 0;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
         wm_ctrls->refine_early_term                    = 0;
+        wm_ctrls->refinement_stage                     = MD_STAGE_0;
         break;
     case 1:
         wm_ctrls->enabled                              = 1;
@@ -4089,6 +4090,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 0;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
         wm_ctrls->refine_early_term                    = 0;
+        wm_ctrls->refinement_stage                     = MD_STAGE_0;
         break;
     case 2:
         wm_ctrls->enabled                              = 1;
@@ -4109,6 +4111,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
         wm_ctrls->refine_early_term                    = 0;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case 3:
         wm_ctrls->enabled                              = 1;
@@ -4129,6 +4132,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 0;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case 4:
         wm_ctrls->enabled                              = 1;
@@ -4149,6 +4153,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case 5:
         wm_ctrls->enabled                              = 1;
@@ -4169,6 +4174,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case 6:
         wm_ctrls->enabled                              = 1;
@@ -4189,6 +4195,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case 7:
         wm_ctrls->enabled                              = 1;
@@ -4209,6 +4216,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled                              = 1;
@@ -4229,6 +4237,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refinement_stage                     = MD_STAGE_1;
         break;
     default:
         assert(0);

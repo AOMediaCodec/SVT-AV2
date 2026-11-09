@@ -150,6 +150,9 @@ bool svt_aom_is_warp_delta_winner_cand(struct ModeDecisionContext* ctx, PictureC
                                        const MB_MODE_INFO* mbmi);
 bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       ModeDecisionCandidate* cand);
+// Refine at the selected stage; return true if changed. Keep the starting model on failure.
+bool   svt_aom_refine_warp_candidate(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                     ModeDecisionCandidate* cand);
 void   svt_aom_set_tuned_blk_lambda(struct ModeDecisionContext* ctx, PictureControlSet* pcs);
 void   svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlkStruct* blk_ptr);
 
