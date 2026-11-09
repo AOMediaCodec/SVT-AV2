@@ -1608,6 +1608,229 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
   }
 }
 
+// The 8-bit twin of the function above: the searches at 8 bits on the 8-bit views (buf8 at the block, buf8_0 at
+// the frame origin) and the 8-bit second prediction
+void av2_compound_single_motion_search_lbd(/*const AV2_COMP *cpi,*/
+                                           const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize, MV *this_mv,
+                                           MV *other_mv, uint8_t *second_pred, const uint8_t *mask, int mask_stride,
+                                           int *rate_mv, int ref_idx) {
+    MACROBLOCKD                    *xd              = &x->e_mbd;
+    MB_MODE_INFO                   *mbmi            = xd->mi[0];
+    const int_mv                    ref_mv          = av2_get_ref_mv(x, ref_idx);
+    struct macroblockd_plane *const pd              = &xd->plane[0];
+    const MvCosts                  *mv_costs        = x->mv_costs; //= &x->mv_costs;
+    MvSubpelPrecision               pb_mv_precision = mbmi->pb_mv_precision;
+    const int                       is_ibc_cost     = 0;
+
+    // Check that this is either an interinter or an interintra block
+    assert(has_second_ref(mbmi) || (ref_idx == 0 && is_interintra_mode(mbmi)));
+
+    InterPredParams   inter_pred_params;
+    struct buf_2d_lbd pre_lbd = {NULL, 0};
+    if (is_joint_mvd_coding_mode(mbmi->mode)) {
+        const int    pw           = block_size_wide[bsize];
+        const int    ph           = block_size_high[bsize];
+        const int    mi_row       = xd->mi_row;
+        const int    mi_col       = xd->mi_col;
+        const int_mv ref_other_mv = av2_get_ref_mv(x, 1 - ref_idx);
+        other_mv->row             = ref_other_mv.as_mv.row;
+        other_mv->col             = ref_other_mv.as_mv.col;
+        struct buf_2d ref_yv12    = xd->plane[0].pre[!ref_idx];
+        pre_lbd.buf0              = ref_yv12.buf8_0;
+        pre_lbd.stride            = ref_yv12.stride8;
+        av2_init_inter_params(&inter_pred_params,
+                              pw,
+                              ph,
+                              mi_row * MI_SIZE,
+                              mi_col * MI_SIZE,
+                              0,
+                              0,
+                              xd->bd,
+                              0,
+                              &cm->sf_identity,
+                              &ref_yv12,
+                              EIGHTTAP_REGULAR);
+        inter_pred_params.conv_params = get_conv_params(0, PLANE_TYPE_Y, xd->bd);
+    }
+
+    if (ref_idx) {
+        struct buf_2d orig_yv12;
+        orig_yv12                            = pd->pre[0];
+        pd->pre[0]                           = pd->pre[ref_idx];
+        pd->pre[ref_idx]                     = orig_yv12;
+        const struct scale_factors *tmp_sf   = xd->block_ref_scale_factors[0];
+        xd->block_ref_scale_factors[0]       = xd->block_ref_scale_factors[ref_idx];
+        xd->block_ref_scale_factors[ref_idx] = tmp_sf;
+    }
+
+    int    bestsme = INT_MAX;
+    int_mv best_mv;
+    best_mv.as_mv = kZeroMv;
+    int_mv best_other_mv;
+    best_other_mv.as_mv       = kZeroMv;
+    const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+    if (is_adaptive_mvd) {
+        set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+        pb_mv_precision = mbmi->pb_mv_precision;
+    }
+    if (is_adaptive_mvd && !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
+        int                         dis; /* TODO: use dis in distortion calculation later. */
+        unsigned int                sse;
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+        av2_make_default_subpel_ms_params(&ms_params, cm, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
+        av2_set_ms_compound_refs_lbd(&ms_params.var_params.ms_buffers, second_pred, mask, mask_stride, ref_idx);
+        ms_params.forced_stop = EIGHTH_PEL;
+
+        bestsme = adaptive_mvd_search_lbd(cm, xd, &ms_params, ref_mv.as_mv, &best_mv.as_mv, &dis, &sse);
+
+        if (bestsme == INT_MAX) {
+            best_mv.as_int = INVALID_MV;
+        }
+    } else if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) && mbmi->use_amvd == 0) {
+        int                         dis; /* TODO: use dis in distortion calculation later. */
+        unsigned int                sse;
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+        av2_make_default_subpel_ms_params(&ms_params, cm, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
+        av2_set_ms_compound_refs_lbd(&ms_params.var_params.ms_buffers, second_pred, mask, mask_stride, ref_idx);
+        ms_params.forced_stop = EIGHTH_PEL;
+
+        lower_mv_precision(this_mv, pb_mv_precision);
+        bestsme = joint_mvd_search_lbd(cm,
+                                       xd,
+                                       &ms_params,
+                                       ref_mv.as_mv,
+                                       this_mv,
+                                       &best_mv.as_mv,
+                                       &dis,
+                                       &sse,
+                                       ref_idx,
+                                       other_mv,
+                                       &best_other_mv.as_mv,
+                                       second_pred,
+                                       &inter_pred_params,
+                                       &pre_lbd,
+                                       NULL);
+    } else if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) && mbmi->use_amvd) {
+        int                         dis; /* TODO: use dis in distortion calculation later. */
+        unsigned int                sse;
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+        av2_make_default_subpel_ms_params(&ms_params, cm, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
+        av2_set_ms_compound_refs_lbd(&ms_params.var_params.ms_buffers, second_pred, mask, mask_stride, ref_idx);
+        ms_params.forced_stop = EIGHTH_PEL;
+
+        bestsme = av2_joint_amvd_motion_search_lbd(cm,
+                                                   xd,
+                                                   &ms_params,
+                                                   &ref_mv.as_mv,
+                                                   &best_mv.as_mv,
+                                                   &dis,
+                                                   &sse,
+                                                   ref_idx,
+                                                   other_mv,
+                                                   &best_other_mv.as_mv,
+                                                   second_pred,
+                                                   &inter_pred_params,
+                                                   &pre_lbd);
+        if (bestsme == INT_MAX) {
+            best_mv.as_int       = INVALID_MV;
+            best_other_mv.as_int = INVALID_MV;
+        }
+    } else {
+        if (mbmi->use_amvd) {
+            assert(0);
+        }
+        // Make motion search params
+        FULLPEL_MOTION_SEARCH_PARAMS full_ms_params;
+
+        av2_make_default_fullpel_ms_params(&full_ms_params,
+                                           cm /*cpi*/,
+                                           x,
+                                           bsize,
+                                           &ref_mv.as_mv,
+
+                                           pb_mv_precision,
+                                           is_ibc_cost,
+                                           NULL,
+                                           /*fine_search_interval=*/0);
+
+        av2_set_ms_compound_refs_lbd(&full_ms_params.ms_buffers, second_pred, mask, mask_stride, ref_idx);
+
+        lower_mv_precision(this_mv, pb_mv_precision);
+
+        // Use the mv result from the single mode as mv predictor.
+        const FULLPEL_MV start_fullmv = get_fullmv_from_mv(this_mv);
+
+        MV sub_mv_offset = {0, 0};
+        get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, pb_mv_precision);
+
+        // Small-range full-pixel motion search.
+        if (pb_mv_precision < MV_PRECISION_ONE_PEL) {
+            bestsme = av2_refining_search_8p_c_low_precision_lbd(
+                &full_ms_params, start_fullmv, &best_mv.as_fullmv, 0 /*cpi->sf.flexmv_sf.fast_mv_refinement*/);
+        } else {
+            // Small-range full-pixel motion search.
+            bestsme = av2_refining_search_8p_c_lbd(&full_ms_params, start_fullmv, &best_mv.as_fullmv);
+        }
+
+        if (cm->features.cur_frame_force_integer_mv /*cpi->common.features.cur_frame_force_integer_mv*/) {
+            convert_fullmv_to_mv(&best_mv);
+            if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                best_mv.as_mv.col += sub_mv_offset.col;
+                best_mv.as_mv.row += sub_mv_offset.row;
+            }
+        }
+        const int use_fractional_mv = bestsme < INT_MAX &&
+            cm->features.cur_frame_force_integer_mv /*cpi->common.features.cur_frame_force_integer_mv*/ == 0;
+        if (use_fractional_mv) {
+            int                         dis; /* TODO: use dis in distortion calculation later. */
+            unsigned int                sse;
+            SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+            av2_make_default_subpel_ms_params(
+                &ms_params, cm /*cpi*/, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
+            av2_set_ms_compound_refs_lbd(&ms_params.var_params.ms_buffers, second_pred, mask, mask_stride, ref_idx);
+            ms_params.forced_stop = EIGHTH_PEL;
+            MV start_mv           = get_mv_from_fullmv(&best_mv.as_fullmv);
+            assert(av2_is_subpelmv_in_range(&ms_params.mv_limits, start_mv));
+            if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                start_mv.col += sub_mv_offset.col;
+                start_mv.row += sub_mv_offset.row;
+            }
+            // bestsme = cpi->mv_search_params.find_fractional_mv_step(
+            bestsme = av2_find_best_sub_pixel_tree_lbd(xd, cm, &ms_params, start_mv, &best_mv.as_mv, &dis, &sse, NULL);
+        }
+    }
+
+    // Restore the pointer to the first unscaled prediction buffer.
+    if (ref_idx) {
+        struct buf_2d orig_yv12              = pd->pre[0];
+        pd->pre[0]                           = pd->pre[ref_idx];
+        pd->pre[ref_idx]                     = orig_yv12;
+        const struct scale_factors *tmp_sf   = xd->block_ref_scale_factors[0];
+        xd->block_ref_scale_factors[0]       = xd->block_ref_scale_factors[ref_idx];
+        xd->block_ref_scale_factors[ref_idx] = tmp_sf;
+    }
+
+    if (bestsme < INT_MAX || is_adaptive_mvd) {
+        *this_mv = best_mv.as_mv;
+    }
+
+    if (is_joint_mvd_coding_mode(mbmi->mode)) {
+        if (bestsme < INT_MAX || is_adaptive_mvd) {
+            *other_mv = best_other_mv.as_mv;
+        }
+    }
+
+    *rate_mv = 0;
+    if (is_adaptive_mvd) {
+        if (bestsme < INT_MAX) {
+            *rate_mv += av2_mv_bit_cost(
+                this_mv, &ref_mv.as_mv, pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+        }
+    } else {
+        *rate_mv += av2_mv_bit_cost(this_mv, &ref_mv.as_mv, pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+    }
+}
+
 static AVM_INLINE void build_second_inter_pred(/*const AV2_COMP *cpi,*/
                                                const AV2_COMMON *const cm,
                                                MACROBLOCK *x, BLOCK_SIZE bsize,
@@ -1646,6 +1869,50 @@ static AVM_INLINE void build_second_inter_pred(/*const AV2_COMP *cpi,*/
                                     &inter_pred_params);
 }
 
+// The 8-bit twin of the function above
+static AVM_INLINE void build_second_inter_pred_lbd(/*const AV2_COMP *cpi,*/
+                                                   const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                                   const MV *other_mv, int ref_idx, uint8_t *second_pred) {
+    const int                       pw     = block_size_wide[bsize];
+    const int                       ph     = block_size_high[bsize];
+    MACROBLOCKD                    *xd     = &x->e_mbd;
+    struct macroblockd_plane *const pd     = &xd->plane[0];
+    const int                       mi_row = xd->mi_row;
+    const int                       mi_col = xd->mi_col;
+    const int                       p_col  = ((mi_col * MI_SIZE) >> pd->subsampling_x);
+    const int                       p_row  = ((mi_row * MI_SIZE) >> pd->subsampling_y);
+
+    // This function should only ever be called for compound modes
+    assert(has_second_ref(xd->mi[0]));
+
+    const int     plane    = 0;
+    struct buf_2d ref_yv12 = xd->plane[plane].pre[!ref_idx];
+
+    struct scale_factors sf;
+    av2_setup_scale_factors_for_frame(&sf, ref_yv12.crop_width, ref_yv12.crop_height, cm->width, cm->height);
+    assert(av2_is_valid_scale(&sf));
+
+    InterPredParams inter_pred_params;
+
+    av2_init_inter_params(&inter_pred_params,
+                          pw,
+                          ph,
+                          p_row,
+                          p_col,
+                          pd->subsampling_x,
+                          pd->subsampling_y,
+                          xd->bd,
+                          0,
+                          &sf,
+                          &ref_yv12,
+                          EIGHTTAP_REGULAR);
+    inter_pred_params.conv_params = get_conv_params(0, plane, xd->bd);
+
+    // Get the prediction block from the 'other' reference frame.
+    const struct buf_2d_lbd pre_lbd = {ref_yv12.buf8_0, ref_yv12.stride8};
+    av2_enc_build_one_inter_predictor_lbd(second_pred, pw, other_mv, &inter_pred_params, &pre_lbd);
+}
+
 // Wrapper for av2_compound_single_motion_search, for the common case
 // where the second prediction is also an inter mode.
 void av2_compound_single_motion_search_interinter(
@@ -1669,6 +1936,28 @@ void av2_compound_single_motion_search_interinter(
   av2_compound_single_motion_search(cm, x, bsize, this_mv,
                                     other_mv, second_pred, mask, mask_stride,
                                     rate_mv, ref_idx);
+}
+
+// The 8-bit twin of the function above
+void av2_compound_single_motion_search_interinter_lbd(
+    /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
+    const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx) {
+    MACROBLOCKD *xd = &x->e_mbd;
+    (void)xd;
+    // This function should only ever be called for compound modes
+    assert(has_second_ref(xd->mi[0]));
+
+    // Prediction buffer from second frame.
+    DECLARE_ALIGNED(16, uint8_t, second_pred_alloc_16[MAX_SB_SQUARE]);
+    uint8_t *second_pred = (uint8_t *)second_pred_alloc_16;
+
+    MV *this_mv = &cur_mv[ref_idx].as_mv;
+
+    MV *other_mv = &cur_mv[!ref_idx].as_mv;
+
+    build_second_inter_pred_lbd(cm, x, bsize, other_mv, ref_idx, second_pred);
+    av2_compound_single_motion_search_lbd(
+        cm, x, bsize, this_mv, other_mv, second_pred, mask, mask_stride, rate_mv, ref_idx);
 }
 //
 //static AVM_INLINE void do_masked_motion_search_indexed(

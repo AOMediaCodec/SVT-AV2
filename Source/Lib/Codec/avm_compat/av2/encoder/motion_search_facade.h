@@ -89,6 +89,16 @@ void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
     MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
     const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx);
+// Its 8-bit twin: the second prediction and the searches on the 8-bit views (buf8 at the block, buf8_0 at the
+// frame origin)
+void av2_compound_single_motion_search_interinter_lbd(const AV2_COMMON *const cm, MACROBLOCK *x,
+                                                      BLOCK_SIZE bsize, int_mv *cur_mv, const uint8_t *mask,
+                                                      int mask_stride, int *rate_mv, int ref_idx);
+// The type of the two searches above, for the callers that choose one by bit depth
+typedef void compound_single_motion_search_interinter_fp(const AV2_COMMON *const cm, MACROBLOCK *x,
+                                                         BLOCK_SIZE bsize, int_mv *cur_mv,
+                                                         const uint8_t *mask, int mask_stride,
+                                                         int *rate_mv, int ref_idx);
 
 void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        const AV2_COMMON *const cm,
@@ -97,6 +107,10 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        MV *other_mv, uint16_t *second_pred,
                                        const uint8_t *mask, int mask_stride,
                                        int *rate_mv, int ref_idx);
+// Its 8-bit twin: the 8-bit second prediction, the searches on the 8-bit views
+void av2_compound_single_motion_search_lbd(const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                           MV *this_mv, MV *other_mv, uint8_t *second_pred,
+                                           const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx);
 //
 //// Performs a motion search in SIMPLE_TRANSLATION mode using reference frame
 //// ref. Note that this sets the offset of mbmi, so we will need to reset it
