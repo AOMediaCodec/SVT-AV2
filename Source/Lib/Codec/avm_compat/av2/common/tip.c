@@ -26,6 +26,7 @@
 #include "reference_object.h"
 #include "av2/common/pred_common.h"
 #include "avm_bitstream.h"
+#include "aom_dsp_rtcd.h"
 
 void av2_enc_calc_subpel_params(const MV *const src_mv,
                                 InterPredParams *const inter_pred_params,
@@ -677,8 +678,9 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
                               cm->has_both_sides_refs &&
                               !is_tip_mv_refine_disabled_for_unit_size_16x16;
   if (do_ref_area_pad) {
-    MB_MODE_INFO *mbmi;
-    SVT_CALLOC_NO_CHECK(mbmi, 1, sizeof(*mbmi));
+    MB_MODE_INFO mbmi_buf;
+    av2_zero(mbmi_buf);
+    MB_MODE_INFO *mbmi = &mbmi_buf;
     mbmi->mv[0].as_mv = mv[0];
     mbmi->mv[1].as_mv = mv[1];
     mbmi->ref_frame[0] = TIP_FRAME;
@@ -699,7 +701,6 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
     av2_get_reference_area_with_padding(cm, xd, plane, mbmi, mv, comp_bw,
                                         comp_bh, mi_x, mi_y, ref_area, comp_bw,
                                         comp_bh);
-    SVT_FREE(mbmi);
   }
 
   int dst_stride = dst_buf->stride;
@@ -1185,6 +1186,28 @@ void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
 
 // Compare only visible samples. The source always stores uint16_t samples,
 // including when the coded bit depth is 8.
+// Sum of squared differences of two 16-bit planes. The SIMD kernel sums at most 512 columns per call, so that its
+// 32-bit lanes cannot overflow at 10 bits; deeper samples take the C loop. Integer sums: the result is exact.
+static int64_t tip_plane_sse(const uint16_t *a, int a_stride, const uint16_t *b,
+                             int b_stride, int width, int height, int bd) {
+  int64_t sse = 0;
+  if (bd > 10) {
+    for (int y = 0; y < height; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const int diff = a[(size_t)y * a_stride + x] - b[(size_t)y * b_stride + x];
+        sse += (int64_t)diff * diff;
+      }
+    }
+    return sse;
+  }
+  for (int x = 0; x < width; x += 512) {
+    sse += svt_aom_highbd_sse((const uint8_t *)(a + x), a_stride,
+                              (const uint8_t *)(b + x), b_stride,
+                              AVMMIN(512, width - x), height);
+  }
+  return sse;
+}
+
 static int64_t tip_source_sse(const AV2_COMMON *cm,
                               const PictureBufferDesc *source) {
   const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
@@ -1197,13 +1220,8 @@ static int64_t tip_source_sse(const AV2_COMMON *cm,
     const int src_stride = source->stride[p];
     const int tip_stride = tip->strides[p != 0];
     const uint16_t *src = (const uint16_t *)source->buffer[p];
-    for (int y = 0; y < height; ++y) {
-      for (int x = 0; x < width; ++x) {
-        const int diff = src[(size_t)y * src_stride + x] -
-                         tip->buffers[p][(size_t)y * tip_stride + x];
-        sse += (int64_t)diff * diff;
-      }
-    }
+    sse += tip_plane_sse(src, src_stride, tip->buffers[p], tip_stride, width,
+                         height, cm->seq_params.bit_depth);
   }
   return sse;
 }
@@ -1250,12 +1268,11 @@ static int64_t tip_band_sse(const AV2_COMMON *cm,
     const int src_stride = source->stride[p];
     const int tip_stride = tip->strides[p != 0];
     const uint16_t *src = (const uint16_t *)source->buffer[p];
-    for (int y = r0; y < r1; ++y) {
-      for (int x = 0; x < width; ++x) {
-        const int diff = src[(size_t)y * src_stride + x] -
-                         tip->buffers[p][(size_t)y * tip_stride + x];
-        sse += (int64_t)diff * diff;
-      }
+    if (r1 > r0) {
+      sse += tip_plane_sse(src + (size_t)r0 * src_stride, src_stride,
+                           tip->buffers[p] + (size_t)r0 * tip_stride,
+                           tip_stride, width, r1 - r0,
+                           cm->seq_params.bit_depth);
     }
   }
   return sse;
