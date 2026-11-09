@@ -3286,7 +3286,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->newmv_search_range       = 4;
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = 0;
-        ctrls->output_rank_band_period  = 8;
+        ctrls->output_rank_band_period  = 16;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
