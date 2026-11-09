@@ -44,15 +44,6 @@ PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MV_REFERE
 PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 
-// The 8-bit IntraBC mirror of the recon (8-bit encodes, NULL otherwise)
-PictureBufferDesc* svt_aom_ibc_get_mirror8_pic(const PictureControlSet* pcs);
-// Copies a finalized super-block of the 8-bit recon into the IntraBC mirror
-void svt_aom_ibc_update_mirror8_sb(PictureControlSet* pcs, int sb_origin_x, int sb_origin_y);
-// Copies one committed MD block of the 8-bit recon into the IntraBC mirror
-void svt_aom_ibc_update_mirror8_blk(PictureControlSet* pcs, int x, int y, int w, int h, int x_uv, int y_uv, int w_uv,
-                                    int h_uv, bool has_luma, bool has_chroma);
-// The IntraBC mirror, its morph template refreshed for the block, for the IntraBC search (NULL when not allocated)
-PictureBufferDesc* svt_aom_ibc_get_mirror8(PictureControlSet* pcs, struct ModeDecisionContext* ctx);
 
 #ifdef __cplusplus
 }

@@ -108,11 +108,6 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
                        (size_t)bwidth_uv * bps);
         }
     }
-    // 8-bit MD: mirror the committed block into the IntraBC mirror
-    if (ctx->ibc_cur_sb && !ctx->hbd_md) {
-        svt_aom_ibc_update_mirror8_blk(
-            pcs, org_x, org_y, bwidth, bheight, org_x_uv, org_y_uv, bwidth_uv, bheight_uv, has_luma, has_chroma);
-    }
 }
 
 /***************************************************
@@ -3285,13 +3280,9 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     // Local IBC in the current SB requires the MD recon to be final: EncDec bypassed, PD_PASS_1,
     // no fixed partition and MD at the recon bit depth
     {
-        // The IntraBC reference: the 8-bit IntraBC mirror in 8-bit encodes, the 16-bit recon otherwise
+        // The IntraBC reference: the recon of the encode bit depth
         PictureBufferDesc* ibc_ref = NULL;
-        if (ctx->encoder_bit_depth == SVT_EIGHT_BIT) {
-            ibc_ref = svt_aom_ibc_get_mirror8_pic(pcs);
-        } else {
-            svt_aom_get_recon_pic(pcs, &ibc_ref, true);
-        }
+        svt_aom_get_recon_pic(pcs, &ibc_ref, ctx->encoder_bit_depth != SVT_EIGHT_BIT);
         ctx->ibc_cur_sb = pcs->ppcs->av2_cm->features.allow_intrabc &&
             pcs->ppcs->av2_cm->features.allow_local_intrabc && ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1 &&
             !ctx->fixed_partition && ibc_ref != NULL && ibc_ref->y_buffer != NULL &&
