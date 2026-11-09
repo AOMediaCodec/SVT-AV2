@@ -3259,18 +3259,29 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                     xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
                                                     &ms_params,
                                                     &src_struct)) {
+                        // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at
+                        // 8 bits
+                        const bool lbd          = xd->bd == AVM_BITS_8;
                         xd->plane[0].pre[0].buf = xd->plane[0].pre[0].buf0 +
                             (ptrdiff_t)ctx->blk_org_y * xd->plane[0].pre[0].stride + ctx->blk_org_x;
+                        if (lbd) {
+                            xd->plane[0].pre[0].buf8 = xd->plane[0].pre[0].buf8_0 +
+                                (ptrdiff_t)ctx->blk_org_y * xd->plane[0].pre[0].stride8 + ctx->blk_org_x;
+                        }
                         assert(cand->mbmi.pb_mv_precision == cand->mbmi.max_mv_precision);
                         int_mv best_mv;
                         best_mv.as_int = INVALID_MV;
                         int rate_mv    = 0;
-                        av2_amvd_single_motion_search(pcs->ppcs->av2_cm,
-                                                      ctx->av2x,
-                                                      xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
-                                                      &best_mv.as_mv,
-                                                      &rate_mv,
-                                                      0);
+
+                        amvd_single_motion_search_fp* const amvd_single_motion_search = lbd
+                            ? av2_amvd_single_motion_search_lbd
+                            : av2_amvd_single_motion_search;
+                        amvd_single_motion_search(pcs->ppcs->av2_cm,
+                                                  ctx->av2x,
+                                                  xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
+                                                  &best_mv.as_mv,
+                                                  &rate_mv,
+                                                  0);
                         if (best_mv.as_int != INVALID_MV) {
                             cand->mbmi.mv[0]       = best_mv;
                             cand->block_mi.mv[0].x = best_mv.as_mv.col;
@@ -3391,17 +3402,27 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                 continue;
                             }
 
+                            // The searched reference at the block; 8-bit encodes move its 8-bit view too and search
+                            // at 8 bits
+                            const bool           lbd        = xd->bd == AVM_BITS_8;
                             struct buf_2d* const search_pre = &xd->plane[0].pre[new_ref_idx];
                             search_pre->buf = search_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride +
                                 ctx->blk_org_x;
+                            if (lbd) {
+                                search_pre->buf8 = search_pre->buf8_0 +
+                                    (ptrdiff_t)ctx->blk_org_y * search_pre->stride8 + ctx->blk_org_x;
+                            }
 
                             int_mv cur_mv[2];
                             cur_mv[new_ref_idx].as_int = 0;
                             cur_mv[near_ref_idx].as_mv = near_mv;
 
                             int rate_mv = 0;
-                            av2_compound_single_motion_search_interinter(
-                                cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_ref_idx);
+
+                            compound_single_motion_search_interinter_fp* const compound_single_motion_search = lbd
+                                ? av2_compound_single_motion_search_interinter_lbd
+                                : av2_compound_single_motion_search_interinter;
+                            compound_single_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_ref_idx);
 
                             xd->plane[0].pre[0] = saved_pre0;
                             xd->plane[0].pre[1] = saved_pre1;
@@ -3484,16 +3505,24 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         continue;
                     }
 
-                    // The joint search alternates the searched ref, so both refs are needed at the block origin
+                    // The joint search alternates the searched ref, so both refs are needed at the block origin;
+                    // 8-bit encodes move their 8-bit views too and search at 8 bits
+                    const bool lbd = xd->bd == AVM_BITS_8;
                     for (int ref = 0; ref < 2; ref++) {
                         struct buf_2d* const pre = &xd->plane[0].pre[ref];
                         pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
+                        if (lbd) {
+                            pre->buf8 = pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * pre->stride8 + ctx->blk_org_x;
+                        }
                     }
 
                     int_mv cur_mv[2];
                     int    rate_mv = 0;
                     assert(cand->mbmi.pb_mv_precision == cand->mbmi.max_mv_precision);
-                    av2_amvd_joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
+
+                    amvd_joint_motion_search_fp* const amvd_joint_motion_search = lbd ? av2_amvd_joint_motion_search_lbd
+                                                                                      : av2_amvd_joint_motion_search;
+                    amvd_joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
 
                     xd->plane[0].pre[0] = saved_pre0;
                     xd->plane[0].pre[1] = saved_pre1;
@@ -3588,12 +3617,22 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             continue;
                         }
 
+                        // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at
+                        // 8 bits
+                        const bool           lbd      = xd->bd == AVM_BITS_8;
                         struct buf_2d* const base_pre = &xd->plane[0].pre[jmvd_base_ref_list];
                         base_pre->buf = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
+                        if (lbd) {
+                            base_pre->buf8 = base_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride8 +
+                                ctx->blk_org_x;
+                        }
 
                         int rate_mv = 0;
-                        av2_compound_single_motion_search_interinter(
-                            cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
+
+                        compound_single_motion_search_interinter_fp* const compound_single_motion_search = lbd
+                            ? av2_compound_single_motion_search_interinter_lbd
+                            : av2_compound_single_motion_search_interinter;
+                        compound_single_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
 
                         // Derive the other MV from the coded MVD as the decoder does
                         MV  other_mv = kZeroMv;
@@ -3695,16 +3734,26 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         continue;
                     }
 
+                    // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at 8 bits
+                    const bool           lbd        = xd->bd == AVM_BITS_8;
                     struct buf_2d* const search_pre = &xd->plane[0].pre[new_ref_idx];
                     search_pre->buf = search_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride +
                         ctx->blk_org_x;
+                    if (lbd) {
+                        search_pre->buf8 = search_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride8 +
+                            ctx->blk_org_x;
+                    }
 
                     int_mv cur_mv[2];
                     cur_mv[0].as_mv            = near_mv;
                     cur_mv[new_ref_idx].as_int = 0;
 
                     int rate_mv = 0;
-                    av2_compound_single_motion_search_interinter(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_ref_idx);
+
+                    compound_single_motion_search_interinter_fp* const compound_single_motion_search = lbd
+                        ? av2_compound_single_motion_search_interinter_lbd
+                        : av2_compound_single_motion_search_interinter;
+                    compound_single_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_ref_idx);
 
                     xd->plane[0].pre[0] = saved_pre0;
                     xd->plane[0].pre[1] = saved_pre1;

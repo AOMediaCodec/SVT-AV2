@@ -84,6 +84,12 @@ void av2_amvd_single_motion_search(/*const AV2_COMP *cpi,*/
                                    MACROBLOCK *x,
                                    BLOCK_SIZE bsize, MV *this_mv, int *rate_mv,
                                    int ref_idx);
+// Its 8-bit twin: the search on the 8-bit views of the source and the reference (buf8 / stride8)
+void av2_amvd_single_motion_search_lbd(const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                       MV *this_mv, int *rate_mv, int ref_idx);
+// The type of the two searches above, for the callers that choose one by bit depth
+typedef void amvd_single_motion_search_fp(const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                          MV *this_mv, int *rate_mv, int ref_idx);
 //
 void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,

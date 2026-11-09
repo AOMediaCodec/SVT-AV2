@@ -545,6 +545,14 @@ void av2_amvd_joint_motion_search(/*const struct AV2_COMP *cpi,*/
                                   BLOCK_SIZE bsize, int_mv *cur_mv,
                                   const uint8_t *mask, int mask_stride,
                                   int *rate_mv);
+// Its 8-bit twin: the second prediction and the search on the 8-bit views (buf8 at the block, buf8_0 at the
+// frame origin)
+void av2_amvd_joint_motion_search_lbd(const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                      int_mv *cur_mv, const uint8_t *mask, int mask_stride, int *rate_mv);
+// The type of the two searches above, for the callers that choose one by bit depth
+typedef void amvd_joint_motion_search_fp(const AV2_COMMON *const cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                                         int_mv *cur_mv, const uint8_t *mask, int mask_stride,
+                                         int *rate_mv);
 int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                                  SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                  const MV *start_mv, MV *bestmv,
