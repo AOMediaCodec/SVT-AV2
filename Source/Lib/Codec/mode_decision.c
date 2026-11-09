@@ -1884,6 +1884,9 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             //NEAR
             int cap_max_drl_index = get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEARMV, 0, 0, 0, 0);
+            if (ctx->near_drl_cap) {
+                cap_max_drl_index = MIN(cap_max_drl_index, ctx->near_drl_cap);
+            }
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
                 int_mv to_inj_mv = xd->ref_mv_stack[rf[0]][drli].this_mv;
@@ -1930,6 +1933,10 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEARMV, 0, 1, 0, 0);
             uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEARMV, 1, 1, 0, 0);
+            if (ctx->near_near_drl_cap) {
+                max_drl_index0 = MIN(max_drl_index0, ctx->near_near_drl_cap);
+                max_drl_index1 = MIN(max_drl_index1, ctx->near_near_drl_cap);
+            }
             if (ctx->reduce_max_drl_refmvs) {
                 if (max_drl_index0 > 1) {
                     max_drl_index0--;

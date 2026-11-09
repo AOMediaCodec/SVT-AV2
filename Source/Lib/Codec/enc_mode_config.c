@@ -6186,6 +6186,13 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
+    if (pd_pass == PD_PASS_1 && enc_mode == ENC_M4) {
+        ctx->near_drl_cap      = 3;
+        ctx->near_near_drl_cap = 2;
+    } else {
+        ctx->near_drl_cap      = 0;
+        ctx->near_near_drl_cap = 0;
+    }
 
     svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
@@ -6289,6 +6296,8 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
+    ctx->near_drl_cap               = 0;
+    ctx->near_near_drl_cap          = 0;
 
     svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
@@ -6386,6 +6395,8 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->skip_mode_injection = 0;
     ctx->near_injection      = 0;
     ctx->new_near_injection  = 0;
+    ctx->near_drl_cap        = 0;
+    ctx->near_near_drl_cap   = 0;
     ctx->tip_injection       = 0;
     svt_aom_set_wm_controls(ctx, 0, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, 0);
