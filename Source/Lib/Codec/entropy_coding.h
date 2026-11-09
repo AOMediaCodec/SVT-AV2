@@ -55,6 +55,9 @@ int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd,
                                         int* cdf_index);
 void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id);
+
+void update_seg_map(PictureControlSet* pcs, BlkStruct* blk_ptr, BLOCK_SIZE bsize, int blk_org_x, int blk_org_y);
+
 // One transform block of a plane: its 4x4-unit index (avm's block), its position in 4x4 units
 // relative to the coding block, and its size - i.e. the arguments avm hands to a per-transform-block
 // visitor such as av2_update_and_record_txb_context().

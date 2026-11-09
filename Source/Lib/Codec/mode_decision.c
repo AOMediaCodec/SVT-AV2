@@ -341,18 +341,7 @@ uint8_t svt_aom_get_me_search_mvs(const PictureParentControlSet* ppcs, uint32_t 
     return count;
 }
 
-static MvReferenceFrame to_ref_frame[2][4] = {{SV1_LAST_FRAME, SV1_LAST2_FRAME, SV1_LAST3_FRAME, SV1_GOLDEN_FRAME},
-                                              {SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME, INVALID_REF}};
-
-MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
-    return to_ref_frame[list][ref_idx];
-};
-
-#if CONFIG_REMOVE_DIST_WTD_COMP
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
-#else
-static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
-#endif
 
 static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandidate* cand, MD_COMP_TYPE cur_type,
                                     const INTERINTER_COMPOUND_DATA* comp) {

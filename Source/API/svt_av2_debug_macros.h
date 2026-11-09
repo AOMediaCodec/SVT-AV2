@@ -34,9 +34,7 @@
 extern "C" {
 #endif // __cplusplus
 
-// TODO: Remove enable_jnt_comp in order_hint_info, fwd_offset, bwd_offset, and
-// use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
-#define CONFIG_REMOVE_DIST_WTD_COMP 1
+// TODO: Remove fwd_offset, bwd_offset, use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 // Debugging macros
 #define OPT_PADDING                1 // Rewrite svt_aom_generate_padding: use svt_memset per-row for horizontal padding and svt_memcpy for vertical row replication; reduces 4 temp pointers to 2, eliminates sizeof(uint8_t) multiplier.
 #define OPT_ME_STATIC_B64          1 // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold, skip all HME + integer ME, set all MVs to (0,0), approximate sub-block SADs

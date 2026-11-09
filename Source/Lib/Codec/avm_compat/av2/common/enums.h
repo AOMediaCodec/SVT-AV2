@@ -1358,7 +1358,6 @@ typedef uint8_t TXFM_CONTEXT;
 // Note: It includes single and compound references. So, it can take values from
 // NONE_FRAME to (MODE_CTX_REF_FRAMES - 1). Hence, it is not defined as an enum.
 typedef int8_t MV_REFERENCE_FRAME;
-typedef MV_REFERENCE_FRAME MvReferenceFrame;
 #define MAX_LR_FLEX_SWITCHABLE_BITS 3
 
 /*!\endcond */

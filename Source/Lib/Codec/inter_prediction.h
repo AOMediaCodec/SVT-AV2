@@ -50,9 +50,6 @@ static const SV1_InterpFilterParams av1_interp_filter_params_list[SWITCHABLE_FIL
     {(const int16_t*)sub_pel_filters_8sharp, SUBPEL_TAPS, SUBPEL_SHIFTS, MULTITAP_SHARP},
     {(const int16_t*)bilinear_filters, SUBPEL_TAPS, SUBPEL_SHIFTS, BILINEAR}};
 
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-#endif
-
 static const SV1_InterpFilterParams av1_interp_4tap[2] = {
     {(const int16_t*)sub_pel_filters_4, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_REGULAR},
     {(const int16_t*)sub_pel_filters_4smooth, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_SMOOTH}};
@@ -106,9 +103,6 @@ static uint8_t ref_type_to_ref_idx[REFS_PER_FRAME] = {0, 1, 2, 3, 0, 1, 2};
 static INLINE uint8_t get_ref_frame_idx(MV_REFERENCE_FRAME ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
-
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-#endif
 
 #ifdef __cplusplus
 }

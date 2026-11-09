@@ -128,10 +128,6 @@ typedef struct InterCompCtrls {
     // the AV1 convolve kernels, whose taps are selected on the width and stop at 128. Those blocks
     // fall back to the avm 16-bit path even when this is set.
     bool use_8bit_search;
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-    // no distance for symteric refs
-    bool no_sym_dist;
-#endif
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {

@@ -168,10 +168,6 @@ DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4[SUBPEL_SHIFTS]) = {{0
 
 #define MAX_FILTER_TAP 8
 
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-
-#endif
-
 void svt_av2_convolve_2d_sr_c(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                               int32_t h, const SV1_InterpFilterParams* filter_params_x,
                               const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
