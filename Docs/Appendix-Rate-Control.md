@@ -124,9 +124,8 @@ The following options modify the frame q-index in both CRF and CQP
   (`is_startup_gop`).
 - Chroma q-index offsets: `--key-frame-chroma-qindex-offset` and
   `--chroma-qindex-offsets` are rejected as not supported yet. The offsets
-  were only applied in mode decision (`full_loop.c:
-  svt_aom_quantize_inv_quantize()`) and never reached the AV2 quantizer or the
-  bitstream.
+  were only applied by the SVT-AV1 quantization of the old chroma search
+  (since removed) and never reached the AV2 quantizer or the bitstream.
 
 ### 2.5 Capped CRF
 

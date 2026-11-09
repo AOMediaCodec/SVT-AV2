@@ -90,8 +90,11 @@ pictures reuse the level of the last intra picture.
   key frame, computed by `filt_unfilt_dist()`) and the key frame noise level.
   A large ratio means that filtering changed the key frame a lot, and more
   pictures are used. Base and L1 pictures inherit `filt_to_unfilt_diff` from
-  the last key frame; when the key frame was not filtered, the ratio is
-  treated as maximal. The thresholds depend on `modulate_pics`.
+  the last key frame; when the key frame was not filtered
+  (`filt_to_unfilt_diff` is `~0`), the ratio is 0. The noise level of an
+  unfiltered key frame (`--enable-kf-tf 0`) is still estimated in
+  `mctf_frame()` for the pictures of its GOP. The thresholds depend on
+  `modulate_pics`.
 - When `qp_opt` is 1, the offset is scaled by the input q-index
   (`svt_aom_get_qp_based_th_scaling_factors()`).
 
@@ -117,18 +120,31 @@ neighboring picture, `produce_temporally_filtered_pic()`:
 2. Runs the open-loop ME (`svt_aom_motion_estimation_b64()`): HME, then
    full-pel search. The HME levels follow `hme_me_level`
    (`svt_aom_sig_deriv_multi_processes_default()`).
-3. Runs the sub-pel search at 64x64, 32x32 and 16x16 (and 8x8 when
-   `enable_8x8_pred` is 1): `tf_64x64_sub_pel_search()` to
-   `tf_8x8_sub_pel_search()`, with regular or bilinear (`use_2tap`) filters.
-   The 16x16 search is skipped for a 32x32 block whose error is below
-   `pred_error_32x32_th`.
+3. Runs the sub-pel search at 64x64, then at 32x32 and 16x16 (and 8x8 when
+   `enable_8x8_pred` is 1) in each 32x32 quadrant: `tf_sub_pel_search()`.
+   Each block (`tf_get_block()`) starts from its ME MV and is refined with the
+   mode decision sub-pel search, `av2_find_best_sub_pixel_tree()`
+   (`avm_compat/av2/encoder/mcomp2.c`), or its 8-bit twin
+   `av2_find_best_sub_pixel_tree_lbd()` for 8-bit input and with
+   `use_8bit_subpel`. As in the libavm temporal filter, the search compares
+   distortion only (`MV_COST_NONE`). `max_precision` sets the last refinement
+   step, and `use_2tap` selects the bilinear filter for the 64x64 and 32x32
+   searches. The 16x16 search is skipped for a 32x32 block whose error is
+   below `pred_error_32x32_th`.
 4. Selects the partition of the 64x64 block (inter-depth decision) and builds
-   the final motion compensated prediction for all planes with the sharp
-   filter (`tf_64x64_inter_prediction()`, `tf_32x32_inter_prediction()`).
+   the final motion compensated prediction for all filtered planes
+   (`tf_inter_prediction()`, which descends into split 32x32 and 16x16
+   blocks). `tf_av2_build_predictor()` uses the AV2 inter prediction
+   (`av2_enc_build_one_inter_predictor()`, or
+   `av2_enc_build_one_inter_predictor_lbd()` for 8-bit input) with the
+   `MULTITAP_SHARP` filter, after libavm's `tf_build_predictor()`. 8-bit input
+   is predicted from the 8-bit reference picture, 10-bit input from its 16-bit
+   copy (`altref_buffer_highbd`). The MV is clamped to the picture border as
+   the decoder-side predictors do (`tf_clamp_mv_to_umv_border()`).
 
-The motion search and compensation use the SVT ME and SVT interpolation
-filters inherited from SVT-AV1. They are encoder-side pre-processing and do
-not need to match any AV2 coding tool.
+The full-pel motion search is the SVT open-loop ME inherited from SVT-AV1.
+Temporal filtering is encoder-side pre-processing and does not need to match
+any AV2 coding tool.
 
 ### Filtering
 
@@ -205,12 +221,13 @@ luma noise level. The low-delay path also has a zero-motion variant
 | max_num_past_pics, max_num_future_pics | Maximum number of past/future pictures after adjustment. |
 | use_intra_for_noise_est | Reuse the key frame noise level instead of estimating it for each picture. |
 | hme_me_level | HME levels used by the TF motion search. |
-| half_pel_mode, quarter_pel_mode, eight_pel_mode | Sub-pel refinement modes (0: off). |
+| max_precision | Last sub-pel refinement step (`SUBPEL_FORCE_STOP`: 1/8, 1/4, 1/2 pel or full pel). |
 | use_8bit_subpel | Sub-pel search on the 8-bit MSBs for 10-bit input. |
-| avoid_2d_qpel, use_2tap, sub_sampling_shift | Sub-pel search simplifications. |
+| use_2tap | Bilinear filter in the 64x64 and 32x32 sub-pel searches. |
+| avoid_2d_qpel | Set by `tf_controls()`, but no longer read. |
 | pred_error_32x32_th | 32x32 prediction error under which the 16x16 sub-pel search is skipped. |
 | enable_8x8_pred | Also test 8x8 blocks. |
-| me_exit_th, use_pred_64x64_only_th, subpel_early_exit_th | Early exits of the motion search. |
+| me_exit_th, use_pred_64x64_only_th | Early exits of the motion search. |
 | ref_frame_factor | Use every n-th neighboring picture. |
 | qp_opt | Scale the number of pictures with the q-index. |
 | use_zz_based_filter | Zero-motion filtering (low delay path only). |
@@ -239,13 +256,13 @@ The first pass of a two-pass VBR encode runs at an internal preset (M9, see
 | modulate_pics | 1 | 1 | 1 |
 | max pictures per side | mini-GOP size (future only) | min(mini-GOP size, 7) | min(mini-GOP size / 2, 1), 2 for 6 layers |
 | hme_me_level | 1 | 1 | 1 |
-| half / quarter / eighth pel | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 |
+| max_precision | `EIGHTH_PEL` | `EIGHTH_PEL` | `EIGHTH_PEL` |
 | chroma_lvl | 1 | 1 | 1 |
 | pred_error_32x32_th | 0 | 0 | 0 |
 | enable_8x8_pred | 1 | 1 | 1 |
 | use_8bit_subpel | 1 | 1 | 1 |
-| use_2tap, avoid_2d_qpel, sub_sampling_shift | 0 | 0 | 0 |
-| early exits (me_exit_th, use_pred_64x64_only_th, subpel_early_exit_th) | 0 | 0 | 0 |
+| use_2tap, avoid_2d_qpel | 0 | 0 | 0 |
+| early exits (me_exit_th, use_pred_64x64_only_th) | 0 | 0 | 0 |
 | ref_frame_factor | 1 | 1 | 1 |
 | qp_opt | 0 | 0 | 0 |
 
@@ -266,12 +283,17 @@ frames have `immediate_output_frame` = 1.
 ## 5. Code provenance
 
 - Temporal filtering is SVT-AV1 heritage (the noise estimator and the
-  filter weights originate from libaom). The motion search, the filtering
+  filter weights originate from libaom). The open-loop ME, the filtering
   kernels and their SIMD versions are the SVT-AV1 ones.
+- The sub-pel search and the motion compensated prediction use the AV2 code
+  of mode decision (`av2_find_best_sub_pixel_tree()` and the AV2 inter
+  predictors, from libavm); `tf_sub_pel_search()`, `tf_inter_prediction()`
+  and `tf_av2_build_predictor()` are SVT-AV2 code modeled on the libavm
+  temporal filter.
 - SVT-AV2 changes are configuration-level: overlays and real-time mode are
   rejected (so TF only runs in random access), and only TF level 1 is reached
   by the supported presets.
-- Nothing in this feature is ported from libavm. The AV2 output signaling
+- The AV2 output signaling
   (`implicit_output_frame`) is part of the SVT-AV2 frame header code, not of
   the filter.
 

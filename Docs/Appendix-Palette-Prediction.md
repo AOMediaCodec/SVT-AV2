@@ -82,16 +82,19 @@ intra) sets `palette_level` and the frame flag
 `allow_screen_content_tools = (palette_level != 0) || allow_intrabc`. The
 entropy coder may later clear `allow_intrabc` when no block uses IntraBC
 (see the [IntraBC appendix](Appendix-Intra-Block-Copy.md)), but it does not
-change `allow_screen_content_tools`. At the supported presets the palette
-level is nonzero in every screen content picture, so the flag only depends
-on `sc_class1`.
+change `allow_screen_content_tools`. In 8-bit encodes, and in 10-bit encodes
+at MR and M0, the palette level is nonzero in every screen content picture at
+the supported presets. In 10-bit encodes at M1 to M3, `palette_level` is 0
+and the flag follows `allow_intrabc`. The flag is also 1 in the I pictures of
+natural content at MR to M1, where IntraBC is on (see the
+[IntraBC appendix](Appendix-Intra-Block-Copy.md)) but palette is not
+searched.
 
 ### Candidate injection
 
 `generate_md_stage_0_cand()` (`mode_decision.c`) calls
 `inject_palette_candidates()` when:
 
-- MD runs at 8 bits (`ctx->hbd_md` = 0, i.e. 8-bit input),
 - `md_palette_level` is nonzero (it is 0 in PD pass 0), and
 - `av2_allow_palette()` accepts the block (8x8 to 64x64,
   `allow_screen_content_tools` = 1).
@@ -99,10 +102,15 @@ on `sc_class1`.
 `inject_palette_candidates()` takes the regular `DC_PRED` candidate of the
 block as the template (no palette candidate is injected if there is none) and
 calls `svt_av2_search_palette_luma()` (`avm_compat/av2/encoder/palette.c`) on
-the 8-bit source luma:
+the 8-bit source luma, or `svt_av2_search_palette_luma_hbd()` on the 16-bit
+source luma (`input_frame16bit`) when MD runs at high bit depth (`hbd_md` = 1).
+Both share `search_palette_luma_cands()`:
 
 1. Count the distinct colors of the visible part of the block
-   (`svt_av2_count_colors()`). Stop if there are fewer than 2 or more than 64.
+   (`svt_av2_count_colors()`; `count_colors_highbd()` in 10-bit). Stop if
+   there are fewer than 2 or more than 64. In 10-bit, this check counts the
+   colors of the 8 most significant bits, as libavm does; the histogram used
+   for the dominant colors has the full 10-bit values.
 2. Get the color cache of the block (`av2_get_palette_cache()`).
 3. **Dominant colors.** Take the `max_n` = min(colors, 8) most frequent
    colors. For each palette size n from `max_n` down to 2, in steps of
@@ -156,7 +164,7 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 | --- | --- | --- | --- |
 | `--scm` | Command line, 0 to 2 | Screen content mode (see above). Default 2. | `enc_settings.c`, `enc_handle.c` |
 | `sc_class1` | Picture, 0/1 | Screen content class of the picture. | `pic_analysis_process.c`, `pd_process.c` |
-| `palette_level` | Picture, 0 to 4 | Sets `PaletteCtrls`. 0 when `sc_class1` is 0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
+| `palette_level` | Picture, 0 to 4 | Sets `PaletteCtrls`. 0 when `sc_class1` is 0, and in 10-bit encodes above M0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
 | `allow_screen_content_tools` | Frame, 0/1 | `palette_level != 0` or `allow_intrabc`. | same as above |
 | `md_palette_level` | Block (MD context) | `palette_level`, or 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()` |
 | `force_screen_content_tools` | Sequence, 2 | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
@@ -177,19 +185,23 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 
 | **Mode** | **MR** | **M0** | **M1** | **M2** | **M3** |
 | --- | --- | --- | --- | --- | --- |
-| Random access / low delay | 1 | 1 | 1 | 1 | 1 |
-| All intra (experimental) | 1 | 1 | 1 | 1 | 1 |
+| Random access / low delay, 8-bit | 1 | 1 | 1 | 1 | 1 |
+| Random access / low delay, 10-bit | 1 | 1 | 0 | 0 | 0 |
+| All intra (experimental), 8-bit | 1 | 1 | 1 | 1 | 1 |
+| All intra (experimental), 10-bit | 1 | 1 | 0 | 0 | 0 |
 
 The level is the same for all picture types. Pictures with `sc_class1` = 0
 use level 0.
 
 ### Bit depth
 
-Palette is only searched in 8-bit encodes. 10-bit encodes run MD at high bit
-depth (`hbd_md` = 1), and `inject_palette_candidates()` is not called. The
-search (`svt_av2_search_palette_luma()`) also reads 8-bit samples only. In
-10-bit screen content pictures, `allow_screen_content_tools` is still 1, so
-`has_palette_y` = 0 is coded for every eligible `DC_PRED` block.
+In 10-bit encodes, palette is only searched at MR and M0: the palette level is
+0 above M0 (`svt_aom_sig_deriv_multi_processes_default()` and
+`svt_aom_sig_deriv_multi_processes_allintra()`). At MR and M0, the search runs
+on the 16-bit source (`svt_av2_search_palette_luma_hbd()`) and uses the same
+levels as in 8-bit. At M1 to M3, a 10-bit screen content picture that uses
+IntraBC still has `allow_screen_content_tools` = 1, so `has_palette_y` = 0 is
+coded for every eligible `DC_PRED` block.
 
 ## 4. Signaling
 
@@ -210,7 +222,7 @@ search (`svt_av2_search_palette_luma()`) also reads 8-bit samples only. In
 | **SVT-AV2 file / function** | **Origin** |
 | --- | --- |
 | `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `av2_remove_duplicates()`, `av2_index_color_cache()`, `av2_palette_color_cost_y()`, `extend_palette_color_map()`, `optimize_palette_colors()` | libavm `av2/encoder/palette.c` |
-| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `svt_av2_search_palette_luma()`, `palette_rd_y()` | SVT-AV2 original. It replaces libavm's `av2_rd_pick_palette_intra_sby()` (kept commented out) and produces MD candidates instead of running RD inside the search, like SVT-AV1's palette search. |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `svt_av2_search_palette_luma()`, `svt_av2_search_palette_luma_hbd()`, `search_palette_luma_cands()`, `count_colors_highbd()`, `palette_rd_y()` | SVT-AV2 original. It replaces libavm's `av2_rd_pick_palette_intra_sby()` (kept commented out) and produces MD candidates instead of running RD inside the search, like SVT-AV1's palette search. |
 | `Source/Lib/Codec/avm_compat/av2/encoder/palette.h`, `k_means_template.h` | libavm `av2/encoder/palette.h`, `k_means_template.h` |
 | `Source/Lib/Codec/avm_compat/av2/encoder/tokenize.c` (`av2_tokenize_color_map()`, `av2_cost_color_map()`) | libavm `av2/encoder/tokenize.c`; SVT-AV2 skips the direction-1 cost when the direction is not allowed |
 | `Source/Lib/Codec/avm_compat/av2/common/pred_common.c` (`av2_get_palette_cache()`), `avm_compat/av2/common/entropymode.c` (`av2_get_palette_color_index_context()`) | libavm `av2/common/pred_common.c`, `av2/common/entropymode.c` |
@@ -222,7 +234,7 @@ search (`svt_av2_search_palette_luma()`) also reads 8-bit samples only. In
 
 ## Notes
 
-- 10-bit encodes never use palette (section 3).
+- 10-bit encodes use palette at MR and M0 only (section 3).
 - The palette search uses the source samples and does not run RD inside the
   search. The RD decision is made by MD.
 - The figures of the AV1-era version of this appendix (wavefront scan) do not

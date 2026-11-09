@@ -31,8 +31,8 @@ Internal symbols (not part of the public API) follow different conventions:
   `SystemResource`).
 - Internal utility macros use the `SVT_` prefix (e.g. `SVT_MALLOC`, `SVT_FREE`,
   `SVT_CREATE_THREAD`), matching the public API convention.
-- Internal lookup tables use the `svt_` prefix (e.g. `svt_tx_size_wide_unit`,
-  `svt_tx_size_high_unit`) to avoid collisions with libaom symbols.
+- Internal lookup tables use the `svt_` prefix (e.g. `svt_aom_eob_offset_bits`,
+  `svt_av2_rate_factor_deltas`) to avoid collisions with libaom symbols.
 
 Internal symbols are not guaranteed to be stable across releases.
 

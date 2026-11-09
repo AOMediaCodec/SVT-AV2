@@ -181,6 +181,20 @@ candidate cost
 `av2/encoder/rdopt.c`).
 <!-- REVIEW: is skipping the switchable use_refinemv search intended (speed), or is it still to be ported? -->
 
+### Optical flow MV search for screen content
+
+When `allow_screen_content_tools` is 1, the AVM full-pel search
+`av2_single_motion_search()` (`motion_search_facade.c`) runs up to 3 extra
+iterations for `NEWMV`, `WARP_NEWMV` and `WARPMV` (`get_opfl_mv_iterations()`,
+`mcomp2.c`). Each iteration derives an MV delta with a one-sided optical flow
+solver between the source block and the prediction at the best MV
+(`opfl_refine_fullpel_mv_one_sided()`), and restarts the full-pel search from
+the refined MV; it stops early when the SAD is already small. In SVT-AV2 this
+search is used by the TIP `NEWMV` search and the full-pel search of WARPMV
+with MVD (see the [TIP](Appendix-TIP.md) and
+[warped motion](Appendix-Local-Warped-Motion.md) appendices). It is an encoder
+search only and has no syntax.
+
 ### Control tokens/flags
 
 There is no command line token for these tools. `--fast-decode` (1 or 2)

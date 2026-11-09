@@ -83,7 +83,9 @@ intra candidate:
   enabled, `enable_cfl_intra` or `enable_mhccp` set in the sequence header,
   the block has chroma, the block passes the complexity check below, and its
   largest dimension is at most `CFL_BUF_LINE` (128). The chroma mode it
-  competes with is the luma mode of the candidate (see the
+  competes with is the best mode of the chroma intra mode search
+  (`av2_search_uv_mode()`) when that search is on (MR; all intra: MR and M0),
+  and the luma mode of the candidate otherwise (see the
   [intra prediction appendix](Appendix-Intra-Prediction.md#chroma-mode)).
 - **SDP chroma tree** (intra frames with `enable_sdp` = 1):
   `svt_av2_sdp_chroma_search()` (`tx_loop.c`) first picks the best chroma mode
@@ -269,9 +271,10 @@ The block syntax is written by `write_intra_uv_mode()`,
   those invisible samples, and with it the encoder decisions, do not depend
   on stale buffer contents. Without it, encodes were not reproducible from
   run to run.
-- In the shared tree, CfL and MHCCP only compete with the chroma mode equal
-  to the luma mode, because the independent chroma search is disabled
-  (`IND_UV_OFF`).
+- In the shared tree, CfL and MHCCP compete with the best mode of the chroma
+  intra mode search at MR (all intra: MR and M0). At the other presets they
+  only compete with the chroma mode equal to the luma mode (see the
+  [intra prediction appendix](Appendix-Intra-Prediction.md)).
 - `cfl_ds_filter_index` is chosen from the first picture only. A scene change
   does not trigger a new choice.
 

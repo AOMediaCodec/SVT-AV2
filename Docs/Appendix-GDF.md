@@ -108,7 +108,8 @@ the same 64-row stripes (offset by 8 rows) as loop restoration. For each unit:
   `gdf_get_qp_idx_base()`, which depends on `base_q_idx` and the frame type),
   `gdf_inference_unit()` predicts the error.
 - The SSE of each GDF block is accumulated without GDF, and with GDF for each
-  of the 4 scales (`gdf_pic_scale_idx`) and each candidate `qp_idx`.
+  of the 4 scales (`gdf_pic_scale_idx`) and each candidate `qp_idx`
+  (`gdf_rdo_error_unit()`, C and AVX2, SVT-AV2).
 
 The frame decision compares RD costs:
 
@@ -189,7 +190,7 @@ Other rules:
 | ---                                       | ---                                                                                                                                                                                                        |
 | `avm_compat/av2/common/gdf.c`             | Ported from libavm `av2/common/gdf.c`. `gdf_optimizer()` was moved from libavm `av2/encoder/encoder.c` into this file, and SVT-AV2 added the `prune_qp_cands` argument.                                    |
 | `avm_compat/av2/common/gdf_block.c`       | Ported from libavm `av2/common/gdf_block.c`.                                                                                                                                                               |
-| `ASM_AVX2/gdf_block_avx2.c`               | Ported from libavm `av2/common/gdf_block_avx2.c`.                                                                                                                                                           |
+| `ASM_AVX2/gdf_block_avx2.c`               | Ported from libavm `av2/common/gdf_block_avx2.c`. `gdf_rdo_error_unit_avx2()` (and its C version in `gdf_block.c`) is SVT-AV2 original.                                                                    |
 | `enc_gdf.c`                               | SVT-AV2 original (shadow buffers, stripe-boundary bridge, prepare/search/apply in the restoration process).                                                                                                |
 | GDF levels in `enc_mode_config.c`         | SVT-AV2 original.                                                                                                                                                                                          |
 

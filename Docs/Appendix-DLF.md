@@ -194,7 +194,7 @@ faster than M3 are mapped to M3.
 | Random access / low delay, `--fast-decode` 2 and > 360p   | on (4) | on (4) | on (4) | on (4) | on (4) |
 | All intra, `--fast-decode` 0-1 or <= 360p                 | on (1) | on (1) | on (1) | on (1) | on (1) |
 | All intra, `--fast-decode` 2 and > 360p                   | off    | off    | off    | off    | off    |
-| Deblocking-aware partition search (`md_dlk_rd`)          | on     | on     | on     | on     | off    |
+| Deblocking-aware partition search (`md_dlk_rd`)          | on     | on     | on     | off    | off    |
 
 The modulation by the skip area of the references (`dlf_level_modulation()`)
 is not active at MR-M3. DLF does not depend on the temporal layer or the bit

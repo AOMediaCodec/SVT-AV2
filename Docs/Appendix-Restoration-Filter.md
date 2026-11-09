@@ -220,7 +220,8 @@ CDFs (`svt_av2_fill_lr_rates()`) and from the coefficient bit counts.
 | 4         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   |
 | 5         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   |
 
-Level 6 (`skip_top_layers` = 3, otherwise as level 5) is only used above M3.
+Level 6 (`skip_top_layers` = 3, otherwise as level 5) is used by the non-base
+pictures of M3.
 
 The signals mean:
 
@@ -252,11 +253,11 @@ The RU size range (`set_restoration_unit_size()`):
 
 ##### Table 3. WN level per preset.
 
-| **Configuration**                                        | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                                                      | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay                                | 1      | 4      | 4      | 5      | 5      |
-| LR on the highest temporal layer (random access / low delay) | Yes | Yes   | Yes    | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 1) |
-| All intra                                                | 3      | 3      | 3      | 3      | 3      |
+| **Configuration**                                            | **MR** | **M0** | **M1** | **M2**                     | **M3**                                                  |
+| ---                                                          | ---    | ---    | ---    | ---                        | ---                                                     |
+| Random access / low delay                                    | 1      | 4      | 4      | 5                          | 5 (base layer), 6 (other layers)                        |
+| LR on the highest temporal layer (random access / low delay) | Yes    | Yes    | Yes    | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 3: off on the 3 highest layers) |
+| All intra                                                    | 3      | 3      | 3      | 3                          | 3                                                       |
 
 The levels come from `svt_aom_get_wn_filter_level_default()` and
 `svt_aom_get_wn_filter_level_allintra()` in `enc_mode_config.c`. Presets faster

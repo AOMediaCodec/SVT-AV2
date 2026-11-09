@@ -261,7 +261,7 @@ differently from the encoder, or had no effect on the output.
 | `--qp-scale-compress-strength` | `QpScaleCompressStrength` | QP scale compress strength, default is 0 [0-3] |
 | `--adaptive-film-grain` | `AdaptiveFilmGrain` | Adapts film grain blocksize based on video resolution (film grain is not supported yet), default is 1 [0-1] |
 | `--max-tx-size` | `MaxTxSize` | Limits the allowed transform sizes, not supported yet, default is 64 [64] |
-| `--ac-bias` | `AcBias` | Strength of AC bias in rate distortion, default is 0.0 [0.0-8.0] |
+| `--ac-bias` | `AcBias` | Strength of AC bias in rate distortion, not applied yet, default is 0.0 [0.0-8.0] |
 
 ## Level of parallelism
 

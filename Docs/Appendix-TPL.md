@@ -277,7 +277,7 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 | **Preset** | **Group level** | **reduced_tpl_group** | **synth_blk_size** | **Dispenser level** | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps** |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | MR | 1 | -1 | 16 | 1 | 1 | PAETH_PRED | 1 | 1/8 pel, 4 taps |
-| M0 | 1 | -1 | 16 | 1 | 1 | PAETH_PRED | 1 | 1/8 pel, 4 taps |
+| M0 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
 | M1 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
 | M2 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
 | M3 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |

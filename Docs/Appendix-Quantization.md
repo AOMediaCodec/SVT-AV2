@@ -133,11 +133,10 @@ threshold to 10/9 of the step (`use_tcq_deadzone_boost` in
 but SVT-AV2 always enables TCQ (`TCQ_8ST`), so `enable_parity_hiding` and
 `allow_parity_hiding` are 0 and parity hiding is never used.
 
-**Legacy code.** `svt_aom_quantize_inv_quantize()` and its RDOQ in `full_loop.c`
-(SVT-AV1) are reached only by the independent chroma search, which
-`IND_UV_OFF` = 1 disables. The `rdoq_ctrls` fields other than `enabled`
-(`cut_off_num`, `skip_uv`, `dct_dct_only`, `eob_th`, `eob_fast_th`) are only
-read there.
+The SVT-AV1 quantization and RDOQ path (`svt_aom_quantize_inv_quantize()`,
+`full_loop.c`) and the AV1 quantization matrices of the picture control set
+were removed with the old independent chroma search. `rdoq_ctrls` only has the
+`enabled` field.
 
 The TCQ trellis kernels are dispatched through RTCD (`aom_dsp_rtcd.c`): C,
 AVX2 (`ASM_AVX2/trellis_quant_avx2.c`) and NEON
@@ -215,7 +214,7 @@ otherwise; `--use-fixed-qindex-offsets` with `--qindex-offsets` and
 | --enable-variance-boost                 | Sequence                           | Variance-based SB delta q; forces 64x64 superblocks.                                             |
 | --enable-qm, QM levels                  | Sequence                           | `--enable-qm 1` is rejected (not supported yet); the QM levels are validated (0-15) but unused.  |
 | DC/chroma q-index offsets               | Sequence                           | No effect (see above).                                                                           |
-| rdoq_level                              | Picture                            | `set_rdoq_controls()`; only `enabled` is used by the AV2 path.                                   |
+| rdoq_level                              | Picture                            | `set_rdoq_controls()`: `enabled` (levels 0 and 1).                                               |
 | tcq_level                               | Picture                            | `set_tcq_controls()`: `enabled`, `dead_zoning_q_th`.                                             |
 | delta_q_present_flag, delta_q_res       | Picture                            | SB delta q (`cm->delta_q_info`).                                                                 |
 | USE_AV2_RDOQ                            | Build                              | `svt_av2_debug_macros.h`, 1: RDOQ through `av2_optimize_b()` after `av2_xform_quant()`.          |
@@ -239,10 +238,10 @@ Only presets MR (-1) to M3 are supported; higher presets are mapped to M3.
 
 ##### Table 3. Levels per preset (random access and low delay).
 
-| **Level**    | **MR** | **M0** | **M1**                        | **M2**                        | **M3**                        |
-| ---          | ---    | ---    | ---                           | ---                           | ---                           |
-| rdoq_level   | 1      | 1      | 1                             | 1                             | 1                             |
-| tcq_level    | 1      | 1      | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    |
+| **Level**    | **MR** | **M0**                        | **M1**                        | **M2**                        | **M3**                        |
+| ---          | ---    | ---                           | ---                           | ---                           | ---                           |
+| rdoq_level   | 1      | 1                             | 1                             | 1                             | 1                             |
+| tcq_level    | 1      | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    |
 
 All intra (experimental) uses rdoq_level 1 and tcq_level 1 at MR and M0, 2 at
 M1 to M3. TCQ is enabled in the sequence header for every preset and bit depth.
@@ -281,7 +280,6 @@ elements by `encode_quantization()`, `encode_qm_params()` and the delta q code i
 | `av2_optimize_txb_new()`, `av2_cost_coeffs_txb()` (`avm_compat/av2/encoder/encodetxb.c`)               | libavm `av2/encoder/encodetxb.c`.                                                                             |
 | `avm_compat/av2/common/quant_common.c` (q lookup, `tcq_enable()`, TCQ state functions)                 | libavm `av2/common/quant_common.c`.                                                                           |
 | SB delta q (`rc_aq.c`), CRF/CQP q-index (`rc_crf_cqp.c`)                                               | SVT-AV1, adapted to AV2 (AV2 quantizer tables; the `AVM_Q_QPS_CORE` path follows libavm `ratectrl.c`).               |
-| `svt_aom_quantize_inv_quantize()` (`full_loop.c`)                                                      | SVT-AV1 (legacy, not on the AV2 path).                                                                        |
 | `encode_quantization()`, `encode_qm_params()` (`avm_bitstream.c`), `write_delta_qindex()` (`entropy_coding.c`) | Ported from libavm `av2/encoder/bitstream.c`.                                                          |
 
 ## Notes
