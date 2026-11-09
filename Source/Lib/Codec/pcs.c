@@ -219,8 +219,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mse_seg[1]);
     SVT_FREE_ARRAY(obj->skip_cdef_seg);
     SVT_FREE_ARRAY(obj->cdef_dir_data);
-    SVT_FREE_ARRAY(obj->mi_grid_base);
-    SVT_FREE_ARRAY(obj->mip);
     SVT_FREE_ARRAY(obj->md_rate_est_ctx);
     SVT_FREE_ARRAY(obj->ref_mv_bank_array);
     SVT_FREE_ARRAY(obj->warp_param_bank_array);
@@ -483,16 +481,6 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
         sb_origin_x = (sb_origin_x == picture_sb_w - 1) ? 0 : sb_origin_x + 1;
     }
 
-    uint32_t mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
-    for (uint32_t mi_h = 0; mi_h < picture_sb_h * (scs->super_block_size >> MI_SIZE_LOG2); mi_h++) {
-        for (uint32_t mi_w = 0; mi_w < picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2); mi_w++) {
-            uint32_t mi_grid_idx = mi_h * mi_stride + mi_w;
-            uint32_t mip_idx     = (mi_h >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
-                    (mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
-                (mi_w >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
-            pcs->mi_grid_base[mi_grid_idx] = pcs->mip + mip_idx;
-        }
-    }
     pcs->mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
     if (svt_aom_get_tip_level(enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
@@ -613,7 +601,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     sb_origin_y = 0;
 
     const uint16_t picture_sb_w = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_width, init_data_ptr->sb_size);
-    const uint16_t picture_sb_h = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_height, init_data_ptr->sb_size);
     // Raw sb_size above keeps picture_sb_w/h consistent with the mi-per-SB factor used by the
     // mi_grid loop below; all_sb is the only count that needs the 128 worst case.
     const uint16_t all_sb = init_data_ptr->sb_total_count;
@@ -644,11 +631,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->ref_mv_bank_array, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
-    int part_lvl              = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-        : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                   : get_partition_level_default(init_data_ptr->enc_mode, init_data_ptr->input_resolution, 1);
-    PartitionCtrls part_ctrls = {0};
-    set_partition_ctrls(NULL, &part_ctrls, part_lvl, NULL);
 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
     // Sized like the coefficient buffers, for the frame SB layout with the most slots, and re-pointed per
@@ -975,39 +957,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->cdef_dir_data, object_ptr->b64_total_count);
     SVT_CREATE_MUTEX(object_ptr->rest_search_mutex);
 
-    //the granularity is 4x4
-    // Sized for the frame SB layout with the most 4x4 units: the SB-aligned picture at the intra (128) or
-    // inter (256) frame SB size of a 256 SB sequence, else at the SB size
-    size_t mi_cnt = sb_grid_area(picture_width, picture_height, alloc_sb_size) >> (2 * MI_SIZE_LOG2);
-    if (init_data_ptr->sb_size == 256) {
-        mi_cnt = MAX(mi_cnt, sb_grid_area(picture_width, picture_height, 256) >> (2 * MI_SIZE_LOG2));
-    }
-    SVT_MALLOC_ARRAY(object_ptr->mi_grid_base, mi_cnt);
-
-    // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead. Note that if NSQ
-    // is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
-    uint8_t disallow_4x4 = !part_ctrls.enable_4xN_blocks;
-    uint8_t disallow_8x8 = false;
-
-    object_ptr->disallow_4x4_all_frames = !part_ctrls.enable_4xN_blocks;
-    object_ptr->disallow_8x8_all_frames = false;
-    /* If 4x4 blocks are disallowed for all frames, the the MI blocks only need to be allocated for
-    8x8 blocks.  The mi_grid will still be 4x4 so that the data can be accessed the same way throughout
-    the code. */
-    const size_t mip_cnt = mi_cnt >> (2 * (disallow_4x4 + disallow_8x8));
-    SVT_MALLOC_ARRAY(object_ptr->mip, mip_cnt);
-
-    memset(object_ptr->mip, 0, sizeof(MbModeInfo) * mip_cnt);
-
-    uint32_t mi_stride = picture_sb_w * (init_data_ptr->sb_size >> MI_SIZE_LOG2);
-    for (uint32_t mi_h = 0; mi_h < picture_sb_h * (init_data_ptr->sb_size >> MI_SIZE_LOG2); mi_h++) {
-        for (uint32_t mi_w = 0; mi_w < picture_sb_w * (init_data_ptr->sb_size >> MI_SIZE_LOG2); mi_w++) {
-            uint32_t mi_grid_idx = mi_h * mi_stride + mi_w;
-            uint32_t mip_idx = (mi_h >> (disallow_4x4 + disallow_8x8)) * (mi_stride >> (disallow_4x4 + disallow_8x8)) +
-                (mi_w >> (disallow_4x4 + disallow_8x8));
-            object_ptr->mi_grid_base[mi_grid_idx] = object_ptr->mip + mip_idx;
-        }
-    }
     object_ptr->mi_stride = picture_sb_w * (init_data_ptr->sb_size >> MI_SIZE_LOG2);
     if (init_data_ptr->mfmv) {
         //MFMV: map is 8x8 based.

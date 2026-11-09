@@ -667,7 +667,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_vmaf_count_detail_le, svt_vmaf_count_detail_le_c, svt_vmaf_count_detail_le_avx2);
     SET_AVX2(svt_vmaf_hpass_row, svt_vmaf_hpass_row_c, svt_vmaf_hpass_row_avx2);
 #endif
-    SET_AVX2(svt_copy_mi_map_grid, svt_copy_mi_map_grid_c, svt_copy_mi_map_grid_avx2);
 #if CONFIG_ENABLE_FILM_GRAIN
     SET_AVX2(svt_av2_add_block_observations_internal, svt_av2_add_block_observations_internal_c, svt_av2_add_block_observations_internal_avx2);
     SET_AVX2(svt_av2_pointwise_multiply, svt_av2_pointwise_multiply_c, svt_av2_pointwise_multiply_avx2);
@@ -1127,7 +1126,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_vmaf_count_detail_le, svt_vmaf_count_detail_le_c, svt_vmaf_count_detail_le_neon);
     SET_NEON(svt_vmaf_hpass_row, svt_vmaf_hpass_row_c, svt_vmaf_hpass_row_neon);
 #endif
-    SET_NEON(svt_copy_mi_map_grid, svt_copy_mi_map_grid_c, svt_copy_mi_map_grid_neon);
 #if CONFIG_ENABLE_FILM_GRAIN
     SET_ONLY_C(svt_av2_add_block_observations_internal, svt_av2_add_block_observations_internal_c);
     SET_ONLY_C(svt_av2_pointwise_multiply, svt_av2_pointwise_multiply_c);
@@ -1575,7 +1573,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_vmaf_count_detail_le, svt_vmaf_count_detail_le_c);
     SET_ONLY_C(svt_vmaf_hpass_row, svt_vmaf_hpass_row_c);
 #endif
-    SET_ONLY_C(svt_copy_mi_map_grid, svt_copy_mi_map_grid_c);
 #if CONFIG_ENABLE_FILM_GRAIN
     SET_ONLY_C(svt_av2_add_block_observations_internal, svt_av2_add_block_observations_internal_c);
     SET_ONLY_C(svt_av2_pointwise_multiply, svt_av2_pointwise_multiply_c);

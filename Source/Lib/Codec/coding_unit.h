@@ -75,11 +75,7 @@ typedef struct MacroBlockD {
     uint8_t      is_sec_rect;
     int8_t       up_available;
     int8_t       left_available;
-    int8_t       chroma_up_available;
-    int8_t       chroma_left_available;
     SV1_TileInfo tile;
-    int32_t      mi_stride;
-    MbModeInfo** mi;
 
     /* Distance of MB away from frame edges in subpixels (1/8th pixel)  */
     int32_t        mb_to_left_edge;
@@ -88,10 +84,6 @@ typedef struct MacroBlockD {
     int32_t        mb_to_bottom_edge;
     int            mi_row; // Row position in mi units
     int            mi_col; // Column position in mi units
-    MbModeInfo*    above_mbmi;
-    MbModeInfo*    left_mbmi;
-    MbModeInfo*    chroma_above_mbmi;
-    MbModeInfo*    chroma_left_mbmi;
     FRAME_CONTEXT* tile_ctx;
     BLOCK_SIZE     bsize;
 } MacroBlockD;

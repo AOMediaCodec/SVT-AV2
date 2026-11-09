@@ -29,11 +29,6 @@ void span_submv(const AV2_COMMON* cm, SUBMB_INFO** submi, int mi_row, int mi_col
 void assign_warpmv(const AV2_COMMON* cm, SUBMB_INFO** submi, BLOCK_SIZE bsize, WarpedMotionParams* wm_params,
                    int mi_row, int mi_col, int ref);
 
-int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
-                                        int* cdf_index);
-void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, uint32_t blk_org_x, uint32_t blk_org_y,
-                                     uint8_t segment_id);
-
 typedef struct Pos {
     int32_t row;
     int32_t col;
@@ -316,69 +311,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
     xd->tile.mi_col_end   = tile->mi_col_end;
     xd->tile.mi_row_start = tile->mi_row_start;
     xd->tile.mi_row_end   = tile->mi_row_end;
-
-    xd->mi_stride        = pcs->mi_stride;
-    const int32_t offset = mi_row * xd->mi_stride + mi_col;
-    // mip offset may be different from grid offset when 4x4 blocks are disallowed
-    const int32_t mip_offset = (mi_row >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
-            (xd->mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
-        (mi_col >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
-    pcs->mi_grid_base[offset] = pcs->mip + mip_offset;
-    xd->mi                    = pcs->mi_grid_base + offset;
-
-    xd->above_mbmi = (xd->up_available) ? xd->mi[-(xd->mi_stride)] : NULL;
-    xd->left_mbmi  = (xd->left_available) ? xd->mi[-1] : NULL;
-    if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        const uint8_t ss_x = 1, ss_y = 1;
-        xd->chroma_up_available   = bh < 2 /*mi_size_wide[BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
-                                                                       : xd->up_available;
-        xd->chroma_left_available = bw < 2 /*mi_size_high[BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
-                                                                       : xd->left_available;
-
-        const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
-
-        // To help calculate the "above" and "left" chroma blocks, note that the
-        // current block may cover multiple luma blocks (eg, if partitioned into
-        // 4x4 luma blocks).
-        // First, find the top-left-most luma block covered by this chroma block
-        int32_t base_mbmi_offset = -(mi_row & ss_y) * xd->mi_stride - (mi_col & ss_x);
-
-        // Then, we consider the luma region covered by the left or above 4x4 chroma
-        // prediction. We want to point to the chroma reference block in that
-        // region, which is the bottom-right-most mi unit.
-        // This leads to the following offsets:
-        // AV2 3-way/4-way can place a 2+ mi tall (wide) block on an odd row (col): keep the read in the tile
-        xd->chroma_above_mbmi = (xd->chroma_up_available && chroma_ref &&
-                                 mi_row - (mi_row & ss_y) > xd->tile.mi_row_start)
-            ? xd->mi[base_mbmi_offset - xd->mi_stride + ss_x]
-            : NULL;
-
-        xd->chroma_left_mbmi = (xd->chroma_left_available && chroma_ref &&
-                                mi_col - (mi_col & ss_x) > xd->tile.mi_col_start)
-            ? xd->mi[base_mbmi_offset + ss_y * xd->mi_stride - 1]
-            : NULL;
-    }
-}
-
-void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx, PictureControlSet* pcs) {
-    // Update only the data in the top left block of the partition, because all other mi_blocks
-    // point to the top left mi block of the partition
-    MbModeInfo* mbmi = blk_ptr->av1xd->mi[0];
-
-    if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
-        int blk_org_x = ctx->blk_org_x;
-        int blk_org_y = ctx->blk_org_y;
-        if (!blk_ptr->block_has_coeff) {
-            // predict and update segment id if current coding block has no ceoff
-            int cdf_num;
-
-            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
-                pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
-        }
-        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av2_update_segmentation_map(pcs, ctx->blk_geom->bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
-        mbmi->segment_id = blk_ptr->segment_id;
-    }
 }
 
 // Restores the block's reference MV stack into xd so AVM update_stats()
@@ -401,55 +333,6 @@ void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME*
     }
 
     svt_memcpy(xd->global_mvs, mbmi_ext_frame->global_mvs, sizeof(mbmi_ext_frame->global_mvs));
-}
-
-void svt_copy_mi_map_grid_c(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols) {
-    MbModeInfo* target = mi_grid_ptr[0];
-    if (num_cols == 1) {
-        for (uint8_t mi_y = 0; mi_y < num_rows; mi_y++) {
-            const int32_t mi_idx = 0 + mi_y * mi_stride;
-            // width is 1 block (corresponds to block width 4)
-            mi_grid_ptr[mi_idx] = target;
-        }
-    } else if (num_cols == 2) {
-        for (uint8_t mi_y = 0; mi_y < num_rows; mi_y++) {
-            const int32_t mi_idx = 0 + mi_y * mi_stride;
-            // width is 2 blocks, so can copy 2 at once (corresponds to block width 8)
-            mi_grid_ptr[mi_idx]     = target;
-            mi_grid_ptr[mi_idx + 1] = target;
-        }
-    } else {
-        for (uint8_t mi_y = 0; mi_y < num_rows; mi_y++) {
-            for (uint8_t mi_x = 0; mi_x < num_cols; mi_x += 4) {
-                const int32_t mi_idx = mi_x + mi_y * mi_stride;
-                // width is >=4 blocks, so can copy 4 at once; (corresponds to block width >=16).
-                // All blocks >= 16 have widths that are divisible by 16, so it is ok to copy 4 blocks at once
-                mi_grid_ptr[mi_idx]     = target;
-                mi_grid_ptr[mi_idx + 1] = target;
-                mi_grid_ptr[mi_idx + 2] = target;
-                mi_grid_ptr[mi_idx + 3] = target;
-            }
-        }
-    }
-}
-
-MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y) {
-    uint32_t mi_stride = pcs->mi_stride;
-    int32_t  mi_row    = blk_org_y >> MI_SIZE_LOG2;
-    int32_t  mi_col    = blk_org_x >> MI_SIZE_LOG2;
-
-    const int32_t offset = mi_row * mi_stride + mi_col;
-
-    // Reset the mi_grid (needs to be done here in case it was changed for NSQ blocks during MD - svt_aom_init_xd())
-    // mip offset may be different from grid offset when 4x4 blocks are disallowed
-    const int32_t mip_offset = (mi_row >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
-            (mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
-        (mi_col >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
-    pcs->mi_grid_base[offset] = pcs->mip + mip_offset;
-
-    MbModeInfo* mbmi = *(pcs->mi_grid_base + offset);
-
-    return mbmi;
 }
 
 // reset map buffers each frame useful for non multiple of sb resolutions
@@ -550,16 +433,13 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         return;
     }
     const BLOCK_SIZE bsize     = pc_tree->bsize;
-    const int       mi_row    = pc_tree->mi_row;
-    const int       mi_col    = pc_tree->mi_col;
+    const int        mi_row    = pc_tree->mi_row;
+    const int        mi_col    = pc_tree->mi_col;
     BlkStruct*       blk_ptr   = ctx->blk_ptr;
-    const uint32_t   mi_stride = pcs->mi_stride;
     const int        blk_org_y = mi_row << MI_SIZE_LOG2;
     const int        blk_org_x = mi_col << MI_SIZE_LOG2;
-    const int        bwidth    = block_size_wide[bsize];
-    const int        bheight   = block_size_high[bsize];
 
-    // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
+    // Update the AV2 mi_grid. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
     {
         // Update geom info stored in mbmi
@@ -636,17 +516,6 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         }
     }
 
-    const int32_t offset = mi_row * mi_stride + mi_col;
-
-    // Reset the mi_grid (needs to be done here in case it was changed for NSQ blocks during MD - svt_aom_init_xd())
-    // mip offset may be different from grid offset when 4x4 blocks are disallowed
-    const int32_t mip_offset = (mi_row >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
-            (mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
-        (mi_col >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
-    pcs->mi_grid_base[offset] = pcs->mip + mip_offset;
-
-    MbModeInfo* mbmi = *(pcs->mi_grid_base + offset);
-    mbmi->bsize      = bsize;
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
             // predict and update segment id if current coding block has no ceoff
@@ -656,10 +525,5 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         }
         // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
         svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
-        mbmi->segment_id = blk_ptr->segment_id;
     }
-    // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first mi
-    // block, then change the mi block pointers of the remaining blocks to point to the first one. All data that is
-    // used from the mi block should be updated above.
-    svt_copy_mi_map_grid((pcs->mi_grid_base + offset), mi_stride, (bheight >> MI_SIZE_LOG2), (bwidth >> MI_SIZE_LOG2));
 }

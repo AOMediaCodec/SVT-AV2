@@ -159,7 +159,21 @@ void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, P
     }
 }
 
-void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx, PictureControlSet* pcs);
+static void update_seg_map(BlkStruct* blk_ptr, ModeDecisionContext* ctx, PictureControlSet* pcs) {
+    if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
+        int blk_org_x = ctx->blk_org_x;
+        int blk_org_y = ctx->blk_org_y;
+        if (!blk_ptr->block_has_coeff) {
+            // predict and update segment id if current coding block has no ceoff
+            int cdf_num;
+
+            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
+                pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
+        }
+        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
+        svt_av2_update_segmentation_map(pcs, ctx->blk_geom->bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+    }
+}
 
 // Copy recon to EncDec buffers if EncDec was bypassed. If pred depth only was used and NSQ is OFF data
 // was copied directly to EncDec buffers in MD.
@@ -364,8 +378,7 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     Av2xMdCtx saved_txb_ctx;
     save_av2x_txb_ctx(x, &saved_txb_ctx);
 
-    // The mi grid is only refreshed by svt_aom_update_mi_map_enc_dec() after the transform-block
-    // loop, so at this point cm->mi_params.mi_grid_base still describes the last block MD tried.
+    // At this point cm->mi_params.mi_grid_base still describes the last block MD tried.
     // Point xd->mi at this block's own mode info instead; the record function only ever reads
     // xd->mi[0], never its neighbours.
     MB_MODE_INFO* mi_scratch[1] = {&blk_ptr->mbmi};
@@ -714,7 +727,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         md_ctx->blk_org_x = ctx->blk_org_x;
         md_ctx->blk_org_y = ctx->blk_org_y;
         md_ctx->blk_geom  = ctx->blk_geom;
-        svt_aom_update_mi_map_enc_dec(blk_ptr, md_ctx, pcs);
+        update_seg_map(blk_ptr, md_ctx, pcs);
     }
     if (pcs->cdf_ctrl.update_se) {
         // Update the CDFs based on the current block

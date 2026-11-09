@@ -1250,7 +1250,7 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     // Skip compound on MV length
     if (ctx->inter_comp_ctrls.max_mv_length) {
         const uint16_t max_mv_length = ctx->inter_comp_ctrls.max_mv_length;
-        const MB_MODE_INFO* const mbmi = &avg_cand->mbmi;
+        const MB_MODE_INFO* const mbmi          = &avg_cand->mbmi;
         if (abs(mbmi->mv[0].as_mv.col) > max_mv_length || abs(mbmi->mv[0].as_mv.row) > max_mv_length ||
             abs(mbmi->mv[1].as_mv.col) > max_mv_length || abs(mbmi->mv[1].as_mv.row) > max_mv_length) {
             return;
@@ -1279,7 +1279,7 @@ static void cwp_search_mask_px(PictureControlSet* pcs, ModeDecisionContext* ctx,
     if (ctx->cwp_pred8[0] && !ctx->hbd_md) {
         // The 8-bit views of the references
         for (int ref = 0; ref < 2; ++ref) {
-            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, mbmi->ref_frame[ref]);
+            const PictureBufferDesc* const ref_pic8      = svt_aom_get_ref_pic8_buffer(pcs, mbmi->ref_frame[ref]);
             x->e_mbd.plane[AVM_PLANE_Y].pre[ref].buf8    = ref_pic8->y_buffer;
             x->e_mbd.plane[AVM_PLANE_Y].pre[ref].stride8 = ref_pic8->y_stride;
         }
@@ -6154,9 +6154,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
     if (is_inter_block(&blk_ptr->mbmi, ctx->av2x->e_mbd.tree_type)) {
-        assert(IMPLIES(is_inter_compound_mode(blk_ptr->mbmi.mode) &&
-                           blk_ptr->mbmi.interinter_comp.type == COMPOUND_AVERAGE,
-                       blk_ptr->mbmi.comp_group_idx == 0));
+        assert(IMPLIES(
+            is_inter_compound_mode(blk_ptr->mbmi.mode) && blk_ptr->mbmi.interinter_comp.type == COMPOUND_AVERAGE,
+            blk_ptr->mbmi.comp_group_idx == 0));
 
         {
             MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;

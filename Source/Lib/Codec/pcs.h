@@ -300,14 +300,8 @@ typedef struct PictureControlSet {
     // cannot be assigned to the corresponding buffer in the ref object).
     RefCntBuffer avm_ref_buf;
     RefCntBuffer tip_frame;
-    MbModeInfo** mi_grid_base;
-    MbModeInfo*  mip;
 
     int32_t mi_stride;
-    // true if 4x4 blocks are disallowed for all frames, and NSQ is disabled (since granularity is
-    // needed for 8x8 NSQ blocks).  Used to compute the offset for mip.
-    uint8_t disallow_4x4_all_frames;
-    uint8_t disallow_8x8_all_frames;
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t bawp_level;

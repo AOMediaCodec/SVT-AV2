@@ -51,7 +51,10 @@ void svt_av2_set_extended_sdp_allowed_flag(const AV2_COMMON* cm, const PARTITION
 bool svt_av2_region_type_coded(const AV2_COMMON* cm, int is_sb_root, REGION_TYPE parent_region_type,
                                int extended_sdp_allowed_flag, BLOCK_SIZE bsize, PARTITION_TYPE partition, int mi_row,
                                int mi_col);
-
+int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
+                                        int* cdf_index);
+void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, uint32_t blk_org_x, uint32_t blk_org_y,
+                                     uint8_t segment_id);
 // One transform block of a plane: its 4x4-unit index (avm's block), its position in 4x4 units
 // relative to the coding block, and its size - i.e. the arguments avm hands to a per-transform-block
 // visitor such as av2_update_and_record_txb_context().

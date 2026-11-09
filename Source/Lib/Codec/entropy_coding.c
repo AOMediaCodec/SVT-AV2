@@ -405,52 +405,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     return return_error;
 }
 
-void SV1_set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile, int mi_row, int bh, int mi_col,
-                        int bw, uint32_t mi_stride, int mi_rows, int mi_cols) {
-    xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
-    xd->mb_to_bottom_edge = ((mi_rows - bh - mi_row) * MI_SIZE) * 8;
-    xd->mb_to_left_edge   = -((mi_col * MI_SIZE) * 8);
-    xd->mb_to_right_edge  = ((mi_cols - bw - mi_col) * MI_SIZE) * 8;
-
-    xd->mi_stride = mi_stride;
-
-    // Are edges available for intra prediction?
-    xd->up_available     = (mi_row > tile->mi_row_start);
-    xd->left_available   = (mi_col > tile->mi_col_start);
-    const int32_t offset = mi_row * mi_stride + mi_col;
-    xd->mi               = pcs->mi_grid_base + offset;
-
-    if (xd->up_available) {
-        xd->above_mbmi = xd->mi[-xd->mi_stride];
-    } else {
-        xd->above_mbmi = NULL;
-    }
-
-    if (xd->left_available) {
-        xd->left_mbmi = xd->mi[-1];
-    } else {
-        xd->left_mbmi = NULL;
-    }
-
-    xd->n8_h        = bh;
-    xd->n8_w        = bw;
-    xd->is_sec_rect = 0;
-    if (xd->n8_w < xd->n8_h) {
-        // Only mark is_sec_rect as 1 for the last block.
-        // For SV1_PARTITION_VERT_4, it would be (0, 0, 0, 1);
-        // For other partitions, it would be (0, 1).
-        if (!((mi_col + xd->n8_w) & (xd->n8_h - 1))) {
-            xd->is_sec_rect = 1;
-        }
-    }
-
-    if (xd->n8_w > xd->n8_h) {
-        if (mi_row & (xd->n8_w - 1)) {
-            xd->is_sec_rect = 1;
-        }
-    }
-}
-
 static INLINE int svt_aom_get_segment_id(Av1Common* cm, const uint8_t* segment_ids, BLOCK_SIZE bsize, int mi_row,
                                          int mi_col) {
     const int mi_offset = mi_row * cm->mi_cols + mi_col;
