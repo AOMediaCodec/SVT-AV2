@@ -37,5 +37,5 @@ Internal symbols are not guaranteed to be stable across releases.
 | Category               | Convention                          | Example                  |
 | ---------------------- | ----------------------------------- | ------------------------ |
 | Public API headers     | `svt_av2_*.h`                       | `svt_av2_enc.h`          |
-| Library name           | `svtav2`                         | `libsvtav2.so`        |
-| Application name       | `svtav2`                      | `svtav2`           |
+| Library name           | `svtav2`                            | `libsvtav2.so`           |
+| Application name       | `svtav2`                            | `svtav2`                 |
