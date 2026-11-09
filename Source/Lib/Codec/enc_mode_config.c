@@ -3232,10 +3232,12 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     uint8_t tip_level = 0;
     if (enc_mode <= ENC_MR) {
         tip_level = 2;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M3) {
         tip_level = 3;
-    } else {
+    } else if (enc_mode <= ENC_M4) {
         tip_level = 4;
+    } else {
+        tip_level = 5;
     }
     return tip_level;
 }
@@ -3295,6 +3297,19 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->one_sided_all            = 1;
         break;
     case 4:
+        ctrls->enabled                  = 1;
+        ctrls->hole_fill                = 1;
+        ctrls->newmv_search_range       = 4;
+        ctrls->tip_refinemv             = 1;
+        ctrls->output_early_term_margin = 0;
+        ctrls->output_rank_band_period  = 8;
+        ctrls->tip_first_max_run        = 99;
+        ctrls->tip_first_margin_pct     = 1;
+        ctrls->unit_memo                = 1;
+        ctrls->part_breakout            = 1;
+        ctrls->one_sided_all            = 1;
+        break;
+    case 5:
         ctrls->enabled                  = 2;
         ctrls->hole_fill                = 1;
         ctrls->newmv_search_range       = 4;
