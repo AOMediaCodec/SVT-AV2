@@ -633,6 +633,18 @@ unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
                                   int8_t ref, WARP_SEARCH_METHOD search_method,
                                   int num_iterations,
                                   bool warp_mv_refine_early_term);
+// Its 8-bit twin: the warped predictions and their errors at 8 bits (dst.buf8, the 8-bit references and source)
+unsigned int av2_refine_warped_mv_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                      const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
+                                      const int *pts0, const int *pts_inref0, int total_samples, int8_t ref,
+                                      WARP_SEARCH_METHOD search_method, int num_iterations,
+                                      bool warp_mv_refine_early_term);
+// The type of the two refinements above, for the callers that choose one by bit depth
+typedef unsigned int refine_warped_mv_fp(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                         const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
+                                         const int *pts0, const int *pts_inref0, int total_samples,
+                                         int8_t ref, WARP_SEARCH_METHOD search_method, int num_iterations,
+                                         bool warp_mv_refine_early_term);
 //uint8_t need_mv_adjustment(MACROBLOCKD *xd, const AV2_COMMON *const cm,
 //                           MACROBLOCK *const x, MB_MODE_INFO *mbmi,
 //                           BLOCK_SIZE bsize, MV *mv_diffs, MV *ref_mvs,
@@ -654,6 +666,15 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                       // warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack,
                        const WarpDeltaSearchCtrls *warp_delta_ctrls);
+// Its 8-bit twin: the warped predictions and their errors at 8 bits
+int av2_pick_warp_delta_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
+                            const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, const ModeCosts *mode_costs,
+                            WARP_CANDIDATE *warp_param_stack, const WarpDeltaSearchCtrls *warp_delta_ctrls);
+// The type of the two searches above, for the callers that choose one by bit depth
+typedef int pick_warp_delta_fp(const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
+                               const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, const ModeCosts *mode_costs,
+                               WARP_CANDIDATE *warp_param_stack,
+                               const WarpDeltaSearchCtrls *warp_delta_ctrls);
 
 int av2_refine_mv_for_base_param_warp_model(
    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
@@ -661,6 +682,17 @@ int av2_refine_mv_for_base_param_warp_model(
    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
    WARP_SEARCH_METHOD search_method, int num_iterations,
    bool warp_mv_refine_early_term);
+// Its 8-bit twin: the warped predictions and their errors at 8 bits
+int av2_refine_mv_for_base_param_warp_model_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
+                                                const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                                WARP_SEARCH_METHOD search_method, int num_iterations,
+                                                bool warp_mv_refine_early_term);
+// The type of the two refinements above, for the callers that choose one by bit depth
+typedef int refine_mv_for_base_param_warp_model_fp(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                                                   MB_MODE_INFO *mbmi,
+                                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                                   WARP_SEARCH_METHOD search_method, int num_iterations,
+                                                   bool warp_mv_refine_early_term);
 
 void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
@@ -669,6 +701,18 @@ void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    WARP_SEARCH_METHOD search_method,
                                    int num_iterations,
                                    bool warp_mv_refine_early_term);
+// Its 8-bit twin: the warped predictions and their errors at 8 bits
+void av2_refine_mv_for_warp_extend_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                       const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, bool neighbor_is_above,
+                                       BLOCK_SIZE bsize, const WarpedMotionParams *neighbor_params,
+                                       WARP_SEARCH_METHOD search_method, int num_iterations,
+                                       bool warp_mv_refine_early_term);
+// The type of the two refinements above, for the callers that choose one by bit depth
+typedef void refine_mv_for_warp_extend_fp(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                          const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, bool neighbor_is_above,
+                                          BLOCK_SIZE bsize, const WarpedMotionParams *neighbor_params,
+                                          WARP_SEARCH_METHOD search_method, int num_iterations,
+                                          bool warp_mv_refine_early_term);
 
 static INLINE void av2_set_fractional_mv(int_mv *fractional_best_mv) {
   for (int z = 0; z < 3; z++) {
