@@ -236,55 +236,6 @@ static uint16_t resolve_multiplier_64(uint64_t D, int16_t* shift) {
     }
     return mult;
 }
-
-static int32_t get_mult_shift_ndiag(int64_t p_x, int16_t i_det, int shift) {
-    int32_t  ret;
-    int16_t  mshift;
-    uint16_t Mul = resolve_multiplier_64(llabs(p_x), &mshift);
-    int32_t  v   = (int32_t)Mul * (int32_t)i_det * (p_x < 0 ? -1 : 1);
-    shift -= mshift;
-    if (shift > 0) {
-        return (int32_t)clamp(ROUND_POWER_OF_TWO_SIGNED(v, shift),
-                              -WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1,
-                              WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-    } else {
-        return (int32_t)clamp(
-            v * (1 << (-shift)), -WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1, WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-    }
-    return ret;
-}
-
-static int32_t get_mult_shift_diag(int64_t p_x, int16_t i_det, int shift) {
-    int16_t  mshift;
-    uint16_t Mul = resolve_multiplier_64(llabs(p_x), &mshift);
-    int32_t  v   = (int32_t)Mul * (int32_t)i_det * (p_x < 0 ? -1 : 1);
-    shift -= mshift;
-    if (shift > 0) {
-        return (int32_t)clamp(ROUND_POWER_OF_TWO_SIGNED(v, shift),
-                              (1 << WARPEDMODEL_PREC_BITS) - WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1,
-                              (1 << WARPEDMODEL_PREC_BITS) + WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-    } else {
-        return (int32_t)clamp(v * (1 << (-shift)),
-                              (1 << WARPEDMODEL_PREC_BITS) - WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1,
-                              (1 << WARPEDMODEL_PREC_BITS) + WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-    }
-}
-
-#else
-
-static int32_t get_mult_shift_ndiag(int64_t p_x, int16_t i_det, int shift) {
-    int64_t v = p_x * (int64_t)i_det;
-    return (int32_t)clamp64(ROUND_POWER_OF_TWO_SIGNED_64(v, shift),
-                            -WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1,
-                            WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-}
-
-static int32_t get_mult_shift_diag(int64_t p_x, int16_t i_det, int shift) {
-    int64_t v = p_x * (int64_t)i_det;
-    return (int32_t)clamp64(ROUND_POWER_OF_TWO_SIGNED_64(v, shift),
-                            (1 << WARPEDMODEL_PREC_BITS) - WARPEDMODEL_NONDIAGAFFINE_CLAMP + 1,
-                            (1 << WARPEDMODEL_PREC_BITS) + WARPEDMODEL_NONDIAGAFFINE_CLAMP - 1);
-}
 #endif // USE_LIMITED_PREC_MULT
 
 #define SV1_DIV_LUT_PREC_BITS 14

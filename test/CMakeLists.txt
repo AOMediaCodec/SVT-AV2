@@ -80,7 +80,6 @@ set(arch_neutral_files
     ../third_party/aom_dsp/src/entdec.c)
 
 set(multi_arch_files
-    AdaptiveScanTest.cc
     AvmFwdTxfm2dTest.cc
     AvmHbdSadTest.cc
     AvmIntraDipTest.cc

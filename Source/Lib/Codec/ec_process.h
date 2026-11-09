@@ -31,9 +31,8 @@ typedef struct EntropyCodingContext {
     Fifo* picture_demux_fifo_ptr; // to picture manager process
 
     // MCP Context
-    bool        is_16bit; //enable 10 bit encode in CL
-    MbModeInfo* mbmi;
-    int         sb_index;
+    bool is_16bit; //enable 10 bit encode in CL
+    int  sb_index;
     /*!
      * cdef_transmitted[i] is true if CDEF strength for ith CDEF unit in the
      * current superblock has already been read from (decoder) / written to

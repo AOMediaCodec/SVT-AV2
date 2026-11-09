@@ -422,14 +422,14 @@ static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO*
 // 8-bit version of the avm path below: the same predictions from the 8-bit reference pictures
 static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            ModeDecisionCandidate* cand) {
-    MACROBLOCK* const        x       = ctx->av2x;
-    MACROBLOCKD* const       xd      = &x->e_mbd;
-    const BLOCK_SIZE         bsize   = ctx->blk_geom->bsize;
-    PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
-    const uint32_t           bwidth  = ctx->blk_geom->bwidth;
-    const uint32_t           bheight = ctx->blk_geom->bheight;
-    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[0]);
-    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[1]);
+    MACROBLOCK* const        x         = ctx->av2x;
+    MACROBLOCKD* const       xd        = &x->e_mbd;
+    const BLOCK_SIZE         bsize     = ctx->blk_geom->bsize;
+    PictureBufferDesc* const src_pic   = pcs->ppcs->enhanced_pic;
+    const uint32_t           bwidth    = ctx->blk_geom->bwidth;
+    const uint32_t           bheight   = ctx->blk_geom->bheight;
+    PictureBufferDesc*       ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[0]);
+    PictureBufferDesc*       ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->mbmi.ref_frame[1]);
     if (!ref_pic_0 || !ref_pic_1) {
         return true;
     }

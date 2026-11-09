@@ -776,9 +776,6 @@ uint32_t    svt_vmaf_count_detail_le_c(const uint8_t* src, const uint8_t* blur, 
                                        int thresh);
 RTCD_EXTERN void (*svt_vmaf_hpass_row)(const uint8_t* src, int count, uint32_t* h_row);
 void svt_vmaf_hpass_row_c(const uint8_t* src, int count, uint32_t* h_row);
-RTCD_EXTERN void(*svt_copy_mi_map_grid)(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
-void svt_copy_mi_map_grid_c(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
-void svt_copy_mi_map_grid_avx2(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
 RTCD_EXTERN void (*svt_av2_add_block_observations_internal)(uint32_t n, const double val, const double recp_sqr_norm, double *buffer, double *buffer_norm, double *b, double *A);
 void svt_av2_add_block_observations_internal_c(uint32_t n, const double val, const double recp_sqr_norm, double *buffer, double *buffer_norm, double *b, double *A);
 RTCD_EXTERN void (*svt_av2_pointwise_multiply)(const float *a, float *b, float *c, double *b_d, double *c_d, int32_t n);
@@ -1099,7 +1096,6 @@ void svt_aom_apply_filtering_central_highbd_neon(struct MeContext *me_ctx, Pictu
 #endif
 
 int svt_aom_satd_neon(const TranLow *coeff, int length);
-void svt_copy_mi_map_grid_neon(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols);
 
 int64_t svt_aom_sse_neon(const uint8_t *src, int src_stride, const uint8_t *ref, int ref_stride, int width, int height);
 int64_t svt_aom_sse_neon_dotprod(const uint8_t *src, int src_stride, const uint8_t *ref, int ref_stride, int width, int height);

@@ -33,11 +33,6 @@ typedef struct SV1_TileInfo {
     int32_t tile_rs_index; //tile index in raster order
 } SV1_TileInfo;
 
-typedef struct MbModeInfo {
-    BLOCK_SIZE bsize;
-    uint8_t    segment_id;
-} MbModeInfo;
-
 void svt_aom_tile_set_col(SV1_TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);
 void svt_aom_tile_set_row(SV1_TileInfo* tile, TilesInfo* tiles_info, int32_t mi_rows, int row);
 
