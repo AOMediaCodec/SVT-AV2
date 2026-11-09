@@ -720,9 +720,6 @@ typedef enum ATTRIBUTE_PACKED {
 
 enum {
     MD_COMP_AVG,
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-    MD_COMP_DIST,
-#endif
     MD_COMP_DIFF0,
     MD_COMP_WEDGE,
     MD_COMP_TYPES,
@@ -746,37 +743,8 @@ typedef struct {
 
 #define DEFAULT_DELTA_Q_RES 1
 
-// frame types
-enum {
-    SV1_NONE_FRAME = -1,
-    SV1_INTRA_FRAME,
-    SV1_LAST_FRAME,
-    SV1_LAST2_FRAME,
-    SV1_LAST3_FRAME,
-    SV1_GOLDEN_FRAME,
-    SV1_BWDREF_FRAME,
-    SV1_ALTREF2_FRAME,
-    SV1_ALTREF_FRAME,
-    SV1_REF_FRAMES,
-
-    // Extra/scratch reference frame. It may be:
-    // - used to update the SV1_ALTREF2_FRAME ref (see lshift_bwd_ref_frames()), or
-    // - updated from SV1_ALTREF2_FRAME ref (see rshift_bwd_ref_frames()).
-    SV1_EXTREF_FRAME = SV1_REF_FRAMES,
-
-    // Number of inter (non-intra) reference types.
-    //INTER_REFS_PER_FRAME = SV1_ALTREF_FRAME - SV1_LAST_FRAME + 1,
-
-    SV1_TOTAL_REFS_PER_FRAME = SV1_ALTREF_FRAME - SV1_INTRA_FRAME + 1,
-
-    // Number of forward (aka past) reference types.
-    SV1_FWD_REFS = SV1_GOLDEN_FRAME - SV1_LAST_FRAME + 1,
-
-    // Number of backward (aka future) reference types.
-    SV1_BWD_REFS = SV1_ALTREF_FRAME - SV1_BWDREF_FRAME + 1,
-
-    SV1_SINGLE_REFS = SV1_FWD_REFS + SV1_BWD_REFS,
-};
+// Number of dpb slots the encoder allocates and manages
+#define SV1_REF_FRAMES 8
 
 #define REFS_PER_FRAME 7
 
@@ -858,14 +826,6 @@ typedef enum AomCodecErr {
 static INLINE bool is_intra_mode(PredictionMode mode) {
     return mode <
         SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
-}
-
-static INLINE int32_t SV1_is_inter_compound_mode(PredictionMode mode) {
-    return mode >= SV1_COMP_INTER_MODE_START && mode <= SV1_COMP_INTER_MODE_END;
-}
-
-static INLINE int SV1_is_inter_singleref_mode(PredictionMode mode) {
-    return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_SINGLE_INTER_MODE_END;
 }
 
 //**********************************************************************************************************************//

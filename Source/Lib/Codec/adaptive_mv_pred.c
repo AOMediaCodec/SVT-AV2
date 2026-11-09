@@ -516,14 +516,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         }
     }
 
-    if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
-        if (!blk_ptr->block_has_coeff) {
-            // predict and update segment id if current coding block has no ceoff
-            int cdf_num;
-            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
-                pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
-        }
-        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+    if (ctx->bypass_encdec) {
+        update_seg_map(pcs, blk_ptr, bsize, blk_org_x, blk_org_y);
     }
 }

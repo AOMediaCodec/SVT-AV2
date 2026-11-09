@@ -167,16 +167,7 @@ typedef SvtErrorType (*SVT_FULL_NXN_COST_FUNC)(PictureControlSet* pcs, ModeDecis
                                                uint64_t* y_coeff_bits, uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
                                                uint32_t transform_size);
 struct CodingLoopContext_s;
-/*
-      |-------------------------------------------------------------|
-      | ref_idx          0            1           2            3    |
-      | List0            LAST        LAST2        LAST3        GOLD |
-      | List1            BWD         ALT2         ALT               |
-      |-------------------------------------------------------------|
-    */
-#define INVALID_REF 0xF
-MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
-int              svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd);
+int svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd);
 
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id);
 #ifdef __cplusplus

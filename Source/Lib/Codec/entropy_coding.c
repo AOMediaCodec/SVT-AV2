@@ -514,6 +514,19 @@ void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, u
     }
 }
 
+void update_seg_map(PictureControlSet* pcs, BlkStruct* blk_ptr, BLOCK_SIZE bsize, int blk_org_x, int blk_org_y) {
+    if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
+        if (!blk_ptr->block_has_coeff) {
+            // predict and update segment id if current coding block has no ceoff
+            int cdf_num;
+            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
+                pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
+        }
+        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
+        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+    }
+}
+
 //------------- AV2 section : other files --------
 static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMMON* cm, MACROBLOCK* const x,
                                                    MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,

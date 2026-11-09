@@ -2563,10 +2563,6 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     }
 }
 
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
-#endif
-
 // save the final recon samples to the blk_ptr neighbour arrays
 static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  ModeDecisionCandidateBuffer* cand_bf) {

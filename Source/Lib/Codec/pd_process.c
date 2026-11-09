@@ -51,9 +51,8 @@
 #define LAY3_OFF 6
 #define LAY4_OFF 7
 
-void             svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand_to_alloc);
-void             svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
-MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
+void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand_to_alloc);
+void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
 
 static uint32_t calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input_pcs, PictureParentControlSet* ref_pcs,
                          uint8_t* active_region_cnt) {
