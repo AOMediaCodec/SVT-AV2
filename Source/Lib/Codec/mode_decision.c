@@ -713,6 +713,7 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
                          NULL);
         // The TIP picture has no 8-bit view: TIP searches run on the 16-bit one at every bit depth
         pd->pre[0].buf8    = NULL;
+        pd->pre[0].buf8_0  = NULL;
         pd->pre[0].stride8 = 0;
     } else {
         PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
@@ -724,15 +725,17 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         pd->pre[0].height      = (int)ref_pic0->height;
         pd->pre[0].crop_width  = (int)ref_pic0->width;
         pd->pre[0].crop_height = (int)ref_pic0->height;
-        // 8-bit encodes: the 8-bit view of the reference as well, at the frame origin like the 16-bit one. The
-        // full-pel MVD search of WARPMV runs on it; the searches that follow on these parameters still read the
-        // 16-bit view.
+        // 8-bit encodes: the 8-bit view of the reference as well, at the frame origin like the 16-bit one (buf8_0
+        // as buf0, buf8 as buf: the callers move it to the block). The 8-bit searches run on it; the searches still
+        // on the 16-bit path read the 16-bit view.
         if (xd->bd == AVM_BITS_8) {
             const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[0]);
+            pd->pre[0].buf8_0                       = ref_pic8->buffer[0];
             pd->pre[0].buf8                         = ref_pic8->buffer[0];
             pd->pre[0].stride8                      = (int)ref_pic8->y_stride;
         } else {
             pd->pre[0].buf8    = NULL;
+            pd->pre[0].buf8_0  = NULL;
             pd->pre[0].stride8 = 0;
         }
     }
@@ -748,6 +751,17 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         pd->pre[1].height      = (int)ref_pic1->height;
         pd->pre[1].crop_width  = (int)ref_pic1->width;
         pd->pre[1].crop_height = (int)ref_pic1->height;
+        // The 8-bit view of the second reference, as the first one's
+        if (xd->bd == AVM_BITS_8) {
+            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[1]);
+            pd->pre[1].buf8_0                       = ref_pic8->buffer[0];
+            pd->pre[1].buf8                         = ref_pic8->buffer[0];
+            pd->pre[1].stride8                      = (int)ref_pic8->y_stride;
+        } else {
+            pd->pre[1].buf8    = NULL;
+            pd->pre[1].buf8_0  = NULL;
+            pd->pre[1].stride8 = 0;
+        }
     }
     // Destination buffer (16-bit pred_buf16). ctx->pred_buf16 is a flat [MAX_SB_SQUARE]
     // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
@@ -2200,10 +2214,15 @@ static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionCont
     SUBPEL_MOTION_SEARCH_PARAMS ms_params;
     struct buf_2d               src_struct;
     if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct)) {
+        // The searched references at the block; 8-bit encodes move their 8-bit views too
+        const bool lbd = xd->bd == AVM_BITS_8;
         for (int i = 0; i < 2; i++) {
             if (new_idx == 2 || i == new_idx) {
                 struct buf_2d* const pre = &xd->plane[0].pre[i];
                 pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
+                if (lbd) {
+                    pre->buf8 = pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * pre->stride8 + ctx->blk_org_x;
+                }
             }
         }
         const int_mv start_mv[2] = {cand->mbmi.mv[0], cand->mbmi.mv[1]};
@@ -2219,7 +2238,9 @@ static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionCont
             }
         }
         if (new_idx == 2) {
-            av2_joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
+            joint_motion_search_fp* const joint_motion_search = lbd ? av2_joint_motion_search_lbd
+                                                                    : av2_joint_motion_search;
+            joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
         } else {
             av2_compound_single_motion_search_interinter(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_idx);
         }

@@ -1660,7 +1660,7 @@ static void tf_av2_build_predictor(PictureParentControlSet* pcs, MeContext* me_c
         uint16_t* const         ref16   = is_highbd ? pcs_ref->altref_buffer_highbd[plane] +
                 (pic_ptr_ref->border >> ssy) * ref_stride + (pic_ptr_ref->border >> ssx)
                                           : NULL;
-        const struct buf_2d     ref_buf = {ref16, ref16, ref_w, ref_h, ref_w, ref_h, ref_stride, NULL, 0};
+        const struct buf_2d     ref_buf = {ref16, ref16, ref_w, ref_h, ref_w, ref_h, ref_stride, NULL, 0, NULL};
         const struct buf_2d_lbd pre_lbd = {pic_ptr_ref->buffer[plane], ref_stride};
 
         InterPredParams inter_pred_params;

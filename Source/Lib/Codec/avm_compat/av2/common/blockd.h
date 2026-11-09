@@ -1502,6 +1502,9 @@ struct buf_2d {
   // destination (dst) and its references (pre, at the frame origin as buf0)
   uint8_t *buf8;
   int stride8;
+  // 8-bit view of buf0 (the frame origin) for the searches, whose buf8 points at the block like buf: the
+  // predictions they build read the frame origin
+  uint8_t *buf8_0;
 };
 // typedef struct eob_info {
 //   uint16_t eob;
