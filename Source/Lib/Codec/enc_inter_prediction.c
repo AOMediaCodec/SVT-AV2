@@ -48,26 +48,29 @@ void svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr
     }
 }
 
-static void ibc_recon16_copy(const PictureBufferDesc* recon8, const PictureBufferDesc* recon16, int plane, int x0,
+// The 8-bit IntraBC mirror of the recon (8-bit encodes): the IntraBC search reads it. It is filled as the recon is
+// committed, so the search sees the pixels of the committed blocks and the finalized super-blocks
+PictureBufferDesc* svt_aom_ibc_get_mirror8_pic(const PictureControlSet* pcs) {
+    return pcs->ppcs->enc_dec_ptr->ibc_recon_mirror8;
+}
+
+static void ibc_mirror8_copy(const PictureBufferDesc* recon8, const PictureBufferDesc* mirror8, int plane, int x0,
                              int y0, int x1, int y1) {
     if (x1 <= x0 || y1 <= y0) {
         return;
     }
     const uint8_t* src        = plane == 0 ? recon8->y_buffer : plane == 1 ? recon8->u_buffer : recon8->v_buffer;
-    uint8_t*       dst        = plane == 0 ? recon16->y_buffer : plane == 1 ? recon16->u_buffer : recon16->v_buffer;
+    uint8_t*       dst        = plane == 0 ? mirror8->y_buffer : plane == 1 ? mirror8->u_buffer : mirror8->v_buffer;
     const int      src_stride = plane == 0 ? recon8->y_stride : plane == 1 ? recon8->u_stride : recon8->v_stride;
-    const int      dst_stride = plane == 0 ? recon16->y_stride : plane == 1 ? recon16->u_stride : recon16->v_stride;
-    svt_convert_8bit_to_16bit((uint8_t*)src + (ptrdiff_t)y0 * src_stride + x0,
-                              src_stride,
-                              (uint16_t*)dst + (ptrdiff_t)y0 * dst_stride + x0,
-                              dst_stride,
-                              x1 - x0,
-                              y1 - y0);
+    const int      dst_stride = plane == 0 ? mirror8->y_stride : plane == 1 ? mirror8->u_stride : mirror8->v_stride;
+    for (int y = y0; y < y1; y++) {
+        svt_memcpy(dst + (ptrdiff_t)y * dst_stride + x0, src + (ptrdiff_t)y * src_stride + x0, (size_t)(x1 - x0));
+    }
 }
 
 // Area of a super-block in plane coordinates; edge super-blocks also own the picture border.
-static void ibc_recon16_sb_area(const PictureControlSet* pcs, const PictureBufferDesc* recon8, int plane, int sb_x,
-                                int sb_y, int* x0, int* y0, int* x1, int* y1) {
+static void ibc_sb_area(const PictureControlSet* pcs, const PictureBufferDesc* recon8, int plane, int sb_x, int sb_y,
+                        int* x0, int* y0, int* x1, int* y1) {
     const int sb      = block_size_wide[pcs->ppcs->av2_cm->sb_size] >> (plane ? 1 : 0);
     const int border  = recon8->border >> (plane ? 1 : 0);
     const int width   = plane ? (recon8->width + 1) >> 1 : recon8->width;
@@ -82,35 +85,35 @@ static void ibc_recon16_sb_area(const PictureControlSet* pcs, const PictureBuffe
     *y1               = sb_row == sb_rows - 1 ? height + border : (sb_row + 1) * sb;
 }
 
-// 8-bit only: copies a finalized super-block of the recon into recon_pic_16bit, the IBC reference. Must run before
-// the super-block is released to the dependent EncDec segments.
-void svt_aom_ibc_update_recon16_sb(PictureControlSet* pcs, int sb_origin_x, int sb_origin_y) {
+// 8-bit only: copies a finalized super-block of the recon into the IntraBC mirror. Must run before the super-block is
+// released to the dependent EncDec segments.
+void svt_aom_ibc_update_mirror8_sb(PictureControlSet* pcs, int sb_origin_x, int sb_origin_y) {
     if (pcs->scs->is_16bit_pipeline || !pcs->ppcs->av2_cm->features.allow_intrabc) {
         return;
     }
-    PictureBufferDesc *recon8 = NULL, *recon16 = NULL;
-    svt_aom_get_recon_pic(pcs, &recon16, true);
+    PictureBufferDesc* recon8  = NULL;
+    PictureBufferDesc* mirror8 = svt_aom_ibc_get_mirror8_pic(pcs);
     svt_aom_get_recon_pic(pcs, &recon8, false);
-    if (!recon16 || !recon8) {
+    if (!mirror8 || !recon8) {
         return;
     }
     for (int plane = 0; plane < 3; plane++) {
         int x0, y0, x1, y1;
-        ibc_recon16_sb_area(pcs, recon8, plane, sb_origin_x, sb_origin_y, &x0, &y0, &x1, &y1);
-        ibc_recon16_copy(recon8, recon16, plane, x0, y0, x1, y1);
+        ibc_sb_area(pcs, recon8, plane, sb_origin_x, sb_origin_y, &x0, &y0, &x1, &y1);
+        ibc_mirror8_copy(recon8, mirror8, plane, x0, y0, x1, y1);
     }
 }
 
-// 8-bit only: copies one committed MD block of the recon into recon_pic_16bit, for local IBC in the current SB
-void svt_aom_ibc_update_recon16_blk(PictureControlSet* pcs, int x, int y, int w, int h, int x_uv, int y_uv, int w_uv,
+// 8-bit only: copies one committed MD block of the recon into the IntraBC mirror, for local IBC in the current SB
+void svt_aom_ibc_update_mirror8_blk(PictureControlSet* pcs, int x, int y, int w, int h, int x_uv, int y_uv, int w_uv,
                                     int h_uv, bool has_luma, bool has_chroma) {
     if (pcs->scs->is_16bit_pipeline) {
         return;
     }
-    PictureBufferDesc *recon8 = NULL, *recon16 = NULL;
-    svt_aom_get_recon_pic(pcs, &recon16, true);
+    PictureBufferDesc* recon8  = NULL;
+    PictureBufferDesc* mirror8 = svt_aom_ibc_get_mirror8_pic(pcs);
     svt_aom_get_recon_pic(pcs, &recon8, false);
-    if (!recon16 || !recon8) {
+    if (!mirror8 || !recon8) {
         return;
     }
     for (int plane = has_luma ? 0 : 1; plane < (has_chroma ? 3 : 1); plane++) {
@@ -119,8 +122,8 @@ void svt_aom_ibc_update_recon16_blk(PictureControlSet* pcs, int x, int y, int w,
         const int max_y  = (plane ? (recon8->height + 1) >> 1 : recon8->height) + border;
         const int x0     = plane ? x_uv : x;
         const int y0     = plane ? y_uv : y;
-        ibc_recon16_copy(recon8,
-                         recon16,
+        ibc_mirror8_copy(recon8,
+                         mirror8,
                          plane,
                          x0,
                          y0,
@@ -129,48 +132,37 @@ void svt_aom_ibc_update_recon16_blk(PictureControlSet* pcs, int x, int y, int w,
     }
 }
 
-// Returns a frame-origin, 16-bit view of the current picture's in-progress reconstruction (recon_pic_16bit), the
-// reference for IBC prediction and the sub-pel BV search. 10/12-bit: written by the encode pass. 8-bit: each
-// super-block is copied in once finalized (svt_aom_ibc_update_recon16_sb()); IBC only reads finalized super-blocks
-// plus the 1-pixel morph template above/left of the block, which is refreshed here on every block-origin change.
-void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, ModeDecisionContext* ctx, uint16_t** mirror_y,
-                                 uint16_t** mirror_u, uint16_t** mirror_v, int* y_stride, int* u_stride, int* v_stride,
-                                 int* width, int* height) {
-    *mirror_y = *mirror_u = *mirror_v = NULL;
-    *y_stride = *u_stride = *v_stride = *width = *height = 0;
-    PictureBufferDesc* recon16                           = NULL;
-    svt_aom_get_recon_pic(pcs, &recon16, true);
-    if (!recon16 || !recon16->y_buffer) {
-        return;
+// 8-bit only: the IntraBC mirror at the frame origin, for the IntraBC search. Each super-block is copied in once
+// finalized and each committed block for local IBC in the current SB; the 1-pixel morph template above / left of the
+// block is refreshed here on every block-origin change. NULL when the mirror is not allocated.
+PictureBufferDesc* svt_aom_ibc_get_mirror8(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    PictureBufferDesc* mirror8 = svt_aom_ibc_get_mirror8_pic(pcs);
+    if (!mirror8 || !mirror8->y_buffer) {
+        return NULL;
     }
-    if (!pcs->scs->is_16bit_pipeline &&
-        (ctx->ibc_recon16_pcs != pcs || ctx->ibc_recon16_pic_num != pcs->picture_number ||
-         ctx->ibc_recon16_blk_x != (int)ctx->blk_org_x || ctx->ibc_recon16_blk_y != (int)ctx->blk_org_y)) {
-        ctx->ibc_recon16_pcs      = pcs;
-        ctx->ibc_recon16_pic_num  = pcs->picture_number;
-        ctx->ibc_recon16_blk_x    = (int)ctx->blk_org_x;
-        ctx->ibc_recon16_blk_y    = (int)ctx->blk_org_y;
+    if (ctx->ibc_mirror8_pcs != pcs || ctx->ibc_mirror8_pic_num != pcs->picture_number ||
+        ctx->ibc_mirror8_blk_x != (int)ctx->blk_org_x || ctx->ibc_mirror8_blk_y != (int)ctx->blk_org_y) {
+        ctx->ibc_mirror8_pcs      = pcs;
+        ctx->ibc_mirror8_pic_num  = pcs->picture_number;
+        ctx->ibc_mirror8_blk_x    = (int)ctx->blk_org_x;
+        ctx->ibc_mirror8_blk_y    = (int)ctx->blk_org_y;
         PictureBufferDesc* recon8 = NULL;
         svt_aom_get_recon_pic(pcs, &recon8, false);
         const int bx = (int)ctx->blk_org_x;
         const int by = (int)ctx->blk_org_y;
         int       x0, y0, x1, y1;
-        ibc_recon16_sb_area(pcs, recon8, 0, bx, by, &x0, &y0, &x1, &y1);
+        ibc_sb_area(pcs, recon8, 0, bx, by, &x0, &y0, &x1, &y1);
         if (by - 1 >= y0) {
-            ibc_recon16_copy(recon8, recon16, 0, AOMMAX(bx, x0), by - 1, AOMMIN(bx + 16, x1), by);
+            ibc_mirror8_copy(recon8, mirror8, 0, AOMMAX(bx, x0), by - 1, AOMMIN(bx + 16, x1), by);
         }
         if (bx - 1 >= x0) {
-            ibc_recon16_copy(recon8, recon16, 0, bx - 1, AOMMAX(by, y0), bx, AOMMIN(by + 16, y1));
+            ibc_mirror8_copy(recon8, mirror8, 0, bx - 1, AOMMAX(by, y0), bx, AOMMIN(by + 16, y1));
         }
+        // The frame size of the recon (its display size)
+        mirror8->width  = recon8->width;
+        mirror8->height = recon8->height;
     }
-    *mirror_y = (uint16_t*)recon16->y_buffer;
-    *mirror_u = (uint16_t*)recon16->u_buffer;
-    *mirror_v = (uint16_t*)recon16->v_buffer;
-    *y_stride = recon16->y_stride;
-    *u_stride = recon16->u_stride;
-    *v_stride = recon16->v_stride;
-    *width    = recon16->width;
-    *height   = recon16->height;
+    return mirror8;
 }
 
 // NULL unless rf is a single (non-TIP) inter reference

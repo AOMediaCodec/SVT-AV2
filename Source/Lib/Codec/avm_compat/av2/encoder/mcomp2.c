@@ -4368,6 +4368,67 @@ int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
   // mbmi->intrabc_mode = best_intrabc_mode;
   return best_hash_cost;
 }
+
+// The 8-bit twin of the function above: the hash of the 8-bit source block, the costs on the 8-bit views
+int av2_intrabc_hash_search_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, IntraBCHashInfo *intrabc_hash_info,
+                                FULLPEL_MV *best_mv) {
+    const BLOCK_SIZE bsize        = ms_params->bsize;
+    const int        block_width  = block_size_wide[bsize];
+    const int        block_height = block_size_high[bsize];
+
+    if (block_width != block_height) {
+        return INT_MAX;
+    }
+
+    const MACROBLOCKD  *xd        = ms_params->xd;
+    const FullMvLimits *mv_limits = &ms_params->mv_limits;
+    const MSBuffers    *ms_buffer = &ms_params->ms_buffers;
+
+    const uint8_t *src        = ms_buffer->src->buf8;
+    const int      src_stride = ms_buffer->src->stride8;
+
+    const int mi_row = xd->mi_row;
+    const int mi_col = xd->mi_col;
+    const int x_pos  = mi_col * MI_SIZE;
+    const int y_pos  = mi_row * MI_SIZE;
+
+    uint32_t hash_value1, hash_value2;
+    int      best_hash_cost = INT_MAX;
+
+    hash_table *ref_frame_hash = &intrabc_hash_info->intrabc_hash_table;
+
+    av2_get_block_hash_value_lbd(intrabc_hash_info, src, src_stride, block_width, &hash_value1, &hash_value2);
+
+    const int count = av2_hash_table_count(ref_frame_hash, hash_value1);
+    if (count <= 1) {
+        return INT_MAX;
+    }
+
+    const block_hash *bucket = av2_hash_get_first(ref_frame_hash, hash_value1);
+    for (int i = 0; i < count; i++) {
+        block_hash ref_block_hash = bucket[i];
+        if (hash_value2 == ref_block_hash.hash_value2) {
+            // Make sure the prediction is from valid area.
+            const MV dv = {GET_MV_SUBPEL(ref_block_hash.y - y_pos), GET_MV_SUBPEL(ref_block_hash.x - x_pos)};
+            if (!av2_is_dv_valid(dv, ms_params->cm, xd, mi_row, mi_col, bsize, ms_params->mib_size_log2)) {
+                continue;
+            }
+
+            FULLPEL_MV hash_mv;
+            hash_mv.col = ref_block_hash.x - x_pos;
+            hash_mv.row = ref_block_hash.y - y_pos;
+            if (!av2_is_fullmv_in_range(mv_limits, hash_mv, ms_params->mv_cost_params.pb_mv_precision)) {
+                continue;
+            }
+            int refCost = get_mvpred_var_cost_lbd(ms_params, &hash_mv);
+            if (refCost < best_hash_cost) {
+                best_hash_cost = refCost;
+                *best_mv       = hash_mv;
+            }
+        }
+    }
+    return best_hash_cost;
+}
 //
 //// =============================================================================
 ////  Subpixel Motion Search: Translational
@@ -6943,6 +7004,84 @@ int av2_refine_low_precision_intraBC_dv(
   }
 
   return besterr;
+}
+
+// The 8-bit twin of the function above: the sub-pel errors on the 8-bit views
+int av2_refine_low_precision_intraBC_dv_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                            const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
+                                            int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
+                                            BLOCK_SIZE bsize) {
+    const MV_COST_PARAMS           *mv_cost_params    = &ms_params->mv_cost_params;
+    const SUBPEL_SEARCH_VAR_PARAMS *var_params        = &ms_params->var_params;
+    const SubpelMvLimits           *sub_pel_mv_limits = &ms_params->mv_limits;
+    assert(mv_cost_params->is_ibc_cost);
+    assert(is_this_mv_precision_compliant(start_mv, mv_cost_params->pb_mv_precision));
+
+    const int    hstep   = (1 << (MV_PRECISION_ONE_EIGHTH_PEL - mv_cost_params->pb_mv_precision));
+    unsigned int besterr = INT_MAX;
+
+    *bestmv = start_mv;
+    if (is_sub_pel_bv_valid(start_mv,
+                            cm,
+                            xd,
+                            xd->mi_row,
+                            xd->mi_col,
+                            bsize,
+                            sub_pel_mv_limits,
+                            full_pel_mv_limits,
+                            mv_cost_params->pb_mv_precision)) {
+        besterr = upsampled_setup_center_error_lbd(xd, cm, bestmv, var_params, mv_cost_params, sse1, distortion);
+    }
+
+    MV  iter_center_mv      = *bestmv;
+    int num_of_search_steps = 3;
+    for (int step = 0; step < num_of_search_steps; step++) {
+        int best_site = -1;
+
+        MV neighbor_mvs[8] = {{iter_center_mv.row, iter_center_mv.col - hstep}, // left
+                              {iter_center_mv.row, iter_center_mv.col + hstep}, // right
+                              {iter_center_mv.row - hstep, iter_center_mv.col}, // top
+                              {iter_center_mv.row + hstep, iter_center_mv.col}, // bottom
+                              {iter_center_mv.row + hstep, iter_center_mv.col - hstep},
+                              {iter_center_mv.row + hstep, iter_center_mv.col + hstep},
+                              {iter_center_mv.row - hstep, iter_center_mv.col - hstep},
+                              {iter_center_mv.row - hstep, iter_center_mv.col + hstep}};
+
+        for (int k = 0; k < 8; k++) {
+            MV this_mv = neighbor_mvs[k];
+            assert(is_this_mv_precision_compliant(this_mv, mv_cost_params->pb_mv_precision));
+
+            if (is_sub_pel_bv_valid(this_mv,
+                                    cm,
+                                    xd,
+                                    xd->mi_row,
+                                    xd->mi_col,
+                                    bsize,
+                                    sub_pel_mv_limits,
+                                    full_pel_mv_limits,
+                                    mv_cost_params->pb_mv_precision)) {
+                unsigned int sse;
+                unsigned int this_cost = upsampled_pref_error_lbd(xd, cm, &this_mv, var_params, &sse);
+                this_cost += mv_err_cost(this_mv, mv_cost_params);
+                if (this_cost < besterr) {
+                    besterr   = this_cost;
+                    *bestmv   = this_mv;
+                    best_site = k;
+                }
+            }
+        }
+
+        if (best_site == -1) {
+            break;
+        } else {
+            iter_center_mv.row = bestmv->row;
+            iter_center_mv.col = bestmv->col;
+            assert(bestmv->row == neighbor_mvs[best_site].row);
+            assert(bestmv->col == neighbor_mvs[best_site].col);
+        }
+    }
+
+    return besterr;
 }
 
 //// Note(yunqingwang): The following 2 functions are only used in the motion

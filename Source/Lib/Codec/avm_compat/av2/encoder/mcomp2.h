@@ -372,11 +372,21 @@ int av2_full_pixel_search_lbd(const FULLPEL_MV start_mv,
                               const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
                               const int step_param, int *cost_list,
                               FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+// The type of the two full-pel searches above, for the callers that choose one by bit depth
+typedef int full_pixel_search_fp(const FULLPEL_MV start_mv, const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                 const int step_param, int *cost_list, FULLPEL_MV *best_mv,
+                                 FULLPEL_MV *second_best_mv);
 //
 struct intrabc_hash_info;
 int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
                             struct intrabc_hash_info *intrabc_hash_info,
                             FULLPEL_MV *best_mv);
+// Its 8-bit twin: the hash of the 8-bit source block, the costs on the 8-bit views (buf8 / stride8)
+int av2_intrabc_hash_search_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                struct intrabc_hash_info *intrabc_hash_info, FULLPEL_MV *best_mv);
+// The type of the two searches above, for the callers that choose one by bit depth
+typedef int intrabc_hash_search_fp(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                   struct intrabc_hash_info *intrabc_hash_info, FULLPEL_MV *best_mv);
 
 static INLINE int av2_is_fullmv_in_range(const FullMvLimits *mv_limits,
                                          FULLPEL_MV mv,
@@ -607,6 +617,16 @@ int av2_refine_low_precision_intraBC_dv(
     const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
     int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
     BLOCK_SIZE bsize);
+// Its 8-bit twin: the sub-pel errors on the 8-bit views (buf8 / stride8)
+int av2_refine_low_precision_intraBC_dv_lbd(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                            const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
+                                            MV *bestmv, int *distortion, unsigned int *sse1,
+                                            FullMvLimits *full_pel_mv_limits, BLOCK_SIZE bsize);
+// The type of the two refinements above, for the callers that choose one by bit depth
+typedef int refine_low_precision_intraBC_dv_fp(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                               const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
+                                               MV *bestmv, int *distortion, unsigned int *sse1,
+                                               FullMvLimits *full_pel_mv_limits, BLOCK_SIZE bsize);
 
 //// Struct to store coding info for fast warp search
 //typedef struct {

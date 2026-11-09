@@ -1451,7 +1451,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.tile_row_count    = parent_pcs->av1_cm->tiles_info.tile_rows;
         input_data.tile_column_count = parent_pcs->av1_cm->tiles_info.tile_cols;
         input_data.is_16bit_pipeline = scs->is_16bit_pipeline;
-        input_data.ibc_recon16       = !scs->is_16bit_pipeline && scs->static_config.screen_content_mode != 0;
+        input_data.ibc_recon_mirror8 = !scs->is_16bit_pipeline && scs->static_config.screen_content_mode != 0;
         input_data.av1_cm            = parent_pcs->av1_cm;
         input_data.enc_mode          = scs->static_config.enc_mode;
 

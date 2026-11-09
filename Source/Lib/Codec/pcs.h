@@ -129,6 +129,8 @@ typedef struct EncDecSet {
     Dctor                           dctor;
     PictureBufferDesc*              recon_pic;
     PictureBufferDesc*              recon_pic_16bit;
+    // 8-bit encodes with screen content: the 8-bit IntraBC mirror of the recon, the IntraBC search reference
+    PictureBufferDesc*              ibc_recon_mirror8;
     ObjectWrapper*                  enc_dec_wrapper;
     struct PictureParentControlSet* ppcs; // The parent of this PCS.
     ObjectWrapper*                  ppcs_wrapper;
@@ -1202,7 +1204,7 @@ typedef struct PictureControlSetInitData {
     // in mi unit
     uint8_t log2_sb_size;
     bool    is_16bit_pipeline;
-    bool    ibc_recon16;
+    bool    ibc_recon_mirror8;
 
     uint16_t   non_m8_pad_w;
     uint16_t   non_m8_pad_h;

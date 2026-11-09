@@ -299,7 +299,13 @@ static void generate_ibc_data(PictureControlSet* pcs) {
             SVT_MALLOC_ARRAY_NO_CHECK(avm_same[sj], cw * ch);
         }
 
-        av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash, avm_same);
+        // 8-bit encodes hash the 8-bit picture: the same hash values
+        if (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
+            const PictureBufferDesc* const in8 = pcs->ppcs->enhanced_pic;
+            av2_generate_block_2x2_hash_value_lbd(info, in8->y_buffer, in8->y_stride, cw, ch, avm_hash, avm_same);
+        } else {
+            av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash, avm_same);
+        }
         for (int size = 4; size <= max_sb_size; size <<= 1) {
             av2_generate_block_hash_value(info, cw, ch, size, avm_hash, avm_hash, avm_same, avm_same);
             if (size >= pcs->ppcs->intrabc_ctrls.min_block_size_hash && (size != 4 || enable_4x4)) {

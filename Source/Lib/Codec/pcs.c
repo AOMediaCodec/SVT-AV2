@@ -127,6 +127,7 @@ void recon_coef_dctor(Ptr p) {
     EncDecSet* obj = (EncDecSet*)p;
 
     SVT_DELETE(obj->recon_pic_16bit);
+    SVT_DELETE(obj->ibc_recon_mirror8);
     SVT_DELETE(obj->recon_pic);
 }
 
@@ -278,6 +279,9 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
         assert(object_ptr->recon_pic == NULL);
     } else {
         svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (Ptr)&input_pic_buf_desc_init_data);
+        if (object_ptr->ibc_recon_mirror8) {
+            svt_recon_picture_buffer_desc_update(object_ptr->ibc_recon_mirror8, (Ptr)&input_pic_buf_desc_init_data);
+        }
         if (object_ptr->recon_pic_16bit) {
             input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
             svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (Ptr)&input_pic_buf_desc_init_data);
@@ -315,7 +319,8 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
     input_pic_buf_desc_init_data.border     = padding;
     input_pic_buf_desc_init_data.split_mode = false;
 
-    object_ptr->recon_pic_16bit = NULL;
+    object_ptr->recon_pic_16bit   = NULL;
+    object_ptr->ibc_recon_mirror8 = NULL;
     object_ptr->recon_pic       = NULL; // OMK
     // object_ptr->color_format           = init_data_ptr->color_format;
     //  Reconstructed Picture Buffer
@@ -328,7 +333,11 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
         SVT_NEW(object_ptr->recon_pic, // OMK
                 svt_recon_picture_buffer_desc_ctor,
                 (Ptr)&input_pic_buf_desc_init_data);
-        if (init_data_ptr->is_16bit_pipeline || init_data_ptr->ibc_recon16) {
+        if (init_data_ptr->ibc_recon_mirror8) {
+            SVT_NEW(
+                object_ptr->ibc_recon_mirror8, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
+        }
+        if (init_data_ptr->is_16bit_pipeline) {
             input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
             SVT_NEW(
                 object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);

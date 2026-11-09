@@ -5360,7 +5360,12 @@ static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON*
     int          refine_dist      = 0;
     unsigned int refine_sse       = 0;
     FullMvLimits refine_fp_limits = zone;
-    int          subpel_err       = av2_refine_low_precision_intraBC_dv(
+
+    refine_low_precision_intraBC_dv_fp* const refine_low_precision_intraBC_dv = xd->bd == AVM_BITS_8
+        ? av2_refine_low_precision_intraBC_dv_lbd
+        : av2_refine_low_precision_intraBC_dv;
+
+    int subpel_err = refine_low_precision_intraBC_dv(
         xd, av2cm, &subpel_ms_params, start_mv, &best_mv, &refine_dist, &refine_sse, &refine_fp_limits, bsize);
     if (subpel_err == INT_MAX) {
         return 0;
@@ -5574,37 +5579,58 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
 
     ibc_ctx->plane[0].src = ibc_ctx->xdplane[0].pre[0];
 
-    // (3) ...and the 16-bit recon mirror at the block origin as the reference for the AVM sub-pel refine.
-    uint16_t *mir_y = NULL, *mir_u = NULL, *mir_v = NULL;
-    int       mys = 0, mus = 0, mvs = 0, mw = 0, mh = 0;
-    svt_aom_ibc_get_recon_ref16(pcs, ctx, &mir_y, &mir_u, &mir_v, &mys, &mus, &mvs, &mw, &mh);
-    PictureBufferDesc* ibc_in16 = pcs->input_frame16bit;
-    if (ibc_in16) {
-        const uint32_t            ibc_org = (ctx->blk_org_y) * ibc_in16->y_stride + (ctx->blk_org_x);
-        struct macroblockd_plane* av2pd   = &av2x->e_mbd.plane[0];
-        uint16_t*                 ref_y   = mir_y ? mir_y : (uint16_t*)ibc_in16->y_buffer;
-        const int                 ref_ys  = mir_y ? mys : (int)ibc_in16->y_stride;
-        const int                 ref_w   = mir_y ? mw : (int)ibc_in16->width;
-        const int                 ref_h   = mir_y ? mh : (int)ibc_in16->height;
-        av2pd->pre[0].buf0                = ref_y;
-        av2pd->pre[0].buf                 = ref_y + (size_t)ctx->blk_org_y * ref_ys + ctx->blk_org_x;
-        av2pd->pre[0].stride              = ref_ys;
-        av2pd->pre[0].width               = ref_w;
-        av2pd->pre[0].height              = ref_h;
-        av2pd->pre[0].crop_width          = ref_w;
-        av2pd->pre[0].crop_height         = ref_h;
-        av2x->plane[0].src.buf0           = (uint16_t*)ibc_in16->y_buffer;
-        av2x->plane[0].src.buf            = ((uint16_t*)ibc_in16->y_buffer) + ibc_org;
-        av2x->plane[0].src.stride         = (int)ibc_in16->y_stride;
-        av2x->plane[0].src.width          = (int)ibc_in16->width;
-        av2x->plane[0].src.height         = (int)ibc_in16->height;
-        av2x->plane[0].src.crop_width     = (int)ibc_in16->width;
-        av2x->plane[0].src.crop_height    = (int)ibc_in16->height;
+    // (3) ...and the recon of the committed blocks as the reference for the full-pel search and the sub-pel refine,
+    // at the block origin (the source when it is not available). 8-bit encodes search at 8 bits: the 8-bit IntraBC
+    // mirror of the recon and the 8-bit view of the source block (set at the start of the block); 10-bit encodes on the
+    // 16-bit recon and source.
+    const bool                      lbd     = av2xd->bd == AVM_BITS_8;
+    struct macroblockd_plane* const av2pd   = &av2x->e_mbd.plane[0];
+    bool                            has_ref = false;
+    if (lbd) {
+        const PictureBufferDesc* const mirror8 = svt_aom_ibc_get_mirror8(pcs, ctx);
+        const PictureBufferDesc* const ref8    = mirror8 ? mirror8 : pcs->ppcs->enhanced_pic;
+        av2pd->pre[0].buf8_0                   = ref8->y_buffer;
+        av2pd->pre[0].buf8        = ref8->y_buffer + (size_t)ctx->blk_org_y * ref8->y_stride + ctx->blk_org_x;
+        av2pd->pre[0].stride8     = ref8->y_stride;
+        av2pd->pre[0].width       = (int)ref8->width;
+        av2pd->pre[0].height      = (int)ref8->height;
+        av2pd->pre[0].crop_width  = (int)ref8->width;
+        av2pd->pre[0].crop_height = (int)ref8->height;
+        has_ref                   = mirror8 != NULL;
+    } else {
+        PictureBufferDesc* recon16 = NULL;
+        svt_aom_get_recon_pic(pcs, &recon16, true);
+        uint16_t* const    mir_y    = recon16 && recon16->y_buffer ? (uint16_t*)recon16->y_buffer : NULL;
+        PictureBufferDesc* ibc_in16 = pcs->input_frame16bit;
+        if (ibc_in16) {
+            const uint32_t ibc_org         = (ctx->blk_org_y) * ibc_in16->y_stride + (ctx->blk_org_x);
+            uint16_t*      ref_y           = mir_y ? mir_y : (uint16_t*)ibc_in16->y_buffer;
+            const int      ref_ys          = mir_y ? (int)recon16->y_stride : (int)ibc_in16->y_stride;
+            const int      ref_w           = mir_y ? (int)recon16->width : (int)ibc_in16->width;
+            const int      ref_h           = mir_y ? (int)recon16->height : (int)ibc_in16->height;
+            av2pd->pre[0].buf0             = ref_y;
+            av2pd->pre[0].buf              = ref_y + (size_t)ctx->blk_org_y * ref_ys + ctx->blk_org_x;
+            av2pd->pre[0].stride           = ref_ys;
+            av2pd->pre[0].width            = ref_w;
+            av2pd->pre[0].height           = ref_h;
+            av2pd->pre[0].crop_width       = ref_w;
+            av2pd->pre[0].crop_height      = ref_h;
+            av2x->plane[0].src.buf0        = (uint16_t*)ibc_in16->y_buffer;
+            av2x->plane[0].src.buf         = ((uint16_t*)ibc_in16->y_buffer) + ibc_org;
+            av2x->plane[0].src.stride      = (int)ibc_in16->y_stride;
+            av2x->plane[0].src.width       = (int)ibc_in16->width;
+            av2x->plane[0].src.height      = (int)ibc_in16->height;
+            av2x->plane[0].src.crop_width  = (int)ibc_in16->width;
+            av2x->plane[0].src.crop_height = (int)ibc_in16->height;
+        }
+        has_ref = mir_y != NULL && ibc_in16 != NULL;
     }
 
     // Diamond/mesh step table for the full-pixel search
     const search_site_config* ibc_search_sites = svt_get_avm_search_sites(
-        ctx->av2_search_sites, &ctx->av2_search_sites_stride, av2x->plane[0].src.stride);
+        ctx->av2_search_sites,
+        &ctx->av2_search_sites_stride,
+        lbd ? av2x->plane[0].src.stride8 : av2x->plane[0].src.stride);
 
     // (4) Loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left); each pass sets its BV window.
     enum IntrabcMotionDirection max_dir = IBC_MOTION_DIRECTIONS;
@@ -5702,7 +5728,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             ms.ref_bv_cnt     = ibc_ref_bv_cnt;
             ms.ms_buffers.ref = &av2x->plane[0].src;
             // Full-pel search on the reconstruction
-            if (mir_y != NULL && ibc_in16 != NULL) {
+            if (has_ref) {
                 ms.ms_buffers.ref = &av2x->e_mbd.plane[0].pre[0];
             }
             memcpy(&ms.mv_limits, &ibc_ctx->mv_limits, sizeof(ms.mv_limits));
@@ -5732,9 +5758,12 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
             FULLPEL_MV best_hash_mv                   = {0, 0};
 
+            intrabc_hash_search_fp* const intrabc_hash_search = lbd ? av2_intrabc_hash_search_lbd
+                                                                    : av2_intrabc_hash_search;
+
             const int best_hash_cost = w < pcs->ppcs->intrabc_ctrls.min_block_size_hash
                 ? INT_MAX
-                : av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
+                : intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
             // NSTEP (+ mesh) on a hash miss, or also after a hash hit when hash_hit_search > 0
             const uint8_t hash_hit_search = pcs->ppcs->intrabc_ctrls.hash_hit_search;
@@ -5743,8 +5772,10 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             best.as_int = 0;
             int sme     = INT_MAX;
             if (!hash_hit || hash_hit_search) {
-                const FULLPEL_MV start_mv = get_fullmv_from_mv(&dv_ref_mv);
-                sme               = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
+                const FULLPEL_MV            start_mv          = get_fullmv_from_mv(&dv_ref_mv);
+                full_pixel_search_fp* const full_pixel_search = lbd ? av2_full_pixel_search_lbd : av2_full_pixel_search;
+
+                sme                = full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
                 const MV   dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
                 const bool same_bv = hash_hit && best.as_fullmv.row == best_hash_mv.row &&
                     best.as_fullmv.col == best_hash_mv.col;
