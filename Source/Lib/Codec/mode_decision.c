@@ -3110,12 +3110,20 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     continue;
                 }
 
+                // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at 8 bits
+                const bool           lbd      = xd->bd == AVM_BITS_8;
                 struct buf_2d* const base_pre = &xd->plane[0].pre[jmvd_base_ref_list];
                 base_pre->buf = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
+                if (lbd) {
+                    base_pre->buf8 = base_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride8 + ctx->blk_org_x;
+                }
 
                 int rate_mv = 0;
-                av2_compound_single_motion_search_interinter(
-                    cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
+
+                compound_single_motion_search_interinter_fp* const compound_single_motion_search = lbd
+                    ? av2_compound_single_motion_search_interinter_lbd
+                    : av2_compound_single_motion_search_interinter;
+                compound_single_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
 
                 MV        other_mv        = kZeroMv;
                 const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, &cand->mbmi);
