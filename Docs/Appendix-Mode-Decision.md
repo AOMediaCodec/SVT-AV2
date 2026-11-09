@@ -174,14 +174,15 @@ When `multi_pass_pd_level` is `MULTI_PASS_PD_ON`, each SB is searched twice.
 - **PD_PASS_0** uses partition level 8, NIC level 11, no TX type or TX size
   search, no RDOQ/TCQ, no chroma, no interpolation filter search and only the
   basic candidates (no warp, CWP, BAWP, MRLS, DIP, FSC, IntraBC, palette, global
-  or NEAR injection; TIP only at M0; the two closest references only at M2 and
-  M3) (`svt_aom_sig_deriv_enc_dec_default()`).
+  or NEAR injection, no TIP; the two closest references only at M2 and M3)
+  (`svt_aom_sig_deriv_enc_dec_default()`). TIP would be injected in PD_PASS_0
+  only at MR, which has no PD_PASS_0.
 - `svt_aom_record_pd0_info()` stores, for every 4x4 unit of the SB, the size of
   the PD_PASS_0 block and how many levels PD_PASS_1 may refine up and down. The
   levels come from `get_refine_up_level()` and `get_refine_down_level()`: a
   level is allowed only if the cost of the alternative (the NONE cost of a
   square ancestor, or the best split below the block) is within a percentage of
-  the chosen cost (Table 8). At depth refinement levels 4 to 6, three rules
+  the chosen cost (Table 8). At depth refinement levels 4 to 8, three rules
   then keep the PD_PASS_0 block size:
   - **Trusted skip blocks** (`trust_skip_min_size`): an inter block coded
     without coefficients, with width and height of at least
@@ -252,10 +253,13 @@ by comparing its luma distortion cost to the best fast costs found so far
 
 ### Depth removal
 
-`set_depth_removal_level_controls()` (`enc_mode_config.c`) derives
-`depth_removal_ctrls` from ME distortions, but `pic_depth_removal_level` is 0 at
-all supported presets and `svt_av2_pick_partition()` does not read
-`depth_removal_ctrls`. Depth removal has no effect.
+`set_depth_removal_level_controls()` (`enc_mode_config.c`) derives the
+per-SB `depth_removal_ctrls` (the smallest block size allowed in the SB) from
+the ME distortions, the SB q-index and the picture q-index, and
+`depth_removal_rejects()` (`product_coding_loop.c`) drops the partitions that
+would go below that size. `pic_depth_removal_level` is 0 at all supported
+presets, so depth removal is off (`depth_removal_ctrls.enabled` = 0); it is
+only used above M3.
 
 ### Intra block size limit
 
@@ -301,15 +305,15 @@ sets the controls. PD_PASS_0 uses level 8 at MR to M3
 
 ##### Table 5. Partition levels (levels used by MR to M3 and PD_PASS_0).
 
-| **Level** | **Used by**          | **3-way** | **Uneven 4-way** | **Max PB aspect ratio** | **use_split_only** | **Split cost th current / parent (per mille)** | **H_vs_V_split_rate_th** | **dist / rate exit th** | **Partition / NONE rate th (%), non-TIP / TIP** | **Other prunes**                                                                                   |
-| ---       | ---                  | ---       | ---              | ---                     | ---                | ---                                            | ---                      | ---                     | ---                                             | ---                                                                                                |
-| 2         | MR                   | 1         | 1                | 8                       | 0                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP NONE only) |
-| 3         | M0, up to 240p       | 1         | 1                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer |
-| 4         | M0, above 240p       | 1         | 0                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 3 plus: skip revisit by RD bound                                                             |
-| 5         | M1                   | 0         | 0                | 4                       | 1                  | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 4 plus: skip breakout also skips SPLIT                                                       |
-| 6         | M2                   | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 5                                                                                         |
-| 7         | M3                   | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 6 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames |
-| 8         | PD_PASS_0            | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 6; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra   |
+| **Level** | **Used by**                           | **3-way** | **Uneven 4-way** | **Max PB aspect ratio** | **use_split_only** | **Split cost th current / parent (per mille)** | **H_vs_V_split_rate_th** | **dist / rate exit th** | **Partition / NONE rate th (%), non-TIP / TIP** | **Other prunes**                                                                                           |
+| ---       | ---                                   | ---       | ---              | ---                     | ---                | ---                                            | ---                      | ---                     | ---                                             | ---                                                                                                        |
+| 2         | MR                                    | 1         | 1                | 8                       | 0                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP NONE only) |
+| 3         | M0, up to 240p                        | 1         | 1                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer        |
+| 4         | M0, above 240p                        | 1         | 0                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 3 plus: skip revisit by RD bound                                                                     |
+| 5         | M1, except the highest temporal layer | 0         | 0                | 4                       | 1                  | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 4 plus: skip breakout also skips SPLIT                                                               |
+| 6         | M1 highest temporal layer, M2, M3     | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 5                                                                                                 |
+| 7         | -                                     | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 6 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames    |
+| 8         | PD_PASS_0                             | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 6; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra           |
 
 `enable_4xN_blocks` is 1 at all these levels. `bslice_4xN_level` restricts the
 partitions whose sub-blocks are 4x4, 4x8 or 8x4 in inter frames: 1 (levels 2
@@ -331,24 +335,27 @@ removed (`set_intra_uneven_4way_recur_depth()`). For all intra, the levels are
 
 ##### Table 6. Per-preset settings.
 
-| **Setting**                         | **MR**             | **M0**            | **M1**            | **M2**            | **M3**            |
-| ---                                 | ---                | ---               | ---               | ---               | ---               |
-| SB size, below 720p class           | 128                | 128               | 128               | 128               | 128               |
-| SB size, 720p class and above       | 256                | 256               | 256               | 256               | 256               |
-| SDP level (Table 7)                 | 2 (intra + ext.)   | 4 (intra + ext.)  | 4 (intra + ext.)  | 1 (intra)         | 1 (intra)         |
-| Max intra block in I-slices, < 720p | 64                 | 64                | 64                | 64                | 64                |
-| Max intra block in I-slices, ≥ 720p | 256                | 128               | 128               | 128               | 128               |
-| Multi-Pass PD                       | Off                | On                | On                | On                | On                |
-| Depth refinement level              | -                  | 2                 | 3                 | 3                 | 4                 |
-| Depth refinement level, screen content class 1 | -       | 2                 | 2                 | 2                 | 3                 |
-| Depth refinement level, q-index ≤ 125 | -                | 5                 | 5                 | 5                 | 6                 |
-| Deblock-aware NONE cost             | On                 | On                | On                | On                | Off               |
-| MDS0 level (base layer / other layers) | 0               | 0                 | 0                 | 0                 | 1 / 2             |
-| Interpolation filter search stage   | MDS1               | MDS3              | MDS3              | MDS3              | MDS3              |
+| **Setting**                                    | **MR**           | **M0**           | **M1**                     | **M2**                     | **M3**                                                    |
+| ---                                            | ---              | ---              | ---                        | ---                        | ---                                                       |
+| SB size, below 720p class                      | 128              | 128              | 128                        | 128                        | 128                                                       |
+| SB size, 720p class and above                  | 256              | 256              | 256                        | 256                        | 256                                                       |
+| SDP level (Table 7)                            | 2 (intra + ext.) | 4 (intra + ext.) | 4 (intra + ext.)           | 1 (intra)                  | 1 (intra)                                                 |
+| Max intra block in I-slices, < 720p            | 64               | 64               | 64                         | 64                         | 64                                                        |
+| Max intra block in I-slices, ≥ 720p            | 256              | 128              | 128                        | 128                        | 128                                                       |
+| Multi-Pass PD                                  | Off              | On               | On                         | On                         | On                                                        |
+| Depth refinement level                         | -                | 2                | 3 (4 on the highest layer) | 3 (4 on the highest layer) | 4 (highest layer: 8, or 5 for the low coefficient levels) |
+| Depth refinement level, screen content class 1 | -                | 2                | 2                          | 2                          | 3                                                         |
+| Depth refinement level, q-index ≤ 125          | -                | 5                | 5                          | 6                          | 6 (8 on the highest layer)                                |
+| Deblock-aware NONE cost                        | On               | On               | On                         | Off                        | Off                                                       |
+| MDS0 level (base layer / other layers)         | 0                | 0                | 0                          | 0 / 2                      | 1 / 2                                                     |
+| Interpolation filter search stage              | MDS1             | MDS3             | MDS3                       | MDS3                       | MDS3                                                      |
 
 The q-index row applies when the sequence q-index is 125 or lower (173 at
 10-bit): `svt_aom_sig_deriv_enc_dec_common()` raises the level to at least 5
-at M0 to M2 and at least 6 at M3, for screen content too. The deblock-aware
+at M0 and M1, at least 6 at M2 and on the layers below the highest at M3, and
+at least 8 on the highest layer at M3, for screen content too. At M3, the
+level of the highest layer depends on the picture coefficient level
+(`coeff_lvl`): 8 for the high and normal levels, 5 for the others. The deblock-aware
 cost also requires the deblocking filter to be on and is off for screen
 content class 1.
 
@@ -383,9 +390,11 @@ base-layer frames.
 | 4         | 2 / 2                | 150, 125              | 125, 100                | Yes           | 32                      | 64                       | 50               |
 | 5         | 2 / 2                | 100, 75               | 75, 50                  | Yes           | 32                      | 64                       | 50               |
 | 6         | 1 / 1                | 75                    | 50                      | Yes           | 32                      | 64                       | 50               |
+| 7         | 1 / 1                | 40                    | 20                      | Yes           | 32                      | 64                       | 100              |
+| 8         | 0 / 1                | -                     | 10                      | Yes           | 32                      | 64                       | 400              |
 
 The QP weight only lowers the thresholds, most at low q-index.
-`trust_skip_max_qp` is 200 at levels 4 to 6, and `ref_min_sq_size_up` is 0
+`trust_skip_max_qp` is 200 at levels 4 to 8, and `ref_min_sq_size_up` is 0
 (off) at all levels. The three rules are described in Multi-Pass PD.
 
 ### NIC levels
@@ -417,17 +426,17 @@ Level 6 also prunes more candidates than level 5 between the stages
 ### MDS0 pruning
 
 `set_mds0_controls()` sets the MDS0 pruning of `fast_loop_core()`. A pruned
-candidate gets the cost `MAX_MODE_COST` and no rate is computed for it. The
-distortion cost is the RD cost of the luma prediction distortion with a rate
+candidate is dropped: no rate is computed for it, it does not reach the next
+MD stages, and its buffer is reused by the next candidate. The distortion cost is the RD cost of the luma prediction distortion with a rate
 of 0.
 
 ##### Table 10. MDS0 levels.
 
 | **Level** | **Used by**                | **Rule** |
 | ---       | ---                        | ---      |
-| 0         | MR to M2                   | No pruning. |
+| 0         | MR to M1, M2 base layer    | No pruning. |
 | 1         | M3, base layer             | `pruning_method_th` = 100. When the best ME or PME distortion of the block (`md_me_dist`, `md_pme_dist`) is above 100 per pixel, a candidate is pruned when its distortion cost exceeds the best fast cost of its class by more than `per_class_dist_to_cost_th`: 50% for classes 0, 3 and 5, 10% for classes 1 and 2. Otherwise the level 2 rule applies. |
-| 2         | M3, other layers           | A candidate is pruned when its distortion cost exceeds the best fast cost of the block so far (`dist_to_cost_th` = 0). |
+| 2         | M2 and M3, other layers    | A candidate is pruned when its distortion cost exceeds the best fast cost of the block so far (`dist_to_cost_th` = 0). |
 
 <!-- REVIEW: set_mds0_controls() level 1 does not set dist_to_cost_th or per_class_dist_to_cost_th[CAND_CLASS_4]. Both keep the 0 of the zero-allocated MD context (level 2 also sets dist_to_cost_th to 0), so at level 1 the blocks with a low ME/PME distortion are pruned with the level 2 rule, and IntraBC candidates use a 0% class threshold. Is this intended? -->
 

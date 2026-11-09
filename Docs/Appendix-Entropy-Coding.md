@@ -227,19 +227,19 @@ tables derived from CDFs:
 Rates are computed with the cost tables:
 
 - **Coefficients** (`USE_AV2_COEFF_COST` = 1, `svt_av2_debug_macros.h`):
-  `rd_cost.c: svt_av2_cost_coeffs_txb()` and `av1_cost_skip_txb()` call
-  `av2_coeff_cost_marshal()`, which maps the SVT block data into the AVM
-  `MACROBLOCK` and calls the AVM `av2_cost_coeffs_txb()` (`encodetxb.c`). The
-  same model covers all-zero blocks, TCQ, parity hiding, and FSC blocks
-  (`warehouse_efficients_txb_skip()`). The AVM RDOQ (`av2_optimize_b()`,
-  `USE_AV2_RDOQ`) uses the same costs.
+  the coding functions of `avm_compat/av2/encoder/encodemb.c` compute the
+  rate of each transform block with the AVM `av2_cost_coeffs_txb()`
+  (`encodetxb.c`), or take it from the AVM RDOQ (`av2_optimize_b()`,
+  `USE_AV2_RDOQ`), which uses the same costs. The rates are accumulated per
+  plane in `x->svt_rdoq_rate[]`. The same model covers all-zero blocks, TCQ,
+  parity hiding, and FSC blocks (`warehouse_efficients_txb_skip()`). The
+  SVT-AV1 coefficient rate path (`svt_av2_cost_coeffs_txb()`,
+  `av1_cost_skip_txb()`) was removed.
 - **Mode information**: `rd_cost.c: svt_av2_fast_rate()` adds the costs of the
   mode syntax (`intra_frame_mode_info_rate()`,
   `inter_frame_mode_info_rate()`); `svt_aom_full_cost()` adds the coefficient
   rate and the `skip_txfm` rate. `get_tip_output_rate()` (`avm_bitstream.c`)
   measures the size of a TIP output frame header.
-- `svt_aom_get_intra_uv_fast_rate()` is a stub that returns 1. It is only used
-  by the independent chroma search, which is disabled (`IND_UV_OFF`).
 
 `CDF_MD_EC_DBG` (debug macro, off) compares the CDFs seen by mode decision and
 by the entropy coder block by block (`--lp 1`, one tile).
@@ -272,7 +272,7 @@ No command line option controls entropy coding.
 | M0 | 1 | 1 | 1 |
 | M1 | 1 | 0 | 1 |
 | M2 | 1 | 0 | 1 |
-| M3 | 0 | 0 | 1 |
+| M3 | 1 | 0 | 1 |
 
 `svt_aom_get_avg_cdf_level()` and `svt_aom_get_update_cdf_level_default()` /
 `svt_aom_get_update_cdf_level_allintra()` are in `enc_mode_config.c`. When
@@ -312,8 +312,7 @@ both (`set_cdf_controls()`).
   per-tile threading, and the per-superblock CDF propagation in EncDec with
   left/above-right averaging.
 - SVT-AV2 original: the bridge between the SVT block data and the AVM
-  writers and cost model (`av2_write_coeffs_txb_facade()`,
-  `av2_coeff_cost_marshal()`), the per-superblock MD CDF update flow
+  writers (`av2_write_coeffs_txb_facade()`), the per-superblock MD CDF update flow
   (`svt_aom_update_stats()`, `update_sb_cdf_and_rate_est()`), the direct
   length-delimited OBU framing, and the one-temporal-unit-per-frame output
   with implicit output frames.

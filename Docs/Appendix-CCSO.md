@@ -93,13 +93,26 @@ For each plane, `derive_ccso_filter()` runs these steps:
 
 1. It measures the distortion without CCSO, per unit
    (`compute_distortion()`).
-2. It loops over the candidate parameters:
-    - `ccso_scale_idx` 0-3;
-    - band-only or edge mode;
-    - for edge mode: `ccso_ext_filter` 0-6, `ccso_quant_idx` 0-3 and
-      `ccso_edge_clf` 0-1 (`edge_clf` 1 is skipped when the quantizer step is
-      0);
-    - `ccso_max_band_log2`: 0-6 for band-only, 0-3 for edge mode.
+2. It goes through the candidate parameters, in one of two orders:
+   - **Ranked search** (`ccso_ranked_search`, ported from libavm PR #5674):
+     `ccso_param_search()` takes the (band-only, `ccso_scale_idx`,
+     `ccso_ext_filter`, `ccso_quant_idx`, `ccso_edge_clf`) combinations from
+     a table ranked by their expected gain (`ccso_ranked_params_lut`, 221
+     entries). The table depends on the frame q-index (below 135, below 185,
+     or above, +48 at 10-bit). The search stops after
+     `ccso_terminate_search_luma_pass_count` (luma) or
+     `ccso_terminate_search_chroma_pass_count` (chroma) consecutive entries
+     that do not lower the best cost by at least 0.01% of the cost without
+     CCSO. In edge mode, only the `ccso_max_band_log2` values set in
+     `ccso_eo_band_mask` are tested.
+   - **Nested search** (the other levels): nested loops over all the
+     parameters:
+     - `ccso_scale_idx` 0-3;
+     - band-only or edge mode;
+     - for edge mode: `ccso_ext_filter` 0-6, `ccso_quant_idx` 0-3 and
+       `ccso_edge_clf` 0-1 (`edge_clf` 1 is skipped when the quantizer step
+       is 0);
+     - `ccso_max_band_log2`: 0-6 for band-only, 0-3 for edge mode.
 
    For edge mode, the edge classes of the luma samples are computed once per
    (scale, filter position, quantizer, classifier) (`ccso_derive_src_info()`), and
@@ -124,7 +137,7 @@ For each plane, `derive_ccso_filter()` runs these steps:
 5. It keeps the candidate with the lowest RD cost, and keeps CCSO on for the
    plane only if it beats the cost without CCSO.
 
-Speed features, all added by SVT-AV2:
+Speed features of the nested search, all added by SVT-AV2:
 
 - **`ccso_early_termination`.**
     - Level 1 evaluates band-only before edge mode, so the search has a finite
@@ -136,9 +149,12 @@ Speed features, all added by SVT-AV2:
       not improve the best cost found before the current combination by more
       than 0.1%.
 - **`ccso_max_band_candidates`** ends the plane search after this many
-  band-count candidates (32).
+  band-count candidates (32 at levels 2 and 3, 8 at level 4).
 - **`ccso_reuse_bo_class_stats`** gathers the band-only statistics once, at 64
   bands, and sums them for the coarser band counts. The result is bit-exact.
+
+The ranked search runs without `ccso_early_termination`, `ccso_luma_bypass`
+and `ccso_max_band_candidates`.
 
 ### Control tokens/flags
 
@@ -146,18 +162,22 @@ CCSO has no command line token.
 
 ##### Table 1. Control flags for CCSO.
 
-| **Flag**                        | **Level (Sequence/Picture)** | **Description**                                                                                                     |
-| ---                             | ---                          | ---                                                                                                                 |
-| `enable_ccso`                   | Sequence                     | 1 when the CCSO level of the preset is non-zero (`av2_fill_sequence_header_defaults()`).                            |
-| `ccso_unit_matches_sb_size`     | Sequence                     | 0: the unit size follows the tile alignment. With the single-tile layout of SVT-AV2, units are 256x256 luma.          |
-| `ccso_ctrls.enabled`            | Picture                      | Runs the CCSO search and filter for the picture.                                                                    |
-| `ccso_early_termination`        | Picture                      | 0, 1 or 2 (section 2).                                                                                              |
-| `ccso_luma_bypass`              | Picture                      | Searches luma only if a chroma plane enabled CCSO.                                                                  |
-| `ccso_param_reuse`              | Picture                      | Evaluates `reuse_ccso` / `sb_reuse_ccso` from the references.                                                       |
-| `ccso_reuse_bo_class_stats`     | Picture                      | Reuses the 64-band statistics for coarser band counts.                                                               |
-| `ccso_max_band_candidates`      | Picture                      | Maximum number of band-count candidates per plane (0: no limit).                                                    |
-| `skip_top_layers`               | Picture                      | No CCSO on this many top temporal layers (0 at all supported presets).                                               |
-| `SHUT_CCSO`                     | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                                    |
+| **Flag**                                  | **Level (Sequence/Picture)** | **Description**                                                                                              |
+| ---                                       | ---                          | ---                                                                                                          |
+| `enable_ccso`                             | Sequence                     | 1 when the CCSO level of the preset is non-zero (`av2_fill_sequence_header_defaults()`).                     |
+| `ccso_unit_matches_sb_size`               | Sequence                     | 0: the unit size follows the tile alignment. With the single-tile layout of SVT-AV2, units are 256x256 luma. |
+| `ccso_ctrls.enabled`                      | Picture                      | Runs the CCSO search and filter for the picture.                                                             |
+| `ccso_early_termination`                  | Picture                      | 0, 1 or 2 (section 2).                                                                                       |
+| `ccso_luma_bypass`                        | Picture                      | Searches luma only if a chroma plane enabled CCSO.                                                           |
+| `ccso_param_reuse`                        | Picture                      | Evaluates `reuse_ccso` / `sb_reuse_ccso` from the references.                                                |
+| `ccso_reuse_bo_class_stats`               | Picture                      | Reuses the 64-band statistics for coarser band counts.                                                       |
+| `ccso_max_band_candidates`                | Picture                      | Maximum number of band-count candidates per plane (0: no limit).                                             |
+| `ccso_ranked_search`                      | Picture                      | 1: ranked parameter search, 0: nested search.                                                                |
+| `ccso_terminate_search_luma_pass_count`   | Picture                      | Ranked search, luma: stop after this many entries without gain (0: search the whole table).                  |
+| `ccso_terminate_search_chroma_pass_count` | Picture                      | Same for the chroma planes.                                                                                  |
+| `ccso_eo_band_mask`                       | Picture                      | Ranked search: bit n set tests `ccso_max_band_log2` = n in edge mode (15: all).                              |
+| `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 4, used by the non-base pictures of M3).                |
+| `SHUT_CCSO`                               | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                            |
 
 ## 3. Optimization of the algorithm
 
@@ -169,27 +189,29 @@ than M3 are mapped to M3.
 
 ##### Table 2. CCSO levels.
 
-| **Level** | **enabled** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** | **skip_top_layers** |
-| ---       | ---         | ---                   | ---             | ---             | ---                      | ---                     | ---                 |
-| 0         | 0           | -                     | -               | -               | -                        | -                       | -                   |
-| 1         | 1           | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
-| 2         | 1           | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
+| **Level** | **enabled** | **ranked_search (luma / chroma pass count, eo_band_mask)** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** | **skip_top_layers** |
+| ---       | ---         | ---                                                        | ---                   | ---             | ---             | ---                      | ---                     | ---                 |
+| 0         | 0           | -                                                          | -                     | -               | -               | -                        | -                       | -                   |
+| 1         | 1           | 1 (8 / 16, 9: `ccso_max_band_log2` 0 and 3)                | 0                     | 0               | 1               | 1                        | 0                       | 0                   |
+| 2         | 1           | 0                                                          | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
+| 3         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
+| 4         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 2                   |
 
 `skip_top_layers` N > 0 turns CCSO off on the top N temporal layers
 (`svt_aom_set_ccso_ctrls()` clears the controls when
-`temporal_layer_index + N > hierarchical_levels`). It is only non-zero at
-level 3, which is used above M3.
+`temporal_layer_index + N > hierarchical_levels`).
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**          | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                        | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay  | 1      | 1      | 2      | 2      | 2      |
-| All intra                  | 1      | 0      | 0      | 0      | 0      |
+| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           |
+| ---                       | ---    | ---    | ---    | ---    | ---                              |
+| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) |
+| All intra                 | 2      | 2      | 3      | 3      | 3                                |
 
 Other rules:
 
-- In all intra, `enable_ccso` is 0 in the sequence header from M0 on.
+- In all intra, MR is mapped to M0.
+- At M3, level 4 turns CCSO off on the two highest temporal layers.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.
 - CCSO is also off on any picture where CDEF is off (section 2), and on a
   picture coded as TIP output without a normal encode (TIP-first, see
@@ -224,7 +246,7 @@ Other rules:
 | **SVT-AV2 file**                              | **Origin**                                                                                                                                                                                                                                                                       |
 | ---                                           | ---                                                                                                                                                                                                                                                                              |
 | `avm_compat/av2/common/ccso.c`                | Ported from libavm `av2/common/ccso.c`.                                                                                                                                                                                                                                          |
-| `avm_compat/av2/encoder/pickccso.c`           | Ported from libavm `av2/encoder/pickccso.c`. SVT-AV2 added the chroma-first plane order with luma bypass, the early termination levels, the `ccso_param_reuse` switch (always on in libavm), the band-only statistics reuse, the band-candidate limit, and persistent search buffers (`CcsoCtx`). |
+| `avm_compat/av2/encoder/pickccso.c`           | Ported from libavm `av2/encoder/pickccso.c`, with the search refactors up to libavm 9c72cb56a7 and the ranked parameter search of libavm PR #5674. SVT-AV2 kept the nested search of libavm before 32383acba for the other levels, and added the chroma-first plane order with luma bypass, the early termination levels, the `ccso_param_reuse` switch (always on in libavm), the band-only statistics reuse, the band-candidate limit, and persistent search buffers (`CcsoCtx`). |
 | `ASM_AVX2/avm_highbd_ccso_avx2.c`             | Ported from libavm `av2/common/x86/highbd_ccso_avx2.c`.                                                                                                                                                                                                                          |
 | `enc_ccso.c`                                  | SVT-AV2 original (buffers, integration into the CDEF process, recon write-back).                                                                                                                                                                                                 |
 | CCSO levels in `enc_mode_config.c`            | SVT-AV2 original.                                                                                                                                                                                                                                                                |

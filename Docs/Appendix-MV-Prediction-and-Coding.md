@@ -385,9 +385,11 @@ Notes on the search:
 ### 2.4 Frame-level MV settings
 
 - `set_frame_mv_precision()` (`md_config_process.c`) sets `fr_mv_precision`.
-  It uses eighth-pel at 480p and below when `base_q_idx` < 128, or when
-  `base_q_idx` < 196 and more than 50% of the area of the two nearest
-  references was coded with eighth-pel MVs. Otherwise it uses quarter-pel.
+  It uses eighth-pel when `base_q_idx` < 128, or when `base_q_idx` < 196 and
+  more than 50% of the area of the two nearest references was coded with
+  eighth-pel MVs. Otherwise it uses quarter-pel. As in libavm, quarter-pel is
+  always used when `enable_flex_mvres` is 1 and the input is 4K or larger, or
+  1080p or larger with screen content tools on.
   Integer MVs are never forced (`cur_frame_force_integer_mv` = 0).
   `use_pb_mv_precision` follows `enable_flex_mvres`, as the decoder derives
   it.
@@ -481,19 +483,22 @@ tools, and rtc is not supported.
 | ---                                           | ---                       | ---                       | ---                       | ---                       | ---                       |
 | MRP level (Table 1)                           | 1                         | 2                         | 2                         | 2                         | 2                         |
 | Implicit reference level                      | 1                         | 1                         | 1                         | 1                         | 1                         |
-| Reference pruning level (base / non-base)     | 0                         | 2 / 3                     | 2 / 3                     | 2 / 3                     | 2 / 3                     |
+| Reference pruning level (base / non-base)     | 0                         | 2 / 3 (1)                 | 2 / 3 (1)                 | 2 / 3                     | 2 / 3                     |
 | MFMV level                                    | 1                         | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 2 (> 360p)   | 1 (<= 360p), 5 (> 360p)   |
 | Reference MV bank (`enable_refmvbank`)        | 1                         | 1                         | 1                         | 0                         | 0                         |
 | AMVD level                                    | 1                         | 0                         | 0                         | 0                         | 0                         |
-| JMVD level                                    | 1                         | 2                         | 2                         | 0                         | 0                         |
+| JMVD level                                    | 1                         | 2                         | 2 (base), 0 (others)      | 0                         | 0                         |
 | Compound NEW MV search level                  | 1                         | 2                         | 2                         | 0                         | 0                         |
 | Flexible MV resolution level                  | 2                         | 2                         | 2                         | 0                         | 0                         |
 | MVD sign derivation (`enable_mvd_sign_derive`)| 1                         | 1                         | 0                         | 0                         | 0                         |
 | `reduce_max_drl_refmvs`                       | 0                         | 1                         | 1                         | 1                         | 1                         |
 | `reduce_comp_refs_near_near`                  | 0                         | 0                         | 0                         | 1                         | 1                         |
-| MD ME refinement level (full-pel area)        | 1 (32x16)                 | 1 (32x16)                 | 1 (32x16)                 | 3 (8x4)                   | 3 (8x4)                   |
-| PME level                                     | 1                         | 2                         | 2                         | 3                         | 3                         |
+| MD ME refinement level (full-pel area)        | 1 (32x16)                 | 1 (32x16)                 | 1 (base), 3 (others)      | 3 (8x4)                   | 3 (8x4)                   |
+| PME level                                     | 1                         | 2                         | 2 (base), 3 (others)      | 3                         | 3                         |
 | 3x3 uni/bi-pred refinement                    | 1                         | 0                         | 0                         | 0                         | 0                         |
+
+(1) Screen content pictures (`sc_class1` = 1) prune less at M0 and M1: level
+0 at M0 and 2 at M1, except on the highest temporal layer, which uses level 3.
 
 With `--fast-decode` 1 or 2 at resolutions above 360p, the MFMV level is 5.
 When a sequence flag is 0 (for example `enable_refmvbank` or

@@ -224,7 +224,10 @@ no code reads them.
 Only presets MR (-1) to M3 are supported; higher presets are mapped to M3. The
 values below are for the default random access path (low delay without
 `--rtc` uses the same functions). All intra (experimental) uses
-`svt_aom_get_txs_level_allintra()` (TXS level 1 at MR, 0 above) and CCTX level 0.
+`svt_aom_get_txs_level_allintra()` (TXS level 1 at MR, 2 at M0 and M1, 5 at
+M2, 0 at M3; except at MR, level 0 when the sequence q-index is 120 or lower
+and at least level 4 when it is 135 or lower, also for screen content) and
+CCTX level 1 at MR to M3.
 
 ##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
 
@@ -274,19 +277,20 @@ values below are for the default random access path (low delay without
 
 ##### Table 6. Levels per preset.
 
-| **Level**           | **MR** | **M0** | **M1**                    | **M2** | **M3** |
-| ---                 | ---    | ---    | ---                       | ---    | ---    |
-| txt_level           | 1      | 2      | 2                         | 3      | 3      |
-| txs_level           | 1      | 2      | 2 (base), 3 (other layers)| 5      | 0      |
-| cctx_level          | 1      | 1      | 1                         | 1      | 1      |
-| IST in sequence     | On     | On     | On                        | On     | On     |
+| **Level**           | **MR** | **M0**                     | **M1**                     | **M2** | **M3** |
+| ---                 | ---    | ---                        | ---                        | ---    | ---    |
+| txt_level           | 1      | 2                          | 2                          | 3      | 3      |
+| txs_level           | 1      | 2 (3 on the highest layer) | 2 (base), 3 (other layers) | 5      | 0      |
+| cctx_level          | 1      | 1                          | 1                          | 1      | 1      |
+| IST in sequence     | On     | On                         | On                         | On     | On     |
 
 At M3 `txs_level` is 0 for every frame: there is no TX partition search,
 `tx_mode` is `TX_MODE_LARGEST` (every block uses its largest transform size),
 and `reduced_tx_part_set` is 1 in the sequence header. TXS level 6 is no
 longer used by any supported preset.
 
-QP banding in `svt_aom_get_txs_level_default()` (not at MR): when the sequence
+QP banding in `svt_aom_get_txs_level_default()` (not at MR, and not for
+screen content pictures, `sc_class1` = 1): when the sequence
 q-index is 120 or lower, `txs_level` is 0 for every frame, so `tx_mode` is
 `TX_MODE_LARGEST` and `reduced_tx_part_set` is 1. Otherwise, frames with base
 q-index of 113 or lower use at least level 4, and frames with base q-index of
@@ -303,7 +307,7 @@ used when `MACROBLOCKD::bd` is 8); 10-bit encodes run it at 10 bits.
 | enable_chroma_dctonly           | Sequence header                            | 0                                                                                  |
 | enable_inter_ddt                | Sequence header                            | 1                                                                                  |
 | reduced_tx_part_set             | Sequence header                            | 1 when the sequence TXS level is 0 (always at M3; at M0-M2 only with QP banding), else 0 |
-| enable_cctx                     | Sequence header                            | 1 (random access, MR to M3); 0 for all intra                                       |
+| enable_cctx                     | Sequence header                            | 1 (MR to M3, random access and all intra)                                          |
 | tx_mode_select                  | Frame header                               | 1 when `txs_level` is not 0 (0 at M3)                                              |
 | reduced_tx_set                  | Frame header                               | 0                                                                                  |
 | tx_do_partition, tx_partition_type, tx_2or3_partition_type | Block           | `write_tx_partition()` (`entropy_coding.c`)                                        |
@@ -324,15 +328,16 @@ The per-transform-block elements are written from `av2_write_sig_txtype()`
 | `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after research-v15.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
 | `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm research-v15.0.0).                                             |
 | `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.              |
+| `fwd_txfm_avx2()` (`ASM_AVX2/avm_highbd_fwd_txfm_avx2.c`), `fwd_txfm_avx512()` (`ASM_AVX512/avm_highbd_fwd_txfm_avx512.c`) | AVX2: ported from libavm, aligned with the libavm C forward transform (64-bit products). AVX-512: SVT-AV2 original. Both match `fwd_txfm_c()` (`test/AvmFwdTxfm2dTest.cc`). |
 | `avm_compat/av2/common/secondary_tx.h`, `av2_inv_txfm2d.c`, `idct.c`, `scan.c`                           | libavm `av2/common/` files of the same names.                                                  |
 | `av2_full_loop_core()`, `av2_encode_intra_planes()` (`tx_loop.c`)                                        | SVT-AV2 original.                                                                              |
 | Level tables (`enc_mode_config.c`)                                                                       | SVT-AV2.                                                                                       |
 | `av2_write_tx_type()`, `av2_write_cctx_type()` (`avm_bitstream.c`), `write_tx_partition()`, `av2_write_sec_tx_type()` (`entropy_coding.c`) | Ported from libavm `av2/encoder/bitstream.c`.                          |
 
 The SVT-AV1 TX search (TX type groups, partial frequency transforms, residual
-subsampling, `tx_shortcut_level`) is not used by the AV2 path. Its code remains
-in `full_loop.c` and is reached only by the independent chroma search, which
-`IND_UV_OFF` disables.
+subsampling) is not used by the AV2 path. Its code (`full_loop.c`) and the
+AV1 forward and inverse transforms were removed. `tx_shortcut_level` is still
+set per picture but not read.
 
 ## Notes
 

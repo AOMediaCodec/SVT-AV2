@@ -141,14 +141,27 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
   delay, `svt_aom_sig_deriv_multi_processes_allintra()` for all intra), see
   section 3. `allow_screen_content_tools` is set when palette or IntraBC is
   on for the frame. IntraBC in inter frames is local only
-  (`allow_global_intrabc` = 0).
+  (`allow_global_intrabc` = 0). Natural content I pictures also use IntraBC
+  at MR to M1 (level 3), without palette.
+- **Optical flow MV search**: with `allow_screen_content_tools`, the AVM
+  full-pel search adds optical flow iterations for `NEWMV`, `WARP_NEWMV` and
+  `WARPMV` (see the
+  [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
+- **Frame MV precision**: with `allow_screen_content_tools` and flexible MV
+  resolution, eighth-pel is not used from 1080p (`set_frame_mv_precision()`).
 - **Motion estimation**: HME level 2 is enabled up to M2 (instead of MR
   only), and `sc_class_me_boost` is set (`svt_aom_sig_deriv_me()`).
 - **Partition search**: the multi-pass PD depth refinement level is 2 at MR
-  to M2 and 3 at M3, instead of 2 at MR and M0, 3 at M1 and M2 and 4 at M3,
-  before the QP-banding adjustment (`svt_aom_sig_deriv_enc_dec_common()`).
+  to M2 and 3 at M3, instead of 2 at M0, 3 at M1 and M2 (4 on the highest
+  temporal layer) and 4 at M3 (5 or 8 on the highest layer), before the
+  QP-banding adjustment (`svt_aom_sig_deriv_enc_dec_common()`).
   The deblocking-aware partition search is not used (`dlk_rd_allowed()`,
   `product_coding_loop.c`).
+- **Transform partition search**: the QP banding of the TXS level is not
+  applied (`svt_aom_get_txs_level_default()`).
+- **Reference pruning**: the distance-based reference pruning is off at M0
+  and level 2 at M1, except on the highest temporal layer (level 3)
+  (`svt_aom_sig_deriv_mode_decision_config_default()`).
 - **Rate control**: screen content rate model in `svt_av2_rc_bits_per_mb()`
   (lower bits per block), lower key frame q-index in CQP
   (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
@@ -177,7 +190,8 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 | M2 | Full | 1 | 2 | 4 | Off |
 | M3 | Fast | 1 | 3 | 5 | Off |
 
-Palette level 1 is the most thorough palette search (all frames). IntraBC
+Palette level 1 is the most thorough palette search (all frames). In 10-bit
+encodes, the palette level is 0 above M0. IntraBC
 levels (`set_intrabc_level()`): the mesh range is 256 at level 1, 128 at
 level 2 and 64 at levels 3 to 5; level 1 also runs the diamond and mesh
 search after a hash hit; levels 4 and 5 skip IntraBC in inter frames when
@@ -186,7 +200,8 @@ the per-pixel ME distortion of the block is below 64 and 96
 and [Appendix-Intra-Block-Copy.md](Appendix-Intra-Block-Copy.md).
 
 In all intra coding (experimental): IntraBC level 2 at M0 and 3 at M1 to M3,
-palette level 1 (MR is mapped to M0 in all intra).
+palette level 1 (0 above M0 in 10-bit encodes; MR is mapped to M0 in all
+intra).
 
 ## 4. Signaling
 

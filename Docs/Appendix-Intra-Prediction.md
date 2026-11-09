@@ -212,18 +212,27 @@ The MRLS candidates are pruned with the costs of the regular candidates
 
 ### Chroma mode
 
-The independent chroma mode search inherited from SVT-AV1
-(`search_best_independent_uv_mode()`, `product_coding_loop.c`) is disabled:
-`IND_UV_OFF` = 1 in `svt_av2_debug_macros.h` forces `chroma_level` to 5
-(`CHROMA_MODE_1`). The chroma intra modes are searched as follows:
+The independent chroma mode search inherited from SVT-AV1 was removed. The
+chroma intra modes are searched as follows:
 
-- Shared luma/chroma tree (inter frames, and intra frames without SDP): the
-  chroma mode is the luma mode. In MDS3, `av2_cfl_prediction()` (`tx_loop.c`)
-  compares it with CfL and MHCCP.
+- Shared luma/chroma tree (inter frames, and intra frames without SDP): when
+  the chroma mode search is on (`uv_mode_search_ctrls.enabled`, MR only in
+  random access and low delay, MR and M0 in all intra), MDS3 tests every entry
+  of the chroma mode list of the candidate (`av2_search_uv_mode()`,
+  `svt_av2_pick_uv_intra_mode()`, `tx_loop.c`). Each mode is costed with a
+  chroma transform RD (`uv_txfm_rd()`) plus its mode rate. The coefficient
+  rate and distortion of a mode do not depend on the luma candidate, so they
+  are computed once per block (`ctx->uv_rd_*`); only the mode rate is
+  computed per candidate. When the search is off, the chroma mode is the luma
+  mode. In both cases, `av2_cfl_prediction()` (`tx_loop.c`) then compares it
+  with CfL and MHCCP.
 - Intra frames with semi-decoupled partitioning (SDP, `enable_sdp` = 1):
   `svt_av2_sdp_chroma_search()` (`tx_loop.c`) codes each chroma tree block
-  with every entry of the chroma mode list, then compares the best one with
-  CfL and MHCCP.
+  with every entry of the chroma mode list (`svt_av2_pick_uv_intra_mode()`
+  without the per-block cache), then compares the best one with CfL and
+  MHCCP.
+
+In PD pass 0, chroma is not tested (`ctx->chroma_blind`).
 
 ### Prediction
 
@@ -277,9 +286,8 @@ There is no command line option for these tools. They are set per preset.
 | `intra_max_size_level` | Picture, 0 to 2 | Largest block dimension with regular intra candidates: 64, 256, 128. | `svt_aom_get_intra_max_size_level()`, `mode_decision.c: svt_aom_get_intra_max_dim()` |
 | `mrls_level` | Picture, 0 to 4 | Sets `MrlCtrls`. | `svt_aom_get_mrls_level_default()`, `svt_aom_set_mrls_controls()` |
 | `dip_level` | Picture, 0/1 | Sets `DipCtrls`. | `svt_aom_get_intra_dip_level_default()`, `svt_aom_set_intra_dip_controls()` |
-| `chroma_level` | Picture, 5 | Chroma search mode. Forced to 5 by `IND_UV_OFF`. | `svt_aom_get_chroma_level_default()`, `svt_aom_set_chroma_controls()` |
+| `uv_mode_search_ctrls.enabled` | Block (MD context), 0/1 | Chroma intra mode search in the shared tree. 1 at MR (all intra: MR and M0), 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()`, `set_uv_mode_search_ctrls()` |
 | `skip_intra` | Picture, 0 | Forced to 0 by `ALWAYS_USE_INTRA` = 1. | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| `IND_UV_OFF` | Build, 1 | Disables the independent chroma search. | `svt_av2_debug_macros.h` |
 | `ALWAYS_USE_INTRA` | Build, 1 | Never skips intra candidates. | `svt_av2_debug_macros.h` |
 
 In PD pass 0 (the first partitioning pass), MRLS and DIP are off and the
@@ -301,11 +309,6 @@ to M3.
 | ---             | ---              | ---                | ---                  |
 | 1               | 1                | `PAETH_PRED`       | 61                   |
 | 2               | 1                | `SMOOTH_H_PRED`    | 60 (no `PAETH_PRED`) |
-
-`set_intra_ctrls()` also sets `angular_pred_level`, partly from TPL
-statistics (`get_sb_tpl_intra_stats()`). That signal is only read by the
-disabled independent chroma search, so it has no effect on the luma
-candidates.
 
 ##### Table 3. Angle delta pruning (`dist_based_ang_intra_level`).
 
@@ -345,8 +348,9 @@ after MDS0.
 
 | **Signal** | **MR** | **M0** | **M1** | **M2** | **M3** |
 | --- | --- | --- | --- | --- | --- |
-| `intra_level` | 1 | 1 | 1 | 2 | 2 |
-| `dist_based_ang_intra_level` | 0 | 0 | 0 | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) |
+| `intra_level` | 1 | 1 (2 on the highest layer) | 1 (2 on the highest layer) | 2 | 2 |
+| `dist_based_ang_intra_level` | 0 | 0 (1 on the highest layer) | 0 (1 on the highest layer) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) |
+| chroma mode search (`uv_mode_search_ctrls`) | 1 | 0 | 0 | 0 | 0 |
 | `intra_max_size_level` | 0 (< 720p), 1 (>= 720p) | 0 (< 720p), 2 (>= 720p) | same as M0 | same as M0 | same as M0 |
 | `mrls_level` | 2 | 3 | 3 | 3 | 3 |
 | `dip_level` | 1 | 1 | 1 | 1 | 1 |
@@ -362,6 +366,7 @@ after MDS0.
 | `mrls_level` | 3 | 3 | 0 | 0 | 0 |
 | `dip_level` / `enable_dip` | 1 | 1 | 1 | 1 | 0 |
 | `enable_mrls` | 1 | 1 | 1 | 1 | 1 |
+| chroma mode search (`uv_mode_search_ctrls`) | 1 | 1 | 0 | 0 | 0 |
 
 In all intra, `enable_mrls` comes from the default MRLS level, so it is 1 at
 M1 to M3 although MD never tests MRLS there. `mrl_index` is still signaled
@@ -405,8 +410,9 @@ have no syntax.
 
 ## Notes
 
-- The chroma intra mode is not searched in the shared tree: it follows the
-  luma mode, and only CfL/MHCCP are tested against it.
+- At M0 to M3 (all intra: M1 to M3), the chroma intra mode is not searched
+  in the shared tree: it follows the luma mode, and only CfL/MHCCP are tested
+  against it.
 - Lossless DPCM intra modes (`use_dpcm_y`, `use_dpcm_uv`) are not searched.
 
 ## References

@@ -240,11 +240,12 @@ access, and low delay, which is experimental) and
 
 ##### Table 3. CDEF search level per preset.
 
-| **Configuration**                      | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                                    | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay, temporal layers 0-2 | 1 | 2   | 2      | 3      | 3      |
-| Random access / low delay, temporal layer >= 3 | 1 | 3   | 3      | 3      | 3      |
-| All intra                              | 3      | 3      | 3      | 3      | 3      |
+| **Configuration**                              | **MR** | **M0** | **M1** | **M2** | **M3** |
+| ---                                            | ---    | ---    | ---    | ---    | ---    |
+| Random access / low delay, temporal layer 0    | 1      | 2      | 2      | 3      | 3      |
+| Random access / low delay, temporal layers 1-2 | 1      | 2      | 3      | 3      | 3      |
+| Random access / low delay, temporal layer >= 3 | 1      | 3      | 3      | 3      | 3      |
+| All intra                                      | 3      | 3      | 3      | 3      | 3      |
 
 Other rules:
 

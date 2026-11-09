@@ -57,7 +57,7 @@ The per-preset search levels are in each tool's appendix.
 | Data-driven intra prediction (DIP) | 5.20.7.9 | `enable_dip` | Yes | MR-M3 | | [Intra](Appendix-Intra-Prediction.md) |
 | Chroma from luma (CfL), explicit and derived alpha | 5.20.7.32 | `enable_cfl_intra`, `cfl_ds_filter_index` | Yes | MR-M3 | The downsampling filter is chosen once per sequence. | [CfL](Appendix-CfL.md) |
 | Multi-hypothesis cross-component prediction (MHCCP) | 7.13.6 | `enable_mhccp` | Yes | MR-M3 | 8-bit and 10-bit. | [CfL](Appendix-CfL.md) |
-| Palette (luma) | 5.20.8.1 | `allow_screen_content_tools` | Partial | MR-M3 | 8-bit screen content only (`--scm`); not searched for 10-bit input. | [Palette](Appendix-Palette-Prediction.md) |
+| Palette (luma) | 5.20.8.1 | `allow_screen_content_tools` | Partial | MR-M3 | Screen content only (`--scm`). 10-bit input: MR and M0 only. | [Palette](Appendix-Palette-Prediction.md) |
 | DPCM for lossless blocks | 5.20.5.5 | lossless segment | No | - | Lossless coding is not supported. | |
 
 ### 1.3 Inter prediction
@@ -124,7 +124,7 @@ The per-preset search levels are in each tool's appendix.
 | Tool | Spec | Enable flag | Status | Presets | Notes | Doc |
 |------|------|-------------|--------|---------|-------|-----|
 | AV2 coefficient coding (EOB, BOB, region contexts) | 5.20.7.27 | always on | Yes | MR-M3 | | [Entropy coding](Appendix-Entropy-Coding.md) |
-| CDF averaging | 5.4.8 | `enable_avg_cdf`, `avg_cdf_type` | Yes | MR-M2 | Type 0 (primary and secondary reference CDFs). | [Entropy coding](Appendix-Entropy-Coding.md) |
+| CDF averaging | 5.4.8 | `enable_avg_cdf`, `avg_cdf_type` | Yes | MR-M3 | Type 0 (primary and secondary reference CDFs). | [Entropy coding](Appendix-Entropy-Coding.md) |
 
 ### 1.7 In-loop filters
 
@@ -142,7 +142,7 @@ The per-preset search levels are in each tool's appendix.
 | Tool | Spec | Enable flag | Status | Presets | Notes | Doc |
 |------|------|-------------|--------|---------|-------|-----|
 | Screen content tools and integer MV, chosen per frame | 5.18.3.3 | `seq_choose_screen_content_tools`, `seq_choose_integer_mv` | Yes | MR-M3 | Adaptive (`force_screen_content_tools` and `force_integer_mv` = 2 in the encoder), driven by `--scm`. | [Screen content detection](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md) |
-| IntraBC, global and local | 5.18.3.4 | `allow_intrabc` | Partial | MR-M3 | Screen content only. Global and local on I pictures; local only on inter pictures (all temporal layers at MR and M0, base layer only at M1-M3). `allow_intrabc` is cleared when no block uses it (single tile). | [IntraBC](Appendix-Intra-Block-Copy.md) |
+| IntraBC, global and local | 5.18.3.4 | `allow_intrabc` | Partial | MR-M3 | Screen content: global and local on I pictures; local only on inter pictures (all temporal layers at MR and M0, base layer only at M1-M3). Natural content: I pictures only, at MR-M1. `allow_intrabc` is cleared when no block uses it (single tile). | [IntraBC](Appendix-Intra-Block-Copy.md) |
 | Morphological prediction for IntraBC | 7.13.3.26 | `enable_bawp` | Partial | MR-M1 | Intra frames of screen content only. | [IntraBC](Appendix-Intra-Block-Copy.md) |
 
 ## 2. High-level and system features
@@ -230,7 +230,8 @@ completeness; see [Parameters](Parameters.md) for the options.
 | Capped CRF (`--mbr`) | Yes | |
 | Temporal filtering (ALT-REF) | Yes | Overlay frames are not supported. |
 | Temporal dependency model (TPL) | Yes | |
-| Variance boost, sharpness, luminance QP bias, AC bias | Yes | |
+| Variance boost, sharpness, luminance QP bias | Yes | |
+| AC bias (`--ac-bias`) | No | Accepted, but not applied: no encoder code reads it. |
 | Region of interest map | Yes | |
 | Film grain denoising and synthesis | No | Rejected. |
 

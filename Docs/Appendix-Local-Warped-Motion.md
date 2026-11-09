@@ -105,7 +105,9 @@ block in `svt2_generate_mvp_table()` (`product_coding_loop.c`) through AVM's
   first `warpmv_mvd_refs` entries where the bitstream allows it, a second
   candidate with `warpmv_with_mvd_flag` = 1 is also built:
   - With `warpmv_mvd_fullpel`, the MV first gets a full-pel search with AVM's
-    `av2_single_motion_search()` (range 16).
+    `av2_single_motion_search()` (range 16), which adds the optical flow
+    MV iterations when screen content tools are on (see the
+    [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
   - It is then refined with `av2_refine_mv_for_base_param_warp_model()`.
   - Candidates whose prediction would leave the frame are skipped
     (`is_warp_candidate_inside_of_frame()`).
@@ -260,7 +262,8 @@ Warped motion has no command line token.
 `early_term_warp_delta_refine_th_perc` is 95 at levels 1 to 8, and
 `fast_warp_delta_decoupled_search` is 0 at all levels. Since the pyramid
 level is at least 1, a non-zero `winner_min_pyr` defers the delta search on
-every layer. Level 8 is not used by the default path. At level 6 (M2 and M3)
+every layer. Levels 4, 5 and 8 are not used by the default path at MR to M3.
+At level 6 (the top layer at M0, the middle layers at M1, M2 and M3)
 `six_param_warp_delta` is 0, so `WARP_DELTA` candidates are injected only
 where `get_default_six_param_flag()` infers a four-parameter model.
 
@@ -274,8 +277,8 @@ access) path. "Top layer" is the highest temporal layer of the mini-GOP.
 | **Preset** | **Base layer** | **Middle layers** | **Top layer** |
 | ---        | ---            | ---               | ---           |
 | MR         | 1              | 1                 | 1             |
-| M0         | 3              | 2                 | 4             |
-| M1         | 3              | 5                 | 5             |
+| M0         | 3              | 2                 | 6             |
+| M1         | 3              | 6                 | 0             |
 | M2         | 6              | 6                 | 0             |
 | M3         | 6              | 6                 | 0             |
 

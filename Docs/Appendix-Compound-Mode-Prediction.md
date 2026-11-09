@@ -136,8 +136,11 @@ injected, for the candidate types enabled in `inter_comp_ctrls`:
    the next MD stages.
 
 With `use_8bit_search` and an 8-bit encode, the predictions and the mask
-search run at 8 bits (`calc_pred_masked_compound_8bit()`). This does not
-apply to blocks wider than 128. 10-bit encodes use the 16-bit path.
+search run at 8 bits (`calc_pred_masked_compound_8bit()`). The two
+single-reference predictions are built by the AV2 prediction
+(`av2_build_inter_predictor_single_buf_y_lbd()`) from the 8-bit reference
+pictures, with the mode information of the candidate (`cand->mbmi`). This does
+not apply to blocks wider than 128. 10-bit encodes use the 16-bit path.
 
 ### Compound weighted prediction
 
@@ -318,6 +321,8 @@ reference pruning (`svt_aom_set_dist_based_ref_pruning_controls()`):
   30% of the best distortion. Level 3 on the other layers, where they keep
   only the best reference.
 - At both levels, the two closest references are always kept.
+- Screen content pictures (`sc_class1` = 1) use level 0 at M0 and level 2 at
+  M1, except on the highest temporal layer (level 3).
 
 Low delay uses the same levels. All intra uses no inter tools.
 

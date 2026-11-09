@@ -341,7 +341,10 @@ A 10-bit input picture is stored as its 8 most significant bits
 - Open-loop motion estimation, global motion and screen content detection use
   8-bit samples: the 8 most significant bits of a 10-bit picture.
 - Temporal filtering packs a 10-bit picture into 16-bit buffers before
-  filtering ([ALT-REF](Appendix-Alt-Refs.md)).
+  filtering. Its sub-pel search (the mode decision search,
+  `av2_find_best_sub_pixel_tree_lbd()`) runs on the 8 most significant bits
+  (`use_8bit_subpel`), and its AV2 inter prediction runs at the input bit
+  depth ([ALT-REF](Appendix-Alt-Refs.md)).
 - TPL loads each block into 16-bit buffers, from the 8-bit source or, for
   10-bit input, from a 16-bit luma copy of the source (`prepare_tpl_source()`),
   and runs the AVM kernels at the input bit depth ([TPL](Appendix-TPL.md)).
@@ -367,7 +370,7 @@ depth:
 | Inter-intra and CWP searches | 8-bit | 16-bit |
 | Masked compound search | 8-bit with `use_8bit_search` for blocks up to 128 wide, 16-bit otherwise | 16-bit |
 | Transform, quantization and distortion | 8-bit (`xd->bd` = 8) | 16-bit |
-| Palette | Searched | Not searched |
+| Palette | Searched, `svt_av2_search_palette_luma()` | Searched at MR and M0 only, `svt_av2_search_palette_luma_hbd()` |
 
 These parts of an 8-bit encode still work on 16-bit samples:
 

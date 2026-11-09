@@ -157,8 +157,8 @@ The search:
    early when its filter rate alone, or its luma cost before chroma, already
    exceeds the best cost. The filter with the lowest model RD cost is kept.
 
-The best filter is written to `cand->mbmi.interp_fltr` and
-`cand->block_mi.interp_filters`, and its switchable rate is added to
+The best filter is written to `cand->mbmi.interp_fltr`, and its switchable
+rate is added to
 `fast_luma_rate`. The prediction is then rebuilt with this filter. The filter
 stays with the candidate in the later MD stages and in EncDec.
 
@@ -277,8 +277,9 @@ prediction path (section 2.3).
 
 The final sub-pel precision is also bounded by the frame MV precision,
 `fr_mv_precision` (`set_frame_mv_precision()` in `md_config_process.c`). It
-is 1/8 pel only for inputs of 480p or less with a low `base_q_idx`; otherwise
-it is 1/4 pel, which removes the 1/8-pel round.
+is 1/8 pel only with a low `base_q_idx`, and never with flexible MV resolution
+at 4K and above (1080p and above with screen content tools); otherwise it is
+1/4 pel, which removes the 1/8-pel round.
 
 ## 4. Signaling
 
