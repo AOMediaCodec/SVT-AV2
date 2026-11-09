@@ -767,6 +767,14 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
     pd->dst.buf    = ctx->pred_buf16[0];
     pd->dst.stride = MAX_SB_SIZE;
+    // 8-bit encodes: the 8-bit destination of the warp searches, an 8-bit scratch in the same memory
+    if (xd->bd == AVM_BITS_8) {
+        pd->dst.buf8    = (uint8_t*)ctx->pred_buf16[0];
+        pd->dst.stride8 = MAX_SB_SIZE;
+    } else {
+        pd->dst.buf8    = NULL;
+        pd->dst.stride8 = 0;
+    }
 
     PictureBufferDesc* input_pic = pcs->input_frame16bit;
     if (!input_pic) {
@@ -2659,17 +2667,20 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
                 if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct) &&
                     av2_is_subpelmv_in_range(&ms_params.mv_limits, cand->mbmi.mv[ref].as_mv)) {
                     // Refine MV in a small range.
-                    av2_refine_warped_mv(xd,
-                                         cm,
-                                         &ms_params,
-                                         bsize,
-                                         pts[ref],
-                                         pts_inref[ref],
-                                         total_samples[ref],
-                                         (int8_t)ref,
-                                         ctx->wm_ctrls.warp_search_method,
-                                         ctx->wm_ctrls.refinement_iterations,
-                                         ctx->wm_ctrls.refine_early_term);
+                    refine_warped_mv_fp* const refine_warped_mv = xd->bd == AVM_BITS_8 ? av2_refine_warped_mv_lbd
+                                                                                       : av2_refine_warped_mv;
+
+                    refine_warped_mv(xd,
+                                     cm,
+                                     &ms_params,
+                                     bsize,
+                                     pts[ref],
+                                     pts_inref[ref],
+                                     total_samples[ref],
+                                     (int8_t)ref,
+                                     ctx->wm_ctrls.warp_search_method,
+                                     ctx->wm_ctrls.refinement_iterations,
+                                     ctx->wm_ctrls.refine_early_term);
                     cand->block_mi.mv[ref].x = cand->mbmi.mv[ref].as_mv.col;
                     cand->block_mi.mv[ref].y = cand->mbmi.mv[ref].as_mv.row;
                 }
@@ -4090,13 +4101,18 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                  &refmv);
                             xd->plane[0].pre[0] = saved_pre;
                         }
-                        if (!av2_refine_mv_for_base_param_warp_model(cm,
-                                                                     xd,
-                                                                     &cand->mbmi,
-                                                                     &ms_params,
-                                                                     ctx->wm_ctrls.warp_search_method,
-                                                                     ctx->wm_ctrls.refinement_iterations,
-                                                                     ctx->wm_ctrls.refine_early_term)) {
+                        refine_mv_for_base_param_warp_model_fp* const refine_mv_for_base_param_warp_model = xd->bd ==
+                                AVM_BITS_8
+                            ? av2_refine_mv_for_base_param_warp_model_lbd
+                            : av2_refine_mv_for_base_param_warp_model;
+
+                        if (!refine_mv_for_base_param_warp_model(cm,
+                                                                 xd,
+                                                                 &cand->mbmi,
+                                                                 &ms_params,
+                                                                 ctx->wm_ctrls.warp_search_method,
+                                                                 ctx->wm_ctrls.refinement_iterations,
+                                                                 ctx->wm_ctrls.refine_early_term)) {
                             cand->mbmi.warpmv_with_mvd_flag = 0;
                             RESTORE_MI(xd->mi[0], mi0org);
                             continue;
@@ -4179,13 +4195,16 @@ bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContex
         const WarpDeltaSearchCtrls warp_delta_ctrls = {
             .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
             .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
-        valid = av2_pick_warp_delta(cm,
-                                    xd,
-                                    mbmi,
-                                    &ms_params,
-                                    &ctx->md_rate_est_ctx->mode_costs,
-                                    xd->warp_param_stack[ref_frame_type],
-                                    &warp_delta_ctrls);
+        pick_warp_delta_fp* const pick_warp_delta = xd->bd == AVM_BITS_8 ? av2_pick_warp_delta_lbd
+                                                                         : av2_pick_warp_delta;
+
+        valid = pick_warp_delta(cm,
+                                xd,
+                                mbmi,
+                                &ms_params,
+                                &ctx->md_rate_est_ctx->mode_costs,
+                                xd->warp_param_stack[ref_frame_type],
+                                &warp_delta_ctrls);
     }
     if (!valid || !is_valid_mv_diff(ctx, cm, mbmi, xd)) {
         mbmi->wm_params[0] = start_wm;
@@ -4276,30 +4295,37 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                                     NULL);
                 mbmi->wm_params[0].invalid = 0;
                 if (ctx->wm_ctrls.refinement_iterations > 0) {
-                    av2_refine_warped_mv(xd,
-                                         cm,
-                                         &ms_params,
-                                         bsize,
-                                         pts,
-                                         pts_inref,
-                                         mbmi->num_proj_ref[0],
-                                         0,
-                                         ctx->wm_ctrls.warp_search_method,
-                                         ctx->wm_ctrls.refinement_iterations,
-                                         ctx->wm_ctrls.refine_early_term);
+                    refine_warped_mv_fp* const refine_warped_mv = xd->bd == AVM_BITS_8 ? av2_refine_warped_mv_lbd
+                                                                                       : av2_refine_warped_mv;
+
+                    refine_warped_mv(xd,
+                                     cm,
+                                     &ms_params,
+                                     bsize,
+                                     pts,
+                                     pts_inref,
+                                     mbmi->num_proj_ref[0],
+                                     0,
+                                     ctx->wm_ctrls.warp_search_method,
+                                     ctx->wm_ctrls.refinement_iterations,
+                                     ctx->wm_ctrls.refine_early_term);
                 }
                 valid = true;
             }
         } else if (mbmi->motion_mode == WARP_DELTA) {
             // Same model search as av2_inject_warp_new_candidates()
             if (!allow_warp_parameter_signaling(cm, mbmi)) {
-                valid = av2_refine_mv_for_base_param_warp_model(cm,
-                                                                xd,
-                                                                mbmi,
-                                                                &ms_params,
-                                                                ctx->wm_ctrls.warp_search_method,
-                                                                ctx->wm_ctrls.refinement_iterations,
-                                                                ctx->wm_ctrls.refine_early_term);
+                refine_mv_for_base_param_warp_model_fp* const refine_mv_for_base_param_warp_model = xd->bd == AVM_BITS_8
+                    ? av2_refine_mv_for_base_param_warp_model_lbd
+                    : av2_refine_mv_for_base_param_warp_model;
+
+                valid = refine_mv_for_base_param_warp_model(cm,
+                                                            xd,
+                                                            mbmi,
+                                                            &ms_params,
+                                                            ctx->wm_ctrls.warp_search_method,
+                                                            ctx->wm_ctrls.refinement_iterations,
+                                                            ctx->wm_ctrls.refine_early_term);
             } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, mbmi)) {
                 set_warp_delta_start_model(cm, xd, mbmi, xd->warp_param_stack[ref_frame_type]);
                 valid = true;
@@ -4307,13 +4333,16 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                 const WarpDeltaSearchCtrls warp_delta_ctrls = {
                     .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
                     .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
-                valid = av2_pick_warp_delta(cm,
-                                            xd,
-                                            mbmi,
-                                            &ms_params,
-                                            &ctx->md_rate_est_ctx->mode_costs,
-                                            xd->warp_param_stack[ref_frame_type],
-                                            &warp_delta_ctrls);
+                pick_warp_delta_fp* const pick_warp_delta = xd->bd == AVM_BITS_8 ? av2_pick_warp_delta_lbd
+                                                                                 : av2_pick_warp_delta;
+
+                valid = pick_warp_delta(cm,
+                                        xd,
+                                        mbmi,
+                                        &ms_params,
+                                        &ctx->md_rate_est_ctx->mode_costs,
+                                        xd->warp_param_stack[ref_frame_type],
+                                        &warp_delta_ctrls);
             }
         } else if (mbmi->motion_mode == WARP_EXTEND) {
             // Extend the warp model of the neighbor of the DRL entry to the MV (or to the MV predicted by the neighbor warp
@@ -4360,15 +4389,19 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                                                NULL);
                 }
                 if (model_valid && av2_is_subpelmv_in_range(&ms_params.mv_limits, mbmi->mv[0].as_mv)) {
-                    av2_refine_mv_for_warp_extend(cm,
-                                                  xd,
-                                                  &ms_params,
-                                                  neighbor_is_above,
-                                                  bsize,
-                                                  &neighbor_params,
-                                                  ctx->wm_ctrls.warp_search_method,
-                                                  ctx->wm_ctrls.refinement_iterations,
-                                                  ctx->wm_ctrls.refine_early_term);
+                    refine_mv_for_warp_extend_fp* const refine_mv_for_warp_extend = xd->bd == AVM_BITS_8
+                        ? av2_refine_mv_for_warp_extend_lbd
+                        : av2_refine_mv_for_warp_extend;
+
+                    refine_mv_for_warp_extend(cm,
+                                              xd,
+                                              &ms_params,
+                                              neighbor_is_above,
+                                              bsize,
+                                              &neighbor_params,
+                                              ctx->wm_ctrls.warp_search_method,
+                                              ctx->wm_ctrls.refinement_iterations,
+                                              ctx->wm_ctrls.refine_early_term);
                     // Keep the refined MV and model only if the MV changed
                     if (mbmi->mv[0].as_int == mv0.as_int) {
                         mbmi->mv[0]        = mv0;
@@ -4523,17 +4556,21 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct) &&
                             av2_is_subpelmv_in_range(&ms_params.mv_limits,
                                                      cand->mbmi.mv[0].as_mv)) { // Refine MV in a small range.
-                            av2_refine_warped_mv(xd,
-                                                 cm,
-                                                 &ms_params,
-                                                 bsize,
-                                                 pts0,
-                                                 pts_inref0,
-                                                 total_samples0,
-                                                 0,
-                                                 ctx->wm_ctrls.warp_search_method,
-                                                 ctx->wm_ctrls.refinement_iterations,
-                                                 ctx->wm_ctrls.refine_early_term);
+                            refine_warped_mv_fp* const refine_warped_mv = xd->bd == AVM_BITS_8
+                                ? av2_refine_warped_mv_lbd
+                                : av2_refine_warped_mv;
+
+                            refine_warped_mv(xd,
+                                             cm,
+                                             &ms_params,
+                                             bsize,
+                                             pts0,
+                                             pts_inref0,
+                                             total_samples0,
+                                             0,
+                                             ctx->wm_ctrls.warp_search_method,
+                                             ctx->wm_ctrls.refinement_iterations,
+                                             ctx->wm_ctrls.refine_early_term);
                             cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
                             cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
                         }
@@ -4648,14 +4685,18 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                 struct buf_2d               src_struct;
                                 if (svt2_setup_subpel_ms_params(
                                         pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
-                                    valid = av2_refine_mv_for_base_param_warp_model(cm,
-                                                                                    xd,
-                                                                                    &cand->mbmi,
-                                                                                    //const MB_MODE_INFO_EXT *mbmi_ext,
-                                                                                    &ms_params,
-                                                                                    ctx->wm_ctrls.warp_search_method,
-                                                                                    ctx->wm_ctrls.refinement_iterations,
-                                                                                    ctx->wm_ctrls.refine_early_term);
+                                    refine_mv_for_base_param_warp_model_fp* const refine_mv_for_base_param_warp_model =
+                                        xd->bd == AVM_BITS_8 ? av2_refine_mv_for_base_param_warp_model_lbd
+                                                             : av2_refine_mv_for_base_param_warp_model;
+
+                                    valid = refine_mv_for_base_param_warp_model(cm,
+                                                                                xd,
+                                                                                &cand->mbmi,
+                                                                                //const MB_MODE_INFO_EXT *mbmi_ext,
+                                                                                &ms_params,
+                                                                                ctx->wm_ctrls.warp_search_method,
+                                                                                ctx->wm_ctrls.refinement_iterations,
+                                                                                ctx->wm_ctrls.refine_early_term);
                                 }
                             } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, &cand->mbmi)) {
                                 // avm: no delta search here; inject the start model, searched if it wins
@@ -4676,14 +4717,17 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         .fast_decoupled_search = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
                                         .early_term_warp_delta_refine_th_perc =
                                             ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
-                                    valid = av2_pick_warp_delta(
-                                        cm,
-                                        xd,
-                                        &cand->mbmi,
-                                        &ms_params,
-                                        &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
-                                        xd->warp_param_stack[ref_frame_type],
-                                        &warp_delta_ctrls);
+                                    pick_warp_delta_fp* const pick_warp_delta = xd->bd == AVM_BITS_8
+                                        ? av2_pick_warp_delta_lbd
+                                        : av2_pick_warp_delta;
+
+                                    valid = pick_warp_delta(cm,
+                                                            xd,
+                                                            &cand->mbmi,
+                                                            &ms_params,
+                                                            &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
+                                                            xd->warp_param_stack[ref_frame_type],
+                                                            &warp_delta_ctrls);
                                 }
                             }
 
@@ -4879,15 +4923,19 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
                     // Refine motion vector. The final choice of MV and warp model
                     // are stored directly into `mbmi`
-                    av2_refine_mv_for_warp_extend(cm,
-                                                  xd,
-                                                  &ms_params,
-                                                  neighbor_is_above,
-                                                  bsize,
-                                                  &neighbor_params,
-                                                  ctx->wm_ctrls.warp_search_method,
-                                                  ctx->wm_ctrls.refinement_iterations,
-                                                  ctx->wm_ctrls.refine_early_term);
+                    refine_mv_for_warp_extend_fp* const refine_mv_for_warp_extend = xd->bd == AVM_BITS_8
+                        ? av2_refine_mv_for_warp_extend_lbd
+                        : av2_refine_mv_for_warp_extend;
+
+                    refine_mv_for_warp_extend(cm,
+                                              xd,
+                                              &ms_params,
+                                              neighbor_is_above,
+                                              bsize,
+                                              &neighbor_params,
+                                              ctx->wm_ctrls.warp_search_method,
+                                              ctx->wm_ctrls.refinement_iterations,
+                                              ctx->wm_ctrls.refine_early_term);
 
                     // If we changed the MV, update costs
                     if (mv0.as_int != mbmi->mv[0].as_int) {
