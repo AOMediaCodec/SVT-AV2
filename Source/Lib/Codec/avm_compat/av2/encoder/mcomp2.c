@@ -5288,6 +5288,207 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
     besterr = INT_MAX;
   return besterr;
 }
+
+// The 8-bit twin of the function above; pre_lbd is the 8-bit view of the other reference (frame origin)
+int joint_mvd_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV ref_mv,
+                         MV *start_mv, MV *bestmv, int *distortion, unsigned int *sse1, int ref_idx, MV *other_mv,
+                         MV *best_other_mv, uint8_t *second_pred, InterPredParams *inter_pred_params,
+                         const struct buf_2d_lbd *pre_lbd, int_mv *last_mv_search_list) {
+    const int                       forced_stop    = ms_params->forced_stop;
+    const MV_COST_PARAMS           *mv_cost_params = &ms_params->mv_cost_params;
+    const SUBPEL_SEARCH_VAR_PARAMS *var_params     = &ms_params->var_params;
+    const SubpelMvLimits           *mv_limits      = &ms_params->mv_limits;
+
+    MB_MODE_INFO *const mbmi = xd->mi[0];
+    // perform prediction for second MV
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+
+    if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL) {
+        lower_mv_precision(&ref_mv, mbmi->pb_mv_precision);
+    }
+    // We are not signaling other_mv. So frame level precision should be okay.
+
+    // How many steps to take. A round of 0 means fullpel search only, 1 means
+    // half-pel, and so on.
+    const int round = (mbmi->pb_mv_precision >= MV_PRECISION_ONE_PEL)
+        ? AVMMIN(FULL_PEL - forced_stop, mbmi->pb_mv_precision - MV_PRECISION_ONE_PEL)
+        : 0;
+
+    int hstep = INIT_SUBPEL_STEP_SIZE; // Step size, initialized to 4/8=1/2 pel
+
+    unsigned int besterr = INT_MAX;
+
+    *bestmv        = *start_mv;
+    *best_other_mv = *other_mv;
+
+    if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+        FULLPEL_MV tmp_full_bestmv = get_fullmv_from_mv(bestmv);
+        *bestmv                    = get_mv_from_fullmv(&tmp_full_bestmv);
+        MV sub_mv_offset           = {0, 0};
+        get_phase_from_mv(ref_mv, &sub_mv_offset, mbmi->pb_mv_precision);
+        bestmv->col += sub_mv_offset.col;
+        bestmv->row += sub_mv_offset.row;
+    }
+
+    const int same_side = is_ref_frame_same_side(cm, mbmi);
+
+    const int cur_ref_dist   = cm->ref_frame_relative_dist[mbmi->ref_frame[ref_idx]];
+    int       other_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1 - ref_idx]];
+
+    other_ref_dist = same_side ? other_ref_dist : -other_ref_dist;
+
+    int dummy = 0;
+
+    // full-pel search for one list
+    static const search_neighbors neighbors[9] = {{{0, 0}, 0 * SEARCH_GRID_STRIDE_8P + 0},
+                                                  {{-8, 0}, -1 * SEARCH_GRID_STRIDE_8P + 0},
+                                                  {{0, -8}, 0 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{0, 8}, 0 * SEARCH_GRID_STRIDE_8P + 1},
+                                                  {{8, 0}, 1 * SEARCH_GRID_STRIDE_8P + 0},
+                                                  {{-8, -8}, -1 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{8, -8}, 1 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{-8, 8}, -1 * SEARCH_GRID_STRIDE_8P + 1},
+                                                  {{8, 8}, 1 * SEARCH_GRID_STRIDE_8P + 1}};
+
+    uint8_t do_refine_search_grid[SEARCH_GRID_STRIDE_8P * SEARCH_GRID_STRIDE_8P] = {0};
+    int     grid_center                                                          = SEARCH_GRID_CENTER_8P;
+    int     grid_coord;
+
+    for (int i = 0; i < SEARCH_RANGE_8P; ++i) {
+        int best_site = -1;
+
+        for (int j = 0; j < 9; ++j) {
+            grid_coord = grid_center + neighbors[j].coord_offset;
+            if (do_refine_search_grid[grid_coord] == 1) {
+                continue;
+            }
+            const MV cur_mv = {bestmv->row + neighbors[j].coord.row, bestmv->col + neighbors[j].coord.col};
+
+            const MV cur_mvd       = {cur_mv.row - ref_mv.row, cur_mv.col - ref_mv.col};
+            MV       other_mvd     = {0, 0};
+            MV       other_cand_mv = {0, 0};
+            if (mbmi->use_amvd) {
+                if (!check_mvd_valid_amvd(cur_mvd)) {
+                    continue;
+                }
+            }
+            do_refine_search_grid[grid_coord] = 1;
+            if (av2_is_subpelmv_in_range(mv_limits, cur_mv)) {
+                get_mv_projection(&other_mvd, cur_mvd, other_ref_dist, cur_ref_dist);
+                scale_other_mvd(&other_mvd, mbmi->jmvd_scale_mode, mbmi->mode, mbmi->use_amvd);
+
+                other_cand_mv.row = (int)(other_mv->row + other_mvd.row);
+                other_cand_mv.col = (int)(other_mv->col + other_mvd.col);
+                if (av2_is_subpelmv_in_range(mv_limits, other_cand_mv) == 0) {
+                    continue;
+                }
+                av2_enc_build_one_inter_predictor_lbd(
+                    second_pred, block_size_wide[bsize], &other_cand_mv, inter_pred_params, pre_lbd);
+                unsigned int sad = check_better_lbd(
+                    xd, cm, &cur_mv, bestmv, mv_limits, var_params, mv_cost_params, &besterr, sse1, distortion, &dummy);
+
+                if (sad == besterr && bestmv->row == cur_mv.row && bestmv->col == cur_mv.col) {
+                    best_site = j;
+                    // best mv on the other reference list
+                    best_other_mv->row = other_cand_mv.row;
+                    best_other_mv->col = other_cand_mv.col;
+                }
+            }
+        }
+        if (best_site == -1) {
+            break;
+        } else {
+            grid_center += neighbors[best_site].coord_offset;
+        }
+    }
+
+    if (besterr == INT_MAX) {
+        bestmv->row   = ref_mv.row;
+        bestmv->col   = ref_mv.col;
+        start_mv->row = ref_mv.row;
+        start_mv->col = ref_mv.col;
+    }
+
+    // If forced_stop is FULL_PEL, return.
+    if (round == 0) {
+        return besterr;
+    }
+    // fractional motion search
+
+    const int cand_pos[4][2] = {
+        {0, -1}, // left
+        {0, +1}, // right
+        {-1, 0}, // up
+        {+1, 0} // down
+    };
+
+    for (int iter = 0; iter < round; ++iter) {
+        MV iter_center_mv = *bestmv;
+        if (check_repeated_mv_and_update(last_mv_search_list, iter_center_mv, iter)) {
+            return INT_MAX;
+        }
+        MV candidate_mv[2];
+        MV cur_mvd = {0, 0};
+        // mv cost of top, left, right, bottom
+        int mvcost[5] = {INT_MAX, INT_MAX, INT_MAX, INT_MAX, INT_MAX};
+        for (int i = 0; i < 5; ++i) {
+            if (av2_is_subpelmv_in_range(mv_limits, iter_center_mv) == 0) {
+                continue;
+            }
+            if (i < 4) {
+                cur_mvd.row = cand_pos[i][0] * hstep;
+                cur_mvd.col = cand_pos[i][1] * hstep;
+            } else {
+                cur_mvd = get_best_diag_step(hstep, mvcost[0], mvcost[1], mvcost[2], mvcost[3]);
+            }
+            MV other_mvd        = {0, 0};
+            candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
+            candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
+            if (av2_is_subpelmv_in_range(mv_limits, candidate_mv[0]) == 0) {
+                continue;
+            }
+
+            const MV final_mvd = {candidate_mv[0].row - ref_mv.row, candidate_mv[0].col - ref_mv.col};
+            if (mbmi->use_amvd) {
+                if (!check_mvd_valid_amvd(final_mvd)) {
+                    continue;
+                }
+            }
+            get_mv_projection(&other_mvd, final_mvd, other_ref_dist, cur_ref_dist);
+            scale_other_mvd(&other_mvd, mbmi->jmvd_scale_mode, mbmi->mode, mbmi->use_amvd);
+
+            candidate_mv[1].row = (int)(other_mv->row + other_mvd.row);
+            candidate_mv[1].col = (int)(other_mv->col + other_mvd.col);
+            if (av2_is_subpelmv_in_range(mv_limits, candidate_mv[1]) == 0) {
+                continue;
+            }
+            av2_enc_build_one_inter_predictor_lbd(
+                second_pred, block_size_wide[bsize], &candidate_mv[1], inter_pred_params, pre_lbd);
+            mvcost[i] = check_better_lbd(xd,
+                                         cm,
+                                         &candidate_mv[0],
+                                         bestmv,
+                                         mv_limits,
+                                         var_params,
+                                         mv_cost_params,
+                                         &besterr,
+                                         sse1,
+                                         distortion,
+                                         &dummy);
+
+            // best mv on the other reference list
+            if (bestmv->row == candidate_mv[0].row && bestmv->col == candidate_mv[0].col) {
+                best_other_mv->row = candidate_mv[1].row;
+                best_other_mv->col = candidate_mv[1].col;
+            }
+        }
+        hstep >>= 1;
+    }
+    if (av2_is_subpelmv_in_range(&ms_params->mv_limits, *bestmv) == 0) {
+        besterr = INT_MAX;
+    }
+    return besterr;
+}
 //
 //// motion search for 2/4/8 pel precision for joint mvd coding
 //int low_precision_joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
@@ -5660,6 +5861,71 @@ int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   }
   return besterr;
 }
+
+// The 8-bit twin of the function above
+int adaptive_mvd_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                            MV start_mv, MV *bestmv, int *distortion, unsigned int *sse1) {
+    MV_COST_PARAMS                 *mv_cost_params = &ms_params->mv_cost_params;
+    const SUBPEL_SEARCH_VAR_PARAMS *var_params     = &ms_params->var_params;
+    const SubpelMvLimits           *mv_limits      = &ms_params->mv_limits;
+
+    MB_MODE_INFO *const mbmi = xd->mi[0];
+    set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+    mv_cost_params->pb_mv_precision = mbmi->pb_mv_precision;
+
+    unsigned int besterr = INT_MAX;
+
+    MV this_mvd;
+    get_adaptive_mvd_from_ref_mv(start_mv, *ms_params->mv_cost_params.ref_mv, &this_mvd);
+    if (is_valid_amvd_mvd(this_mvd)) {
+        *bestmv = start_mv;
+
+        besterr = upsampled_setup_center_error_lbd(xd, cm, bestmv, var_params, mv_cost_params, sse1, distortion);
+    }
+
+    MV        iter_center_mv = start_mv;
+    const int cand_pos[4][2] = {
+        {0, -1}, // left
+        {0, +1}, // right
+        {-1, 0}, // above
+        {+1, 0} // down
+    };
+
+    for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
+        MV  candidate_mv[2];
+        int dummy = 0;
+        // loop 4 directions, left, right, above, and right
+        for (int i = 0; i < 4; ++i) {
+            const MV cur_mvd_idx = {cand_pos[i][0] * curr_index, cand_pos[i][1] * curr_index};
+
+            const MV cur_mvd    = {get_mvd_from_amvd_index(cur_mvd_idx.row), get_mvd_from_amvd_index(cur_mvd_idx.col)};
+            candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
+            candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
+            assert(is_valid_amvd_mvd(cur_mvd));
+
+            check_better_lbd(xd,
+                             cm,
+                             &candidate_mv[0],
+                             bestmv,
+                             mv_limits,
+                             var_params,
+                             mv_cost_params,
+                             &besterr,
+                             sse1,
+                             distortion,
+                             &dummy);
+        }
+        int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
+
+        if (abs_mvd_from_idx >= 16) {
+            if (abs(bestmv->row - start_mv.row) <= abs_mvd_from_idx / 4 &&
+                abs(bestmv->col - start_mv.col) <= abs_mvd_from_idx / 4) {
+                break;
+            }
+        }
+    }
+    return besterr;
+}
 //
 int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                                  SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
@@ -5759,6 +6025,100 @@ int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
     }
   }
   return besterr;
+}
+
+// The 8-bit twin of the function above; pre_lbd is the 8-bit view of the other reference (frame origin)
+int av2_joint_amvd_motion_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                                     SUBPEL_MOTION_SEARCH_PARAMS *ms_params, const MV *start_mv, MV *bestmv,
+                                     int *distortion, unsigned int *sse1, int ref_idx, MV *other_mv, MV *best_other_mv,
+                                     uint8_t *second_pred, InterPredParams *inter_pred_params,
+                                     const struct buf_2d_lbd *pre_lbd) {
+    const MV_COST_PARAMS           *mv_cost_params = &ms_params->mv_cost_params;
+    const SUBPEL_SEARCH_VAR_PARAMS *var_params     = &ms_params->var_params;
+    const SubpelMvLimits           *mv_limits      = &ms_params->mv_limits;
+
+    MB_MODE_INFO *const mbmi = xd->mi[0];
+    // perform prediction for second MV
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+
+    set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+
+    unsigned int besterr = INT_MAX;
+    MV           this_mvd;
+    get_adaptive_mvd_from_ref_mv(*start_mv, *mv_cost_params->ref_mv, &this_mvd);
+    if (is_valid_amvd_mvd(this_mvd)) {
+        *bestmv        = *start_mv;
+        *best_other_mv = *other_mv;
+
+        besterr = upsampled_setup_center_error_lbd(xd, cm, bestmv, var_params, mv_cost_params, sse1, distortion);
+    }
+
+    MV        iter_center_mv = *start_mv;
+    const int cand_pos[4][2] = {
+        {0, -1}, // left
+        {0, +1}, // right
+        {-1, 0}, // above
+        {+1, 0} // down
+    };
+
+    const int same_side = is_ref_frame_same_side(cm, mbmi);
+
+    const int cur_ref_dist   = cm->ref_frame_relative_dist[mbmi->ref_frame[ref_idx]];
+    int       other_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1 - ref_idx]];
+
+    other_ref_dist = same_side ? other_ref_dist : -other_ref_dist;
+
+    for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
+        int dummy = 0;
+        MV  candidate_mv[2];
+        // loop left, right, above, bottom directions
+        for (int i = 0; i < 4; ++i) {
+            const MV cur_mvd_idx = {cand_pos[i][0] * curr_index, cand_pos[i][1] * curr_index};
+            const MV cur_mvd     = {get_mvd_from_amvd_index(cur_mvd_idx.row), get_mvd_from_amvd_index(cur_mvd_idx.col)};
+            assert(is_valid_amvd_mvd(cur_mvd));
+
+            MV other_mvd        = {0, 0};
+            candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
+            candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
+
+            get_mv_projection(&other_mvd, cur_mvd, other_ref_dist, cur_ref_dist);
+            scale_other_mvd(&other_mvd, mbmi->jmvd_scale_mode, mbmi->mode, mbmi->use_amvd);
+
+            candidate_mv[1].row = (int)(other_mv->row + other_mvd.row);
+            candidate_mv[1].col = (int)(other_mv->col + other_mvd.col);
+            if (av2_is_subpelmv_in_range(mv_limits, candidate_mv[1]) == 0) {
+                continue;
+            }
+            av2_enc_build_one_inter_predictor_lbd(
+                second_pred, block_size_wide[bsize], &candidate_mv[1], inter_pred_params, pre_lbd);
+            check_better_lbd(xd,
+                             cm,
+                             &candidate_mv[0],
+                             bestmv,
+                             mv_limits,
+                             var_params,
+                             mv_cost_params,
+                             &besterr,
+                             sse1,
+                             distortion,
+                             &dummy);
+
+            // best mv on the other reference list
+            if (bestmv->row == candidate_mv[0].row && bestmv->col == candidate_mv[0].col) {
+                best_other_mv->row = candidate_mv[1].row;
+                best_other_mv->col = candidate_mv[1].col;
+            }
+        }
+        int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
+
+        if (abs_mvd_from_idx >= 16) {
+            if (abs(bestmv->row - start_mv->row) <= abs_mvd_from_idx / 4 &&
+                abs(bestmv->col - start_mv->col) <= abs_mvd_from_idx / 4) {
+                break;
+            }
+        }
+    }
+    return besterr;
 }
 //
 //int av2_find_best_sub_pixel_tree_pruned_evenmore(

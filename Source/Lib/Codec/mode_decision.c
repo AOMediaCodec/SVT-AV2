@@ -2242,7 +2242,10 @@ static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionCont
                                                                     : av2_joint_motion_search;
             joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
         } else {
-            av2_compound_single_motion_search_interinter(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_idx);
+            compound_single_motion_search_interinter_fp* const compound_single_motion_search = lbd
+                ? av2_compound_single_motion_search_interinter_lbd
+                : av2_compound_single_motion_search_interinter;
+            compound_single_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_idx);
         }
         cand->mbmi.mv[0] = cur_mv[0];
         cand->mbmi.mv[1] = cur_mv[1];

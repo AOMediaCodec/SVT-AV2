@@ -516,6 +516,12 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                      MV *best_other_mv, uint16_t *second_pred,
                      InterPredParams *inter_pred_params,
                      int_mv *last_mv_search_list);
+// Its 8-bit twin; pre_lbd is the 8-bit view of the other reference (frame origin)
+int joint_mvd_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                         MV ref_mv, MV *start_mv, MV *bestmv, int *distortion, unsigned int *sse1, int ref_idx,
+                         MV *other_mv, MV *best_other_mv, uint8_t *second_pred,
+                         InterPredParams *inter_pred_params, const struct buf_2d_lbd *pre_lbd,
+                         int_mv *last_mv_search_list);
 //
 //// motion search for 2/4/8 pel precision for joint MVD coding
 //int low_precision_joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
@@ -531,6 +537,9 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                         SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
                         MV *bestmv, int *distortion, unsigned int *sse1);
+// Its 8-bit twin
+int adaptive_mvd_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd, SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                            MV start_mv, MV *bestmv, int *distortion, unsigned int *sse1);
 void av2_amvd_joint_motion_search(/*const struct AV2_COMP *cpi,*/
                                   const AV2_COMMON *const cm, MACROBLOCK *x,
                                   BLOCK_SIZE bsize, int_mv *cur_mv,
@@ -543,6 +552,12 @@ int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                                  int ref_idx, MV *other_mv, MV *best_other_mv,
                                  uint16_t *second_pred,
                                  InterPredParams *inter_pred_params);
+// Its 8-bit twin; pre_lbd is the 8-bit view of the other reference (frame origin)
+int av2_joint_amvd_motion_search_lbd(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                                     SUBPEL_MOTION_SEARCH_PARAMS *ms_params, const MV *start_mv, MV *bestmv,
+                                     int *distortion, unsigned int *sse1, int ref_idx, MV *other_mv,
+                                     MV *best_other_mv, uint8_t *second_pred,
+                                     InterPredParams *inter_pred_params, const struct buf_2d_lbd *pre_lbd);
 //
 void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                        /*const struct AV2_COMP *cpi,*/
