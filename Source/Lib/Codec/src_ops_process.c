@@ -294,6 +294,22 @@ static void tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int s
     const int border = ref->border;
     x -= TPL_INTER_MARGIN;
     y -= TPL_INTER_MARGIN;
+    if (x >= -border && x + extent <= (int)ref->width + border) {
+        // Columns inside the padded picture: whole-row copies, only the row is clamped
+        for (int i = 0; i < extent; i++) {
+            const int r   = clamp(y + i, -border, (int)ref->height + border - 1);
+            uint16_t* dst = patch + i * TPL_INTER_STRIDE;
+            if (ref->packed_flag) {
+                memcpy(dst, (const uint16_t*)ref->y_buffer + r * ref->y_stride + x, extent * sizeof(*dst));
+            } else {
+                const uint8_t* src = ref->y_buffer + r * ref->y_stride + x;
+                for (int j = 0; j < extent; j++) {
+                    dst[j] = src[j];
+                }
+            }
+        }
+        return;
+    }
     for (int i = 0; i < extent; i++) {
         const int r   = clamp(y + i, -border, (int)ref->height + border - 1);
         uint16_t* dst = patch + i * TPL_INTER_STRIDE;
