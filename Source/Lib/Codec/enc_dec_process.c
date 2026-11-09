@@ -2086,7 +2086,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                               md_ctx->sb_origin_x >> 2);
                             md_ctx->av2x->e_mbd.tree_type = SHARED_PART;
                         }
-                        svt_aom_ibc_update_recon16_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
+                        svt_aom_ibc_update_mirror8_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
 
                         pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;

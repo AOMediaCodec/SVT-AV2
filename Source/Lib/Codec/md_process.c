@@ -510,10 +510,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     max_nics += CAND_CLASS_TOTAL; //need one extra temp buffer for each fast loop call
     ctx->max_nics                     = max_nics;
-    ctx->ibc_recon16_pcs              = NULL;
-    ctx->ibc_recon16_pic_num          = 0;
-    ctx->ibc_recon16_blk_x            = -1;
-    ctx->ibc_recon16_blk_y            = -1;
+    ctx->ibc_mirror8_pcs              = NULL;
+    ctx->ibc_mirror8_pic_num          = 0;
+    ctx->ibc_mirror8_blk_x            = -1;
+    ctx->ibc_mirror8_blk_y            = -1;
 
     // Cfl scratch memory
     ctx->cfl_recon_staged = false;

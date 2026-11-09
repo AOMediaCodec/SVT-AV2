@@ -35,6 +35,18 @@ static void get_pixels_in_1D_short_array_by_block_2x2(const uint16_t* y_src, int
     }
 }
 
+// The 8-bit twin of the function above: the 8-bit samples widened into the 16-bit array that is hashed
+static void get_pixels_in_1D_short_array_by_block_2x2_lbd(const uint8_t* y_src, int stride, uint16_t* p_pixels_in1D) {
+    const uint8_t* p_pel = y_src;
+    int            index = 0;
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 2; j++) {
+            p_pixels_in1D[index++] = p_pel[j];
+        }
+        p_pel += stride;
+    }
+}
+
 static int is_block16_2x2_row_same_value(const uint16_t* p) {
     if (p[0] != p[1] || p[2] != p[3]) {
         return 0;
@@ -138,6 +150,33 @@ void av2_generate_block_2x2_hash_value(IntraBCHashInfo* intrabc_hash_info, const
     for (int y_pos = 0; y_pos < y_end; y_pos++) {
         for (int x_pos = 0; x_pos < x_end; x_pos++) {
             get_pixels_in_1D_short_array_by_block_2x2(y_buffer + y_pos * y_stride + x_pos, y_stride, p);
+            pic_block_same_info[0][pos] = is_block16_2x2_row_same_value(p);
+            pic_block_same_info[1][pos] = is_block16_2x2_col_same_value(p);
+
+            pic_block_hash[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)p, length * sizeof(p[0]));
+            pic_block_hash[1][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)p, length * sizeof(p[0]));
+            pos++;
+        }
+        pos += width - 1;
+    }
+}
+
+// The 8-bit twin of the function above: the same hash values from the 8-bit picture
+void av2_generate_block_2x2_hash_value_lbd(IntraBCHashInfo* intrabc_hash_info, const uint8_t* y_buffer, int y_stride,
+                                           int y_crop_width, int y_crop_height, uint32_t* pic_block_hash[2],
+                                           int8_t* pic_block_same_info[3]) {
+    const int width  = 2;
+    const int height = 2;
+    const int x_end  = y_crop_width - width + 1;
+    const int y_end  = y_crop_height - height + 1;
+    CRC32C*   crc32c = &intrabc_hash_info->crc32c;
+
+    const int length = width * 2;
+    uint16_t  p[4];
+    int       pos = 0;
+    for (int y_pos = 0; y_pos < y_end; y_pos++) {
+        for (int x_pos = 0; x_pos < x_end; x_pos++) {
+            get_pixels_in_1D_short_array_by_block_2x2_lbd(y_buffer + y_pos * y_stride + x_pos, y_stride, p);
             pic_block_same_info[0][pos] = is_block16_2x2_row_same_value(p);
             pic_block_same_info[1][pos] = is_block16_2x2_col_same_value(p);
 
@@ -322,6 +361,75 @@ void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t
         for (int x_pos = 0; x_pos < block_size; x_pos += 2) {
             int pos = (y_pos >> 1) * sub_block_in_width + (x_pos >> 1);
             get_pixels_in_1D_short_array_by_block_2x2(y_src + y_pos * stride + x_pos, stride, pixel_to_hash);
+            assert(pos < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
+            buf_1[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
+            buf_2[0][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
+        }
+    }
+
+    int src_sub_block_in_width = sub_block_in_width;
+    sub_block_in_width >>= 1;
+
+    int src_idx = 1;
+    int dst_idx = 0;
+
+    // 4x4 subblock hash values to current block hash values
+    uint32_t to_hash[4];
+    for (int sub_width = 4; sub_width <= block_size; sub_width *= 2) {
+        src_idx = 1 - src_idx;
+        dst_idx = 1 - dst_idx;
+
+        int dst_pos = 0;
+        for (int y_pos = 0; y_pos < sub_block_in_width; y_pos++) {
+            for (int x_pos = 0; x_pos < sub_block_in_width; x_pos++) {
+                int srcPos = (y_pos << 1) * src_sub_block_in_width + (x_pos << 1);
+
+                assert(srcPos + 1 < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                assert(srcPos + src_sub_block_in_width + 1 < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                assert(dst_pos < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                to_hash[0] = buf_1[src_idx][srcPos];
+                to_hash[1] = buf_1[src_idx][srcPos + 1];
+                to_hash[2] = buf_1[src_idx][srcPos + src_sub_block_in_width];
+                to_hash[3] = buf_1[src_idx][srcPos + src_sub_block_in_width + 1];
+
+                buf_1[dst_idx][dst_pos] = av2_get_crc32c_value(crc32c, (uint8_t*)to_hash, sizeof(to_hash));
+
+                to_hash[0]              = buf_2[src_idx][srcPos];
+                to_hash[1]              = buf_2[src_idx][srcPos + 1];
+                to_hash[2]              = buf_2[src_idx][srcPos + src_sub_block_in_width];
+                to_hash[3]              = buf_2[src_idx][srcPos + src_sub_block_in_width + 1];
+                buf_2[dst_idx][dst_pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)to_hash, sizeof(to_hash));
+                dst_pos++;
+            }
+        }
+
+        src_sub_block_in_width = sub_block_in_width;
+        sub_block_in_width >>= 1;
+    }
+
+    *hash_value1 = (buf_1[dst_idx][0] & crc_mask) + add_value;
+    *hash_value2 = buf_2[dst_idx][0];
+}
+
+// The 8-bit twin of the function above: the same hash values from the 8-bit block
+void av2_get_block_hash_value_lbd(IntraBCHashInfo* intrabc_hash_info, const uint8_t* y_src, int stride, int block_size,
+                                  uint32_t* hash_value1, uint32_t* hash_value2) {
+    int add_value = hash_block_size_to_index(block_size);
+    assert(add_value >= 0);
+    add_value <<= kSrcBits;
+    const int crc_mask = (1 << kSrcBits) - 1;
+
+    CRC32C*    crc32c = &intrabc_hash_info->crc32c;
+    uint32_t** buf_1  = intrabc_hash_info->hash_value_buffer[0];
+    uint32_t** buf_2  = intrabc_hash_info->hash_value_buffer[1];
+
+    // 2x2 subblock hash values in current CU
+    int      sub_block_in_width = (block_size >> 1);
+    uint16_t pixel_to_hash[4];
+    for (int y_pos = 0; y_pos < block_size; y_pos += 2) {
+        for (int x_pos = 0; x_pos < block_size; x_pos += 2) {
+            int pos = (y_pos >> 1) * sub_block_in_width + (x_pos >> 1);
+            get_pixels_in_1D_short_array_by_block_2x2_lbd(y_src + y_pos * stride + x_pos, stride, pixel_to_hash);
             assert(pos < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
             buf_1[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
             buf_2[0][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));

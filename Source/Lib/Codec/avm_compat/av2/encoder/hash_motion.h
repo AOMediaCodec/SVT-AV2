@@ -67,6 +67,10 @@ const block_hash* av2_hash_get_first(const hash_table* p_hash_table, uint32_t ha
 void     av2_generate_block_2x2_hash_value(IntraBCHashInfo* intra_bc_hash_info, const uint16_t* y_buffer, int y_stride,
                                            int y_crop_width, int y_crop_height, uint32_t* pic_block_hash[2],
                                            int8_t* pic_block_same_info[3]);
+// Its 8-bit twin: the same hash values from the 8-bit picture
+void av2_generate_block_2x2_hash_value_lbd(IntraBCHashInfo* intra_bc_hash_info, const uint8_t* y_buffer, int y_stride,
+                                           int y_crop_width, int y_crop_height, uint32_t* pic_block_hash[2],
+                                           int8_t* pic_block_same_info[3]);
 void     av2_generate_block_hash_value(IntraBCHashInfo* intra_bc_hash_info, int y_crop_width, int y_crop_height,
                                        int block_size, uint32_t* src_pic_block_hash[2], uint32_t* dst_pic_block_hash[2],
                                        int8_t* src_pic_block_same_info[3], int8_t* dst_pic_block_same_info[3]);
@@ -82,6 +86,9 @@ int av2_hash_is_vertical_perfect(const uint16_t* y_buffer, int y_stride, int blo
 
 void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t* y_src, int stride, int block_size,
                               uint32_t* hash_value1, uint32_t* hash_value2);
+// Its 8-bit twin: the same hash values from the 8-bit block
+void av2_get_block_hash_value_lbd(IntraBCHashInfo* intrabc_hash_info, const uint8_t* y_src, int stride, int block_size,
+                                  uint32_t* hash_value1, uint32_t* hash_value2);
 
 #ifdef __cplusplus
 } // extern "C"
