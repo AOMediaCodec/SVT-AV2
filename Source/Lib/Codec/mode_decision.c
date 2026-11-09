@@ -711,6 +711,9 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
                          0,
                          0,
                          NULL);
+        // The TIP picture has no 8-bit view: TIP searches run on the 16-bit one at every bit depth
+        pd->pre[0].buf8    = NULL;
+        pd->pre[0].stride8 = 0;
     } else {
         PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
 
@@ -721,6 +724,17 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         pd->pre[0].height      = (int)ref_pic0->height;
         pd->pre[0].crop_width  = (int)ref_pic0->width;
         pd->pre[0].crop_height = (int)ref_pic0->height;
+        // 8-bit encodes: the 8-bit view of the reference as well, at the frame origin like the 16-bit one. The
+        // full-pel MVD search of WARPMV runs on it; the searches that follow on these parameters still read the
+        // 16-bit view.
+        if (xd->bd == AVM_BITS_8) {
+            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[0]);
+            pd->pre[0].buf8                         = ref_pic8->buffer[0];
+            pd->pre[0].stride8                      = (int)ref_pic8->y_stride;
+        } else {
+            pd->pre[0].buf8    = NULL;
+            pd->pre[0].stride8 = 0;
+        }
     }
     if (has_second_ref(&cand->mbmi)) {
         PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
@@ -3969,20 +3983,30 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                         if (ctx->wm_ctrls.warpmv_mvd_fullpel) {
                             int           seed_rate_mv = 0;
                             struct buf_2d saved_pre    = xd->plane[0].pre[0];
-                            xd->plane[0].pre[0].buf    = saved_pre.buf0 + (ptrdiff_t)ctx->blk_org_y * saved_pre.stride +
-                                ctx->blk_org_x;
-                            av2_single_motion_search(
-                                cm,
-                                svt_get_avm_search_sites(
-                                    ctx->av2_search_sites, &ctx->av2_search_sites_stride, xd->plane[0].pre[0].stride),
-                                ctx->av2x,
-                                bsize,
-                                0,
-                                &seed_rate_mv,
-                                WARPMV_MVD_SEARCH_RANGE,
-                                NULL,
-                                &cand->mbmi.mv[0],
-                                &refmv);
+                            // The search reads the reference at the block: 8-bit encodes search on the 8-bit view,
+                            // 10-bit encodes on the 16-bit one
+                            const bool lbd = xd->bd == AVM_BITS_8;
+                            if (lbd) {
+                                xd->plane[0].pre[0].buf8 = saved_pre.buf8 +
+                                    (ptrdiff_t)ctx->blk_org_y * saved_pre.stride8 + ctx->blk_org_x;
+                            } else {
+                                xd->plane[0].pre[0].buf = saved_pre.buf0 +
+                                    (ptrdiff_t)ctx->blk_org_y * saved_pre.stride + ctx->blk_org_x;
+                            }
+                            single_motion_search_fp* const single_motion_search = lbd ? av2_single_motion_search_lbd
+                                                                                      : av2_single_motion_search;
+                            single_motion_search(cm,
+                                                 svt_get_avm_search_sites(ctx->av2_search_sites,
+                                                                          &ctx->av2_search_sites_stride,
+                                                                          lbd ? saved_pre.stride8 : saved_pre.stride),
+                                                 ctx->av2x,
+                                                 bsize,
+                                                 0,
+                                                 &seed_rate_mv,
+                                                 WARPMV_MVD_SEARCH_RANGE,
+                                                 NULL,
+                                                 &cand->mbmi.mv[0],
+                                                 &refmv);
                             xd->plane[0].pre[0] = saved_pre;
                         }
                         if (!av2_refine_mv_for_base_param_warp_model(cm,

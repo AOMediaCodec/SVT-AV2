@@ -422,6 +422,245 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   // Restore the motion mode
   if (mbmi->mode == WARPMV) mbmi->motion_mode = backup_motion_mode;
 }
+
+// The 8-bit twin of the function above: the full-pel and the sub-pel searches on the 8-bit views of the
+// source and the reference (buf8 / stride8)
+void av2_single_motion_search_lbd(/*const AV2_COMP *const cpi,*/
+                                  const AV2_COMMON *const cm, const search_site_config *search_sites, MACROBLOCK *x,
+                                  BLOCK_SIZE bsize, int ref_idx, int *rate_mv, int search_range,
+                                  inter_mode_info *mode_info, int_mv *best_mv, const int_mv *warp_ref_mv) {
+    MACROBLOCKD  *xd       = &x->e_mbd;
+    MB_MODE_INFO *mbmi     = xd->mi[0];
+    int           opfl_its = get_opfl_mv_iterations(cm, mbmi);
+    int_mv        cur_mv;
+    FULLPEL_MV    this_best_opfl_mv, this_second_best_opfl_mv;
+    int           best_opfl_sme = INT_MAX;
+    const int     radix         = 1 << AVMMAX(0, MV_PRECISION_ONE_PEL - mbmi->pb_mv_precision);
+    const int     range_thr     = OMVS_RANGE_THR * radix;
+    const int     step          = OMVS_BIG_STEP * radix;
+    (void)mode_info;
+    (void)cur_mv;
+    (void)range_thr;
+    (void)step;
+    MOTION_MODE backup_motion_mode = mbmi->motion_mode;
+    // Make the motion mode transalational, so that transalation MS can be used.
+    if (mbmi->mode == WARPMV) {
+        mbmi->motion_mode = SIMPLE_TRANSLATION;
+    }
+
+    int            bestsme         = INT_MAX;
+    const int      ref             = mbmi->ref_frame[ref_idx];
+    const MvCosts *mv_costs        = x->mv_costs; //= &x->mv_costs;
+    const int      is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+
+    // Work out the size of the first step in the mv step search.
+    // 0 here is maximum length first step. 1 is AVMMAX >> 1 etc.
+    int step_param;
+    step_param = av2_init_search_range(AVMMAX(cm->width, cm->height), 0);
+
+    MV ref_mv_low_prec = (mbmi->mode == WARPMV) ? warp_ref_mv->as_mv : av2_get_ref_mv(x, ref_idx).as_mv;
+    MV sub_mv_offset   = {0, 0};
+    get_phase_from_mv(ref_mv_low_prec, &sub_mv_offset, mbmi->pb_mv_precision);
+    if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL) {
+        lower_mv_precision(&ref_mv_low_prec, mbmi->pb_mv_precision);
+    }
+    const MV ref_mv = ref_mv_low_prec;
+
+    FULLPEL_MV start_mv;
+    if (mbmi->motion_mode != SIMPLE_TRANSLATION) {
+        start_mv = get_fullmv_from_mv(&mbmi->mv[0].as_mv);
+    } else {
+        start_mv = get_fullmv_from_mv(&ref_mv); // ref_mv is already converted to low precision
+    }
+
+    full_pel_lower_mv_precision(&start_mv, mbmi->pb_mv_precision);
+
+    // cand stores start_mv and all possible MVs in a SB.
+    cand_mv_t cand[MAX_TPL_BLK_IN_SB * MAX_TPL_BLK_IN_SB + 1] = {{{0, 0}, 0}};
+    cand[0].fmv                                               = start_mv;
+    int cnt                                                   = 1;
+    int total_weight                                          = 0;
+
+    // Further reduce the search range.
+    if (search_range < INT_MAX) {
+        const search_site_config *search_site_cfg = &search_sites[NSTEP];
+        // Max step_param is search_site_cfg->num_search_steps.
+        if (search_range < 1) {
+            step_param = search_site_cfg->num_search_steps;
+        } else {
+            while (search_site_cfg->radius[search_site_cfg->num_search_steps - step_param - 1] > (search_range << 1) &&
+                   search_site_cfg->num_search_steps - step_param - 1 > 0) {
+                step_param++;
+            }
+        }
+    }
+
+    int    cost_list[5];
+    int_mv second_best_mv;
+    best_mv->as_int = second_best_mv.as_int = INVALID_MV;
+
+    // Allow more mesh searches for screen content type on the ARF.
+    const int                 fine_search_interval = 0; //use_fine_search_interval(cpi);
+    const search_site_config *src_search_sites     = search_sites;
+    const MvSubpelPrecision   pb_mv_precision      = mbmi->pb_mv_precision;
+    const int                 is_ibc_cost          = 0;
+
+    FULLPEL_MOTION_SEARCH_PARAMS full_ms_params;
+    av2_make_default_fullpel_ms_params(
+        &full_ms_params, cm, x, bsize, &ref_mv, pb_mv_precision, is_ibc_cost, src_search_sites, fine_search_interval);
+
+    switch (mbmi->motion_mode) {
+    case SIMPLE_TRANSLATION: {
+        int sum_weight = 0;
+
+        for (int m = 0; m < cnt; m++) {
+            FULLPEL_MV smv = cand[m].fmv;
+            FULLPEL_MV this_best_mv, this_second_best_mv;
+
+            this_best_mv  = smv;
+            best_opfl_sme = INT_MAX;
+            int term      = 0;
+            (void)term;
+            for (int it = 0; it < 1 + opfl_its; it++) {
+                if (it > 0) {
+                    smv                 = this_best_mv;
+                    FULLPEL_MV prev_smv = smv;
+                    MV         prev_mv  = get_mv_from_fullmv(&prev_smv);
+                    cur_mv.as_mv        = prev_mv;
+                    term = opfl_refine_fullpel_mv_one_sided_lbd(cm, xd, &full_ms_params, mbmi, &smv, &cur_mv, bsize);
+                    if (term) {
+                        break;
+                    }
+
+                    FULLPEL_MV cur_fullmv = get_fullmv_from_mv(&cur_mv.as_mv);
+                    full_pel_lower_mv_precision(&cur_fullmv, mbmi->pb_mv_precision);
+
+                    // If MV delta is so small that full pel MV local search is likely
+                    // to cover this delta, then up scale this delta. For delta being
+                    // (0,0), apply (1,-1)*big_step here.
+                    if (abs(cur_fullmv.row - prev_smv.row) <= range_thr &&
+                        abs(cur_fullmv.col - prev_smv.col) <= range_thr) {
+                        smv.row += cur_mv.as_mv.row >= prev_mv.row ? step : -step;
+                        smv.col += cur_mv.as_mv.col > prev_mv.col ? step : -step;
+                    } else {
+                        smv = cur_fullmv;
+                    }
+                }
+
+                int thissme = av2_full_pixel_search_lbd(smv,
+                                                        &full_ms_params,
+                                                        step_param,
+                                                        NULL, //cond_cost_list(cpi, cost_list),
+                                                        &this_best_mv,
+                                                        &this_second_best_mv);
+
+                full_pel_lower_mv_precision(&this_second_best_mv, mbmi->pb_mv_precision);
+                assert(is_this_mv_precision_compliant(get_mv_from_fullmv(&this_best_mv), pb_mv_precision));
+                assert(is_this_mv_precision_compliant(get_mv_from_fullmv(&this_second_best_mv), pb_mv_precision));
+
+                if (thissme < best_opfl_sme) {
+                    best_opfl_sme            = thissme;
+                    this_best_opfl_mv        = this_best_mv;
+                    this_second_best_opfl_mv = this_second_best_mv;
+                } else {
+                    break;
+                }
+            }
+            if (best_opfl_sme < bestsme) {
+                bestsme                  = best_opfl_sme;
+                best_mv->as_fullmv       = this_best_opfl_mv;
+                second_best_mv.as_fullmv = this_second_best_opfl_mv;
+            }
+
+            sum_weight += cand[m].weight;
+            if (m >= 2 || 4 * sum_weight > 3 * total_weight) {
+                break;
+            }
+        }
+    } break;
+    default:
+        assert(0 && "Invalid motion mode!\n");
+    }
+
+    assert(is_this_mv_precision_compliant(get_mv_from_fullmv(&best_mv->as_fullmv), mbmi->pb_mv_precision));
+
+    assert(IMPLIES(!is_adaptive_mvd,
+                   is_this_mv_precision_compliant(get_mv_from_fullmv(&best_mv->as_fullmv), mbmi->pb_mv_precision)));
+
+    if (cm->features.cur_frame_force_integer_mv) {
+        convert_fullmv_to_mv(best_mv);
+        if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+            best_mv->as_mv.col += sub_mv_offset.col;
+            best_mv->as_mv.row += sub_mv_offset.row;
+        }
+    }
+
+    const int use_fractional_mv = bestsme < INT_MAX && cm->features.cur_frame_force_integer_mv == 0;
+    if (use_fractional_mv) {
+        int_mv fractional_ms_list[3];
+        av2_set_fractional_mv(fractional_ms_list);
+        int       dis; /* TODO: use dis in distortion calculation later. */
+        const int ref_pred = COMPACT_INDEX0_NRS(ref);
+
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+        av2_make_default_subpel_ms_params(&ms_params, cm, x, bsize, &ref_mv, pb_mv_precision, 0, cost_list);
+        MV subpel_start_mv = get_mv_from_fullmv(&best_mv->as_fullmv);
+        assert(av2_is_subpelmv_in_range(&ms_params.mv_limits, subpel_start_mv));
+        if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+            subpel_start_mv.col += sub_mv_offset.col;
+            subpel_start_mv.row += sub_mv_offset.row;
+        }
+
+        switch (mbmi->motion_mode) {
+        case SIMPLE_TRANSLATION:
+            if (USE_8_TAPS) { //cpi->sf.mv_sf.subpel_search_type) {
+                const int try_second  = second_best_mv.as_int != INVALID_MV && second_best_mv.as_int != best_mv->as_int;
+                const int best_mv_var = av2_find_best_sub_pixel_tree_lbd(xd,
+                                                                         cm,
+                                                                         &ms_params,
+                                                                         subpel_start_mv,
+                                                                         &best_mv->as_mv,
+                                                                         &dis,
+                                                                         &x->pred_sse[ref_pred],
+                                                                         fractional_ms_list);
+
+                if (try_second) {
+                    MV this_best_mv;
+                    subpel_start_mv = get_mv_from_fullmv(&second_best_mv.as_fullmv);
+                    if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                        subpel_start_mv.col += sub_mv_offset.col;
+                        subpel_start_mv.row += sub_mv_offset.row;
+                    }
+                    if (av2_is_subpelmv_in_range(&ms_params.mv_limits, subpel_start_mv)) {
+                        const int this_var = av2_find_best_sub_pixel_tree_lbd(xd,
+                                                                              cm,
+                                                                              &ms_params,
+                                                                              subpel_start_mv,
+                                                                              &this_best_mv,
+                                                                              &dis,
+                                                                              &x->pred_sse[ref_pred],
+                                                                              fractional_ms_list);
+                        if (this_var < best_mv_var) {
+                            best_mv->as_mv = this_best_mv;
+                        }
+                    }
+                }
+            } else {
+                av2_find_best_sub_pixel_tree_lbd(
+                    xd, cm, &ms_params, subpel_start_mv, &best_mv->as_mv, &dis, &x->pred_sse[ref_pred], NULL);
+            }
+            break;
+        default:
+            assert(0 && "Invalid motion mode!\n");
+        }
+    }
+    *rate_mv = av2_mv_bit_cost(&best_mv->as_mv, &ref_mv, pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+
+    // Restore the motion mode
+    if (mbmi->mode == WARPMV) {
+        mbmi->motion_mode = backup_motion_mode;
+    }
+}
 //
 //void av2_single_motion_search_high_precision(const AV2_COMP *const cpi,
 //                                             MACROBLOCK *x, BLOCK_SIZE bsize,

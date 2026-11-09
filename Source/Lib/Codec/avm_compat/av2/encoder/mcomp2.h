@@ -186,6 +186,8 @@ typedef struct {
   BLOCK_SIZE bsize;
   // A function pointer to the simd function for fast computation
   const avm_variance_fn_ptr_t *vfp;
+  // The 8-bit kernels, for the 8-bit search
+  const avm_variance_fn_ptr_lbd_t *vfp_lbd;
 
   const MACROBLOCKD *xd;
   int mib_size_log2;
@@ -224,6 +226,9 @@ typedef struct {
   // sdf in vfp (e.g. downsampled sad and not sad) to allow speed up.
   avm_sad_fn_t sdf;
   avm_sad_multi_d_fn_t sdx4df;
+  // Their 8-bit twins, for the 8-bit search
+  avm_sad_fn_lbd_t sdf_lbd;
+  avm_sad_multi_d_fn_lbd_t sdx4df_lbd;
 } FULLPEL_MOTION_SEARCH_PARAMS;
 
 void av2_make_default_fullpel_ms_params(
@@ -346,6 +351,12 @@ int av2_full_pixel_search(const FULLPEL_MV start_mv,
                           const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
                           const int step_param, int *cost_list,
                           FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+// Its 8-bit twin: the search on the 8-bit views of the source and the reference (buf8 / stride8) with the
+// 8-bit kernels (vfp_lbd, sdf_lbd, sdx4df_lbd)
+int av2_full_pixel_search_lbd(const FULLPEL_MV start_mv,
+                              const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                              const int step_param, int *cost_list,
+                              FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
 //
 struct intrabc_hash_info;
 int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
@@ -477,6 +488,10 @@ int opfl_refine_fullpel_mv_one_sided(
     const AV2_COMMON *cm, MACROBLOCKD *xd,
     const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
     const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
+// Its 8-bit twin: the SAD and the block copies on the 8-bit views of the source and the reference
+int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                         const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
+                                         const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
 //
 // motion search for joint MVD coding
 int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
