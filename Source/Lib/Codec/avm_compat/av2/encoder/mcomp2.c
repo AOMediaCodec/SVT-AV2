@@ -3674,6 +3674,75 @@ int av2_refining_search_8p_c(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
   return best_sad;
 }
 
+// The 8-bit twin of the function above
+int av2_refining_search_8p_c_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
+                                 FULLPEL_MV *best_mv) {
+    static const search_neighbors neighbors[8] = {{{-1, 0}, -1 * SEARCH_GRID_STRIDE_8P + 0},
+                                                  {{0, -1}, 0 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{0, 1}, 0 * SEARCH_GRID_STRIDE_8P + 1},
+                                                  {{1, 0}, 1 * SEARCH_GRID_STRIDE_8P + 0},
+                                                  {{-1, -1}, -1 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{1, -1}, 1 * SEARCH_GRID_STRIDE_8P - 1},
+                                                  {{-1, 1}, -1 * SEARCH_GRID_STRIDE_8P + 1},
+                                                  {{1, 1}, 1 * SEARCH_GRID_STRIDE_8P + 1}};
+
+    uint8_t do_refine_search_grid[SEARCH_GRID_STRIDE_8P * SEARCH_GRID_STRIDE_8P] = {0};
+    int     grid_center                                                          = SEARCH_GRID_CENTER_8P;
+    int     grid_coord                                                           = grid_center;
+
+    assert(ms_params->mv_cost_params.pb_mv_precision >= MV_PRECISION_ONE_PEL);
+
+    const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
+    const FullMvLimits   *mv_limits      = &ms_params->mv_limits;
+    const MSBuffers      *ms_buffers     = &ms_params->ms_buffers;
+    const struct buf_2d  *src            = ms_buffers->src;
+    const struct buf_2d  *ref            = ms_buffers->ref;
+    const int             ref_stride     = ref->stride8;
+
+    *best_mv = start_mv;
+    clamp_fullmv(best_mv, mv_limits);
+
+    unsigned int best_sad = get_mvpred_compound_sad_lbd(ms_params, src, get_buf8_from_fullmv(ref, best_mv), ref_stride);
+    best_sad += mvsad_err_cost(*best_mv, mv_cost_params);
+
+    do_refine_search_grid[grid_coord] = 1;
+
+    for (int i = 0; i < SEARCH_RANGE_8P; ++i) {
+        int best_site = -1;
+
+        for (int j = 0; j < 8; ++j) {
+            grid_coord = grid_center + neighbors[j].coord_offset;
+            if (do_refine_search_grid[grid_coord] == 1) {
+                continue;
+            }
+            const FULLPEL_MV mv = {best_mv->row + neighbors[j].coord.row, best_mv->col + neighbors[j].coord.col};
+
+            do_refine_search_grid[grid_coord] = 1;
+            if (av2_is_fullmv_in_range(mv_limits, mv, ms_params->mv_cost_params.pb_mv_precision)) {
+                unsigned int sad;
+                sad = get_mvpred_compound_sad_lbd(ms_params, src, get_buf8_from_fullmv(ref, &mv), ref_stride);
+                if (sad < best_sad) {
+                    sad += mvsad_err_cost(mv, mv_cost_params);
+
+                    if (sad < best_sad) {
+                        best_sad  = sad;
+                        best_site = j;
+                    }
+                }
+            }
+        }
+
+        if (best_site == -1) {
+            break;
+        } else {
+            best_mv->row += neighbors[best_site].coord.row;
+            best_mv->col += neighbors[best_site].coord.col;
+            grid_center += neighbors[best_site].coord_offset;
+        }
+    }
+    return best_sad;
+}
+
 // This function is called when precision of motion vector is lower than inter
 // pel. This function is called when we do joint motion search in
 // comp_inter_inter mode, or when searching for one component of an ext-inter
@@ -3748,6 +3817,68 @@ int av2_refining_search_8p_c_low_precision(
   }
 
   return best_sad;
+}
+
+// The 8-bit twin of the function above
+int av2_refining_search_8p_c_low_precision_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
+                                               FULLPEL_MV *best_mv, int fast_mv_refinement) {
+    assert(ms_params->mv_cost_params.pb_mv_precision < MV_PRECISION_ONE_PEL);
+    const int              search_range       = 1 << (MV_PRECISION_ONE_PEL - ms_params->mv_cost_params.pb_mv_precision);
+    const int              search_grid_stride = (2 * search_range + 1);
+    const search_neighbors neighbors[8]       = {
+        {{-search_range, 0}, -search_range * search_grid_stride + 0},
+        {{0, -search_range}, 0 * search_grid_stride - search_range},
+        {{0, search_range}, 0 * search_grid_stride + search_range},
+        {{search_range, 0}, search_range * search_grid_stride + 0},
+        {{-search_range, -search_range}, -search_range * search_grid_stride - search_range},
+        {{search_range, -search_range}, search_range * search_grid_stride - search_range},
+        {{-search_range, search_range}, -search_range * search_grid_stride + search_range},
+        {{search_range, search_range}, search_range * search_grid_stride + search_range}};
+
+    const int num_of_search_steps = fast_mv_refinement ? 1 : 3;
+
+    assert(ms_params->mv_cost_params.pb_mv_precision < MV_PRECISION_ONE_PEL);
+    const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
+    const FullMvLimits   *mv_limits      = &ms_params->mv_limits;
+    const MSBuffers      *ms_buffers     = &ms_params->ms_buffers;
+    const struct buf_2d  *src            = ms_buffers->src;
+    const struct buf_2d  *ref            = ms_buffers->ref;
+    const int             ref_stride     = ref->stride8;
+
+    *best_mv = start_mv;
+    clamp_fullmv(best_mv, mv_limits);
+
+    unsigned int best_sad = get_mvpred_compound_sad_lbd(ms_params, src, get_buf8_from_fullmv(ref, best_mv), ref_stride);
+    best_sad += mvsad_err_cost(*best_mv, mv_cost_params);
+
+    for (int step = 0; step < num_of_search_steps; step++) {
+        int best_site = -1;
+        // TODO(Mohammed): remove retundant search points to reduce complexity
+        for (int j = 0; j < 8; ++j) {
+            const FULLPEL_MV mv = {best_mv->row + neighbors[j].coord.row, best_mv->col + neighbors[j].coord.col};
+
+            if (av2_is_fullmv_in_range(mv_limits, mv, ms_params->mv_cost_params.pb_mv_precision)) {
+                unsigned int sad;
+                sad = get_mvpred_compound_sad_lbd(ms_params, src, get_buf8_from_fullmv(ref, &mv), ref_stride);
+                if (sad < best_sad) {
+                    sad += mvsad_err_cost(mv, mv_cost_params);
+                    if (sad < best_sad) {
+                        best_sad  = sad;
+                        best_site = j;
+                    }
+                }
+            }
+        }
+
+        if (best_site == -1) {
+            break;
+        } else {
+            best_mv->row += neighbors[best_site].coord.row;
+            best_mv->col += neighbors[best_site].coord.col;
+        }
+    }
+
+    return best_sad;
 }
 
 int av2_full_pixel_search(const FULLPEL_MV start_mv,

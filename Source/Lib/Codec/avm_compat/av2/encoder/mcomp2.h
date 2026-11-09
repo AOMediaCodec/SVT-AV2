@@ -130,6 +130,14 @@ static INLINE void av2_set_ms_compound_refs(MSBuffers *ms_buffers,
   ms_buffers->mask_stride = mask_stride;
   ms_buffers->inv_mask = invert_mask;
 }
+// Its 8-bit twin: the 8-bit second prediction, for the 8-bit search
+static INLINE void av2_set_ms_compound_refs_lbd(MSBuffers *ms_buffers, const uint8_t *second_pred, const uint8_t *mask,
+                                                int mask_stride, int invert_mask) {
+    ms_buffers->second_pred8 = second_pred;
+    ms_buffers->mask         = mask;
+    ms_buffers->mask_stride  = mask_stride;
+    ms_buffers->inv_mask     = invert_mask;
+}
 //
 //// =============================================================================
 ////  Fullpixel Motion Search
@@ -346,6 +354,13 @@ int av2_refining_search_8p_c(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
 int av2_refining_search_8p_c_low_precision(
     const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
     FULLPEL_MV *best_mv, int fast_mv_refinement);
+// The 8-bit twins of the two refining searches above: the 8-bit views (buf8 / stride8), the 8-bit kernels and
+// the 8-bit second prediction
+int av2_refining_search_8p_c_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
+                                 FULLPEL_MV *best_mv);
+int av2_refining_search_8p_c_low_precision_lbd(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                               const FULLPEL_MV start_mv, FULLPEL_MV *best_mv,
+                                               int fast_mv_refinement);
 //
 int av2_full_pixel_search(const FULLPEL_MV start_mv,
                           const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
