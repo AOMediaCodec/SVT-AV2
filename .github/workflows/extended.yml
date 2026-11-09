@@ -597,7 +597,7 @@ jobs:
             valgrind-bin/svtav2 --preset 6 \
             ${PASSES:+--passes $PASSES} \
             -i akiyo_cif.y4m \
-            ${RC} -n 10 --lp 7 -b test1.ivf \
+            ${RC} -n 10 --lp 6 -b test1.ivf \
             ${REF_SCALE}
 
   windows-msvc-debug-unittests:

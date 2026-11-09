@@ -30,7 +30,17 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <process.h>
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
 
 using svt_av2_video_source::DummyVideoSource;
 
@@ -52,6 +62,79 @@ static std::atomic<int> g_completed_encoders{0};
 
 // Geometry size configuration for VaryingBlockGeometrySizes test
 enum class GeometrySize { SMALL, LARGE };
+
+// The encoders run with level_of_parallelism 1, which runs the encoder kernels
+// on the thread that sends the pictures. Mode decision needs more stack than
+// the default of secondary threads on macOS (512 KiB), so the encoder threads
+// get the stack size the library uses for its own threads on macOS.
+class EncoderThread {
+  public:
+    template <typename F, typename... Args>
+    explicit EncoderThread(F &&f, Args &&...args)
+        : fn_(new std::function<void()>(
+              std::bind(std::forward<F>(f), std::forward<Args>(args)...))) {
+#ifdef _WIN32
+        handle_ = reinterpret_cast<HANDLE>(
+            _beginthreadex(nullptr, kStackSize, &Run, fn_.get(), 0, nullptr));
+        started_ = handle_ != nullptr;
+#else
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, kStackSize);
+        started_ = pthread_create(&thread_, &attr, &Run, fn_.get()) == 0;
+        pthread_attr_destroy(&attr);
+#endif
+        EXPECT_TRUE(started_) << "Failed to create an encoder thread";
+    }
+    EncoderThread(EncoderThread &&other) noexcept
+        : fn_(std::move(other.fn_)), started_(other.started_) {
+#ifdef _WIN32
+        handle_ = other.handle_;
+#else
+        thread_ = other.thread_;
+#endif
+        other.started_ = false;
+    }
+    EncoderThread(const EncoderThread &) = delete;
+    EncoderThread &operator=(const EncoderThread &) = delete;
+    ~EncoderThread() {
+        join();
+    }
+
+    bool joinable() const {
+        return started_;
+    }
+    void join() {
+        if (!started_) {
+            return;
+        }
+#ifdef _WIN32
+        WaitForSingleObject(handle_, INFINITE);
+        CloseHandle(handle_);
+#else
+        pthread_join(thread_, nullptr);
+#endif
+        started_ = false;
+    }
+
+  private:
+    static constexpr size_t kStackSize = 4 * 1024 * 1024;
+#ifdef _WIN32
+    static unsigned __stdcall Run(void *arg) {
+        (*static_cast<std::function<void()> *>(arg))();
+        return 0;
+    }
+    HANDLE handle_ = nullptr;
+#else
+    static void *Run(void *arg) {
+        (*static_cast<std::function<void()> *>(arg))();
+        return nullptr;
+    }
+    pthread_t thread_{};
+#endif
+    std::unique_ptr<std::function<void()>> fn_;
+    bool started_ = false;
+};
 
 /*****************************************************************************
  * Helper Functions
@@ -92,11 +175,9 @@ static void configure_encoder(
     config.recode_loop = 0;
 
     if (geometry_size == GeometrySize::SMALL) {
-        // Fast preset, RTC mode - restricted block partitions (small
-        // max_block_cnt)
+        // Fastest supported preset (11 is mapped to M3), low delay CBR
         config.enc_mode = 11;
         config.tune = 1;
-        config.rtc = true;
         config.intra_period_length = -1;
         config.hierarchical_levels = 0;
         config.pred_structure = LOW_DELAY;
@@ -106,8 +187,7 @@ static void configure_encoder(
         config.max_qp_allowed = 255;
         config.min_qp_allowed = 4;
     } else {
-        // Slow preset, non-RTC mode - all block partitions enabled (large
-        // max_block_cnt)
+        // Slow preset, random access
         config.enc_mode = 0;
         config.tune = 0;  // PSNR tune
         config.rtc = false;
@@ -233,7 +313,7 @@ static void flush_encoder(SvtComponentType *encoder_handle) {
 }
 
 // Wait for encoder threads to complete with timeout
-static void wait_for_completion(std::vector<std::thread> &threads,
+static void wait_for_completion(std::vector<EncoderThread> &threads,
                                 int expected_count) {
     auto deadline = std::chrono::steady_clock::now() +
                     std::chrono::seconds(kTimeoutSeconds);
@@ -302,7 +382,7 @@ TEST(MultiEncoderTest, ConcurrentEncoders) {
         g_completed_encoders++;
     };
 
-    std::vector<std::thread> threads;
+    std::vector<EncoderThread> threads;
     for (int i = 0; i < kNumEncoders; i++) {
         threads.emplace_back(encoder_thread, i);
     }
@@ -351,7 +431,7 @@ TEST(MultiEncoderTest, RepeatedInitDeinit) {
     for (int iter = 0; iter < kIterations; iter++) {
         reset_test_state();
 
-        std::vector<std::thread> threads;
+        std::vector<EncoderThread> threads;
         for (int i = 0; i < kNumEncoders; i++) {
             threads.emplace_back(encoder_thread, i);
         }
@@ -412,7 +492,7 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
         g_completed_encoders++;
     };
 
-    std::vector<std::thread> threads;
+    std::vector<EncoderThread> threads;
     for (int i = 0; i < kNumEncoders; i++) {
         threads.emplace_back(cycling_encoder_thread, i);
     }
@@ -434,8 +514,8 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
  * cause out-of-bounds access, crash, or hang.
  *
  * Configuration strategy:
- * - GeometrySize::SMALL (enc_mode=11 + rtc=true) → small max_block_cnt
- * - GeometrySize::LARGE (enc_mode=0 + rtc=false) → large max_block_cnt
+ * - GeometrySize::SMALL (enc_mode=11, mapped to M3, low delay CBR)
+ * - GeometrySize::LARGE (enc_mode=0)
  */
 TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {
     reset_test_state();
@@ -484,7 +564,7 @@ TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {
         g_completed_encoders++;
     };
 
-    std::vector<std::thread> threads;
+    std::vector<EncoderThread> threads;
     for (int i = 0; i < kNumEncoders; i++) {
         threads.emplace_back(varying_geometry_thread, i);
     }

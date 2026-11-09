@@ -74,7 +74,6 @@ class OnTheFlyRejectTest : public ::testing::Test {
         cfg_.encoder_color_format = SVT_YUV420;
         cfg_.enc_mode = 8;
         cfg_.tune = 1;
-        cfg_.rtc = true;
         cfg_.intra_period_length = 100;
         cfg_.hierarchical_levels = 0;
         cfg_.pred_structure = LOW_DELAY;

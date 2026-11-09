@@ -40,7 +40,7 @@ endforeach()
 foreach(video IN LISTS videofiles)
     get_filename_component(videoname "${video}" NAME_WE)
 
-    SET(ENCODING_COMMAND ${SVTAV2_APP} -i ${video} -b "${BUILD_DIRECTORY}/${videoname}.ivf" --preset 2 --film-grain 8 --tune 0)
+    SET(ENCODING_COMMAND ${SVTAV2_APP} -i ${video} -b "${BUILD_DIRECTORY}/${videoname}.ivf" --preset 2 --tune 0)
     list(JOIN ENCODING_COMMAND " " ENCODING_COMMAND_STR)
     message(
         STATUS

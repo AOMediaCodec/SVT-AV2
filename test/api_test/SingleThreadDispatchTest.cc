@@ -363,7 +363,7 @@ TEST(SingleThreadStressTest, VbrCompletesWithLp1AndLp2) {
                                                 SVT_AV2_RC_MODE_VBR,
                                                 1,
                                                 false,
-                                                1,
+                                                0,
                                                 0,
                                                 true,
                                                 16,
@@ -1479,6 +1479,7 @@ std::string CaseName(const ::testing::TestParamInfo<EncodeCase> &info) {
     return std::string(prediction_structure) + length;
 }
 
+// No overlays or scene change detection: they are rejected (not supported yet)
 INSTANTIATE_TEST_SUITE_P(
     CurrentEncoderBehavior, SingleThreadDispatchTest,
     ::testing::Values(EncodeCase{LOW_DELAY, 0}, EncodeCase{LOW_DELAY, 1},
@@ -1488,9 +1489,9 @@ INSTANTIATE_TEST_SUITE_P(
                       EncodeCase{RANDOM_ACCESS, 1},
                       EncodeCase{RANDOM_ACCESS, kShorterThanMiniGop},
                       EncodeCase{RANDOM_ACCESS, kMiniGopSize},
-                      MakeStressCase("RaHl3SlowCrfTfOverlay", RANDOM_ACCESS, 9,
-                                     3, 0, SVT_AV2_RC_MODE_CQP_OR_CRF, 1, true,
-                                     1, 0, true, 16, true, kStressCaseCpuFlags),
+                      MakeStressCase("RaHl3SlowCrfTf", RANDOM_ACCESS, 9, 3, 0,
+                                     SVT_AV2_RC_MODE_CQP_OR_CRF, 1, false, 0, 0,
+                                     true, 16, true, kStressCaseCpuFlags),
                       MakeStressCase("RaHl4FastScreenContent", RANDOM_ACCESS, 7,
                                      4, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
                                      false, 0, 1, false, 0, true),
