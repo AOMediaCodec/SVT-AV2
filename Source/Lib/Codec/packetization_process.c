@@ -49,6 +49,23 @@ void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* s
 void         svt_aom_update_rc_counts(PictureParentControlSet* ppcs);
 SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 
+// svt_aom_write_metadata_av1() writes AV1 metadata OBUs, which are not valid in an AV2 stream (AV2 has
+// OBU_METADATA_SHORT / OBU_METADATA_GROUP with a different OBU header). Drop the metadata attached to the input
+// pictures until the AV2 metadata OBUs are implemented.
+static SvtErrorType drop_metadata(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type) {
+    static bool warned = false;
+    if (!metadata || !metadata->metadata_array) {
+        return SVT_ErrorBadParameter;
+    }
+    for (size_t i = 0; i < metadata->sz && !warned; i++) {
+        if (metadata->metadata_array[i] && metadata->metadata_array[i]->type == type) {
+            SVT_WARN("Metadata OBUs are not supported yet in SVT-AV2, the attached metadata is dropped\n");
+            warned = true;
+        }
+    }
+    return SVT_ErrorNone;
+}
+
 static void packetization_context_dctor(Ptr p) {
     ThreadContext*        thread_ctx = (ThreadContext*)p;
     PacketizationContext* obj        = (PacketizationContext*)thread_ctx->priv;
@@ -789,15 +806,13 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         // Add CLL and MDCV meta when frame is keyframe and SPS is written
         if (pcs->ppcs->input_ptr->metadata) {
             CHECK_REPORT_ERROR(
-                svt_aom_write_metadata_av1(
-                    pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_CLL) == SVT_ErrorNone,
+                drop_metadata(pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_CLL) == SVT_ErrorNone,
                 enc_ctx->app_callback_ptr,
                 SVT_ENC_EC_ERROR2);
-            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
-                                                          pcs->ppcs->input_ptr->metadata,
-                                                          SVT_AV2_METADATA_TYPE_HDR_MDCV) == SVT_ErrorNone,
-                               enc_ctx->app_callback_ptr,
-                               SVT_ENC_EC_ERROR2);
+            CHECK_REPORT_ERROR(
+                drop_metadata(pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_MDCV) == SVT_ErrorNone,
+                enc_ctx->app_callback_ptr,
+                SVT_ENC_EC_ERROR2);
         }
     }
 
@@ -808,11 +823,10 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     } else if (frm_hdr->show_frame) {
         // Add HDR10+ dynamic metadata when show frame flag is enabled
         if (pcs->ppcs->input_ptr->metadata) {
-            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
-                                                          pcs->ppcs->input_ptr->metadata,
-                                                          SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
-                               enc_ctx->app_callback_ptr,
-                               SVT_ENC_EC_ERROR2);
+            CHECK_REPORT_ERROR(
+                drop_metadata(pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
+                enc_ctx->app_callback_ptr,
+                SVT_ENC_EC_ERROR2);
         }
         svt_av2_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
     } else {
@@ -847,9 +861,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         // Reset the Bitstream before writing to it
         svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
         if (temp_entry->metadata) {
-            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(queue_entry_ptr->bitstream_ptr,
-                                                          temp_entry->metadata,
-                                                          SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
+            CHECK_REPORT_ERROR(drop_metadata(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
                                enc_ctx->app_callback_ptr,
                                SVT_ENC_EC_ERROR2);
         }

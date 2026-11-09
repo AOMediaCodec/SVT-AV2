@@ -357,17 +357,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     if (!metadata || !metadata->metadata_array) {
         return SVT_ErrorBadParameter;
     }
-    // The writer below produces AV1 metadata OBUs, which are not valid in an AV2 stream (AV2 has OBU_METADATA_SHORT /
-    // OBU_METADATA_GROUP with a different OBU header). Drop the metadata until the AV2 metadata OBUs are implemented.
-    static bool warned = false;
-    for (size_t i = 0; i < metadata->sz && !warned; i++) {
-        if (metadata->metadata_array[i] && metadata->metadata_array[i]->type == type) {
-            SVT_WARN("Metadata OBUs are not supported yet in SVT-AV2, the attached metadata is dropped\n");
-            warned = true;
-        }
-    }
-    (void)bitstream_ptr;
-    return return_error;
 
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     uint8_t*             data                 = output_bitstream_ptr->buffer_av1;

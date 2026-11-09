@@ -224,12 +224,13 @@ Valgrind:
       - PASSES: 2
       - PASS: [1, ]
         RC: [--rc 1 --tbr 500, -q 140]
-        REF_SCALE: [--resize-mode 0, --resize-mode 1, --resize-mode 2, --resize-mode 3, "--resize-mode 4 --frame-resz-events 1,3,6,8 --frame-resz-kf-denoms 8,9,10,11 --frame-resz-denoms 16,15,14,13"]
+        # Resize modes other than 0 are rejected (not supported yet)
+        REF_SCALE: [--resize-mode 0]
   script:
     # --error-limit=no --leak-check=full --show-leak-kinds=all makes the log very huge and takes around 16 minutes
     - printf 'testing:\n'
-    - echo ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
-    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 7 -b test1.ivf ${REF_SCALE}
+    - echo ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 6 -b test1.ivf ${REF_SCALE}
+    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- ./valgrind/svtav2 --preset 6 ${PASS:+--pass $PASS} -i akiyo_cif.y4m ${RC} -n 10 --lp 6 -b test1.ivf ${REF_SCALE}
   needs:
     - Linux (Valgrind)
 

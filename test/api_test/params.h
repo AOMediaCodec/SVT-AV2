@@ -440,10 +440,10 @@ static const vector<uint32_t> default_film_grain_denoise_strength = {
 };
 static const vector<uint32_t> valid_film_grain_denoise_strength = {
     false,
-    true,
 };
+// Film grain synthesis is not supported yet
 static const vector<uint32_t> invalid_film_grain_denoise_strength = {
-    // none
+    true,
 };
 
 /* Warped motion
@@ -838,6 +838,8 @@ static const vector<uint32_t> valid_level_of_parallelism = {
     4,
     5,
     6,
+};
+static const vector<uint32_t> invalid_level_of_parallelism = {
     7,
     8,
     9,
@@ -846,9 +848,6 @@ static const vector<uint32_t> valid_level_of_parallelism = {
     40,
     1000,
     0xFFFFFFFF,
-};
-static const vector<uint32_t> invalid_level_of_parallelism = {
-    // ...
 };
 
 // Debug tools
@@ -922,8 +921,9 @@ static const vector<uint8_t> valid_altref_nframes = {
 static const vector<uint8_t> invalid_altref_nframes = {11};
 
 static const vector<bool> default_enable_overlays = {false};
-static const vector<bool> valid_enable_overlays = {false, true};
-static const vector<bool> invalid_enable_overlays = {/*none*/};
+static const vector<bool> valid_enable_overlays = {false};
+// Overlay frames are not supported yet
+static const vector<bool> invalid_enable_overlays = {true};
 
 // Color description
 /* Color range
