@@ -1083,6 +1083,9 @@ typedef struct ModeDecisionContext {
     uint8_t   reduce_comp_refs_near_near;
     // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
     uint8_t         reduce_max_drl_refmvs;
+    // Max DRL candidates for NEARMV, and per list for NEAR_NEARMV before reduce_max_drl_refmvs (0: no cap)
+    uint8_t         near_drl_cap;
+    uint8_t         near_near_drl_cap;
     bool            ref_costs_initialized;
     unsigned int    ref_costs_single[SINGLE_REF_FRAMES];
     unsigned int    ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
