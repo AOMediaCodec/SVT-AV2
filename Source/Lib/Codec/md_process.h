@@ -878,10 +878,6 @@ typedef struct ModeDecisionContext {
     uint16_t*         cfl_temp_chroma_recon;
     uint32_t          cfl_temp_chroma_stride;
 
-    const void*    ibc_mirror8_pcs;
-    uint64_t       ibc_mirror8_pic_num;
-    int            ibc_mirror8_blk_x;
-    int            ibc_mirror8_blk_y;
     bool           cfl_recon_staged;
     uint16_t*      mrl_temp_luma_recon;
     uint32_t       mrl_temp_luma_stride;

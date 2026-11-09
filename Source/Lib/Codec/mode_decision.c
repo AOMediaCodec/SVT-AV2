@@ -5579,24 +5579,24 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
 
     ibc_ctx->plane[0].src = ibc_ctx->xdplane[0].pre[0];
 
-    // (3) ...and the recon of the committed blocks as the reference for the full-pel search and the sub-pel refine,
-    // at the block origin (the source when it is not available). 8-bit encodes search at 8 bits: the 8-bit IntraBC
-    // mirror of the recon and the 8-bit view of the source block (set at the start of the block); 10-bit encodes on the
-    // 16-bit recon and source.
+    // (3) ...and the recon as the reference for the full-pel search and the sub-pel refine, at the block origin (the
+    // source when it is not available). 8-bit encodes search at 8 bits: the 8-bit recon and the 8-bit view of the
+    // source block (set at the start of the block); 10-bit encodes on the 16-bit recon and source.
     const bool                      lbd     = av2xd->bd == AVM_BITS_8;
     struct macroblockd_plane* const av2pd   = &av2x->e_mbd.plane[0];
     bool                            has_ref = false;
     if (lbd) {
-        const PictureBufferDesc* const mirror8 = svt_aom_ibc_get_mirror8(pcs, ctx);
-        const PictureBufferDesc* const ref8    = mirror8 ? mirror8 : pcs->ppcs->enhanced_pic;
-        av2pd->pre[0].buf8_0                   = ref8->y_buffer;
-        av2pd->pre[0].buf8        = ref8->y_buffer + (size_t)ctx->blk_org_y * ref8->y_stride + ctx->blk_org_x;
-        av2pd->pre[0].stride8     = ref8->y_stride;
-        av2pd->pre[0].width       = (int)ref8->width;
-        av2pd->pre[0].height      = (int)ref8->height;
-        av2pd->pre[0].crop_width  = (int)ref8->width;
-        av2pd->pre[0].crop_height = (int)ref8->height;
-        has_ref                   = mirror8 != NULL;
+        PictureBufferDesc* recon8 = NULL;
+        svt_aom_get_recon_pic(pcs, &recon8, false);
+        const PictureBufferDesc* const ref8 = recon8 ? recon8 : pcs->ppcs->enhanced_pic;
+        av2pd->pre[0].buf8_0                = ref8->y_buffer;
+        av2pd->pre[0].buf8                  = ref8->y_buffer + (size_t)ctx->blk_org_y * ref8->y_stride + ctx->blk_org_x;
+        av2pd->pre[0].stride8               = ref8->y_stride;
+        av2pd->pre[0].width                 = (int)ref8->width;
+        av2pd->pre[0].height                = (int)ref8->height;
+        av2pd->pre[0].crop_width            = (int)ref8->width;
+        av2pd->pre[0].crop_height           = (int)ref8->height;
+        has_ref                             = recon8 != NULL;
     } else {
         PictureBufferDesc* recon16 = NULL;
         svt_aom_get_recon_pic(pcs, &recon16, true);
