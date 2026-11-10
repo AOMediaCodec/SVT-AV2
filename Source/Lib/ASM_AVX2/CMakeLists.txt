@@ -41,6 +41,7 @@ endif()
 set(all_files
     aom_subpixel_8t_intrin_avx2.c
     av2_cwp_sse_avx2.c
+    av2_warp_affine_lbd_avx2.c
     avm_av2_fwd_txfm2d_avx2.c
     avm_bawp_avx2.c
     avm_blend_a64_mask_avx2.c
