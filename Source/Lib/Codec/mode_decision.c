@@ -3074,6 +3074,8 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                 INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                // CWP copies of the JOINT_NEWMV candidate with the best-ranked weights, as for NEAR_NEARMV
+                av2_inject_cwp_candidates(pcs, ctx, cand, &cand_idx);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
             }
         }
