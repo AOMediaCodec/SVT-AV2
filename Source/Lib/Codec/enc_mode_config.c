@@ -2988,8 +2988,8 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
         txt_ctrls->inter_axis_search                  = 0;
-        txt_ctrls->satd_early_exit_th_intra           = 5;
-        txt_ctrls->satd_early_exit_th_inter           = 2;
+        txt_ctrls->satd_early_exit_th_intra           = 0;
+        txt_ctrls->satd_early_exit_th_inter           = 0;
         break;
     case 3:
         txt_ctrls->enabled                            = 1;
@@ -3004,9 +3004,24 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
         txt_ctrls->inter_axis_search                  = 0;
         txt_ctrls->satd_early_exit_th_intra           = 5;
-        txt_ctrls->satd_early_exit_th_inter           = 1;
+        txt_ctrls->satd_early_exit_th_inter           = 2;
         break;
     case 4:
+        txt_ctrls->enabled                            = 1;
+        txt_ctrls->skip_tx_search                     = 0;
+        txt_ctrls->eob_adapt_skip_tx_search           = 0;
+        txt_ctrls->skip_tx_search_max_eob             = 0;
+        txt_ctrls->prune_ist_stx_zero_eob             = 1;
+        txt_ctrls->intra_idtx_off                     = 1;
+        txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
+        txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
+        txt_ctrls->inter_axis_search                  = 0;
+        txt_ctrls->satd_early_exit_th_intra           = 5;
+        txt_ctrls->satd_early_exit_th_inter           = 1;
+        break;
+    case 5:
         txt_ctrls->enabled                            = 1;
         txt_ctrls->skip_tx_search                     = 0;
         txt_ctrls->eob_adapt_skip_tx_search           = 0;
@@ -3021,7 +3036,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->satd_early_exit_th_intra           = 4;
         txt_ctrls->satd_early_exit_th_inter           = 1;
         break;
-    case 5:
+    case 6:
         txt_ctrls->enabled                            = 1;
         txt_ctrls->skip_tx_search                     = 1;
         txt_ctrls->eob_adapt_skip_tx_search           = 1;
@@ -6770,12 +6785,14 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->txt_level = 0;
     if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         pcs->txt_level = 2;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M1) {
         pcs->txt_level = 3;
-    } else {
+    } else if (enc_mode <= ENC_M2) {
         pcs->txt_level = 4;
+    } else {
+        pcs->txt_level = 5;
     }
 
     pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode);
@@ -7127,7 +7144,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     if (enc_mode <= ENC_M0) {
         pcs->txt_level = 1;
     } else {
-        pcs->txt_level = 2;
+        pcs->txt_level = 3;
     }
 
     pcs->cctx_level = svt_aom_get_cctx_level_rtc(enc_mode);
@@ -7342,7 +7359,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     if (enc_mode <= ENC_M0) {
         pcs->txt_level = 1;
     } else {
-        pcs->txt_level = 2;
+        pcs->txt_level = 3;
     }
 
     pcs->cctx_level = svt_aom_get_cctx_level_allintra(enc_mode);
