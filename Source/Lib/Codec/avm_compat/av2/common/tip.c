@@ -1869,9 +1869,26 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
     // TIP-first: the search already ran before the normal encode
     if (early_term_margin >= 0 && !pcs->tip_first_searched) {
-      if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
-                                            early_term_margin, pcs->scs->tip_ctrls.output_rank_band_period) != 0)
+      // Pre-check on the TIP reference frame of the picture, still in the TIP frame buffer: when even its SSE lowered
+      // by the margin cannot beat the coded frame, skip the search and its zero-offset output build
+      const int pre_margin = pcs->scs->tip_ctrls.output_pre_check_margin;
+      bool pre_skip = false;
+      if (pre_margin >= 0) {
+        const double coded_rdcost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
+        const double tip_rdcost_bound = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, TIP_OUTPUT_MIN_BITS << 5,
+          tip_source_sse(cm, pcs->input_frame16bit) * (100 - pre_margin) / 100, cm->seq_params.bit_depth);
+        pre_skip = tip_rdcost_bound >= coded_rdcost;
+      }
+      if (pre_skip) {
+        memset(tip, 0, sizeof(*tip));
+        tip->sse = tip->rate = INT64_MAX;
+      } else if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
+                                                   early_term_margin,
+                                                   pcs->scs->tip_ctrls.output_rank_band_period) != 0) {
         return -1;
+      }
     }
     if (!tip->valid) {
       tip_first_update_normal(pcs, normal_rate, normal_sse, false);
