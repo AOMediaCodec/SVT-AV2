@@ -777,6 +777,8 @@ typedef struct ModeDecisionContext {
     // SDP: root of the chroma partition tree of the SB (key / intra-only frames with enable_sdp)
     // Allocated and freed like pc_tree.
     PC_TREE* pc_tree_chroma;
+    // BlkStructs of the pc_tree nodes, reused across blocks and SBs (svt_aom_alloc_blk_struct / svt_aom_free_blk_struct)
+    BlkStructPool blk_pool;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // skip_revisit_by_rd_bound: rd bound per bsize and 4x4 position in the SB, valid when prev_rd_bound_state != 0
@@ -1162,13 +1164,15 @@ extern const int percents[2][FIXED_QP_OFFSET_COUNT];
 extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                         uint16_t tile_row_idx, uint32_t segment_index);
 
-// Allocate a BlkStruct (and the MD-only sub-fields it needs, based on the current ctx settings) on the fly.
-// *blk_ptr_out is set to the newly allocated BlkStruct.
+// Allocate a BlkStruct (and the MD-only sub-fields it needs, based on the current ctx settings) on the fly, or take
+// one of the same sizes from ctx->blk_pool. *blk_ptr_out is set to the BlkStruct.
 SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom,
                                       const CHROMA_REF_INFO* chroma_ref_info, BlkStruct** blk_ptr_out);
-// Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct (including its sub-fields).
-// *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
+// Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct: it goes back to the pool of the MD context that
+// allocated it. *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
+// Really frees the BlkStructs kept in the pool
+void svt_aom_drain_blk_pool(BlkStructPool* pool);
 
 // Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for

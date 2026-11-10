@@ -116,6 +116,7 @@ static void mode_decision_context_dctor(Ptr p) {
     // (should normally already be freed after each SB's encode_sb call via svt_aom_free_pc_tree,
     // but free defensively here too in case the context is destroyed mid-SB).
     svt_aom_free_pc_tree(obj);
+    svt_aom_drain_blk_pool(&obj->blk_pool);
     if (obj->rate_est_table) {
         SVT_FREE_ARRAY(obj->rate_est_table);
     }
@@ -151,18 +152,67 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
  * Allocate a BlkStruct on the fly, along with the MD-only sub-fields it needs (based on the current
  * ctx settings), when a block is first tested in MD (see pc_tree->block_data usage).
  */
+// One pool list per allocation width x height: both are powers of two from 4 to 256 (log2 2 to 8), so
+// (log2(width) - 2) * 8 + (log2(height) - 2) gives each pair its own list, 0 to 62
+static int blk_pool_bucket(const BlkAllocKey* key) {
+    return (svt_log2f(key->alloc_width) - 2) * 8 + (svt_log2f(key->alloc_height) - 2);
+}
+
 SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom,
                                       const CHROMA_REF_INFO* chroma_ref_info, BlkStruct** blk_ptr_out) {
+    uint16_t alloc_width  = blk_geom->bwidth;
+    uint16_t alloc_height = blk_geom->bheight;
+    if (chroma_ref_info && chroma_ref_info->offset_started) {
+        alloc_width  = MAX(alloc_width, block_size_wide[chroma_ref_info->bsize_base]);
+        alloc_height = MAX(alloc_height, block_size_high[chroma_ref_info->bsize_base]);
+    }
+    const int num_pix = blk_geom->bwidth * blk_geom->bheight;
+    // Mirrors the "ctx->hbd_md > SVT_8_BIT_MD" condition used to bulk-allocate the 16bit neighbour
+    // buffers in the ctor, plus 10-bit encodes with EncDec bypassed.
+    const bool need_16bit = ctx->hbd_md > SVT_8_BIT_MD ||
+        (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec);
+    // Mirrors the "ctx->hbd_md != SVT_10_BIT_MD" condition used to bulk-allocate the 8bit neighbour
+    // buffers in the ctor.
+    const bool need_8bit = ctx->hbd_md != SVT_10_BIT_MD;
+
+    BlkAllocKey key;
+    memset(&key, 0, sizeof(key));
+    key.bwidth       = blk_geom->bwidth;
+    key.bheight      = blk_geom->bheight;
+    key.alloc_width  = alloc_width;
+    key.alloc_height = alloc_height;
+    key.sb_size      = ctx->sb_size;
+    key.palette      = ctx->pcs->ppcs->palette_level && num_pix <= MAX_PALETTE_SQUARE;
+    key.coeff_tmp    = ctx->bypass_encdec;
+    key.recon_10bit  = ctx->encoder_bit_depth > SVT_EIGHT_BIT;
+    key.need_16bit   = need_16bit;
+    key.need_8bit    = need_8bit;
+
+    // Reuse a freed BlkStruct of the same sizes. Its buffers hold stale data, like freshly malloc'ed ones.
+    BlkStructPool* pool = &ctx->blk_pool;
+    for (BlkStruct** link = &pool->head[blk_pool_bucket(&key)]; *link; link = &(*link)->pool_next) {
+        if (!memcmp(&(*link)->pool_key, &key, sizeof(key))) {
+            BlkStruct* blk_ptr  = *link;
+            *link               = blk_ptr->pool_next;
+            blk_ptr->pool_next  = NULL;
+            blk_ptr->segment_id = 0;
+            *blk_ptr_out        = blk_ptr;
+            return SVT_ErrorNone;
+        }
+    }
+
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
+    blk_ptr->pool      = pool;
+    blk_ptr->pool_next = NULL;
+    blk_ptr->pool_key  = key;
 
     blk_ptr->segment_id = 0;
 
     // avm av2_alloc_pmc(): palette color index map and map tokens (luma only)
     blk_ptr->color_index_map = NULL;
     blk_ptr->palette_tok     = NULL;
-    const int num_pix        = blk_geom->bwidth * blk_geom->bheight;
-    if (ctx->pcs->ppcs->palette_level && num_pix <= MAX_PALETTE_SQUARE) {
+    if (key.palette) {
         SVT_MALLOC_ARRAY(blk_ptr->color_index_map, num_pix);
         SVT_MALLOC_ARRAY(blk_ptr->palette_tok, num_pix);
     }
@@ -171,18 +221,6 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     SVT_MALLOC_ARRAY(blk_ptr->tx_type_map, (blk_geom->bwidth >> 2) * (blk_geom->bheight >> 2));
 
     SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);
-
-    // coeff_tmp/recon_tmp must be large enough to hold not just this leaf's own narrow area, but
-    // the full chroma-reference group's area when this leaf is the chroma-owning block of a merged
-    // (offset_started) group - e.g. a narrow 4xN/Nx4 block produced by a 3-way partition, whose real
-    // chroma reference spans multiple luma leaves. Using only the leaf's own bwidth/bheight here
-    // silently truncates the chroma recon/coeff data for such blocks.
-    uint16_t alloc_width  = blk_geom->bwidth;
-    uint16_t alloc_height = blk_geom->bheight;
-    if (chroma_ref_info && chroma_ref_info->offset_started) {
-        alloc_width  = MAX(alloc_width, block_size_wide[chroma_ref_info->bsize_base]);
-        alloc_height = MAX(alloc_height, block_size_high[chroma_ref_info->bsize_base]);
-    }
 
     if (ctx->bypass_encdec) {
         PictureBufferDescInitData init_data;
@@ -228,13 +266,6 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     }
 
     const uint16_t sb_size = ctx->sb_size;
-    // Mirrors the "ctx->hbd_md > SVT_8_BIT_MD" condition used to bulk-allocate the 16bit neighbour
-    // buffers in the ctor, plus 10-bit encodes with EncDec bypassed.
-    const bool need_16bit = ctx->hbd_md > SVT_8_BIT_MD ||
-        (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec);
-    // Mirrors the "ctx->hbd_md != SVT_10_BIT_MD" condition used to bulk-allocate the 8bit neighbour
-    // buffers in the ctor.
-    const bool need_8bit = ctx->hbd_md != SVT_10_BIT_MD;
 
     if (need_16bit) {
         SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[0], sb_size);
@@ -257,12 +288,35 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     return SVT_ErrorNone;
 }
 
+// Frees a BlkStruct for real (whatever its pool)
+static void free_blk_struct(BlkStruct* blk_ptr);
+
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     BlkStruct* blk_ptr = *blk_ptr_ptr;
     if (!blk_ptr) {
         return;
     }
+    *blk_ptr_ptr = NULL;
+    if (blk_ptr->pool) {
+        BlkStruct** head   = &blk_ptr->pool->head[blk_pool_bucket(&blk_ptr->pool_key)];
+        blk_ptr->pool_next = *head;
+        *head              = blk_ptr;
+        return;
+    }
+    free_blk_struct(blk_ptr);
+}
 
+void svt_aom_drain_blk_pool(BlkStructPool* pool) {
+    for (int b = 0; b < BLK_POOL_BUCKETS; b++) {
+        while (pool->head[b]) {
+            BlkStruct* blk_ptr = pool->head[b];
+            pool->head[b]      = blk_ptr->pool_next;
+            free_blk_struct(blk_ptr);
+        }
+    }
+}
+
+static void free_blk_struct(BlkStruct* blk_ptr) {
     SVT_FREE_ARRAY(blk_ptr->color_index_map);
     blk_ptr->color_index_map = NULL;
     SVT_FREE_ARRAY(blk_ptr->palette_tok);
@@ -281,7 +335,6 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     }
 
     SVT_FREE_ARRAY(blk_ptr);
-    *blk_ptr_ptr = NULL;
 }
 
 /*
