@@ -54,6 +54,8 @@ typedef struct EncDecContext {
     bool     is_16bit; //enable 10 bit encode in CL
     uint32_t bit_depth;
     uint64_t tot_intra_coded_area;
+    uint64_t tot_inter_coded_area;
+    uint64_t tot_warp_coded_area;
     uint64_t tot_skip_coded_area;
     uint64_t tot_hp_coded_area;
     uint64_t tot_cnt_zero_mv;

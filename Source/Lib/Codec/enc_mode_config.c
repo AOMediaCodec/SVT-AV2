@@ -6666,6 +6666,18 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     }
 }
 
+// Warp usage of the nearest reference on the highest temporal layer
+static uint16_t get_parent_warp_usage(const PictureControlSet* pcs) {
+    const ReferenceObject* parent = pcs->ref_pic_ptr_array[0]->object_ptr;
+    if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+        const ReferenceObject* ref1 = pcs->ref_pic_ptr_array[1]->object_ptr;
+        if (ref1->tmp_layer_idx > parent->tmp_layer_idx) {
+            parent = ref1;
+        }
+    }
+    return parent->warp_usage;
+}
+
 void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs               = pcs->ppcs;
     EncMode                  enc_mode           = pcs->enc_mode;
@@ -6715,7 +6727,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_resize_enabled) {
+        pcs->ppcs->frame_resize_enabled ||
+        (enc_mode >= ENC_M4 && ppcs->temporal_layer_index >= 3 && get_parent_warp_usage(pcs) < 60)) {
         pcs->wm_level = 0;
     } else {
         pcs->wm_level = svt_aom_get_wm_level_default(

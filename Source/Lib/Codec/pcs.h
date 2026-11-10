@@ -189,6 +189,9 @@ typedef struct PictureControlSet {
     uint8_t           tile_size_bytes_minus_1;
     Handle            intra_mutex;
     uint32_t          intra_coded_area;
+    uint64_t          inter_coded_area;
+    uint64_t          warp_coded_area;
+    uint16_t          warp_usage;
     uint64_t          skip_coded_area;
     uint64_t          hp_coded_area;
     uint64_t          avg_cnt_zeromv;

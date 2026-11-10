@@ -98,6 +98,7 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs) {
     obj->bawp_gop_usage[0] = pcs->bawp_gop_usage[0];
     obj->bawp_gop_usage[1] = pcs->bawp_gop_usage[1];
     obj->intra_coded_area = (uint8_t)pcs->intra_coded_area;
+    obj->warp_usage        = pcs->warp_usage;
     obj->skip_coded_area  = (uint8_t)pcs->skip_coded_area;
     obj->hp_coded_area    = (uint8_t)pcs->hp_coded_area;
     obj->is_mfmv_used     = ppcs->av2_cm->features.allow_ref_frame_mvs;
@@ -139,6 +140,9 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
     pcs->skip_coded_area  = 100 * pcs->skip_coded_area / num_pixels;
     pcs->hp_coded_area    = 100 * pcs->hp_coded_area / num_pixels;
     pcs->avg_cnt_zeromv   = 100 * pcs->avg_cnt_zeromv / num_pixels;
+    pcs->warp_usage       = pcs->slice_type == I_SLICE ? 1000
+        : pcs->inter_coded_area                        ? (uint16_t)(1000 * pcs->warp_coded_area / pcs->inter_coded_area)
+                                                       : 0;
 
     if (ppcs->ref_pic_wrapper != NULL) {
         // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
