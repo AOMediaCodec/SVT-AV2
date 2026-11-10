@@ -2190,7 +2190,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
     switch (inter_comp_mode) {
     case 0: //OFF (AVG only)
-        inter_comp_ctrls->tot_comp_types = (MD_COMP_AVG + 1);
+        inter_comp_ctrls->tot_comp_types      = (MD_COMP_AVG + 1);
         inter_comp_ctrls->do_nearest_nearest  = 0;
         inter_comp_ctrls->do_near_near        = 0;
         inter_comp_ctrls->do_me               = 0;
@@ -3077,7 +3077,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
 
     switch (txt_level) {
     case 0:
-        txt_ctrls->enabled                     = 0;
+        txt_ctrls->enabled = 0;
         break;
     case 1:
         txt_ctrls->enabled                            = 1;
@@ -3370,7 +3370,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
             cwp_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_M0) {
             cwp_level = 2;
         } else {
             cwp_level = 0;
@@ -4321,9 +4321,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
         // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr             = 1;
-        wm_ctrls->four_param_winner_min_pyr            = 1;
-        wm_ctrls->max_winner_cands                     = 2;
+        wm_ctrls->six_param_winner_min_pyr  = 1;
+        wm_ctrls->four_param_winner_min_pyr = 1;
+        wm_ctrls->max_winner_cands          = 2;
         break;
     case 3:
         wm_ctrls->enabled                              = 1;
@@ -4343,9 +4343,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr             = 1;
-        wm_ctrls->four_param_winner_min_pyr            = 1;
-        wm_ctrls->max_winner_cands                     = 2;
+        wm_ctrls->six_param_winner_min_pyr  = 1;
+        wm_ctrls->four_param_winner_min_pyr = 1;
+        wm_ctrls->max_winner_cands          = 2;
         break;
     case 4:
         wm_ctrls->enabled                              = 1;
@@ -4365,9 +4365,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr             = 1;
-        wm_ctrls->four_param_winner_min_pyr            = 1;
-        wm_ctrls->max_winner_cands                     = 2;
+        wm_ctrls->six_param_winner_min_pyr  = 1;
+        wm_ctrls->four_param_winner_min_pyr = 1;
+        wm_ctrls->max_winner_cands          = 2;
         break;
     case 5:
         wm_ctrls->enabled                              = 1;
@@ -4387,9 +4387,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr             = 1;
-        wm_ctrls->four_param_winner_min_pyr            = 1;
-        wm_ctrls->max_winner_cands                     = 2;
+        wm_ctrls->six_param_winner_min_pyr  = 1;
+        wm_ctrls->four_param_winner_min_pyr = 1;
+        wm_ctrls->max_winner_cands          = 2;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled                              = 1;
@@ -4409,9 +4409,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr             = 1;
-        wm_ctrls->four_param_winner_min_pyr            = 1;
-        wm_ctrls->max_winner_cands                     = 2;
+        wm_ctrls->six_param_winner_min_pyr  = 1;
+        wm_ctrls->four_param_winner_min_pyr = 1;
+        wm_ctrls->max_winner_cands          = 2;
         break;
     default:
         assert(0);
