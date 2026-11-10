@@ -392,6 +392,16 @@ static void svt_aom_set_me_hme_ref_prune_ctrls(MeContext* me_ctx, uint8_t prune_
         me_hme_prune_ctrls->phme_sad_th  = 10 * 64 * 64;
         me_hme_prune_ctrls->phme_sad_pct = 5;
         break;
+    case 7:
+        me_hme_prune_ctrls->enable_me_hme_ref_pruning               = 1;
+        me_hme_prune_ctrls->prune_ref_if_hme_sad_dev_bigger_than_th = 5;
+        me_hme_prune_ctrls->prune_ref_if_me_sad_dev_bigger_than_th  = 40;
+
+        me_hme_prune_ctrls->zz_sad_th    = 40 * 64 * 64;
+        me_hme_prune_ctrls->zz_sad_pct   = 5;
+        me_hme_prune_ctrls->phme_sad_th  = 20 * 64 * 64;
+        me_hme_prune_ctrls->phme_sad_pct = 5;
+        break;
     default:
         assert(0);
         break;
@@ -720,13 +730,11 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         me_ref_prune_level = 0;
     } else if (enc_mode <= ENC_M3) {
         me_ref_prune_level = is_base ? 0 : 4;
-    } else if (enc_mode <= ENC_M5) {
-        me_ref_prune_level = is_base ? 1 : 5;
     } else if ((!rtc_tune && enc_mode <= ENC_M8) || (!scs->use_flat_ipp && rtc_tune && enc_mode <= ENC_M7) ||
                (scs->use_flat_ipp && rtc_tune && enc_mode <= ENC_M6)) {
-        me_ref_prune_level = is_base ? 1 : 6;
+        me_ref_prune_level = is_base ? 1 : 7;
     } else {
-        me_ref_prune_level = 6;
+        me_ref_prune_level = 7;
     }
 
     svt_aom_set_me_hme_ref_prune_ctrls(me_ctx, me_ref_prune_level);
