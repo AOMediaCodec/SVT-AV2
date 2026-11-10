@@ -38,7 +38,6 @@ target_sources(
   PUBLIC highbd_sse_neon.c
   PUBLIC highbd_subtract_block_neon.c
   PUBLIC highbd_variance_neon.c
-  PUBLIC highbd_warp_plane_neon.c
   PUBLIC inter_prediction_neon.c
   PUBLIC intra_prediction_neon.c
   PUBLIC itx.S
