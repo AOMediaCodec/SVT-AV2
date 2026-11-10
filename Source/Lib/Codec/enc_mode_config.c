@@ -2988,8 +2988,8 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->skip_tx_search_prev_no_coeff       = 1;
         txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
         txt_ctrls->inter_axis_search                  = 0;
-        txt_ctrls->satd_early_exit_th_intra           = 0;
-        txt_ctrls->satd_early_exit_th_inter           = 0;
+        txt_ctrls->satd_early_exit_th_intra           = 5;
+        txt_ctrls->satd_early_exit_th_inter           = 3;
         break;
     case 3:
         txt_ctrls->enabled                            = 1;
