@@ -2923,6 +2923,13 @@ void svt_aom_hadamard_4x4_sse2(const int16_t *src_diff, ptrdiff_t src_stride, in
 #define SVT_MEMCPY (svt_memcpy ? svt_memcpy : svt_memcpy_c)
 #endif
 
+// On x86, svt_memcpy() calls copy with the libc memcpy: the compiler inlines the constant-size copies and the
+// others skip the indirect call to the SSE2 kernel (16-byte loop and a byte loop for the tail). The function
+// pointer itself (svt_memcpy not followed by an argument list) is unchanged.
+#if defined(ARCH_X86_64) && !defined(RTCD_C)
+#define svt_memcpy(dst, src, size) memcpy((dst), (src), (size))
+#endif
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif

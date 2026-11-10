@@ -129,6 +129,30 @@ typedef struct EntropyCtxData {
     uint8_t left[MAX_MB_PLANE][MAX_MIB_SIZE];
 } EntropyCtxData;
 
+// What svt_aom_alloc_blk_struct() sizes the buffers of a BlkStruct from (zeroed before it is filled, compared with
+// memcmp)
+typedef struct BlkAllocKey {
+    uint16_t bwidth; // tx type map and palette buffers
+    uint16_t bheight;
+    uint16_t alloc_width; // coeff_tmp and recon_tmp
+    uint16_t alloc_height;
+    uint16_t sb_size; // neighbour recon rows
+    uint8_t  palette;
+    uint8_t  coeff_tmp;
+    uint8_t  recon_10bit;
+    uint8_t  need_16bit;
+    uint8_t  need_8bit;
+} BlkAllocKey;
+
+#define BLK_POOL_BUCKETS 64
+struct BlkStruct;
+
+// BlkStructs freed by the MD context that allocated them, kept for its next allocations of the same sizes instead
+// of freeing them (one list per alloc width x alloc height)
+typedef struct BlkStructPool {
+    struct BlkStruct* head[BLK_POOL_BUCKETS];
+} BlkStructPool;
+
 typedef struct BlkStruct {
     MacroBlockD*           av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
@@ -171,6 +195,12 @@ typedef struct BlkStruct {
 
     // ec; skip coeff only. as defined in section 6.10.11 of the av1 text
     unsigned block_has_coeff : 1;
+
+    // Pool the struct goes back to when freed (NULL: really freed), its free-list link and the sizes it was
+    // allocated for
+    BlkStructPool*    pool;
+    struct BlkStruct* pool_next;
+    BlkAllocKey       pool_key;
 } BlkStruct;
 
 typedef struct EcBlkStruct {
