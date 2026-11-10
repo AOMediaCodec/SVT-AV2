@@ -2923,6 +2923,10 @@ void svt_aom_hadamard_4x4_sse2(const int16_t *src_diff, ptrdiff_t src_stride, in
 #define SVT_MEMCPY (svt_memcpy ? svt_memcpy : svt_memcpy_c)
 #endif
 
+#if defined(ARCH_X86_64) && !defined(RTCD_C)
+#define svt_memcpy(dst, src, size) memcpy((dst), (src), (size))
+#endif
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif

@@ -129,6 +129,26 @@ typedef struct EntropyCtxData {
     uint8_t left[MAX_MB_PLANE][MAX_MIB_SIZE];
 } EntropyCtxData;
 
+typedef struct BlkAllocKey {
+    uint16_t bwidth; // tx type map and palette buffers
+    uint16_t bheight;
+    uint16_t alloc_width; // coeff_tmp and recon_tmp
+    uint16_t alloc_height;
+    uint16_t sb_size; // neighbour recon rows
+    uint8_t  palette;
+    uint8_t  coeff_tmp;
+    uint8_t  recon_10bit;
+    uint8_t  need_16bit;
+    uint8_t  need_8bit;
+} BlkAllocKey;
+
+#define BLK_POOL_BUCKETS 64
+struct BlkStruct;
+
+typedef struct BlkStructPool {
+    struct BlkStruct* head[BLK_POOL_BUCKETS];
+} BlkStructPool;
+
 typedef struct BlkStruct {
     MacroBlockD*           av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
@@ -171,6 +191,10 @@ typedef struct BlkStruct {
 
     // ec; skip coeff only. as defined in section 6.10.11 of the av1 text
     unsigned block_has_coeff : 1;
+
+    BlkStructPool*    pool;
+    struct BlkStruct* pool_next;
+    BlkAllocKey       pool_key;
 } BlkStruct;
 
 typedef struct EcBlkStruct {
