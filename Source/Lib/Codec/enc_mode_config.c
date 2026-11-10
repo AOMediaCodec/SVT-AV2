@@ -3235,6 +3235,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 0;
         ctrls->output_early_term_margin = -1;
         ctrls->output_rank_band_period  = 0;
+        ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 0;
         ctrls->tip_first_margin_pct     = 0;
         ctrls->unit_memo                = 0;
@@ -3248,6 +3249,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = -1;
         ctrls->output_rank_band_period  = 0;
+        ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
@@ -3261,6 +3263,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = -1;
         ctrls->output_rank_band_period  = 8;
+        ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
@@ -3274,6 +3277,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = 20;
         ctrls->output_rank_band_period  = 8;
+        ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
@@ -3287,6 +3291,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = 0;
         ctrls->output_rank_band_period  = 16;
+        ctrls->output_pre_check_margin  = 20;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
@@ -3300,6 +3305,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv             = 1;
         ctrls->output_early_term_margin = 20;
         ctrls->output_rank_band_period  = 8;
+        ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
