@@ -194,6 +194,8 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 // Perform initializations needed for MD
 void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->intra_coded_area   = 0;
+    pcs->inter_coded_area   = 0;
+    pcs->warp_coded_area    = 0;
     pcs->skip_coded_area    = 0;
     pcs->hp_coded_area      = 0;
     pcs->avg_cnt_zeromv     = 0;
@@ -749,6 +751,8 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         }
 
         pcs->intra_coded_area   = 0;
+        pcs->inter_coded_area   = 0;
+        pcs->warp_coded_area    = 0;
         pcs->skip_coded_area    = 0;
         pcs->hp_coded_area      = 0;
         pcs->avg_cnt_zeromv     = 0;
