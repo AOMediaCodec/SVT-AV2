@@ -2692,6 +2692,9 @@ typedef struct {
   int max_eob;
   // Best RD per primary type for the axis search; NULL when off.
   int64_t *axis_type_rd;
+  // SATD early exit threshold (percent, 0: off) and best transform SATD of the TX block
+  int satd_exit_th;
+  int64_t *best_satd;
 } TxSearchCtx;
 
 // Evaluates one transform type candidate and updates the best candidate.
@@ -2736,6 +2739,17 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                              x->rdmult,
                              /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->txt_ctrls.prune_tx_rd_eval_sec_tx_sse)) {
     return;
+  }
+  // SATD early exit: skip the quantization and RD of a primary TX type whose
+  // transform SATD is well above the best SATD of the TX block.
+  if (ctx->satd_exit_th && stx == 0) {
+    const int64_t satd = svt_aom_satd(mb_plane->coeff + BLOCK_OFFSET(ctx->block),
+                                      av2_get_max_eob(ctx->tx_size));
+    if (satd < *ctx->best_satd)
+      *ctx->best_satd = satd;
+    else if ((satd - *ctx->best_satd) * 100 >
+             *ctx->best_satd * ctx->satd_exit_th)
+      return;
   }
   *coeffs_available = 1;
 
@@ -3164,6 +3178,14 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   ctx.use_transform_domain_distortion = use_transform_domain_distortion;
   ctx.max_eob = max_eob;
   ctx.axis_type_rd = axis_search ? axis_type_rd : NULL;
+  int64_t best_satd = INT64_MAX;
+  ctx.satd_exit_th =
+      (plane == AVM_PLANE_Y && txk_allowed == PRIMARY_TX_TYPES &&
+       !dc_only_blk && !is_fsc && !is_lossless && !tx_cache_hit)
+          ? (is_inter ? x->txt_ctrls.satd_early_exit_th_inter
+                      : x->txt_ctrls.satd_early_exit_th_intra)
+          : 0;
+  ctx.best_satd = &best_satd;
 
   // For each primary transform type, evaluate the primary trial (stx = 0)
   // first, then its secondary transform (IST) trials.

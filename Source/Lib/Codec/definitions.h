@@ -576,6 +576,10 @@ typedef struct TxtControls {
     // Inter luma 2-pass TX type search: rank the 1D kernels first, then search only types built from the
     // winners. 0: off, 1: top-2 kernels per axis, 2: best vertical kernel only.
     uint8_t inter_axis_search;
+    // SATD early exit: skip the quantization and RD of a primary TX type whose transform SATD is more
+    // than satd_early_exit_th_* percent above the best SATD of the TX block. 0: off, lower is more aggressive
+    uint8_t satd_early_exit_th_intra;
+    uint8_t satd_early_exit_th_inter;
 } TxtControls;
 
 typedef struct TcqCtrls {
