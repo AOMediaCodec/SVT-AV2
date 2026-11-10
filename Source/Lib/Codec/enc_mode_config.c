@@ -1223,46 +1223,30 @@ static void dlf_level_modulation(PictureControlSet* pcs, uint8_t* default_dlf_le
     *default_dlf_level = dlf_level;
 }
 
-static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, uint8_t is_not_last_layer,
-                                     uint8_t fast_decode, ResolutionRange resolution, int is_base) {
+static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, uint8_t is_not_last_layer, int is_base) {
     uint8_t dlf_level       = 0;
     uint8_t modulation_mode = 0; // 0: off, 1: only towards bd-rate, 2: both sides; , 3: only towards speed
 
-    if (fast_decode <= 1 || resolution <= INPUT_SIZE_360p_RANGE) { // fast-decode 0 && fast-decode 1
-        if (enc_mode <= ENC_M3) {
-            dlf_level = 1;
-        } else if (enc_mode <= ENC_M6) {
-            dlf_level = is_not_last_layer ? 3 : 6;
-        } else if (enc_mode <= ENC_M7) {
-            dlf_level       = is_not_last_layer ? 3 : 6;
-            modulation_mode = 3;
-        } else if (enc_mode <= ENC_M9) {
-            dlf_level       = is_not_last_layer ? 6 : 0;
-            modulation_mode = 3;
-        } else if (enc_mode <= ENC_M11) {
-            if (pcs->coeff_lvl == HIGH_LVL) {
-                dlf_level = is_base ? 6 : 0;
-            } else {
-                dlf_level = is_base ? 6 : is_not_last_layer ? 7 : 0;
-            }
-            modulation_mode = 3;
+    if (enc_mode <= ENC_M3) {
+        dlf_level = 1;
+    } else if (enc_mode <= ENC_M6) {
+        dlf_level = is_not_last_layer ? 3 : 6;
+    } else if (enc_mode <= ENC_M7) {
+        dlf_level       = is_not_last_layer ? 3 : 6;
+        modulation_mode = 3;
+    } else if (enc_mode <= ENC_M9) {
+        dlf_level       = is_not_last_layer ? 6 : 0;
+        modulation_mode = 3;
+    } else if (enc_mode <= ENC_M11) {
+        if (pcs->coeff_lvl == HIGH_LVL) {
+            dlf_level = is_base ? 6 : 0;
         } else {
-            dlf_level       = 0;
-            modulation_mode = 3;
+            dlf_level = is_base ? 6 : is_not_last_layer ? 7 : 0;
         }
-    } else { // fast-decode 2
-        if (enc_mode <= ENC_M6) {
-            dlf_level = 4;
-        } else if (enc_mode <= ENC_M7) {
-            dlf_level       = 6;
-            modulation_mode = 3;
-        } else if (enc_mode <= ENC_M10) {
-            dlf_level       = is_not_last_layer ? 6 : 0;
-            modulation_mode = 3;
-        } else {
-            dlf_level       = is_not_last_layer ? 7 : 0;
-            modulation_mode = 3;
-        }
+        modulation_mode = 3;
+    } else {
+        dlf_level       = 0;
+        modulation_mode = 3;
     }
 
     if (!is_base) {
@@ -1666,11 +1650,15 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     pcs->cdef_level = cdef_search_level;
 
     uint8_t cdef_recon_level = 0;
-    if (enc_mode <= ENC_M8) {
-        cdef_recon_level = 0;
-    } else if (enc_mode <= ENC_M9) {
-        cdef_recon_level = 1;
-    } else {
+    if (scs->static_config.fast_decode <= 1 || pcs->input_resolution <= INPUT_SIZE_360p_RANGE) {
+        if (enc_mode <= ENC_M8) {
+            cdef_recon_level = 0;
+        } else if (enc_mode <= ENC_M9) {
+            cdef_recon_level = 1;
+        } else {
+            cdef_recon_level = 2;
+        }
+    } else { // fast-decode 2
         cdef_recon_level = 2;
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
@@ -6682,6 +6670,9 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     case 5:
         r0_th = ppcs->scs->tpl ? 0.07 : 0;
         break;
+    case 6:
+        r0_th = ppcs->scs->tpl ? 0.05 : 0;
+        break;
     default:
         assert(0);
         break;
@@ -6747,8 +6738,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             } else {
                 mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 5;
             }
-        } else { // fast-decode 1 && fast-decode 2
+        } else if (fast_decode == 1) {
             mfmv_level = 5;
+        } else { // fast-decode 2
+            mfmv_level = 6;
         }
     }
     mfmv_controls(pcs, mfmv_level);
@@ -7091,8 +7084,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             dlf_enc_mode = AOMMAX(ENC_MR, enc_mode - 3);
         }
 
-        dlf_level = get_dlf_level_default(
-            pcs, dlf_enc_mode, is_not_last_layer, fast_decode, input_resolution, (pcs->temporal_layer_index == 0));
+        dlf_level = get_dlf_level_default(pcs, dlf_enc_mode, is_not_last_layer, (pcs->temporal_layer_index == 0));
     }
     svt_aom_set_dlf_controls(pcs->ppcs, dlf_level);
 }
