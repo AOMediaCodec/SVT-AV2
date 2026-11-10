@@ -32,7 +32,6 @@ target_sources(
   PUBLIC dav1d_util.S
   PUBLIC encodetxb_neon.c
   PUBLIC hadamard_path_neon.c
-  PUBLIC highbd_blend_a64_mask_neon.c
   PUBLIC highbd_convolve_neon.c
   PUBLIC highbd_intra_prediction_neon.c
   PUBLIC highbd_jnt_convolve_neon.c
