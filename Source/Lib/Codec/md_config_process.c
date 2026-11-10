@@ -174,6 +174,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     svt_av2_fill_mv_costs(&pcs->md_frame_context,
                           cm->features.cur_frame_force_integer_mv,
                           cm->features.fr_mv_precision,
+                          cm->features.use_pb_mv_precision,
                           &md_rate_est_ctx->mv_costs);
     const int rdmult      = av2_compute_rd_mult_bit_depth(cm,
                                                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
