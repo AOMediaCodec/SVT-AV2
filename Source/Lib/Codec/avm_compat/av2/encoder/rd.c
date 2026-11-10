@@ -12,6 +12,7 @@
 
 #include <assert.h>
 #include <math.h>
+#include <string.h>
 
 #include "config/av2_rtcd.h"
 #include "../common/cost.h"
@@ -1176,16 +1177,29 @@ void av2_get_entropy_contexts(BLOCK_SIZE plane_bsize, const struct macroblockd_p
 }
 
 void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision,
-                           MvCosts* mv_costs) {
+                           int use_pb_mv_precision, MvCosts* mv_costs) {
     int mb_precision_set = fr_mv_precision < MV_PRECISION_HALF_PEL ? 0 : MV_PRECISION_ONE_EIGHTH_PEL - fr_mv_precision;
+    // The tables depend only on the MV CDFs and on the precisions built: keep them when neither changed since the last
+    // build. Without per-block MV precision every block uses the frame precision, so only its table is built.
+    const int built_precisions = use_pb_mv_precision ? -1 - mb_precision_set : fr_mv_precision;
+    if (mv_costs->built_valid && mv_costs->built_precision_set == built_precisions &&
+        !memcmp(&mv_costs->built_nmvc, &fc->nmvc, sizeof(fc->nmvc))) {
+        return;
+    }
     const PRECISION_SET* precision_def = &av2_mv_precision_sets[mb_precision_set];
     for (int precision_dx = precision_def->num_precisions - 1; precision_dx >= 0; precision_dx--) {
         MvSubpelPrecision pb_mv_prec = precision_def->precision[precision_dx];
+        if (!use_pb_mv_precision && pb_mv_prec != fr_mv_precision) {
+            continue;
+        }
 
         svt_av2_build_vq_nmv_cost_table(mv_costs, &fc->nmvc, pb_mv_prec, NULL, 0);
         (void)integer_mv;
     }
     svt_av2_build_vq_amvd_nmv_cost_table(mv_costs, &fc->nmvc);
+    memcpy(&mv_costs->built_nmvc, &fc->nmvc, sizeof(fc->nmvc));
+    mv_costs->built_precision_set = built_precisions;
+    mv_costs->built_valid         = 1;
     (void)fr_mv_precision;
 }
 // void av2_initialize_rd_consts(AV2_COMP *cpi) {

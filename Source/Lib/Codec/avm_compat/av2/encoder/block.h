@@ -738,6 +738,11 @@ typedef struct {
     int dv_sign_cost[NUM_MV_PRECISIONS][2][2];
 
     /**@}*/
+    /*! MV CDFs and precisions the MV cost tables were last built from: svt_av2_fill_mv_costs() skips the
+     * rebuild when both are unchanged (built_valid = 0 until the first build) */
+    nmv_context built_nmvc;
+    int         built_precision_set;
+    uint8_t     built_valid;
 } MvCosts;
 
 typedef struct macroblock {

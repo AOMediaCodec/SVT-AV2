@@ -1633,6 +1633,7 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
             svt_av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
                                   ppcs->av2_cm->features.cur_frame_force_integer_mv,
                                   ppcs->av2_cm->features.fr_mv_precision,
+                                  ppcs->av2_cm->features.use_pb_mv_precision,
                                   &ed_ctx->md_ctx->rate_est_table->mv_costs);
         }
         if (ppcs->av2_cm->features.allow_intrabc) {
@@ -1801,6 +1802,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     svt_av2_fill_mv_costs(&pcs->md_frame_context,
                                           ppcs->av2_cm->features.cur_frame_force_integer_mv,
                                           ppcs->av2_cm->features.fr_mv_precision,
+                                          ppcs->av2_cm->features.use_pb_mv_precision,
                                           &ed_ctx->md_ctx->rate_est_table->mv_costs);
                 }
                 if (ppcs->av2_cm->features.allow_intrabc) {
