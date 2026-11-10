@@ -5451,6 +5451,8 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
         ctrls->cost_band_th         = 0;
+        ctrls->homog_off_level      = 0;
+        ctrls->down_sq_only                    = 0;
         break;
     case 1:
         ctrls->max_up               = 3;
@@ -5467,6 +5469,8 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
         ctrls->cost_band_th         = 0;
+        ctrls->homog_off_level      = 0;
+        ctrls->down_sq_only                    = 0;
         break;
     case 2:
         ctrls->max_up               = 2;
@@ -5482,6 +5486,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
         ctrls->cost_band_th         = 0;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
     case 3:
         ctrls->max_up               = 2;
@@ -5496,6 +5504,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 0;
         ctrls->cost_band_th         = 0;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
     case 4:
         ctrls->max_up               = 2;
@@ -5510,7 +5522,88 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
+#if FTR_DEPTH_REFINEMENT_LVLS
+    case 5:
+        ctrls->max_up               = 2;
+        ctrls->max_down             = 2;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level            = HOMOG_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]  = 2;
+        ctrls->homog_th_shift[HOMOG_HIGH] = 2;
+        ctrls->down_sq_only               = 0;
+        break;
+
+    case 6:
+        ctrls->max_up               = 1;
+        ctrls->max_down             = 1;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level            = HOMOG_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]  = 2;
+        ctrls->homog_th_shift[HOMOG_HIGH] = 2;
+        ctrls->down_sq_only               = 0;
+        break;
+
+    case 7:
+        ctrls->max_up               = 1;
+        ctrls->max_down             = 1;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level            = HOMOG_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]  = 2;
+        ctrls->homog_th_shift[HOMOG_HIGH] = 2;
+        ctrls->down_sq_only               = 1;
+        break;
+
+    case 8:
+        ctrls->max_up               = 0;
+        ctrls->max_down             = 1;
+        ctrls->up_th_1              = 150;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = 125;
+        ctrls->down_th_2            = 100;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 32;
+        ctrls->trust_skip_max_qp    = 200;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 64;
+        ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level            = HOMOG_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]  = 2;
+        ctrls->homog_th_shift[HOMOG_HIGH] = 2;
+        ctrls->down_sq_only               = 1;
+        break;
+#else
     case 5:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
@@ -5524,6 +5617,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
     case 6:
         ctrls->max_up               = 1;
@@ -5536,6 +5633,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
     case 7:
         ctrls->max_up               = 1;
@@ -5548,6 +5649,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 100;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
     case 8:
         ctrls->max_up               = 0;
@@ -5559,7 +5664,12 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_up   = 0;
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 400;
+        ctrls->homog_off_level                = HOMOG_VERY_HIGH;
+        ctrls->homog_th_shift[HOMOG_LOW]      = 1;
+        ctrls->homog_th_shift[HOMOG_HIGH]     = 2;
+        ctrls->down_sq_only                    = 0;
         break;
+#endif
     default:
         assert(0);
         break;
@@ -5590,6 +5700,39 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     }
 }
 
+// Residual homogeneity levels (svt_av2_residual_homogeneity()); 0: off
+static void set_residual_homogeneity_ctrls(ResidualHomogeneityCtrls* ctrls, uint8_t level) {
+    *ctrls = (ResidualHomogeneityCtrls){0};
+    switch (level) {
+    case 0: break;
+    case 1:
+        ctrls->enabled = true;
+        ctrls->th[HOMOG_LOW] = (HomogeneityTh){ .energy_th = 7000, .cv_th = 80, .span_th = 8 };
+        ctrls->th[HOMOG_HIGH] = (HomogeneityTh){ .energy_th = 12000, .cv_th = 80, .span_th = 16 };
+        ctrls->th[HOMOG_VERY_HIGH] = (HomogeneityTh){ .energy_th = 20000, .cv_th = 70, .span_th = 16 };
+        break;
+    case 2:
+        ctrls->enabled             = true;
+        ctrls->th[HOMOG_LOW]       = (HomogeneityTh){.energy_th = 4000, .cv_th = 110, .span_th = 4};
+        ctrls->th[HOMOG_HIGH]      = (HomogeneityTh){.energy_th = 7000, .cv_th = 100, .span_th = 16};
+        ctrls->th[HOMOG_VERY_HIGH] = (HomogeneityTh){.energy_th = 10000, .cv_th = 80, .span_th = 16};
+        break;
+    case 3:
+        ctrls->enabled             = true;
+        ctrls->th[HOMOG_LOW]       = (HomogeneityTh){.energy_th = 2000, .cv_th = 120, .span_th = 4};
+        ctrls->th[HOMOG_HIGH]      = (HomogeneityTh){.energy_th = 4000, .cv_th = 100, .span_th = 8};
+        ctrls->th[HOMOG_VERY_HIGH] = (HomogeneityTh){.energy_th = 7000, .cv_th = 80, .span_th = 8};
+        break;
+    case 4:
+        ctrls->enabled             = true;
+        ctrls->th[HOMOG_LOW]       = (HomogeneityTh){.energy_th = 2000, .cv_th = 120, .span_th = 4};
+        ctrls->th[HOMOG_HIGH]      = (HomogeneityTh){.energy_th = 3000, .cv_th = 100, .span_th = 8};
+        ctrls->th[HOMOG_VERY_HIGH] = (HomogeneityTh){.energy_th = 7000, .cv_th = 80, .span_th = 8};
+        break;
+    default: assert(0); break;
+    }
+}
+
 /*
  * Generate per-SB MD settings (do not change per-PD)
  */
@@ -5600,6 +5743,10 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const int32_t sq_qp             = scs->static_config.qp;
     const uint8_t sc_class1         = pcs->ppcs->sc_class1;
     const uint8_t is_not_last_layer = !pcs->ppcs->is_highest_layer;
+
+    // Residual homogeneity engine (read by the depth refinement)
+    const uint8_t res_homog_level = 0;
+    set_residual_homogeneity_ctrls(&ctx->res_homog_ctrls, res_homog_level);
 
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;

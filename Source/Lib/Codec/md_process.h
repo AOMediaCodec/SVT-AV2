@@ -189,6 +189,35 @@ typedef struct DepthRemovalCtrls {
     uint8_t disallow_below_8x8;
 } DepthRemovalCtrls;
 
+// Homogeneity of a residual (svt_av2_residual_homogeneity())
+typedef enum ResidualHomogeneity {
+    HOMOG_NONE      = 0, // not homogeneous
+    HOMOG_LOW       = 1, // likely
+    HOMOG_HIGH      = 2, // confident
+    HOMOG_VERY_HIGH = 3, // very confident
+} ResidualHomogeneity;
+#define HOMOG_LEVELS (HOMOG_VERY_HIGH + 1)
+
+// Thresholds of one homogeneity level
+typedef struct HomogeneityTh {
+    // Dequant-aware energy limit (larger = stricter)
+    uint16_t energy_th;
+    // CV (std / mean) of the 16 cell energies <= cv_th / 100
+    uint16_t cv_th;
+    // Squared cell-mean span * span_th <= energy * cell pixels (8: span^2 <= 2x the energy per pixel; larger = stricter)
+    uint16_t span_th;
+} HomogeneityTh;
+
+typedef struct ResidualHomogeneityCtrls {
+    bool enabled;
+    // Per level (th[HOMOG_NONE] unused), all set and each stricter than the one below
+    HomogeneityTh th[HOMOG_LEVELS];
+} ResidualHomogeneityCtrls;
+
+// The highest level whose thresholds the residual passes, on a 4x4 grid of equal-area cells
+ResidualHomogeneity svt_av2_residual_homogeneity(const int16_t* diff, int stride, int width, int height,
+                                                 int32_t dequant, const ResidualHomogeneityCtrls* ctrls);
+
 // Multi-Pass PD: controls for how far PD_PASS_1 may refine around PD_PASS_0's
 // chosen block, and the deviation thresholds for each level.
 typedef struct DepthRefinementCtrls {
@@ -211,6 +240,12 @@ typedef struct DepthRefinementCtrls {
     uint16_t ref_min_sq_size_up;
     uint16_t ref_min_sq_size_down;
     uint16_t cost_band_th;
+    // Residual homogeneity of the PD_PASS_0 block: no down-refinement from homog_off_level (0: never), below it the
+    // down_th_* are shifted right by homog_th_shift[level]
+    uint8_t homog_off_level;
+    uint8_t homog_th_shift[HOMOG_LEVELS];
+    // PD_PASS_1 down-refinement (blocks smaller than the PD_PASS_0 block): NONE and SPLIT only
+    bool down_sq_only;
 } DepthRefinementCtrls;
 
 // Multi-Pass PD: a deviation is a percent of the reference cost, saturated at 100x
@@ -691,6 +726,8 @@ typedef struct PC_TREE {
     // Multi-Pass PD: rd-cost for no-split vs. best split.
     RD_INFO no_split_rdc;
     RD_INFO best_split_rdc;
+    // ResidualHomogeneity of the no-split winner (HOMOG_NONE unless a consumer reads it)
+    uint8_t homogeneity;
 
     BlkStruct*      blk_data; // valid only when partition == PARTITION_NONE
     struct PC_TREE* split[ALL_PARTITION_TYPES]
@@ -1065,6 +1102,9 @@ typedef struct ModeDecisionContext {
     CctxControls         cctx_ctrls;
     PartitionCtrls       part_ctrls;
     DepthRefinementCtrls depth_refinement_ctrls;
+    ResidualHomogeneityCtrls res_homog_ctrls;
+    // The candidate whose luma residual x->plane[0].src_diff holds (the last through the MDS3 full loop)
+    const ModeDecisionCandidateBuffer* src_diff_owner;
     RdoqCtrls            rdoq_ctrls;
     TcqCtrls             tcq_ctrls;
     uint16_t             sb_size;

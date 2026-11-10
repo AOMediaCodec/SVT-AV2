@@ -422,6 +422,7 @@ static void reset_pc_tree_node_recursive(PC_TREE* pc_tree) {
     pc_tree->no_split_rdc.rd_cost   = 0;
     pc_tree->best_split_rdc.valid   = 0;
     pc_tree->best_split_rdc.rd_cost = 0;
+    pc_tree->homogeneity            = HOMOG_NONE;
     pc_tree->tested_blk             = false;
 
     for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {

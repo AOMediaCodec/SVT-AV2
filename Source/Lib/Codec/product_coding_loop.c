@@ -10,6 +10,7 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
+#include <math.h>
 #include <stdlib.h>
 #include <stdbool.h>
 
@@ -2173,6 +2174,75 @@ static void set_cand_tx_set(ModeDecisionContext* ctx, ModeDecisionCandidateBuffe
 #endif
 }
 
+ResidualHomogeneity svt_av2_residual_homogeneity(const int16_t* diff, int stride, int width, int height,
+                                                 int32_t dequant, const ResidualHomogeneityCtrls* ctrls) {
+    if (!ctrls->enabled) {
+        return HOMOG_NONE;
+    }
+    const int    cell_w      = width / 4;
+    const int    cell_h      = height / 4;
+    const double cell_pixels = (double)cell_w * cell_h;
+    const double base_limit  = dequant * sqrt((double)dequant) * width * height;
+    // Beyond the loosest (HOMOG_LOW) energy limit no level can pass
+    const double loosest = base_limit / ctrls->th[HOMOG_LOW].energy_th;
+    uint64_t total_energy = 0;
+    double   energy_sq    = 0;
+    int64_t  min_sum = INT64_MAX, max_sum = INT64_MIN;
+    for (int cy = 0; cy < 4; ++cy) {
+        const int16_t* band = diff + cy * cell_h * stride;
+        for (int cx = 0; cx < 4; ++cx) {
+            int            sum    = 0;
+            const uint64_t energy = avm_sum_sse_2d_i16(band + cx * cell_w, stride, cell_w, cell_h, &sum);
+            min_sum               = MIN(min_sum, sum);
+            max_sum               = MAX(max_sum, sum);
+            total_energy += energy;
+            energy_sq += (double)energy * energy;
+        }
+        // The energy only grows: a failure is final
+        if ((double)total_energy >= loosest) {
+            return HOMOG_NONE;
+        }
+    }
+    const double total = (double)total_energy;
+    const double span  = (double)(max_sum - min_sum);
+    for (int l = HOMOG_VERY_HIGH; l >= HOMOG_LOW; l--) {
+        const HomogeneityTh* t = &ctrls->th[l];
+        // CV^2 = 16 * sum(e^2) / sum(e)^2 - 1
+        const double cv = t->cv_th / 100.0;
+        if (total * t->energy_th < base_limit && 16 * energy_sq <= (1 + cv * cv) * total * total &&
+            span * span * t->span_th <= total * cell_pixels) {
+            return (ResidualHomogeneity)l;
+        }
+    }
+    return HOMOG_NONE;
+}
+
+// Homogeneity of a candidate's luma residual, right after its full loop (x->plane[0].src_diff)
+static ResidualHomogeneity cand_residual_homogeneity(const ModeDecisionContext* ctx, const PC_TREE* node,
+                                                     const ModeDecisionCandidateBuffer* cand_bf) {
+    const AV2_COMMON*   cm     = ctx->pcs->ppcs->av2_cm;
+    const MB_MODE_INFO* mbmi   = &cand_bf->cand->mbmi;
+    const int           width  = block_size_wide[node->bsize];
+    const int           height = block_size_high[node->bsize];
+    // Inter only (not helpful for intra), cells of at least 2x2; src_diff misses out-of-picture TX blocks
+    if (width < 8 || height < 8 || node->tree_type == CHROMA_PART || node->intra_region ||
+        ctx->av2x->e_mbd.lossless[mbmi->segment_id] ||
+        !is_inter_block(mbmi, node->tree_type) || is_intrabc_block(mbmi, node->tree_type) ||
+        node->mi_col * MI_SIZE + width > cm->width || node->mi_row * MI_SIZE + height > cm->height) {
+        return HOMOG_NONE;
+    }
+    return svt_av2_residual_homogeneity(
+        ctx->av2x->plane[0].src_diff, width, width, height, ctx->av2x->plane[0].dequant_QTX[1], &ctx->res_homog_ctrls);
+}
+
+// Whether a consumer reads the residual homogeneity of this pass: the PD_PASS_0 depth refinement
+static bool residual_homogeneity_used(const ModeDecisionContext* ctx) {
+    const DepthRefinementCtrls* dr = &ctx->depth_refinement_ctrls;
+    return ctx->pd_pass == PD_PASS_0 && dr->max_down &&
+        (dr->homog_off_level || dr->homog_th_shift[HOMOG_LOW] || dr->homog_th_shift[HOMOG_HIGH] ||
+         dr->homog_th_shift[HOMOG_VERY_HIGH]);
+}
+
 static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc, uint32_t cand_total_cnt) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
@@ -2214,6 +2284,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             set_cand_tx_set(ctx, cand_bf, ctx->cand_tx_scratch_set);
         }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        ctx->src_diff_owner = cand_bf;
         // The new best keeps its TX outputs; the previous best's set becomes the scratch
         if (ctx->share_cand_tx_sets && *(cand_bf->full_cost) < tx_set_best_cost) {
             tx_set_best_cost         = *(cand_bf->full_cost);
@@ -2714,7 +2785,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
+static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* const pc_tree,
                             PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
@@ -3017,6 +3088,11 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
+    // One classification per block, of the MDS3 winner (intra: none); x->plane[0].src_diff holds the residual of the
+    // last candidate through the full loop, so a winner that is not that one is left unclassified
+    pc_tree->homogeneity = residual_homogeneity_used(ctx) && ctx->src_diff_owner == cand_bf
+        ? cand_residual_homogeneity(ctx, pc_tree, cand_bf)
+        : HOMOG_NONE;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
@@ -3613,23 +3689,30 @@ static uint8_t get_refine_up_level(const PC_TREE* pc_tree, const DepthRefinement
     return 3;
 }
 
+// A deviation threshold shifted right; the no-limit value is kept, and the result stays >= 1
+static uint16_t shift_refine_th(uint16_t th, uint8_t shift) {
+    return !shift || th >= DEPTH_REFINE_MAX_DEVIATION_PCT ? th : MAX(th >> shift, 1);
+}
+
 // Returns how many levels PD_PASS_1 may refine downward from this block.
 static uint8_t get_refine_down_level(const PC_TREE* pc_tree, const DepthRefinementCtrls* ctrls) {
-    if (!ctrls->max_down) {
+    const uint8_t homog = pc_tree->homogeneity;
+    if (!ctrls->max_down || (ctrls->homog_off_level && homog >= ctrls->homog_off_level)) {
         return 0;
     }
+    const uint8_t shift = ctrls->homog_th_shift[homog];
 
     // best_split_rdc already includes the best split found anywhere below this
     // block, so this deviation reflects all lower depths.
     const int deviation = get_refine_deviation_pct(pc_tree->no_split_rdc, pc_tree->best_split_rdc);
 
-    if (is_refinement_level_too_far(deviation, ctrls->down_th_1)) {
+    if (is_refinement_level_too_far(deviation, shift_refine_th(ctrls->down_th_1, shift))) {
         return 0;
     }
-    if (ctrls->max_down == 1 || is_refinement_level_too_far(deviation, ctrls->down_th_2)) {
+    if (ctrls->max_down == 1 || is_refinement_level_too_far(deviation, shift_refine_th(ctrls->down_th_2, shift))) {
         return 1;
     }
-    if (ctrls->max_down == 2 || is_refinement_level_too_far(deviation, ctrls->down_th_3)) {
+    if (ctrls->max_down == 2 || is_refinement_level_too_far(deviation, shift_refine_th(ctrls->down_th_3, shift))) {
         return 2;
     }
     return 3;
@@ -3884,6 +3967,9 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
 
     const int width  = block_size_wide[pc_tree->bsize];
     const int height = block_size_high[pc_tree->bsize];
+    // Down-refinement (below the PD_PASS_0 block): no non-square shape
+    const bool down_sq_only = ctx->depth_refinement_ctrls.down_sq_only &&
+        width * height < block_info.width * block_info.height;
 
     // Either force one partition, or allow splitting only in dimensions still
     // above the minimum size.
@@ -3919,7 +4005,8 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
             (forced_partition != PARTITION_INVALID ? partition == forced_partition
                                                    : (block_size_wide[subsize] == width || can_split_width) &&
                      (block_size_high[subsize] == height || can_split_height)) &&
-            !sq_only_rejects(ctx, pc_tree, partition, partition_allowed, allowed_part_count);
+            !sq_only_rejects(ctx, pc_tree, partition, partition_allowed, allowed_part_count) &&
+            (!down_sq_only || partition == PARTITION_NONE || partition == PARTITION_SPLIT);
         count += pd0_partition_allowed[partition];
     }
 
@@ -4504,6 +4591,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
+    pc_tree->homogeneity = HOMOG_NONE;
     // SDP chroma tree: while it still shares the luma partitions (64x64 and above) the children follow the luma children
     const bool track_ptree_luma = chroma_tree &&
         is_luma_chroma_share_same_partition(CHROMA_PART, ptree_luma, pc_tree->bsize);

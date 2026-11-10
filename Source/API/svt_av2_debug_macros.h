@@ -65,7 +65,7 @@ extern "C" {
 #define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
 #define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
 
-
+#define FTR_DEPTH_REFINEMENT_LVLS 0 // Add depth-refinement levels
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL
