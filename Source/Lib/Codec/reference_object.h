@@ -30,6 +30,7 @@ typedef struct ReferenceObject {
     uint16_t base_q_idx;
     SliceType          slice_type;
     uint8_t            intra_coded_area; //percentage of intra coded area 0-100%
+    uint16_t           warp_usage; // per mille of the inter area coded with warp, 0 when warp was off
     uint8_t            skip_coded_area;
     uint8_t            hp_coded_area;
     uint8_t            is_mfmv_used;

@@ -6737,6 +6737,24 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->wm_level = svt_aom_get_wm_level_default(
             enc_mode, is_base, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
     }
+    // Warp usage of the parent: of the two nearest references, the one on the closer (higher) layer
+    pcs->warp_parent_usage = 1000;
+    if (pcs->slice_type != I_SLICE) {
+        const ReferenceObject* ref0 = pcs->ref_pic_ptr_array[0]->object_ptr;
+        const ReferenceObject* ref  = ref0;
+        if (pcs->slice_type == B_SLICE && av2_cm->ref_frames_info.num_total_refs > 1) {
+            const ReferenceObject* ref1 = pcs->ref_pic_ptr_array[1]->object_ptr;
+            if (ref1->tmp_layer_idx > ref0->tmp_layer_idx ||
+                (ref1->tmp_layer_idx == ref0->tmp_layer_idx && ref1->warp_usage > ref0->warp_usage)) {
+                ref = ref1;
+            }
+        }
+        pcs->warp_parent_usage = ref->slice_type != I_SLICE ? ref->warp_usage : 1000;
+    }
+    // M4: no warp on layer 3+ pictures whose parent coded less than 6% of its inter area with warp
+    if (enc_mode == ENC_M4 && pcs->wm_level && ppcs->temporal_layer_index >= 3 && pcs->warp_parent_usage < 60) {
+        pcs->wm_level = 0;
+    }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
     set_bawp_pic_controls(pcs, pcs->bawp_level);

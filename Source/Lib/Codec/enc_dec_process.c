@@ -1742,6 +1742,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         uint32_t pic_width_in_sb        = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
         uint16_t tile_group_width_in_sb = pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_width_in_sb;
         ed_ctx->tot_intra_coded_area    = 0;
+        ed_ctx->tot_inter_coded_area    = 0;
+        ed_ctx->tot_warp_coded_area     = 0;
         ed_ctx->tot_skip_coded_area     = 0;
         ed_ctx->tot_hp_coded_area       = 0;
         ed_ctx->tot_cnt_zero_mv         = 0;
@@ -2103,6 +2105,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
             svt_block_on_mutex(pcs->intra_mutex);
             pcs->intra_coded_area += (uint32_t)ed_ctx->tot_intra_coded_area;
+            pcs->inter_coded_area += ed_ctx->tot_inter_coded_area;
+            pcs->warp_coded_area += ed_ctx->tot_warp_coded_area;
             pcs->skip_coded_area += (uint32_t)ed_ctx->tot_skip_coded_area;
             pcs->hp_coded_area += (uint32_t)ed_ctx->tot_hp_coded_area;
             pcs->avg_cnt_zeromv += (uint32_t)ed_ctx->tot_cnt_zero_mv;

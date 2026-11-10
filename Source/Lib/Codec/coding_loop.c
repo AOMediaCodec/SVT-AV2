@@ -640,6 +640,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             ctx->tot_intra_coded_area += blk_geom->bwidth * blk_geom->bheight;
             pcs->sb_intra[sb_index] = 1;
         } else {
+            ctx->tot_inter_coded_area += blk_geom->bwidth * blk_geom->bheight;
+            if (is_warp_mode(blk_ptr->mbmi.motion_mode)) {
+                ctx->tot_warp_coded_area += blk_geom->bwidth * blk_geom->bheight;
+            }
             if (cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
                 bool hp = (blk_ptr->mbmi.mv[0].as_mv.col % 2 != 0 || blk_ptr->mbmi.mv[0].as_mv.row % 2 != 0);
                 if (!hp && has_second_ref(&blk_ptr->mbmi)) {
