@@ -498,7 +498,8 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
                                                   0,
                                                   0,
                                                   -1,
-                                                  scs->tip_ctrls.output_rank_band_period) != 0) {
+                                                  scs->tip_ctrls.output_rank_band_period,
+                                                  0) != 0) {
                 SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
             }
         }
