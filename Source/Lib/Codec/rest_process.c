@@ -133,7 +133,6 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
                                             ObjectWrapper* output_recon_wrapper, ObjectWrapper* picture_demux_wrapper) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     SequenceControlSet*      scs      = pcs->scs;
-    const bool               is_16bit = scs->is_16bit_pipeline;
     // normalize stats - RC uses these even for non-ref frames
     int num_pixels        = ppcs->aligned_width * ppcs->aligned_height;
     pcs->intra_coded_area = (pcs->slice_type == I_SLICE) ? 0 : 100 * pcs->intra_coded_area / num_pixels;
@@ -182,54 +181,6 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
                                    (size_t)cols * sizeof(uint16_t));
                     }
                 }
-            }
-        } else {
-            // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
-            // psnr/ssim calculation
-            if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
-                PictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
-                PictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
-                // Y
-                uint16_t* buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->y_buffer) -
-                    (ref_pic_16bit_ptr->border + (ref_pic_16bit_ptr->border * ref_pic_16bit_ptr->y_stride));
-                uint8_t* buf_8bit = ref_pic_ptr->y_buffer -
-                    (ref_pic_ptr->border + (ref_pic_ptr->border * ref_pic_ptr->y_stride));
-                svt_convert_16bit_to_8bit(buf_16bit,
-                                          ref_pic_16bit_ptr->y_stride,
-                                          buf_8bit,
-                                          ref_pic_ptr->y_stride,
-                                          ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1),
-                                          ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1));
-
-                //CB
-                buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->u_buffer) -
-                    ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
-                     ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->u_stride));
-                buf_8bit = ref_pic_ptr->u_buffer -
-                    ((ref_pic_ptr->border >> scs->subsampling_x) +
-                     ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->u_stride));
-                svt_convert_16bit_to_8bit(
-                    buf_16bit,
-                    ref_pic_16bit_ptr->u_stride,
-                    buf_8bit,
-                    ref_pic_ptr->u_stride,
-                    (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
-                    (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
-
-                //CR
-                buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->v_buffer) -
-                    ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
-                     ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->v_stride));
-                buf_8bit = ref_pic_ptr->v_buffer -
-                    ((ref_pic_ptr->border >> scs->subsampling_x) +
-                     ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->v_stride));
-                svt_convert_16bit_to_8bit(
-                    buf_16bit,
-                    ref_pic_16bit_ptr->v_stride,
-                    buf_8bit,
-                    ref_pic_ptr->v_stride,
-                    (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
-                    (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
             }
         }
     }

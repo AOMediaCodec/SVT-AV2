@@ -241,7 +241,6 @@ typedef struct PictureBufferDescInitData {
     bool           split_mode; //ON: allocate 8bit data separately from nbit data
 
     uint8_t mfmv;
-    bool    is_16bit_pipeline;
     int32_t sb_total_count;
     int32_t b64_total_count;
 } PictureBufferDescInitData;

@@ -133,7 +133,6 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
 
     picture_buffer_desc_init_data_ptr.border            = padding;
     picture_buffer_desc_init_data_ptr.mfmv              = scs->mfmv_enabled;
-    picture_buffer_desc_init_data_ptr.is_16bit_pipeline = scs->is_16bit_pipeline;
 
     picture_buffer_desc_init_data_ptr.split_mode = false;
     if (is_16bit) {
@@ -298,7 +297,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     ref_pic_buf_desc_init_data.border            = scs->border;
     ref_pic_buf_desc_init_data.split_mode        = false;
     ref_pic_buf_desc_init_data.mfmv              = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
     quart_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 1;
     quart_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 1;
@@ -308,7 +306,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     quart_pic_buf_desc_init_data.border             = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode         = false;
     quart_pic_buf_desc_init_data.mfmv               = 0;
-    quart_pic_buf_desc_init_data.is_16bit_pipeline  = false;
 
     sixteenth_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 2;
     sixteenth_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 2;
@@ -318,7 +315,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     sixteenth_pic_buf_desc_init_data.border             = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode         = false;
     sixteenth_pic_buf_desc_init_data.mfmv               = 0;
-    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline  = false;
 
     // Reference picture constructor
     svt_picture_buffer_desc_update(pa_ref_obj->input_padded_pic, (Ptr)&ref_pic_buf_desc_init_data);
@@ -409,7 +405,6 @@ SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, Seq
     ref_pic_buf_desc_init_data.border            = TPL_PAD;
     ref_pic_buf_desc_init_data.split_mode        = false;
     ref_pic_buf_desc_init_data.mfmv              = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
     ref_pic_buf_desc_init_data.sb_total_count = scs->sb_total_count;
 

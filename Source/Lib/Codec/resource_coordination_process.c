@@ -1166,7 +1166,6 @@ static SvtErrorType svt_overlay_buffer_header_update(SvtBufferHeaderType* input_
     input_pic_buf_desc_init_data.split_mode = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     if (!noy8b) {

@@ -1215,7 +1215,6 @@ typedef struct PictureControlSetInitData {
     uint8_t log2_tile_cols;
     // in mi unit
     uint8_t log2_sb_size;
-    bool    is_16bit_pipeline;
 
     uint16_t   non_m8_pad_w;
     uint16_t   non_m8_pad_h;

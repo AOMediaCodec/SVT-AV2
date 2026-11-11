@@ -72,7 +72,7 @@ static void cdef_load_plane(uint16_t* dst, int stride, int height, PictureBuffer
 void svt_aom_cdef_build_shadows(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
@@ -135,7 +135,7 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs, void* x
     PictureParentControlSet* ppcs      = pcs->ppcs;
     AV2_COMMON*              av2cm     = ppcs->av2_cm;
     CdefInfo* const          cdef_info = &av2cm->cdef_info;
-    bool                     is_16bit  = scs->is_16bit_pipeline;
+    bool                     is_16bit  = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);

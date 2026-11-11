@@ -2454,8 +2454,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
           const size_t pos = (size_t)y * recon->stride[p] + x;
-          const int rec = pcs->scs->is_16bit_pipeline
-            ? ((const uint16_t *)recon->buffer[p])[pos] : recon->buffer[p][pos];
+          const int rec = ((const uint16_t *)recon->buffer[p])[pos];
           const int diff = src[(size_t)y * source->stride[p] + x] - rec;
           sse += (int64_t)diff * diff;
         }
@@ -2579,7 +2578,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
         (int64_t)svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) << 8;
 
     PictureBufferDesc *recon;
-    svt_aom_get_recon_pic(pcs, &recon, pcs->scs->is_16bit_pipeline);
+    svt_aom_get_recon_pic(pcs, &recon, cm->seq_params.bit_depth > AVM_BITS_8);
     const int64_t normal_sse = normal_source_sse(pcs, recon);
     const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
     // TIP-first: the search already ran before the normal encode

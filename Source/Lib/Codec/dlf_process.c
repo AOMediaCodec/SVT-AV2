@@ -99,22 +99,7 @@ SvtErrorType svt_aom_dlf_kernel_iter(void* context) {
     }
 #endif
 
-    bool is_16bit = scs->is_16bit_pipeline;
-    if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
-        svt_aom_convert_pic_8bit_to_16bit(pcs->ppcs->enhanced_pic,
-                                          pcs->input_frame16bit,
-                                          pcs->ppcs->scs->subsampling_x,
-                                          pcs->ppcs->scs->subsampling_y);
-        // convert 8-bit recon to 16-bit for it bypass encdec process
-        if (pcs->pic_bypass_encdec) {
-            PictureBufferDesc* recon_pic;
-            PictureBufferDesc* recon_picture_16bit_ptr;
-            svt_aom_get_recon_pic(pcs, &recon_pic, 0);
-            svt_aom_get_recon_pic(pcs, &recon_picture_16bit_ptr, 1);
-            svt_aom_convert_pic_8bit_to_16bit(
-                recon_pic, recon_picture_16bit_ptr, pcs->ppcs->scs->subsampling_x, pcs->ppcs->scs->subsampling_y);
-        }
-    }
+    bool is_16bit        = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     bool dlf_enable_flag = (bool)pcs->ppcs->dlf_ctrls.enabled;
 
     // AV2 deblocking: RD-search the frame params into cm->lf, then apply (DLF -> CDEF).

@@ -329,11 +329,6 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
         SVT_NEW(object_ptr->recon_pic, // OMK
                 svt_recon_picture_buffer_desc_ctor,
                 (Ptr)&input_pic_buf_desc_init_data);
-        if (init_data_ptr->is_16bit_pipeline) {
-            input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
-            SVT_NEW(
-                object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
-        }
     }
 
     // SB Array
@@ -454,8 +449,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
 
     coeff_buffer_desc_init_data.border            = padding;
     coeff_buffer_desc_init_data.split_mode        = false;
-    coeff_buffer_desc_init_data.is_16bit_pipeline = scs->is_16bit_pipeline;
-    if ((is_16bit) || (scs->is_16bit_pipeline)) {
+    if (is_16bit) {
         svt_picture_buffer_desc_update(pcs->input_frame16bit, (Ptr)&coeff_buffer_desc_init_data);
     }
     pcs->frame_width  = scs->max_input_luma_width;
@@ -553,7 +547,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     coeff_buffer_desc_init_data.border            = padding;
     coeff_buffer_desc_init_data.split_mode        = false;
-    coeff_buffer_desc_init_data.is_16bit_pipeline = init_data_ptr->is_16bit_pipeline;
     object_ptr->color_format                      = init_data_ptr->color_format;
     object_ptr->temp_lf_recon_pic_16bit           = NULL;
     object_ptr->temp_lf_recon_pic                 = NULL;
@@ -582,7 +575,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     // The 16-bit source: 10-bit encodes only (8-bit encodes read the 8-bit enhanced_pic)
     object_ptr->input_frame16bit = NULL;
-    if (init_data_ptr->bit_depth > SVT_EIGHT_BIT || init_data_ptr->is_16bit_pipeline) {
+    if (init_data_ptr->bit_depth > SVT_EIGHT_BIT) {
         SVT_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (Ptr)&coeff_buffer_desc_init_data);
     }
     // Entropy Coder
@@ -1279,8 +1272,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
 
     SVT_MALLOC_ARRAY(object_ptr->av1_cm->frame_to_show, 1);
 
-    object_ptr->av1_cm->use_highbitdepth = ((init_data_ptr->bit_depth > 8) || (init_data_ptr->is_16bit_pipeline)) ? 1
-                                                                                                                  : 0;
+    object_ptr->av1_cm->use_highbitdepth      = init_data_ptr->bit_depth > 8 ? 1 : 0;
     object_ptr->av1_cm->bit_depth        = init_data_ptr->bit_depth;
     object_ptr->av1_cm->color_format     = init_data_ptr->color_format;
     object_ptr->av1_cm->subsampling_x    = subsampling_x;

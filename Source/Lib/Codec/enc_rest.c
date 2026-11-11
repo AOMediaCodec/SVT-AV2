@@ -255,7 +255,7 @@ static void lr_load_plane(uint16_t* dst, int stride, int height, PictureBufferDe
 void svt_aom_lr_build_shadows(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
@@ -603,7 +603,7 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     YV12_BUFFER_CONFIG recon16, src16;
     lr_wrap_yv12(&recon16, av2cm, pcs->lr_shadow_recon, num_planes, mi_cols, mi_rows);
     lr_wrap_yv12(&src16, av2cm, pcs->lr_shadow_src, num_planes, mi_cols, mi_rows);
-    const bool is_16bit = scs->is_16bit_pipeline;
+    const bool is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     lr_bridge_boundaries(av2cm, pcs, num_planes, is_16bit);
 
     // 2. Point cm->cur_frame at the recon shadow (search input); restored after the search.
@@ -695,7 +695,7 @@ then write the filtered result back to the recon. Mirrors the search glue's setu
 void svt_av2_lr_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs       = pcs->ppcs;
     AV2_COMMON*              av2cm      = ppcs->av2_cm;
-    bool                     is_16bit   = scs->is_16bit_pipeline;
+    bool                     is_16bit   = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     const int                num_planes = av2_num_planes(av2cm);
     const int                mi_cols    = av2cm->mi_params.mi_cols;
     const int                mi_rows    = av2cm->mi_params.mi_rows;
