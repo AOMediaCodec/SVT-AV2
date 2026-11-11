@@ -42,8 +42,6 @@
 static const int priconv_lvl1[REDUCED_PRI_STRENGTHS_LVL1] = {0, 1, 2, 3, 5, 7, 10, 13};
 static const int priconv_lvl2[REDUCED_PRI_STRENGTHS_LVL2] = {0, 2, 4, 8, 14};
 static const int secconv_lvl3[REDUCED_SEC_STRENGTHS_LVL3] = {0, 2};
-// Cost of a strength left out of the search. Above any block cost (a 64x64 block stays below 2^30) and low enough
-// for the frame sums to stay in 64 bits
 #define CDEF_SKIPPED_STRENGTH_MSE ((uint64_t)1 << 40)
 static const int nb_cdef_strengths[CDEF_PICK_METHODS]     = {TOTAL_STRENGTHS,
                                                              REDUCED_TOTAL_STRENGTHS_LVL1,

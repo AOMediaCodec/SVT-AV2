@@ -459,7 +459,6 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->morph_pred = 0;
-  // The mode info is shared by the units of the row
   mbmi->refinemv_flag = 0;
 
   uint16_t *refinemv_ref0 = NULL;
@@ -869,8 +868,6 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   MV zero_mv[2];
   memset(zero_mv, 0, sizeof(zero_mv));
 
-  // Mode info of the units of the row, zeroed once: [0] for the reference area, [1] for the MV refinement. The unit
-  // sets every field it uses
   MB_MODE_INFO tip_mbmi[2];
   av2_zero(tip_mbmi);
 
