@@ -856,6 +856,8 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->ref_strength_cands    = false;
+        cdef_ctrls->sec0_only             = false;
+        cdef_ctrls->best_ref_fs           = false;
         break;
     case 1: // full search, no shortcuts
         cdef_ctrls->enabled               = 1;
@@ -864,6 +866,8 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
         cdef_ctrls->ref_strength_cands    = false;
+        cdef_ctrls->sec0_only             = false;
+        cdef_ctrls->best_ref_fs           = false;
         break;
     case 2:
         cdef_ctrls->enabled               = 1;
@@ -872,6 +876,8 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
         cdef_ctrls->ref_strength_cands    = false;
+        cdef_ctrls->sec0_only             = false;
+        cdef_ctrls->best_ref_fs           = false;
         break;
     case 3:
         cdef_ctrls->enabled               = 1;
@@ -880,6 +886,8 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
         cdef_ctrls->ref_strength_cands    = false;
+        cdef_ctrls->sec0_only             = false;
+        cdef_ctrls->best_ref_fs           = false;
         break;
     case 4:
         cdef_ctrls->enabled               = 1;
@@ -888,6 +896,28 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
         cdef_ctrls->ref_strength_cands    = true;
+        cdef_ctrls->sec0_only             = false;
+        cdef_ctrls->best_ref_fs           = false;
+        break;
+    case 5:
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FAST_SEARCH_LVL3;
+        cdef_ctrls->use_reference_cdef_fs = 0;
+        cdef_ctrls->use_skip_detector     = 0;
+        cdef_ctrls->use_qp_strength       = false;
+        cdef_ctrls->ref_strength_cands    = false;
+        cdef_ctrls->sec0_only             = true;
+        cdef_ctrls->best_ref_fs           = true;
+        break;
+    case 6:
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FAST_SEARCH_LVL3;
+        cdef_ctrls->use_reference_cdef_fs = 0;
+        cdef_ctrls->use_skip_detector     = 0;
+        cdef_ctrls->use_qp_strength       = false;
+        cdef_ctrls->ref_strength_cands    = true;
+        cdef_ctrls->sec0_only             = true;
+        cdef_ctrls->best_ref_fs           = true;
         break;
     default:
         assert(0);
@@ -1658,11 +1688,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     } else if (enc_mode <= ENC_M0) {
         cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else if (enc_mode <= ENC_M1) {
-        cdef_search_level = is_base ? 2 : 3;
+        cdef_search_level = is_base ? 2 : 5;
     } else if (enc_mode <= ENC_M3) {
-        cdef_search_level = 3;
+        cdef_search_level = 5;
     } else {
-        cdef_search_level = 4;
+        cdef_search_level = 6;
     }
     // TUNE_VMAF: CDEF is off on the highest temporal layer
     if (scs->static_config.tune == TUNE_VMAF && scs->static_config.cdef_level == DEFAULT && !is_not_last_layer) {
