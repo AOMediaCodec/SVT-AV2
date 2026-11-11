@@ -1174,6 +1174,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 8;
         ctrls->ccso_terminate_search_chroma_pass_count = 16;
         ctrls->ccso_eo_band_mask                       = 9; // edge offset bands 1 and 8
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 2:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1187,6 +1188,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 3:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1200,6 +1202,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 4:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1213,6 +1216,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 5: // level 4 with no search on the top 3 temporal layers
         ctrls->enabled                                 = 1; // CCSO on
@@ -1226,6 +1230,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     default:
         assert(0);
@@ -5384,11 +5389,11 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     switch (txs_level) {
     case 0:
         txs_ctrls->inter_enabled = 0;
-        intra_level        = 0;
+        intra_level              = 0;
         break;
     case 1:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 1;
+        intra_level              = 1;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
@@ -5457,7 +5462,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 4:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 2;
@@ -5480,7 +5485,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 5:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
@@ -5503,7 +5508,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 6:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
@@ -5526,7 +5531,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 7:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 0;
+        intra_level              = 0;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
@@ -5549,7 +5554,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 8:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 3;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
