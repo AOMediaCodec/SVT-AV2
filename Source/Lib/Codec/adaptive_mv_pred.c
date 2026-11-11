@@ -216,7 +216,10 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
 
         // Initialize submi grid with zero MVs for clean state during candidate evaluation
         // This ensures warped MVs computed by assign_warpmv() start from a known state
-        init_submi(xd, cm, mi_row, mi_col, bsize);
+        // Without warp candidates: the sub-block MVs are only read for warp blocks
+        if (ctx->wm_ctrls.enabled) {
+            init_submi(xd, cm, mi_row, mi_col, bsize);
+        }
 
         xd->mi[0]->segment_id               = 0;
         xd->mi[0]->motion_mode              = SIMPLE_TRANSLATION;
@@ -489,11 +492,15 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
         }
 
-        memcpy(xd->warp_param_stack[ref_type],
-               blk_ptr->mbmi_ext_frame.warp_param_stack,
-               sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
-        xd->valid_num_warp_candidates[ref_type] = AVMMAX(
-            1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
+        // Without warp candidates: the warp reference list and bank are only read by warp blocks
+        const bool warp_state = ctx->wm_ctrls.enabled;
+        if (warp_state) {
+            memcpy(xd->warp_param_stack[ref_type],
+                   blk_ptr->mbmi_ext_frame.warp_param_stack,
+                   sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
+            xd->valid_num_warp_candidates[ref_type] = AVMMAX(
+                1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
+        }
 
         if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
             assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
@@ -503,8 +510,10 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         }
         // the banks the block started with; still the ones of xd when nothing changed them since the block's snapshot
         if (ctx->bank_id != blk_ptr->initial_bank_id) {
-            xd->ref_mv_bank     = blk_ptr->initial_ref_mv_bank;
-            xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+            xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
+            if (warp_state) {
+                xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+            }
         }
         svt_aom_new_bank_id(ctx);
         if (is_inter_block(mbmi, xd->tree_type) && cm->seq_params.enable_refmvbank) {
@@ -512,7 +521,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         } else {
             decide_rmb_unit_update_count(cm, xd, mbmi);
         }
-        if (is_inter_block(mbmi, xd->tree_type)) {
+        if (warp_state && is_inter_block(mbmi, xd->tree_type)) {
             av2_update_warp_param_bank(cm,
                                        xd,
 #if COMPOUND_WARP_LINE_BUFFER_REDUCTION

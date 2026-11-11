@@ -2741,7 +2741,9 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     mbmi->mode         = NEWMV; //intentially to not triggering second_drl
     mbmi->skip_mode    = 0; //intentially to not form skip mode table.
 
-    int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
+    // Without TIP / warp candidates: no TIP MV list, no warp reference list (only those candidates read them)
+    const int is_tip  = is_tip_allowed(cm, xd) && ctx->tip_injection ? 1 : 0;
+    const int max_wrl = ctx->wm_ctrls.enabled ? MAX_WARP_REF_CANDIDATES : 0;
 
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types + is_tip; ++ref_it) {
         MV_REFERENCE_FRAME ref_frame = (ref_it == ctx->av2_tot_ref_frame_types) ? TIP_FRAME
@@ -2757,7 +2759,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          NULL,
                          xd->global_mvs,
                          xd->warp_param_stack,
-                         ref_frame < SINGLE_REF_FRAMES ? MAX_WARP_REF_CANDIDATES : 0,
+                         ref_frame < SINGLE_REF_FRAMES ? max_wrl : 0,
                          xd->valid_num_warp_candidates);
         //TODO: CHKN generate WRL only when warp is ON.
 
