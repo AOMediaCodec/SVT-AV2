@@ -422,7 +422,8 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
     const MV mv[2], int mi_x, int mi_y, uint16_t **mc_buf,
     CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func,
     uint16_t *dst, int dst_stride, uint16_t *dst0_16_refinemv,
-    uint16_t *dst1_16_refinemv, ReferenceArea ref_area[2]) {
+    uint16_t *dst1_16_refinemv, ReferenceArea ref_area[2],
+    MB_MODE_INFO *mbmi) {
   // MV refinement is disabled; retain the scratch-buffer interface.
   // TODO(any): currently this only works for y plane
   assert(plane == 0);
@@ -438,10 +439,6 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   const int comp_pixel_y = (mi_y >> ss_y);
   const int comp_bw = bw >> ss_x;
   const int comp_bh = bh >> ss_y;
-
-  MB_MODE_INFO mbmi_buf;
-  av2_zero(mbmi_buf);
-  MB_MODE_INFO *mbmi = &mbmi_buf;
 
   int_mv mv_refined[2 * 4];
   memset(mv_refined, 0, 2 * 4 * sizeof(int_mv));
@@ -462,6 +459,8 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->morph_pred = 0;
+  // The mode info is shared by the units of the row
+  mbmi->refinemv_flag = 0;
 
   uint16_t *refinemv_ref0 = NULL;
   uint16_t *refinemv_ref1 = NULL;
@@ -621,7 +620,8 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
 static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
     const MV mv[2], int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
-    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func) {
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func,
+    MB_MODE_INFO *tip_mbmi) {
   TIP_PLANE *const tip = &tip_plane[plane];
   struct buf_2d *const dst_buf = &tip->dst;
   uint16_t *const dst = dst_buf->buf;
@@ -678,9 +678,7 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
                               cm->has_both_sides_refs &&
                               !is_tip_mv_refine_disabled_for_unit_size_16x16;
   if (do_ref_area_pad) {
-    MB_MODE_INFO mbmi_buf;
-    av2_zero(mbmi_buf);
-    MB_MODE_INFO *mbmi = &mbmi_buf;
+    MB_MODE_INFO *mbmi = &tip_mbmi[0];
     mbmi->mv[0].as_mv = mv[0];
     mbmi->mv[1].as_mv = mv[1];
     mbmi->ref_frame[0] = TIP_FRAME;
@@ -713,7 +711,8 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
           dst_buf->buf = dst + h * dst_stride + w;
           tip_build_inter_predictors_8x8_and_bigger(
               cm, xd, plane, tip_plane, mv, unit_bw, unit_bh, mi_x + w,
-              mi_y + h, mc_buf, tmp_conv_dst, calc_subpel_params_func);
+              mi_y + h, mc_buf, tmp_conv_dst, calc_subpel_params_func,
+              tip_mbmi);
         }
       }
       dst_buf->buf = dst;
@@ -722,7 +721,7 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
     tip_build_inter_predictors_8x8(
         cm, xd, plane, unit_bsize, mv, mi_x, mi_y, mc_buf, tmp_conv_dst,
         calc_subpel_params_func, dst, dst_stride, dst0_16_refinemv,
-        dst1_16_refinemv, ref_area);
+        dst1_16_refinemv, ref_area, &tip_mbmi[1]);
     return;
   }
 
@@ -783,10 +782,11 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
 static AVM_INLINE void tip_component_build_inter_predictors(
     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
     const MV mv[2], int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
-    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func) {
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func,
+    MB_MODE_INFO *tip_mbmi) {
   tip_build_inter_predictors_8x8_and_bigger(
       cm, xd, plane, tip_plane, mv, bw, bh, mi_x, mi_y, mc_buf, tmp_conv_dst,
-      calc_subpel_params_func);
+      calc_subpel_params_func, tip_mbmi);
 }
 
 static INLINE void tip_setup_pred_plane(struct buf_2d *dst, uint16_t *src,
@@ -869,6 +869,11 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   MV zero_mv[2];
   memset(zero_mv, 0, sizeof(zero_mv));
 
+  // Mode info of the units of the row, zeroed once: [0] for the reference area, [1] for the MV refinement. The unit
+  // sets every field it uses
+  MB_MODE_INFO tip_mbmi[2];
+  av2_zero(tip_mbmi);
+
   const int step = (unit_blk_size >> TMVP_MI_SZ_LOG2);
   for (int blk_col = blk_col_start; blk_col < blk_col_end; blk_col += step) {
     const int tpl_offset = blk_row * mvs_stride;
@@ -922,7 +927,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                      current_tpl_col);
       tip_component_build_inter_predictors(
           cm, xd, plane, xd->tip_plane, mv, blk_width, blk_height, current_tpl_col,
-          tpl_row, mc_buf, tmp_conv_dst, calc_subpel_params_func);
+          tpl_row, mc_buf, tmp_conv_dst, calc_subpel_params_func, tip_mbmi);
 
       if (plane == 0 && copy_refined_mvs) {
         MB_MODE_INFO mbmi;
@@ -985,7 +990,7 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
     AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row_start, int blk_col_start,
     int blk_row_end, int blk_col_end, int mvs_stride, uint16_t **mc_buf,
     CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func,
-    int copy_refined_mvs) {
+    int copy_refined_mvs, int extend_borders) {
   int unit_blk_size = (get_unit_bsize_for_tip_frame(
                            cm->features.tip_frame_mode, cm->tip_interp_filter,
                            cm->seq_params.enable_tip_refinemv) == BLOCK_16X16)
@@ -995,8 +1000,10 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
                             blk_col_end, mvs_stride, unit_blk_size,
                             MAX_BLOCK_SIZE_WITH_SAME_MV, mc_buf, tmp_conv_dst,
                             calc_subpel_params_func, copy_refined_mvs);
-  avm_extend_frame_borders(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
-                           cm->decoding);
+  if (extend_borders) {
+    avm_extend_frame_borders(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
+                             cm->decoding);
+  }
 }
 
 void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
@@ -1009,7 +1016,18 @@ void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
   tip_setup_tip_frame_planes(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols, mc_buf,
                              tmp_conv_dst, calc_subpel_params_func,
-                             copy_refined_mvs);
+                             copy_refined_mvs, 1);
+}
+
+// Builds the TIP frame without its borders, for a build that is only measured against the source
+static void tip_setup_tip_frame_no_borders(AV2_COMMON *cm, MACROBLOCKD *xd) {
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  tip_setup_tip_frame_planes(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols, NULL,
+                             xd->tmp_conv_dst, av2_enc_calc_subpel_params,
+                             0 /* copy_refined_mvs */, 0);
 }
 
 //from encodeframe.c
@@ -1079,9 +1097,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
       YV12_BUFFER_CONFIG *tip_frame_buf = &cm->tip_ref.tip_frame->buf;
       for (int8_t wtd_index = 0; wtd_index < MAX_TIP_WTD_NUM; wtd_index++) {
         cm->tip_global_wtd_index = wtd_index;
-        av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                            av2_enc_calc_subpel_params,
-                            0 /* copy_refined_mvs */);
+        tip_setup_tip_frame_no_borders(cm, xd);
 
         if (!have_source_pic) continue;
 
@@ -1421,9 +1437,7 @@ static void tip_rank_offsets(AV2_COMMON *cm, MACROBLOCKD *xd,
 // frame and returns its SSE.
 static int64_t tip_full_build_sse(AV2_COMMON *cm, MACROBLOCKD *xd,
                                   const PictureBufferDesc *source) {
-  av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                      av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-  );
+  tip_setup_tip_frame_no_borders(cm, xd);
   return tip_source_sse(cm, source);
 }
 
@@ -1520,10 +1534,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     cm->tip_global_motion.as_int = 0;
     cm->tip_interp_filter = MULTITAP_SHARP;
     if (!ref_in_buffer) {
-      av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                          av2_enc_calc_subpel_params,
-                          0 /* copy_refined_mvs */
-      );
+      tip_setup_tip_frame_no_borders(cm, xd);
     }
 
     const int64_t rdmult =
