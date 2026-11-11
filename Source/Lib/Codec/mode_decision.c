@@ -6114,13 +6114,20 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     uint8_t uv_intra_mode_list[UV_INTRA_MODES];
     get_y_intra_mode_set(&mbmi, xd, y_intra_mode_list);
     get_uv_intra_mode_set(&mbmi, uv_intra_mode_list);
+    // The uv mode list depends only on the luma mode: built once per luma mode
+    uint8_t          uv_mode_lists[INTRA_MODES][UV_INTRA_MODES];
+    bool             uv_mode_list_valid[INTRA_MODES] = {false};
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
         mbmi.joint_y_mode_delta_angle = y_intra_mode_list[mode_idx];
         // the below function changes the mbmi->mode based on the mode_idx
         av2_set_y_mode_and_delta_angle(mbmi.joint_y_mode_delta_angle, &mbmi);
-        get_uv_intra_mode_set(&mbmi, uv_intra_mode_list);
+        if (!uv_mode_list_valid[mbmi.mode]) {
+            get_uv_intra_mode_set(&mbmi, uv_mode_lists[mbmi.mode]);
+            uv_mode_list_valid[mbmi.mode] = true;
+        }
+        memcpy(uv_intra_mode_list, uv_mode_lists[mbmi.mode], sizeof(uv_intra_mode_list));
 
         // TODO: intra_mode_end should be AV2 type. It should probably be changed to be max_y_mode_idx instead
         // b/c modes can be re-ordered, so a fixed max may not be optimal.
