@@ -414,23 +414,20 @@ static void derive_inter_coeff_level(PictureControlSet* pcs) {
     }
 }
 
-// Limit the CDEF strength search to no filtering plus the strengths picked by the two nearest references. Luma and
-// chroma keep separate candidate sets
-static void set_cdef_ref_cand_masks(PictureControlSet* pcs) {
-    CdefSearchControls* cdef_ctrls = &pcs->ppcs->cdef_search_ctrls;
-    cdef_ctrls->cand_mask[0]       = 0;
-    cdef_ctrls->cand_mask[1]       = 0;
-    if (!cdef_ctrls->ref_strength_cands || pcs->slice_type == I_SLICE || !pcs->ppcs->cdef_level ||
-        cdef_ctrls->cdef_pick_method != CDEF_FAST_SEARCH_LVL3) {
-        return;
-    }
+// CDEF_FAST_SEARCH_LVL3 strength indices with secondary strength 0 (index = pri_idx * 2 + sec_idx)
+#define CDEF_LVL3_SEC0_MASK ((uint16_t)0x155)
+
+// Add the CDEF strengths of the two nearest references to the candidate masks (best_ref_fs: best strength only, shared
+// by luma and chroma). Return false if a reference strength is not part of the search method
+static bool add_cdef_ref_cands(PictureControlSet* pcs, bool best_ref_fs, uint16_t mask[2]) {
     // Primary strengths of the search method, in index order
     static const uint8_t pri_strengths[5] = {0, 2, 4, 8, 14};
     const int num_lists = (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) ? 2 : 1;
-    uint16_t  mask[2]   = {1, 1};
     for (int list = 0; list < num_lists; list++) {
         const ReferenceObject* ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[list]->object_ptr;
-        for (uint8_t fs = 0; fs < ref_obj->ref_cdef_strengths_num; fs++) {
+        const int              ref_fs_num = (int)ref_obj->ref_cdef_strengths_num;
+        const int              num_fs     = best_ref_fs ? MIN(1, ref_fs_num) : ref_fs_num;
+        for (int fs = 0; fs < num_fs; fs++) {
             for (int plane = 0; plane < 2; plane++) {
                 const int strength = ref_obj->ref_cdef_strengths[plane][fs];
                 const int sec      = strength % CDEF_SEC_STRENGTHS;
@@ -438,17 +435,52 @@ static void set_cdef_ref_cand_masks(PictureControlSet* pcs) {
                 while (pri_idx < 5 && pri_strengths[pri_idx] != strength / CDEF_SEC_STRENGTHS) {
                     pri_idx++;
                 }
-                // A strength from another search method: keep the full search
+                // Strength from another search method
                 if (pri_idx == 5 || (sec != 0 && sec != 2)) {
-                    return;
+                    return false;
                 }
-                const int sec_idx = sec >> 1;
-                mask[plane] |= (uint16_t)(1 << (pri_idx * 2 + sec_idx));
+                const uint16_t bit = (uint16_t)(1 << (pri_idx * 2 + (sec >> 1)));
+                if (best_ref_fs) {
+                    mask[0] |= bit;
+                    mask[1] |= bit;
+                } else {
+                    mask[plane] |= bit;
+                }
             }
         }
     }
-    cdef_ctrls->cand_mask[0] = mask[0];
-    cdef_ctrls->cand_mask[1] = mask[1];
+    return true;
+}
+
+// Set the CDEF strength candidates to search for luma and chroma
+static void set_cdef_cand_masks(PictureControlSet* pcs) {
+    CdefSearchControls* cdef_ctrls = &pcs->ppcs->cdef_search_ctrls;
+    cdef_ctrls->cand_mask[0]       = 0;
+    cdef_ctrls->cand_mask[1]       = 0;
+    if (!pcs->ppcs->cdef_level || cdef_ctrls->cdef_pick_method != CDEF_FAST_SEARCH_LVL3) {
+        return;
+    }
+    const bool is_inter    = pcs->slice_type != I_SLICE;
+    const bool best_ref_fs = cdef_ctrls->best_ref_fs && is_inter && pcs->ppcs->is_highest_layer;
+    if (best_ref_fs || (cdef_ctrls->ref_strength_cands && is_inter)) {
+        // No filtering + the reference strengths
+        uint16_t mask[2] = {1, 1};
+        if (add_cdef_ref_cands(pcs, best_ref_fs, mask)) {
+            // Shut CDEF if the references picked no filtering
+            if (best_ref_fs && mask[0] == 1) {
+                pcs->ppcs->cdef_level = 0;
+                return;
+            }
+            cdef_ctrls->cand_mask[0] = mask[0];
+            cdef_ctrls->cand_mask[1] = mask[1];
+            return;
+        }
+    }
+    // No reference candidates: search the strengths with secondary strength 0
+    if (cdef_ctrls->sec0_only) {
+        cdef_ctrls->cand_mask[0] = CDEF_LVL3_SEC0_MASK;
+        cdef_ctrls->cand_mask[1] = CDEF_LVL3_SEC0_MASK;
+    }
 }
 
 // When the relevant speed features are used, update the filters to use/test for CDEF
@@ -831,7 +863,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         } else if (cdef_ctrls->use_reference_cdef_fs) {
             update_cdef_filters_on_ref_info(pcs);
         }
-        set_cdef_ref_cand_masks(pcs);
+        set_cdef_cand_masks(pcs);
 
         if (scs->vq_ctrls.sharpness_ctrls.restoration && pcs->ppcs->is_noise_level) {
             pcs->ppcs->enable_restoration = 0;
