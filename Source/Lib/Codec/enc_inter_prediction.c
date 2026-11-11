@@ -294,6 +294,26 @@ static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO*
     return buf[(*cnt)++];
 }
 
+// The SIMD kernels of the 8-bit SAD and subtraction stop at 128 columns: 256-wide blocks take them on two halves (the
+// same sums and differences as a single call)
+static uint32_t cmp_sad8(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, uint32_t h, uint32_t w) {
+    if (w <= 128) {
+        return svt_nxm_sad_kernel(a, a_stride, b, b_stride, h, w);
+    }
+    return svt_nxm_sad_kernel(a, a_stride, b, b_stride, h, w / 2) +
+        svt_nxm_sad_kernel(a + w / 2, a_stride, b + w / 2, b_stride, h, w / 2);
+}
+
+static void cmp_subtract8(uint32_t h, uint32_t w, int16_t* diff, int diff_stride, const uint8_t* src, int src_stride,
+                          const uint8_t* pred, int pred_stride) {
+    if (w <= 128) {
+        svt_aom_subtract_block(h, w, diff, diff_stride, src, src_stride, pred, pred_stride);
+        return;
+    }
+    svt_aom_subtract_block(h, w / 2, diff, diff_stride, src, src_stride, pred, pred_stride);
+    svt_aom_subtract_block(h, w / 2, diff + w / 2, diff_stride, src + w / 2, src_stride, pred + w / 2, pred_stride);
+}
+
 // 8-bit version of the avm path below: the same predictions from the 8-bit reference pictures
 static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            ModeDecisionCandidate* cand) {
@@ -353,15 +373,14 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
 
     // Skip the mask search when the two predictions are nearly identical. Taken before the
     // residuals, which only the search itself needs.
-    const uint32_t pred0_to_pred1_dist = svt_nxm_sad_kernel(pred0, bwidth, pred1, bwidth, bheight, bwidth);
+    const uint32_t pred0_to_pred1_dist = cmp_sad8(pred0, bwidth, pred1, bwidth, bheight, bwidth);
     if (pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult)) {
         return true;
     }
 
     const uint8_t* const src_buf = src_pic->y_buffer + ctx->blk_org_x + (size_t)ctx->blk_org_y * src_pic->y_stride;
-    svt_aom_subtract_block(
-        bheight, bwidth, x->comp_rd_buffer.residual1, bwidth, src_buf, src_pic->y_stride, pred1, bwidth);
-    svt_aom_subtract_block(bheight, bwidth, x->comp_rd_buffer.diff10, bwidth, pred1, bwidth, pred0, bwidth);
+    cmp_subtract8(bheight, bwidth, x->comp_rd_buffer.residual1, bwidth, src_buf, src_pic->y_stride, pred1, bwidth);
+    cmp_subtract8(bheight, bwidth, x->comp_rd_buffer.diff10, bwidth, pred1, bwidth, pred0, bwidth);
     return false;
 }
 
@@ -377,7 +396,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     const uint32_t     bheight = ctx->blk_geom->bheight;
 
     // 10-bit always stays on the avm 16-bit path: its references only exist as 16-bit pictures.
-    ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT && bwidth <= 128;
+    ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT;
     if (ctx->cmp_search_8bit) {
         return calc_pred_masked_compound_8bit(pcs, ctx, cand);
     }
