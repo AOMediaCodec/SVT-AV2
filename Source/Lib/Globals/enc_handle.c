@@ -3813,10 +3813,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     } else {
         if (scs->static_config.enc_mode <= ENC_MR) {
             mrp_level = 1;
-        } else if (scs->static_config.enc_mode <= ENC_M3) {
-            mrp_level = 2;
         } else if (scs->static_config.enc_mode <= ENC_M4) {
-            mrp_level = 4;
+            mrp_level = 2;
         } else if (scs->static_config.enc_mode <= ENC_M8) {
             mrp_level = 6;
         } else if (scs->static_config.enc_mode <= ENC_M9) {

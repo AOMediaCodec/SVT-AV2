@@ -5711,7 +5711,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const bool    allintra          = scs->allintra;
     const int32_t sq_qp             = scs->static_config.qp;
     const uint8_t sc_class1         = pcs->ppcs->sc_class1;
-    const uint8_t is_base           = pcs->temporal_layer_index == 0;
     const uint8_t is_not_last_layer = !pcs->ppcs->is_highest_layer;
 
     // Multi-Pass PD: set depth_refinement_level.
@@ -5743,7 +5742,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 7 : 8;
             } else if (pcs->coeff_lvl == NORMAL_LVL) {
-                depth_refinement_level = is_base ? 5 : is_not_last_layer ? 6 : 8;
+                depth_refinement_level = is_not_last_layer ? 4 : 8;
             } else {
                 depth_refinement_level = 5;
             }
@@ -6288,7 +6287,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
             me_subpel_level = 5;
         }
     } else {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M4) {
             me_subpel_level = 1;
         } else if (enc_mode <= ENC_M8) {
             me_subpel_level = 3;
@@ -6798,7 +6797,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode);
     set_cdf_controls(pcs, update_cdf_level);
 
-    pcs->pri_ref_search = 1;
+    pcs->pri_ref_search = enc_mode <= ENC_M3 ? 1 : 0;
     //if (pcs->cdf_ctrl.enabled) { xd->tile_ctx is wired to ec_ctx_array unconditionally
     const uint16_t picture_sb_w = ppcs->picture_sb_width;
     const uint16_t picture_sb_h = ppcs->picture_sb_height;
