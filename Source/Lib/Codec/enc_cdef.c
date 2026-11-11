@@ -231,6 +231,8 @@ void svt_av2_cdef_search(SequenceControlSet* scs, PictureControlSet* pcs, uint32
     ctx.mse[0] = pcs->mse_seg[0];
     ctx.mse[1] = pcs->mse_seg[1];
     ctx.skip   = pcs->skip_cdef_seg;
+    ctx.cand_mask[0] = ppcs->cdef_search_ctrls.cand_mask[0];
+    ctx.cand_mask[1] = ppcs->cdef_search_ctrls.cand_mask[1];
     av2_cdef_search(&frame,
                     &ref,
                     av2cm,
@@ -259,6 +261,8 @@ void svt_av2_cdef_finish(PictureControlSet* pcs) {
     ctx.mse[0]            = pcs->mse_seg[0];
     ctx.mse[1]            = pcs->mse_seg[1];
     ctx.skip              = pcs->skip_cdef_seg;
+    ctx.cand_mask[0]      = 0;
+    ctx.cand_mask[1]      = 0;
     const int full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
 
     // 1a. QP shortcut: derive the strengths from the frame QP, no per-block search.

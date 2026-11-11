@@ -337,6 +337,12 @@ static void copy_cdef_pixels(uint16_t* dst, int dst_stride, const uint16_t* src,
     }
 }
 
+// Directions and variances of the blocks of the list, for a search that does not filter luma on every block first
+void av2_cdef_find_dirs(const uint16_t* in, cdef_list* dlist, int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int cdef_count,
+                        int coeff_shift, int dir[CDEF_NBLOCKS][CDEF_NBLOCKS]) {
+    avm_av2_cdef_find_dir(in, dlist, var, cdef_count, coeff_shift, dir);
+}
+
 void av2_cdef_filter_fb(uint8_t* dst8, uint16_t* dst16, int dstride, uint16_t* in, int xdec, int ydec,
                         int dir[CDEF_NBLOCKS][CDEF_NBLOCKS], int* dirinit, int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int pli,
                         cdef_list* dlist, int cdef_count, int level, int sec_strength, int damping, int coeff_shift) {
