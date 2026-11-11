@@ -3202,13 +3202,21 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     return wm_level;
 }
 
-uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t cwp_level;
 
-    if (enc_mode <= ENC_MR) {
-        cwp_level = 2;
+    if (sc_class1) {
+        if (enc_mode <= ENC_M2) {
+            cwp_level = 2;
+        } else {
+            cwp_level = 0;
+        }
     } else {
-        cwp_level = 0;
+        if (enc_mode <= ENC_MR) {
+            cwp_level = 2;
+        } else {
+            cwp_level = 0;
+        }
     }
 
     return cwp_level;
@@ -6702,7 +6710,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->wm_level = svt_aom_get_wm_level_default(
             enc_mode, is_base, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
     }
-    pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
+    pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode, sc_class1);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
     set_bawp_pic_controls(pcs, pcs->bawp_level);
     pcs->mrls_level           = svt_aom_get_mrls_level_default(enc_mode);
