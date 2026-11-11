@@ -272,9 +272,8 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
     const int                             dst_stride  = pd->dst.stride;
     const int                             tx1d_width  = tx_size_wide[tx_size];
     const int                             tx1d_height = tx_size_high[tx_size];
-    uint16_t*                             dst         = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-    uint16_t*                             src         = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
     int16_t*                              src_diff    = &p->src_diff[(blk_row * diff_stride + blk_col) << MI_SIZE_LOG2];
+    // 8-bit encodes: the 8-bit views only (the 16-bit source view has no samples)
     if (xd->bd == AVM_BITS_8) {
         svt_aom_subtract_block(tx1d_height,
                                tx1d_width,
@@ -286,6 +285,8 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
                                pd->dst.stride8);
         return;
     }
+    uint16_t* dst = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+    uint16_t* src = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
     // if (xd->lossless[xd->mi[0]->segment_id]) {
     //   av2_subtract_block_dpcm(xd, tx1d_height, tx1d_width, src_diff, diff_stride,
     //                           src, src_stride, dst, dst_stride, plane, blk_col,

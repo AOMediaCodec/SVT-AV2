@@ -2437,13 +2437,19 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
 
   static int64_t normal_source_sse(const PictureControlSet *pcs, const PictureBufferDesc *recon) {
     const AV2_COMMON *cm = pcs->ppcs->av2_cm;
-    const PictureBufferDesc *source = pcs->input_frame16bit;
+    // The source of the bit depth of the encode: 8-bit encodes compare the 8-bit source with their 8-bit recon
+    const PictureBufferDesc *source = svt_av2_tip_source_pic(pcs);
     int64_t sse = 0;
     for (int p = 0; p < av2_num_planes(cm); ++p) {
       const int ss_x = p ? cm->seq_params.subsampling_x : 0;
       const int ss_y = p ? cm->seq_params.subsampling_y : 0;
       const int width = (cm->width + (1 << ss_x) - 1) >> ss_x;
       const int height = (cm->height + (1 << ss_y) - 1) >> ss_y;
+      if (cm->seq_params.bit_depth == AVM_BITS_8) {
+        sse += tip_plane_sse_lbd(source->buffer[p], source->stride[p], recon->buffer[p], recon->stride[p], width,
+                                 height);
+        continue;
+      }
       const uint16_t *src = (const uint16_t *)source->buffer[p];
       for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
