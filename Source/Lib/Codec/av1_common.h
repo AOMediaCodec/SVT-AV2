@@ -64,6 +64,9 @@ typedef struct CcsoCtrls {
     // Bit mask of the edge offset max_band_log2 values searched for every edge offset pass (band offset passes are
     // not affected)
     int ccso_eo_band_mask;
+    // If set, the CCSO search computes the distortion of every filter unit from
+    // the class statistics instead of filtering the plane.
+    int ccso_dist_from_stats;
 } CcsoCtrls;
 
 typedef struct GdfCtrls {

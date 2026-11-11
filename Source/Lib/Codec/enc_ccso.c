@@ -104,9 +104,9 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
     int stride, height;
     ccso_plane_dims(av2cm, AVM_PLANE_Y, mi_cols, mi_rows, &stride, &height);
 
-    const int    width      = mi_cols << MI_SIZE_LOG2;
-    const int    ext_stride = width + (CCSO_PADDING_SIZE << 1);
-    const int    ext_height = height + (CCSO_PADDING_SIZE << 1);
+    const int width      = mi_cols << MI_SIZE_LOG2;
+    const int ext_stride = width + (CCSO_PADDING_SIZE << 1);
+    const int ext_height = height + (CCSO_PADDING_SIZE << 1);
     if (!is_16bit) {
         uint16_t* const    no_buffers[3] = {NULL, NULL, NULL};
         YV12_BUFFER_CONFIG luma_wrap; // the plane size only
@@ -131,7 +131,7 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
     YV12_BUFFER_CONFIG luma_wrap;
     ccso_wrap_yv12(&luma_wrap, av2cm, pcs->cdef_shadow_recon, 1, mi_cols, mi_rows);
 
-    const size_t ext_size   = sizeof(*pcs->ccso_ext_rec_y) * (size_t)ext_stride * ext_height;
+    const size_t ext_size = sizeof(*pcs->ccso_ext_rec_y) * (size_t)ext_stride * ext_height;
     SVT_MALLOC_NO_CHECK(pcs->ccso_ext_rec_y, ext_size);
     memset(pcs->ccso_ext_rec_y, 0, ext_size);
 
@@ -267,6 +267,7 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 ccso_ctrls->ccso_early_termination,
                 ccso_ctrls->ccso_luma_bypass,
                 ccso_ctrls->ccso_max_band_candidates,
+                ccso_ctrls->ccso_dist_from_stats,
                 &pcs->ccso_ctx);
 
     if (!is_16bit) {
