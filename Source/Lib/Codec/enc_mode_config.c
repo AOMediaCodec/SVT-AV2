@@ -5852,6 +5852,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
         ctrls->reuse_prev_partition            = 0;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect             = 0;
@@ -5885,6 +5886,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
         ctrls->reuse_prev_partition            = 0;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect             = 0;
@@ -5918,6 +5920,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 0;
@@ -5951,6 +5954,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
@@ -5984,6 +5988,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
@@ -6017,6 +6022,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
@@ -6050,6 +6056,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
@@ -6083,6 +6090,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
@@ -6116,6 +6124,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
+        ctrls->reuse_mode_cache                = 1;
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;

@@ -406,6 +406,9 @@ typedef struct PartitionCtrls {
     bool prune_4way_with_boundary;
     // a block searched again in the same pass reuses the partition it chose before
     bool reuse_prev_partition;
+    // a block searched again in the same pass limits its NONE search to the modes that won its earlier searches
+    // (avm reuse_erp_mode_flag)
+    bool reuse_mode_cache;
     // Skip searching a block again in the same pass when its earlier search shows it cannot fit in the rd budget
     // left by its parent partition (avm skip_revisit_by_rd_bound)
     bool skip_revisit_by_rd_bound;
@@ -745,6 +748,29 @@ typedef struct AvmTxbCtxData {
     uint8_t v[MAX_TXB_BLOCK_INDEX_UV];
 } AvmTxbCtxData;
 
+// reuse_mode_cache: number of NONE-search winners kept per block, lowest cost first (avm NUMBER_OF_CACHED_MODES)
+#define MD_NUM_CACHED_MODES 2
+
+// reuse_mode_cache: the fields of a NONE-search winner that a later search of the same block filters its modes
+// with; valid when tag equals mode_cache_tag of the context
+typedef struct MdModeCacheEntry {
+    uint64_t cost;
+    uint16_t tag;
+    uint8_t  mode;
+    int8_t   ref_frame[2];
+    int8_t   angle_delta_y;
+    uint8_t  uv_mode : 5;
+    uint8_t  mrl_index : 2;
+    uint8_t  palette_y : 1;
+    uint8_t  use_intra_dip : 1;
+    uint8_t  fsc_y : 1;
+    uint8_t  use_intrabc : 1;
+} MdModeCacheEntry;
+
+static INLINE int md_mode_cache_step(int side_mi) {
+    return side_mi <= 2 ? 1 : side_mi <= 8 ? side_mi / 4 : side_mi / 2;
+}
+
 typedef struct ModeDecisionContext {
     Dctor dctor;
 
@@ -785,6 +811,17 @@ typedef struct ModeDecisionContext {
     // (1: no valid partition found, the bound is the largest failing budget; 2: the bound is the best rd cost)
     int64_t prev_rd_bound[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     uint8_t prev_rd_bound_state[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    // reuse_mode_cache: MD_NUM_CACHED_MODES entries per region type, bsize and block position in the SB, located
+    // with mode_cache_offset and mode_cache_stride; mode_cache_tag changes at each SB search to invalidate them.
+    // inter_mode_cache points at the valid entries of the block during its NONE search (NULL otherwise) and
+    // mode_cache_intra_only is set when that block can only be intra (intra frame or intra region).
+    MdModeCacheEntry*       mode_cache;
+    uint32_t                mode_cache_size;
+    uint32_t                mode_cache_offset[REGION_TYPES][BLOCK_SIZES_ALL];
+    uint8_t                 mode_cache_stride[BLOCK_SIZES_ALL];
+    uint16_t                mode_cache_tag;
+    const MdModeCacheEntry* inter_mode_cache[MD_NUM_CACHED_MODES];
+    uint8_t                 mode_cache_intra_only;
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
     uint8_t* part_boundaries;
     // Extended SDP: partitions allowed for the luma root of the intra region being searched, and their rates (as
@@ -1123,6 +1160,11 @@ typedef struct ModeDecisionContext {
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
+
+static INLINE const MdModeCacheEntry* get_reusable_intra_mode_cache(const ModeDecisionContext* ctx) {
+    const MdModeCacheEntry* const cached_mode = ctx->inter_mode_cache[0];
+    return cached_mode != NULL && cached_mode->mode < INTRA_MODE_END ? cached_mode : NULL;
+}
 
 // Aim the destination of plane at the candidate prediction in the 10-bit MD: the 16-bit cand_bf->pred, no 8-bit view
 static INLINE void aim_xd_dst16_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionCandidateBuffer* cand_bf, int plane) {

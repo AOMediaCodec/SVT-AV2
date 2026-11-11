@@ -81,6 +81,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->cwp_pred8[1]);
     SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE_ARRAY(obj->fast_cand_array);
+    SVT_FREE_ARRAY(obj->mode_cache);
     SVT_FREE_2D(obj->injected_mvs);
     SVT_FREE_ARRAY(obj->injected_ref_types);
     SVT_FREE_ARRAY(obj->fast_cost_array);
@@ -627,6 +628,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     // MD rate estimation memory
     SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);
+    const int sb_mi           = sb_size >> MI_SIZE_LOG2;
+    uint32_t  mode_cache_size = 0;
+    for (int region_type = 0; region_type < REGION_TYPES; region_type++) {
+        for (int bsize = 0; bsize < BLOCK_SIZES_ALL; bsize++) {
+            const int cols = mi_size_wide[bsize] > sb_mi ? 0 : sb_mi / md_mode_cache_step(mi_size_wide[bsize]);
+            const int rows = mi_size_high[bsize] > sb_mi ? 0 : sb_mi / md_mode_cache_step(mi_size_high[bsize]);
+            ctx->mode_cache_stride[bsize]              = (uint8_t)cols;
+            ctx->mode_cache_offset[region_type][bsize] = mode_cache_size;
+            mode_cache_size += (uint32_t)(rows * cols) * MD_NUM_CACHED_MODES;
+        }
+    }
+    ctx->mode_cache_size = mode_cache_size;
+    SVT_CALLOC_ARRAY(ctx->mode_cache, mode_cache_size);
     // Per-context IBC hash-search scratch (each MD thread hashes independently).
     ctx->intrabc_hash_info.g_crc_initialized = 0;
     av2_hash_table_init(&ctx->intrabc_hash_info);

@@ -1240,10 +1240,12 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
 // Enable FSC in MD stage 3 (and MD stage 1 when allow_fsc_in_mds1) for regular and palette intra candidates.
 static bool fsc_search_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
+    const MdModeCacheEntry* const cached_mode = ctx->mode_cache_intra_only ? get_reusable_intra_mode_cache(ctx) : NULL;
     return ctx->fsc_ctrls.enabled &&
         (ctx->md_stage == MD_STAGE_3 || (ctx->md_stage == MD_STAGE_1 && ctx->fsc_ctrls.allow_fsc_in_mds1)) &&
         !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && !mbmi->fsc_mode[PLANE_TYPE_Y] &&
-        !mbmi->use_intra_dip && !mbmi->use_intrabc[0] && allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi);
+        !mbmi->use_intra_dip && !mbmi->use_intrabc[0] &&
+        allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi) && !(cached_mode && !cached_mode->fsc_y);
 }
 
 // Luma RD cost of the coded luma: coefficient rate + fsc_mode flag rate, and recon SSE
@@ -1379,6 +1381,9 @@ static void svt_av2_pick_uv_intra_mode(PictureControlSet* pcs, ModeDecisionConte
     const int fsc = mbmi->fsc_mode[PLANE_TYPE_Y] ? 1 : 0;
     const int hbd = ctx->hbd_md ? 1 : 0;
 
+    const MdModeCacheEntry* const cached_mode     = get_reusable_intra_mode_cache(ctx);
+    const bool                    reuse_cached_uv = cached_mode != NULL && xd->tree_type == SHARED_PART;
+
     uint8_t uv_intra_mode_list[UV_INTRA_MODES];
     get_uv_intra_mode_set(mbmi, uv_intra_mode_list);
     uint64_t best_cost = UINT64_MAX;
@@ -1386,6 +1391,10 @@ static void svt_av2_pick_uv_intra_mode(PictureControlSet* pcs, ModeDecisionConte
     for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
         mbmi->uv_mode_idx                = (uint8_t)idx;
         mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
+        if (reuse_cached_uv && mbmi->uv_mode != (UV_PREDICTION_MODE)cached_mode->uv_mode &&
+            mbmi->uv_mode != UV_DC_PRED) {
+            continue;
+        }
         mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode
             ? mbmi->angle_delta[PLANE_TYPE_Y]
             : 0;
@@ -1483,13 +1492,15 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 
     ctx->cfl_win_valid = false;
 
+    const MdModeCacheEntry* const cached_mode = get_reusable_intra_mode_cache(ctx);
+    const bool cfl_by_cache = !(cached_mode && xd->tree_type == SHARED_PART && cached_mode->uv_mode != UV_CFL_PRED);
     // CFL search (MD_STAGE_3, 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
     // AV2's is_cfl_allowed, always conformant): pick non-CFL / explicit / derived / MHCCP.
     if (ctx->cfl_ctrls.enabled &&
         (pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
         ctx->md_stage == MD_STAGE_3 && ctx->has_uv &&
         (!ctx->cfl_ctrls.cplx_th || ctx->cfl_complexity == COMPONENT_CHROMA) &&
-        AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE) {
+        AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE && cfl_by_cache) {
         av2_cfl_prediction(pcs, ctx, xd, cand_bf);
         cand_bf->fast_chroma_rate = intra_uv_mode_rate(
             pcs->ppcs->av2_cm, xd, xd->mi[0], &ctx->md_rate_est_ctx->mode_costs);

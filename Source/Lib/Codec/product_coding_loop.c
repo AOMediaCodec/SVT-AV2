@@ -3318,6 +3318,10 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     if (ctx->part_ctrls.reuse_prev_partition) {
         memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
     }
+    if (ctx->part_ctrls.reuse_mode_cache && ++ctx->mode_cache_tag == 0) {
+        memset(ctx->mode_cache, 0, ctx->mode_cache_size * sizeof(*ctx->mode_cache));
+        ctx->mode_cache_tag = 1;
+    }
     if (ctx->part_ctrls.skip_revisit_by_rd_bound) {
         memset(ctx->prev_rd_bound_state, 0, sizeof(ctx->prev_rd_bound_state));
     }
@@ -4210,6 +4214,60 @@ static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc
     return &ctx->prev_partition[pc_tree->bsize][sb_mi_idx(ctx, pc_tree)];
 }
 
+static MdModeCacheEntry* mode_cache_entry(ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    const int mi_row_in_sb = pc_tree->mi_row - (int)(ctx->sb_origin_y >> MI_SIZE_LOG2);
+    const int mi_col_in_sb = pc_tree->mi_col - (int)(ctx->sb_origin_x >> MI_SIZE_LOG2);
+    const int row_step     = md_mode_cache_step(mi_size_high[pc_tree->bsize]);
+    const int col_step     = md_mode_cache_step(mi_size_wide[pc_tree->bsize]);
+    if (mi_row_in_sb % row_step || mi_col_in_sb % col_step) {
+        assert(0);
+        return NULL;
+    }
+    const uint32_t idx = (uint32_t)((mi_row_in_sb / row_step) * ctx->mode_cache_stride[pc_tree->bsize] +
+                                    mi_col_in_sb / col_step);
+    const uint32_t pos = ctx->mode_cache_offset[pc_tree->region_type][pc_tree->bsize] + idx * MD_NUM_CACHED_MODES;
+    assert(mi_col_in_sb / col_step < ctx->mode_cache_stride[pc_tree->bsize] && pos < ctx->mode_cache_size);
+    return &ctx->mode_cache[pos];
+}
+
+static void set_inter_mode_cache(ModeDecisionContext* ctx, const MdModeCacheEntry* entry, bool intra_only) {
+    int i = 0;
+    for (int j = 0; entry && j < MD_NUM_CACHED_MODES; j++) {
+        if (entry[j].tag == ctx->mode_cache_tag) {
+            ctx->inter_mode_cache[i++] = &entry[j];
+        }
+    }
+    for (int j = i; j < MD_NUM_CACHED_MODES; j++) {
+        ctx->inter_mode_cache[j] = NULL;
+    }
+    ctx->mode_cache_intra_only = intra_only;
+}
+
+static void add_mode_to_cache(ModeDecisionContext* ctx, MdModeCacheEntry* entry, const BlkStruct* blk) {
+    MdModeCacheEntry e;
+    e.cost          = blk->cost;
+    e.tag           = ctx->mode_cache_tag;
+    e.mode          = (uint8_t)blk->mbmi.mode;
+    e.ref_frame[0]  = (int8_t)blk->mbmi.ref_frame[0];
+    e.ref_frame[1]  = (int8_t)blk->mbmi.ref_frame[1];
+    e.uv_mode       = (uint8_t)blk->mbmi.uv_mode;
+    e.angle_delta_y = (int8_t)blk->mbmi.angle_delta[PLANE_TYPE_Y];
+    e.mrl_index     = (uint8_t)blk->mbmi.mrl_index;
+    e.palette_y     = blk->mbmi.palette_mode_info.palette_size[0] > 0;
+    e.use_intra_dip = blk->mbmi.use_intra_dip != 0;
+    e.fsc_y         = blk->mbmi.fsc_mode[PLANE_TYPE_Y] != 0;
+    e.use_intrabc   = blk->mbmi.use_intrabc[0] != 0;
+    for (int i = 0; i < MD_NUM_CACHED_MODES; i++) {
+        if (entry[i].tag != ctx->mode_cache_tag || entry[i].cost > e.cost) {
+            for (int j = MD_NUM_CACHED_MODES - 1; j > i; j--) {
+                entry[j] = entry[j - 1];
+            }
+            entry[i] = e;
+            break;
+        }
+    }
+}
+
 // skip_revisit_by_rd_bound applies to inter frames, PD_PASS_1, shared-tree blocks of mixed inter-intra regions
 // that are not the SB and lie fully inside the picture (avm use_revisit_check)
 static bool use_revisit_check(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
@@ -4669,14 +4727,30 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                         is_cfl_allowed_for_sdp(cm, xd, ptree_luma, PARTITION_NONE, pc_tree->bsize);
                     md_encode_chroma_block(pcs, ctx, pc_tree, input_pic, cfl_allowed);
                 } else {
+                    MdModeCacheEntry* const cache_entry = ctx->part_ctrls.reuse_mode_cache
+                        ? mode_cache_entry(ctx, pc_tree)
+                        : NULL;
+                    set_inter_mode_cache(
+                        ctx, cache_entry, frame_is_intra_only(cm) || pc_tree->region_type == INTRA_REGION);
                     md_encode_block(pcs, ctx, pc_tree, input_pic);
+                    set_inter_mode_cache(ctx, NULL, false);
+                    if (cache_entry) {
+                        const int64_t best   = pc_tree->rdc.valid ? AVMMIN(pc_tree->rdc.rd_cost, rd_budget) : rd_budget;
+                        int64_t       remain = best == INT64_MAX ? INT64_MAX : best - partition_cost;
+                        if (best != INT64_MAX && dlk_rd_allowed(pcs, ctx, pc_tree)) {
+                            remain = remain * 9 / 8;
+                        }
+                        if (pc_tree->blk_data->cost < MAX_MODE_COST &&
+                            (remain == INT64_MAX || (int64_t)pc_tree->blk_data->cost < remain)) {
+                            add_mode_to_cache(ctx, cache_entry, pc_tree->blk_data);
+                        }
+                    }
                 }
 
                 pc_tree->tested_blk = true;
 
                 // Deblock-aware NONE cost (avm none_partition_search): lower the NONE distortion by
-                // what deblocking its top/left edges removes. avm's 9/8 NONE budget has no SVT
-                // counterpart: NONE is searched first here, with no incumbent cost to scale.
+                // what deblocking its top/left edges removes.
                 if (!chroma_tree && dlk_rd_allowed(pcs, ctx, pc_tree)) {
                     const int64_t offset = get_dist_offset_by_deblock(pcs, ctx, pc_tree);
                     if (offset) {
