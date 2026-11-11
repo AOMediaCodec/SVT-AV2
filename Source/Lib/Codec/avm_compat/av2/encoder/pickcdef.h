@@ -32,6 +32,8 @@ typedef enum {
 typedef struct CdefSearchContext {
     uint64_t (*mse[2])[TOTAL_STRENGTHS];
     uint8_t* skip;
+    // Strength indices to search for luma [0] and chroma [1], one bit per index. 0 = search all
+    uint16_t cand_mask[2];
 } CdefSearchContext;
 
 void av2_cdef_search(const YV12_BUFFER_CONFIG* frame, const YV12_BUFFER_CONFIG* ref, AV2_COMMON* cm, MACROBLOCKD* xd,

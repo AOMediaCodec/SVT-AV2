@@ -645,6 +645,10 @@ typedef struct CdefSearchControls {
     uint8_t use_skip_detector;
     // Enable QP-based CDEF strength prediction (bypass strength search)
     bool use_qp_strength;
+    // Strength indices to search for luma [0] and chroma [1], one bit per index of the search method. 0 = search all
+    uint16_t cand_mask[2];
+    // Inter pictures search only no filtering plus the strengths picked by the two nearest references
+    bool ref_strength_cands;
 } CdefSearchControls;
 
 typedef struct CdefReconControls {

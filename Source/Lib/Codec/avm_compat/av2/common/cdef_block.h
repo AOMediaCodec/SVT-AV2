@@ -49,6 +49,8 @@ typedef void (*cdef_filter_block_func)(uint16_t* const dest, int dstride, const 
                                        int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift,
                                        int block_width, int block_height);
 
+void av2_cdef_find_dirs(const uint16_t* in, cdef_list* dlist, int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int cdef_count,
+                        int coeff_shift, int dir[CDEF_NBLOCKS][CDEF_NBLOCKS]);
 void av2_cdef_filter_fb(uint8_t* dst8, uint16_t* dst16, int dstride, uint16_t* in, int xdec, int ydec,
                         int dir[CDEF_NBLOCKS][CDEF_NBLOCKS], int* dirinit, int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int pli,
                         cdef_list* dlist, int cdef_count, int level, int sec_strength, int damping, int coeff_shift);

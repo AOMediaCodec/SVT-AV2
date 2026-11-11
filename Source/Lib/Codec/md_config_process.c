@@ -28,6 +28,7 @@
 #include "deblocking_filter.h"
 #include "global_me.h"
 #include "aom_dsp_rtcd.h"
+#include "avm_compat/av2/encoder/pickcdef.h"
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/pred_common.h"
@@ -413,6 +414,43 @@ static void derive_inter_coeff_level(PictureControlSet* pcs) {
     }
 }
 
+// Limit the CDEF strength search to no filtering plus the strengths picked by the two nearest references. Luma and
+// chroma keep separate candidate sets
+static void set_cdef_ref_cand_masks(PictureControlSet* pcs) {
+    CdefSearchControls* cdef_ctrls = &pcs->ppcs->cdef_search_ctrls;
+    cdef_ctrls->cand_mask[0]       = 0;
+    cdef_ctrls->cand_mask[1]       = 0;
+    if (!cdef_ctrls->ref_strength_cands || pcs->slice_type == I_SLICE || !pcs->ppcs->cdef_level ||
+        cdef_ctrls->cdef_pick_method != CDEF_FAST_SEARCH_LVL3) {
+        return;
+    }
+    // Primary strengths of the search method, in index order
+    static const uint8_t pri_strengths[5] = {0, 2, 4, 8, 14};
+    const int num_lists = (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) ? 2 : 1;
+    uint16_t  mask[2]   = {1, 1};
+    for (int list = 0; list < num_lists; list++) {
+        const ReferenceObject* ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[list]->object_ptr;
+        for (uint8_t fs = 0; fs < ref_obj->ref_cdef_strengths_num; fs++) {
+            for (int plane = 0; plane < 2; plane++) {
+                const int strength = ref_obj->ref_cdef_strengths[plane][fs];
+                const int sec      = strength % CDEF_SEC_STRENGTHS;
+                int       pri_idx  = 0;
+                while (pri_idx < 5 && pri_strengths[pri_idx] != strength / CDEF_SEC_STRENGTHS) {
+                    pri_idx++;
+                }
+                // A strength from another search method: keep the full search
+                if (pri_idx == 5 || (sec != 0 && sec != 2)) {
+                    return;
+                }
+                const int sec_idx = sec >> 1;
+                mask[plane] |= (uint16_t)(1 << (pri_idx * 2 + sec_idx));
+            }
+        }
+    }
+    cdef_ctrls->cand_mask[0] = mask[0];
+    cdef_ctrls->cand_mask[1] = mask[1];
+}
+
 // When the relevant speed features are used, update the filters to use/test for CDEF
 // based on the ref pics' filters.
 static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
@@ -787,6 +825,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         } else if (cdef_ctrls->use_reference_cdef_fs) {
             update_cdef_filters_on_ref_info(pcs);
         }
+        set_cdef_ref_cand_masks(pcs);
 
         if (scs->vq_ctrls.sharpness_ctrls.restoration && pcs->ppcs->is_noise_level) {
             pcs->ppcs->enable_restoration = 0;

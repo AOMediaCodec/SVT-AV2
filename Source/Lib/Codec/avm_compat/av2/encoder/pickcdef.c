@@ -42,6 +42,9 @@
 static const int priconv_lvl1[REDUCED_PRI_STRENGTHS_LVL1] = {0, 1, 2, 3, 5, 7, 10, 13};
 static const int priconv_lvl2[REDUCED_PRI_STRENGTHS_LVL2] = {0, 2, 4, 8, 14};
 static const int secconv_lvl3[REDUCED_SEC_STRENGTHS_LVL3] = {0, 2};
+// Cost of a strength left out of the search. Above any block cost (a 64x64 block stays below 2^30) and low enough
+// for the frame sums to stay in 64 bits
+#define CDEF_SKIPPED_STRENGTH_MSE ((uint64_t)1 << 40)
 static const int nb_cdef_strengths[CDEF_PICK_METHODS]     = {TOTAL_STRENGTHS,
                                                              REDUCED_TOTAL_STRENGTHS_LVL1,
                                                              REDUCED_TOTAL_STRENGTHS_LVL2,
@@ -528,7 +531,21 @@ void av2_cdef_search(const YV12_BUFFER_CONFIG* frame, const YV12_BUFFER_CONFIG* 
                         xd->plane[pli].dst.stride,
                         ysize,
                         xsize);
+                // The filter derives the block directions on the first filtered luma strength. With a reduced luma
+                // set that may never happen, and chroma needs them
+                if (pli == 0 && ctx->cand_mask[0] && !(ctx->cand_mask[0] == 1 && ctx->cand_mask[1] == 1)) {
+                    av2_cdef_find_dirs(in, dlist, var, cdef_count, coeff_shift, dir);
+                    dirinit = 1;
+                }
                 for (int gi = 0; gi < total_strengths; gi++) {
+                    const uint16_t cand_mask = ctx->cand_mask[pli > 0];
+                    if (cand_mask && !((cand_mask >> gi) & 1)) {
+                        // Not a candidate: give the strength a cost that no searched strength can reach
+                        if (pli < 2) {
+                            mse[pli][fb][gi] = CDEF_SKIPPED_STRENGTH_MSE;
+                        }
+                        continue;
+                    }
                     int pri_strength, sec_strength;
                     get_cdef_filter_strengths(pick_method, &pri_strength, &sec_strength, gi);
                     av2_cdef_filter_fb(NULL,
