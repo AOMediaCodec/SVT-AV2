@@ -580,8 +580,11 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         }
     }
 
-    //if ((is_16bit) || (init_data_ptr->is_16bit_pipeline))
-    { SVT_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (Ptr)&coeff_buffer_desc_init_data); }
+    // The 16-bit source: 10-bit encodes only (8-bit encodes read the 8-bit enhanced_pic)
+    object_ptr->input_frame16bit = NULL;
+    if (init_data_ptr->bit_depth > SVT_EIGHT_BIT || init_data_ptr->is_16bit_pipeline) {
+        SVT_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (Ptr)&coeff_buffer_desc_init_data);
+    }
     // Entropy Coder
     SVT_ALLOC_PTR_ARRAY(object_ptr->ec_info, total_tile_cnt);
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
