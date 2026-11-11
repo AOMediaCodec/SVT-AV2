@@ -523,7 +523,6 @@ SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuf
     picture_buffer_desc_init_data.buffer_enable_mask                  = PICTURE_BUFFER_DESC_FULL_MASK;
     picture_buffer_desc_init_data.border                              = 0;
     picture_buffer_desc_init_data.split_mode                          = false;
-    picture_buffer_desc_init_data.is_16bit_pipeline                   = max_bitdepth > SVT_EIGHT_BIT;
     double_width_picture_buffer_desc_init_data.max_width              = sb_size;
     double_width_picture_buffer_desc_init_data.max_height             = sb_size;
     double_width_picture_buffer_desc_init_data.bit_depth              = SVT_SIXTEEN_BIT;
@@ -531,7 +530,6 @@ SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuf
     double_width_picture_buffer_desc_init_data.buffer_enable_mask     = PICTURE_BUFFER_DESC_FULL_MASK;
     double_width_picture_buffer_desc_init_data.border                 = 0;
     double_width_picture_buffer_desc_init_data.split_mode             = false;
-    double_width_picture_buffer_desc_init_data.is_16bit_pipeline      = true;
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
@@ -539,7 +537,6 @@ SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuf
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     thirty_two_width_picture_buffer_desc_init_data.border             = 0;
     thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
-    thirty_two_width_picture_buffer_desc_init_data.is_16bit_pipeline  = true;
 
     // Candidate Ptr
     buffer_ptr->cand = NULL;

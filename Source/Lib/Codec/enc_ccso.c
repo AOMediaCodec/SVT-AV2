@@ -142,7 +142,7 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
     FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     if (!ccso_frame_enabled(av2cm) || !pcs->ccso_ext_rec_y) {
         // CCSO not enabled for this frame and so later frames must not reuse its filters

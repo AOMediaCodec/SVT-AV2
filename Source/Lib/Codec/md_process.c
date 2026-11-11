@@ -805,7 +805,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     double_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     double_width_picture_buffer_desc_init_data.border             = 0;
     double_width_picture_buffer_desc_init_data.split_mode         = false;
-    double_width_picture_buffer_desc_init_data.is_16bit_pipeline  = false;
 
     // The temp_recon_ptr and temp_residual will be shared by all candidates
     // If you want to do something with residual or recon, you need to create one
@@ -835,7 +834,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             .bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
             .color_format       = SVT_YUV420,
             .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
-            .is_16bit_pipeline  = ctx->hbd_md,
         };
         cand_coeff_init_data[buffer_index] = (PictureBufferDescInitData){
             .max_width          = sb_size,
@@ -843,7 +841,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             .bit_depth          = SVT_THIRTYTWO_BIT,
             .color_format       = SVT_YUV420,
             .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
-            .is_16bit_pipeline  = true,
         };
     }
 

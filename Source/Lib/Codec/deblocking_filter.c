@@ -79,7 +79,7 @@ static void dlf_load_plane(uint16_t* dst, int stride, int height, PictureBufferD
 void svt_aom_dlf_build_shadows(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
@@ -188,7 +188,7 @@ void svt_av2_dlf_frame(SequenceControlSet* scs, PictureControlSet* pcs, struct m
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
     struct loopfilter* const lf       = &av2cm->lf;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     if (!(lf->apply_deblocking_filter[0] || lf->apply_deblocking_filter[1] || lf->apply_deblocking_filter_u ||
           lf->apply_deblocking_filter_v)) {

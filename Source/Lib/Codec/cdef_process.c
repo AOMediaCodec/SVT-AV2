@@ -134,7 +134,7 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
         }
 #endif
 
-        bool       is_16bit                   = scs->is_16bit_pipeline;
+        bool                is_16bit                   = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
         Av1Common* cm                         = pcs->ppcs->av1_cm;
         CdefInfo*           av2_cdef          = &pcs->ppcs->av2_cm->cdef_info;
         CdefSearchControls* cdef_search_ctrls = &pcs->ppcs->cdef_search_ctrls;

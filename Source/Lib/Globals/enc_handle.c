@@ -1078,7 +1078,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread
     ref_pic_buf_desc_init_data.border            = scs->border;
     ref_pic_buf_desc_init_data.split_mode        = false;
     ref_pic_buf_desc_init_data.mfmv              = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
     ref_pic_buf_desc_init_data.sb_total_count    = scs->sb_total_count;
 
     quart_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 1;
@@ -1089,7 +1088,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread
     quart_pic_buf_desc_init_data.border             = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode         = false;
     quart_pic_buf_desc_init_data.mfmv               = 0;
-    quart_pic_buf_desc_init_data.is_16bit_pipeline  = false;
     quart_pic_buf_desc_init_data.sb_total_count     = scs->sb_total_count;
 
     sixteenth_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 2;
@@ -1100,7 +1098,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread
     sixteenth_pic_buf_desc_init_data.border             = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode         = false;
     sixteenth_pic_buf_desc_init_data.mfmv               = 0;
-    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline  = false;
     sixteenth_pic_buf_desc_init_data.sb_total_count     = scs->sb_total_count;
 
     eb_pa_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
@@ -1155,7 +1152,6 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_threa
     ref_pic_buf_desc_init_data.border            = TPL_PAD;
     ref_pic_buf_desc_init_data.split_mode        = false;
     ref_pic_buf_desc_init_data.mfmv              = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
     ref_pic_buf_desc_init_data.sb_total_count = scs->sb_total_count;
 
@@ -1200,7 +1196,6 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
 
     ref_pic_buf_desc_init_data.border            = padding;
     ref_pic_buf_desc_init_data.mfmv              = scs->mfmv_enabled;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline = scs->is_16bit_pipeline;
     // Hsan: split_mode is set @ eb_reference_object_ctor() as both unpacked reference and packed reference are needed for a 10BIT input; unpacked reference @ MD, and packed reference @ EP
 
     ref_pic_buf_desc_init_data.split_mode = false;
@@ -1370,7 +1365,6 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.log2_tile_rows      = scs->static_config.tile_rows;
         input_data.log2_tile_cols      = scs->static_config.tile_columns;
         input_data.log2_sb_size        = (scs->super_block_size == 256) ? 6 : (scs->super_block_size == 128) ? 5 : 4;
-        input_data.is_16bit_pipeline   = scs->is_16bit_pipeline;
         input_data.non_m8_pad_w        = scs->max_input_pad_right;
         input_data.non_m8_pad_h        = scs->max_input_pad_bottom;
         input_data.enable_tpl_la       = scs->tpl;
@@ -1450,7 +1444,6 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 ->object_ptr;
         input_data.tile_row_count    = parent_pcs->av1_cm->tiles_info.tile_rows;
         input_data.tile_column_count = parent_pcs->av1_cm->tiles_info.tile_cols;
-        input_data.is_16bit_pipeline = scs->is_16bit_pipeline;
         input_data.av1_cm            = parent_pcs->av1_cm;
         input_data.enc_mode          = scs->static_config.enc_mode;
 
@@ -1496,7 +1489,6 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 ->object_ptr;
         input_data.tile_row_count    = parent_pcs->av1_cm->tiles_info.tile_rows;
         input_data.tile_column_count = parent_pcs->av1_cm->tiles_info.tile_cols;
-        input_data.is_16bit_pipeline = scs->is_16bit_pipeline;
         input_data.av1_cm            = parent_pcs->av1_cm;
         input_data.enc_mode          = scs->static_config.enc_mode;
         input_data.static_config     = scs->static_config;
@@ -4136,7 +4128,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->chroma_format_idc = (uint32_t)(scs->static_config.encoder_color_format);
     scs->encoder_bit_depth = (uint32_t)(scs->static_config.encoder_bit_depth);
     //16bit pipeline
-    scs->is_16bit_pipeline = ((config_struct->encoder_bit_depth) > SVT_EIGHT_BIT) ? true : false;
     scs->subsampling_x     = (scs->chroma_format_idc == SVT_YUV444 ? 0 : 1);
     scs->subsampling_y     = (scs->chroma_format_idc >= SVT_YUV422 ? 0 : 1);
     // Force screen-content detection OFF when allintra
@@ -4803,7 +4794,6 @@ SvtErrorType svt_input_buffer_header_update(SvtBufferHeaderType* input_buffer, S
     input_pic_buf_desc_init_data.split_mode = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     if (!noy8b) {
@@ -4839,7 +4829,6 @@ SvtErrorType svt_input_y8b_update(SvtBufferHeaderType* input_buffer, SequenceCon
     input_pic_buf_desc_init_data.split_mode = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK; //allocate for 8bit Luma only
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     svt_picture_buffer_desc_update((PictureBufferDesc*)input_buffer->p_buffer, (Ptr)&input_pic_buf_desc_init_data);
@@ -5417,7 +5406,6 @@ static SvtErrorType allocate_frame_buffer(SequenceControlSet* scs, SvtBufferHead
     input_pic_buf_desc_init_data.split_mode = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     {
@@ -5457,7 +5445,6 @@ static SvtErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, SvtBuffer
     input_pic_buf_desc_init_data.split_mode = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK; //allocate for 8bit Luma only
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     {

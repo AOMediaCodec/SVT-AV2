@@ -171,7 +171,7 @@ void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
         return;
     }
 
-    bool      is_16bit = scs->is_16bit_pipeline;
+    bool      is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     const int mi_cols  = av2cm->mi_params.mi_cols;
     const int mi_rows  = av2cm->mi_params.mi_rows;
 
@@ -220,7 +220,7 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
         return;
     }
 
-    bool               is_16bit = scs->is_16bit_pipeline;
+    bool               is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
 

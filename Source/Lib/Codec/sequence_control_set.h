@@ -228,13 +228,6 @@ typedef struct SequenceControlSet {
     // use downsampled input for first pass
     bool    first_pass_downsample;
     uint8_t final_pass_preset;
-    /* Specifies whether to use 16bit pipeline.
-    *
-    * 0: 8 bit pipeline.
-    * 1: 16 bit pipeline.
-    * Now 16bit pipeline is only enabled in filter
-    * Default is 0. */
-    bool is_16bit_pipeline;
 
     /* Super block size (mm-signal)
     *

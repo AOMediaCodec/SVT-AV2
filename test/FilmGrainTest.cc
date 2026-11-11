@@ -364,7 +364,6 @@ class DenoiseModelRunTest : public ::testing::Test {
         pbd_init_data.border = 0;
         pbd_init_data.color_format = SVT_YUV420;
         pbd_init_data.split_mode = false;
-        pbd_init_data.is_16bit_pipeline = false;
 
         subsampling_x_ = (pbd_init_data.color_format == SVT_YUV444 ? 0 : 1);
         subsampling_y_ = (pbd_init_data.color_format >= SVT_YUV422 ? 0 : 1);

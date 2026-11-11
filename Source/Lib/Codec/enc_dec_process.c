@@ -117,7 +117,7 @@ SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHa
     thread_ctx->priv  = ed_ctx;
     thread_ctx->dctor = enc_dec_context_dctor;
 
-    ed_ctx->is_16bit = scs->is_16bit_pipeline;
+    ed_ctx->is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     // Input/Output System Resource Manager FIFOs
     ed_ctx->mode_decision_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
@@ -194,7 +194,7 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
  **************************************************/
 static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, SequenceControlSet* scs,
                           uint32_t segment_index) {
-    ed_ctx->is_16bit                 = scs->is_16bit_pipeline;
+    ed_ctx->is_16bit                 = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     ed_ctx->bit_depth                = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx          = ed_ctx->tile_group_index;
     ed_ctx->pic_rdmult[SVT_8_BIT_MD] = (uint32_t)av2_compute_rd_mult_bit_depth(
@@ -1228,84 +1228,6 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
             (ref_pic_16bit_ptr->width + ss_x + (ref_pic_ptr->border << 1)) >> ss_x,
             (ref_pic_16bit_ptr->height + ss_y + (ref_pic_ptr->border << 1)) >> ss_y);
     }
-    if ((scs->is_16bit_pipeline) && (!is_16bit)) {
-        // Y samples
-        svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->y_buffer,
-                                       ref_pic_16bit_ptr->y_stride,
-#if FIX_BOUNDARY_PAD
-                                       ref_pic_16bit_ptr->width,
-                                       ref_pic_16bit_ptr->height,
-#else
-                                       ref_pic_16bit_ptr->width - scs->max_input_pad_right,
-                                       ref_pic_16bit_ptr->height - scs->max_input_pad_bottom,
-#endif
-                                       ref_pic_16bit_ptr->border,
-                                       ref_pic_16bit_ptr->border);
-
-        // Cb samples
-        svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->u_buffer,
-                                       ref_pic_16bit_ptr->u_stride,
-#if FIX_BOUNDARY_PAD
-                                       (ref_pic_16bit_ptr->width + ss_x) >> ss_x,
-                                       (ref_pic_16bit_ptr->height + ss_y) >> ss_y,
-#else
-                                       (ref_pic_16bit_ptr->width + ss_x - scs->max_input_pad_right) >> ss_x,
-                                       (ref_pic_16bit_ptr->height + ss_y - scs->max_input_pad_bottom) >> ss_y,
-#endif
-                                       (ref_pic_16bit_ptr->border + ss_x) >> ss_x,
-                                       (ref_pic_16bit_ptr->border + ss_y) >> ss_y);
-
-        // Cr samples
-        svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->v_buffer,
-                                       ref_pic_16bit_ptr->v_stride,
-#if FIX_BOUNDARY_PAD
-                                       (ref_pic_16bit_ptr->width + ss_x) >> ss_x,
-                                       (ref_pic_16bit_ptr->height + ss_y) >> ss_y,
-#else
-                                       (ref_pic_16bit_ptr->width + ss_x - scs->max_input_pad_right) >> ss_x,
-                                       (ref_pic_16bit_ptr->height + ss_y - scs->max_input_pad_bottom) >> ss_y,
-#endif
-                                       (ref_pic_16bit_ptr->border + ss_x) >> ss_x,
-                                       (ref_pic_16bit_ptr->border + ss_y) >> ss_y);
-
-        // Hsan: unpack ref samples (to be used @ MD)
-
-        //Y
-        uint16_t* buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->y_buffer) -
-            (ref_pic_16bit_ptr->border + (ref_pic_16bit_ptr->border * ref_pic_16bit_ptr->y_stride));
-        uint8_t* buf_8bit = ref_pic_ptr->y_buffer -
-            (ref_pic_ptr->border + (ref_pic_ptr->border * ref_pic_ptr->y_stride));
-        svt_convert_16bit_to_8bit(buf_16bit,
-                                  ref_pic_16bit_ptr->y_stride,
-                                  buf_8bit,
-                                  ref_pic_ptr->y_stride,
-                                  ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1),
-                                  ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1));
-
-        //CB
-        buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->u_buffer) -
-            ((ref_pic_16bit_ptr->border >> ss_x) + ((ref_pic_16bit_ptr->border >> ss_y) * ref_pic_16bit_ptr->u_stride));
-        buf_8bit = ref_pic_ptr->u_buffer -
-            ((ref_pic_ptr->border >> ss_x) + ((ref_pic_ptr->border >> ss_y) * ref_pic_ptr->u_stride));
-        svt_convert_16bit_to_8bit(buf_16bit,
-                                  ref_pic_16bit_ptr->u_stride,
-                                  buf_8bit,
-                                  ref_pic_ptr->u_stride,
-                                  (ref_pic_16bit_ptr->width + ss_x + (ref_pic_ptr->border << 1)) >> ss_x,
-                                  (ref_pic_16bit_ptr->height + ss_y + (ref_pic_ptr->border << 1)) >> ss_y);
-
-        //CR
-        buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->v_buffer) -
-            ((ref_pic_16bit_ptr->border >> ss_x) + ((ref_pic_16bit_ptr->border >> ss_y) * ref_pic_16bit_ptr->v_stride));
-        buf_8bit = ref_pic_ptr->v_buffer -
-            ((ref_pic_ptr->border >> ss_x) + ((ref_pic_ptr->border >> ss_y) * ref_pic_ptr->v_stride));
-        svt_convert_16bit_to_8bit(buf_16bit,
-                                  ref_pic_16bit_ptr->v_stride,
-                                  buf_8bit,
-                                  ref_pic_ptr->v_stride,
-                                  (ref_pic_16bit_ptr->width + ss_x + (ref_pic_ptr->border << 1)) >> ss_x,
-                                  (ref_pic_16bit_ptr->height + ss_y + (ref_pic_ptr->border << 1)) >> ss_y);
-    }
     // set up the ref POC
     ref_object->ref_poc = pcs->ppcs->picture_number;
 
@@ -1338,7 +1260,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     uint32_t sb_width  = MIN(sb_size, pcs->ppcs->aligned_width - sb_org_x);
     uint32_t sb_height = MIN(sb_size, pcs->ppcs->aligned_height - sb_org_y);
 
-    if (is_16bit && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
+    if (is_16bit) {
         //SB128_TODO change 10bit SB creation
 
         const uint32_t input_luma_offset = (sb_org_y * input_pic->y_stride) + sb_org_x;
@@ -1408,44 +1330,6 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
         }
     }
 
-    if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
-        const uint32_t input_luma_offset = ((sb_org_y)*input_pic->y_stride) + (sb_org_x);
-        const uint32_t input_cb_offset   = (((sb_org_y) >> 1) * input_pic->u_stride) + ((sb_org_x) >> 1);
-        const uint32_t input_cr_offset   = (((sb_org_y) >> 1) * input_pic->v_stride) + ((sb_org_x) >> 1);
-
-        sb_width  = ((sb_width < MIN_SB_SIZE) || ((sb_width > MIN_SB_SIZE) && (sb_width < MAX_SB_SIZE)))
-             ? MIN(sb_size, (pcs->ppcs->aligned_width + scs->border) - sb_org_x)
-             : sb_width;
-        sb_height = ((sb_height < MIN_SB_SIZE) || ((sb_height > MIN_SB_SIZE) && (sb_height < MAX_SB_SIZE)))
-            ? MIN(sb_size, (pcs->ppcs->aligned_height + scs->border) - sb_org_y)
-            : sb_height;
-
-        // PACK Y
-        uint16_t* buf_16bit = (uint16_t*)ctx->input_sample16bit_buffer->y_buffer;
-        uint8_t*  buf_8bit  = input_pic->y_buffer + input_luma_offset;
-        svt_convert_8bit_to_16bit(
-            buf_8bit, input_pic->y_stride, buf_16bit, ctx->input_sample16bit_buffer->y_stride, sb_width, sb_height);
-
-        // PACK CB
-        buf_16bit = (uint16_t*)ctx->input_sample16bit_buffer->u_buffer;
-        buf_8bit  = input_pic->u_buffer + input_cb_offset;
-        svt_convert_8bit_to_16bit(buf_8bit,
-                                  input_pic->u_stride,
-                                  buf_16bit,
-                                  ctx->input_sample16bit_buffer->u_stride,
-                                  sb_width >> 1,
-                                  sb_height >> 1);
-
-        // PACK CR
-        buf_16bit = (uint16_t*)ctx->input_sample16bit_buffer->v_buffer;
-        buf_8bit  = input_pic->v_buffer + input_cr_offset;
-        svt_convert_8bit_to_16bit(buf_8bit,
-                                  input_pic->v_stride,
-                                  buf_16bit,
-                                  ctx->input_sample16bit_buffer->v_stride,
-                                  sb_width >> 1,
-                                  sb_height >> 1);
-    }
 #endif
 }
 

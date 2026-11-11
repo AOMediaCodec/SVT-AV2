@@ -1316,7 +1316,6 @@ static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc*
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
     initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border;
 
     SVT_NEW(*input_padded_pic, svt_picture_buffer_desc_ctor, (Ptr)&initData);
@@ -1327,7 +1326,6 @@ static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc*
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
     initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 1;
 
     SVT_NEW(*quarter_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&initData);
@@ -1338,7 +1336,6 @@ static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc*
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
     initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 2;
 
     SVT_NEW(*sixteenth_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&initData);

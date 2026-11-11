@@ -3113,7 +3113,6 @@ static SvtErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
     input_pic_buf_desc_init_data.split_mode   = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     SVT_NEW(centre_pcs->saved_src_pic, svt_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
@@ -3195,7 +3194,6 @@ static SvtErrorType save_y_src_pic_buffers(PictureParentControlSet* centre_pcs) 
     input_pic_buf_desc_init_data.split_mode   = is_16bit ? true : false;
 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
-    input_pic_buf_desc_init_data.is_16bit_pipeline  = 0;
 
     // Enhanced Picture Buffer
     SVT_NEW(centre_pcs->saved_src_pic, svt_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
