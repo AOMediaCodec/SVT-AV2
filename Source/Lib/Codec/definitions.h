@@ -131,6 +131,8 @@ typedef struct TipCtrls {
     // output, search TIP direct output before the normal encode and skip the normal encode if TIP wins. Max number
     // of consecutive skipped frames per layer; 0: off
     uint8_t tip_first_max_run;
+    // TIP-first: the search tests only the zero offset with MULTITAP_SHARP (no offset or filter search)
+    uint8_t tip_first_zero_offset;
     // TIP-first: TIP wins when its RD cost is at least this many % below the layer's last normal-encode RD cost
     uint8_t tip_first_margin_pct;
     // Memoize TIP unit predictions within a superblock; does not change the output

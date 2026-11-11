@@ -1480,7 +1480,8 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
                                       TipDirectOutputRD *result,
                                       int64_t coded_rate, int64_t coded_sse,
                                       int early_term_margin,
-                                      int rank_band_period) {
+                                      int rank_band_period,
+                                      int zero_offset_only) {
 
   memset(result, 0, sizeof(*result));
   result->sse = result->rate = INT64_MAX;
@@ -1585,7 +1586,9 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     best_mv.as_int = 0;
     InterpFilter best_interp_filter = MULTITAP_SHARP;
     TipRankBands rank_bands;
-    if (rank_band_period > 0) {
+    if (zero_offset_only) {
+      // Keep the zero offset and MULTITAP_SHARP of the build above
+    } else if (rank_band_period > 0) {
       // Rank the global offsets on row bands, starting from the zero-offset
       // MULTITAP_SHARP build in the TIP frame buffer (avm tip_search.c).
       const int64_t frame_sse0 = best_sse;
@@ -1602,7 +1605,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
         rank_band_period = 0;
       }
     }
-    if (rank_band_period <= 0) {
+    if (!zero_offset_only && rank_band_period <= 0) {
       int_mv ref_mv;
       ref_mv.as_int = 0;
 
@@ -1828,7 +1831,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     // Full search (no early termination): there is no coded frame yet to compare against
     if (compute_tip_direct_output_mode_RD(
-            cm, pcs->input_frame16bit, tip, 0, 0, -1, ctrls->output_rank_band_period) == 0 &&
+            cm, pcs->input_frame16bit, tip, 0, 0, -1, ctrls->output_rank_band_period,
+            ctrls->tip_first_zero_offset) == 0 &&
         tip->valid) {
       pcs->tip_first_searched = true;
       const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
@@ -1886,7 +1890,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
         tip->sse = tip->rate = INT64_MAX;
       } else if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
                                                    early_term_margin,
-                                                   pcs->scs->tip_ctrls.output_rank_band_period) != 0) {
+                                                   pcs->scs->tip_ctrls.output_rank_band_period, 0) != 0) {
         return -1;
       }
     }
