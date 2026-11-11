@@ -1481,7 +1481,8 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
                                       int64_t coded_rate, int64_t coded_sse,
                                       int early_term_margin,
                                       int rank_band_period,
-                                      int zero_offset_only) {
+                                      int zero_offset_only,
+                                      int reuse_ref_build) {
 
   memset(result, 0, sizeof(*result));
   result->sse = result->rate = INT64_MAX;
@@ -1509,11 +1510,21 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     cm->features.coded_lossless = 0;
     cm->features.all_lossless = 0;
 
+    // The TIP reference frame of the picture (zero offset, MULTITAP_SHARP) is still in the TIP frame buffer. As
+    // output it differs only in the optical flow SAD threshold, so it stands for the zero-offset output build
+    const int ref_in_buffer = reuse_ref_build &&
+                              cm->seq_params.enable_tip_refinemv &&
+                              saved_mode == TIP_FRAME_AS_REF &&
+                              saved_mv.as_int == 0 &&
+                              saved_filter == MULTITAP_SHARP;
     cm->tip_global_motion.as_int = 0;
     cm->tip_interp_filter = MULTITAP_SHARP;
-    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                        av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-    );
+    if (!ref_in_buffer) {
+      av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
+                          av2_enc_calc_subpel_params,
+                          0 /* copy_refined_mvs */
+      );
+    }
 
     const int64_t rdmult =
       av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
@@ -1832,7 +1843,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     // Full search (no early termination): there is no coded frame yet to compare against
     if (compute_tip_direct_output_mode_RD(
             cm, pcs->input_frame16bit, tip, 0, 0, -1, ctrls->output_rank_band_period,
-            ctrls->tip_first_zero_offset) == 0 &&
+            ctrls->tip_first_zero_offset, ctrls->output_reuse_ref_build) == 0 &&
         tip->valid) {
       pcs->tip_first_searched = true;
       const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
@@ -1890,7 +1901,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
         tip->sse = tip->rate = INT64_MAX;
       } else if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
                                                    early_term_margin,
-                                                   pcs->scs->tip_ctrls.output_rank_band_period, 0) != 0) {
+                                                   pcs->scs->tip_ctrls.output_rank_band_period, 0,
+                                                   pcs->scs->tip_ctrls.output_reuse_ref_build) != 0) {
         return -1;
       }
     }

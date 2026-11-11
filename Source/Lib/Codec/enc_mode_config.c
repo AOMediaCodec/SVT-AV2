@@ -3296,6 +3296,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 0;
         ctrls->tip_first_zero_offset    = 0;
+        ctrls->output_reuse_ref_build   = 0;
         ctrls->tip_first_margin_pct     = 0;
         ctrls->unit_memo                = 0;
         ctrls->part_breakout            = 0;
@@ -3311,6 +3312,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 0;
+        ctrls->output_reuse_ref_build   = 0;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 0;
@@ -3326,6 +3328,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 0;
+        ctrls->output_reuse_ref_build   = 0;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
@@ -3341,6 +3344,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = -1;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 0;
+        ctrls->output_reuse_ref_build   = 0;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
@@ -3356,6 +3360,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = 20;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 1;
+        ctrls->output_reuse_ref_build   = 1;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
@@ -3371,6 +3376,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->output_pre_check_margin  = 20;
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 1;
+        ctrls->output_reuse_ref_build   = 1;
         ctrls->tip_first_margin_pct     = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
