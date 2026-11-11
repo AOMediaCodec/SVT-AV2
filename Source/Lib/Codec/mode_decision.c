@@ -5979,7 +5979,11 @@ void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* 
     const int              mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
     const bool             allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
     uint32_t               cand_cnt              = *cand_total_cnt;
+    const MdModeCacheEntry* const cached_mi = ctx->mode_cache_intra_only ? get_reusable_intra_mode_cache(ctx) : NULL;
     for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
+        if (cached_mi && mrl_index != cached_mi->mrl_index) {
+            continue;
+        }
         const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
         for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
             cand_array[cand_cnt]                     = cand_array[base_idx];
@@ -6147,6 +6151,121 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
 }
 
+static INLINE int is_ref_frame_same_as_cache(const MdModeCacheEntry* cached_mi2, const MV_REFERENCE_FRAME* ref_frame,
+                                             int this_mode_is_single) {
+    const int cached_mode_is_single = is_inter_singleref_mode(cached_mi2->mode);
+    if (ref_frame[0] == cached_mi2->ref_frame[0]) {
+        return 1;
+    }
+    if (!cached_mode_is_single && (ref_frame[0] == cached_mi2->ref_frame[1])) {
+        return 1;
+    }
+    if (!this_mode_is_single) {
+        if (ref_frame[1] == cached_mi2->ref_frame[0]) {
+            return 1;
+        }
+        if (!cached_mode_is_single && (ref_frame[1] == cached_mi2->ref_frame[1])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// reuse_mode_cache (avm skip_inter_mode_with_cached_mode): 0 to keep an inter candidate, 1 to skip it. avm's third
+// value (2: keep only the simple-translation form of a single-reference candidate that the cached compound mode
+// builds on) is not ported yet.
+static INLINE int skip_inter_mode_with_cached_mode(const ModeDecisionContext* ctx, PREDICTION_MODE mode,
+                                                   const MV_REFERENCE_FRAME* ref_frame) {
+    const MdModeCacheEntry* cached_mi = ctx->inter_mode_cache[0];
+    if (!cached_mi) {
+        return 0;
+    }
+    const int this_mode_is_single = is_inter_singleref_mode(mode);
+    for (int k = 0; k < MD_NUM_CACHED_MODES; k++) {
+        const MdModeCacheEntry* cached_mi2 = ctx->inter_mode_cache[k];
+        if (cached_mi2 && cached_mi2->mode >= INTRA_MODE_END) {
+            if (mode == cached_mi2->mode) {
+                return 0;
+            }
+            if (is_ref_frame_same_as_cache(cached_mi2, ref_frame, this_mode_is_single)) {
+                return 0;
+            }
+        }
+    }
+    const PREDICTION_MODE cached_mode           = (PREDICTION_MODE)cached_mi->mode;
+    const int8_t*         cached_frame          = cached_mi->ref_frame;
+    const int             cached_mode_is_single = is_inter_singleref_mode(cached_mode);
+    if (cached_mode < INTRA_MODE_END) {
+        return 1;
+    }
+    if (cached_mode_is_single) {
+        if (mode != cached_mode || ref_frame[0] != cached_frame[0]) {
+            return 1;
+        }
+    } else {
+        if (this_mode_is_single) {
+            return 1;
+        }
+        if (mode != cached_mode || ref_frame[0] != cached_frame[0] || ref_frame[1] != cached_frame[1]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static bool keep_intra_only_cand(const MdModeCacheEntry* cached_mi, const MB_MODE_INFO* mbmi, int tree_idx) {
+    if (cached_mi->mode >= INTRA_MODE_END) {
+        return true;
+    }
+    if (mbmi->use_intrabc[tree_idx]) {
+        return cached_mi->use_intrabc;
+    }
+    if (mbmi->palette_mode_info.palette_size[0] > 0) {
+        return cached_mi->palette_y;
+    }
+    if (mbmi->use_intra_dip) {
+        return cached_mi->use_intra_dip;
+    }
+    if (mbmi->mrl_index != cached_mi->mrl_index && mbmi->mrl_index != 0) {
+        return false;
+    }
+    if (mbmi->mode != cached_mi->mode && mbmi->mode != DC_PRED) {
+        return false;
+    }
+    return mbmi->mode != cached_mi->mode || mbmi->angle_delta[PLANE_TYPE_Y] == cached_mi->angle_delta_y ||
+        mbmi->angle_delta[PLANE_TYPE_Y] == 0;
+}
+
+static uint32_t filter_by_mode_cache(ModeDecisionContext* ctx, uint32_t cand_total_cnt) {
+    const MdModeCacheEntry* cached_mi = ctx->inter_mode_cache[0];
+    const int               tree_idx  = ctx->av2x->e_mbd.tree_type == CHROMA_PART;
+    uint32_t                kept      = 0;
+    for (uint32_t i = 0; i < cand_total_cnt; i++) {
+        const ModeDecisionCandidate* cand = &ctx->fast_cand_array[i];
+        bool                         keep = true;
+        if (!is_inter_mode(cand->mbmi.mode)) {
+            if (ctx->mode_cache_intra_only) {
+                keep = keep_intra_only_cand(cached_mi, &cand->mbmi, tree_idx);
+            } else if (!cand->mbmi.use_intrabc[tree_idx]) {
+                keep = cached_mi->mode < INTRA_MODE_END && cand->mbmi.mode == cached_mi->mode;
+                if (cand->mbmi.palette_mode_info.palette_size[0] > 0 &&
+                    !(cached_mi->mode == DC_PRED && cached_mi->palette_y)) {
+                    keep = false;
+                }
+            }
+        } else if (!cand->mbmi.skip_mode && !is_tip_ref_frame(cand->mbmi.ref_frame[0]) && cand->mbmi.mode != WARPMV) {
+            keep = skip_inter_mode_with_cached_mode(ctx, cand->mbmi.mode, cand->mbmi.ref_frame) == 0;
+        }
+        if (keep) {
+            if (kept != i) {
+                ctx->fast_cand_array[kept] = *cand;
+            }
+            kept++;
+        }
+    }
+    return kept;
+}
+
 void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                               uint32_t* candidate_total_count_ptr) {
     const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
@@ -6257,6 +6376,12 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     //    cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
     //}
 
+    if (ctx->inter_mode_cache[0] && cand_total_cnt) {
+        const uint32_t kept = filter_by_mode_cache(ctx, cand_total_cnt);
+        if (kept) {
+            cand_total_cnt = kept;
+        }
+    }
     *candidate_total_count_ptr = cand_total_cnt;
 
     memset(ctx->md_stage_0_count, 0, CAND_CLASS_TOTAL * sizeof(uint32_t));
