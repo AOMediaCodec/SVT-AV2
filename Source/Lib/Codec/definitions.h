@@ -133,6 +133,9 @@ typedef struct TipCtrls {
     uint8_t tip_first_max_run;
     // TIP-first: the search tests only the zero offset with MULTITAP_SHARP (no offset or filter search)
     uint8_t tip_first_zero_offset;
+    // Direct-output search: the TIP reference frame already in the buffer (zero offset, MULTITAP_SHARP) stands for
+    // the zero-offset output build instead of a new build
+    uint8_t output_reuse_ref_build;
     // TIP-first: TIP wins when its RD cost is at least this many % below the layer's last normal-encode RD cost
     uint8_t tip_first_margin_pct;
     // Memoize TIP unit predictions within a superblock; does not change the output
