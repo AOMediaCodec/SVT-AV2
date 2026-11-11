@@ -2252,9 +2252,6 @@ void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int
     dst->qindex = src->qindex;
 
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
-    memcpy(dst->mbmi_ext_frame.warp_param_stack,
-           src->mbmi_ext_frame.warp_param_stack,
-           sizeof(dst->mbmi_ext_frame.warp_param_stack));
 }
 
 // avm motion_mode_for_winner_cand: the deferred warp delta search, for the best MDS0 survivors only
@@ -2687,6 +2684,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //each blk takes a clean snapshot of the ref_mv_bank and warp_param_bank at the start of the block before being updated below
     ctx->blk_ptr->initial_ref_mv_bank     = xd->ref_mv_bank;
     ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
+    ctx->blk_ptr->initial_bank_id         = ctx->bank_id;
 
     MB_MODE_INFO* mbmi = xd->mi[0];
     mbmi->mode         = NEWMV; //intentially to not triggering second_drl
@@ -2776,6 +2774,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             MACROBLOCKD* const blk_xd        = &ctx->av2x->e_mbd;
             blk_ptr->initial_ref_mv_bank     = blk_xd->ref_mv_bank;
             blk_ptr->initial_warp_param_bank = blk_xd->warp_param_bank;
+            blk_ptr->initial_bank_id         = ctx->bank_id;
             blk_xd->mi[0]->mode              = NEWMV;
             blk_xd->mi[0]->skip_mode         = 0;
         } else {
@@ -3316,14 +3315,30 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
 
     // resets prev_partition per SB and between search passes (av2_init_sms_data_bufs/av2_reset_sms_cross_pass_state)
     if (ctx->part_ctrls.reuse_prev_partition) {
-        memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
+        if (ctx->prev_partition_set_cnt > PREV_PARTITION_SET_MAX) {
+            memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
+        } else {
+            uint8_t* const prev_partition = &ctx->prev_partition[0][0];
+            for (uint32_t i = 0; i < ctx->prev_partition_set_cnt; i++) {
+                prev_partition[ctx->prev_partition_set[i]] = PARTITION_INVALID;
+            }
+        }
+        ctx->prev_partition_set_cnt = 0;
     }
     if (ctx->part_ctrls.reuse_mode_cache && ++ctx->mode_cache_tag == 0) {
         memset(ctx->mode_cache, 0, ctx->mode_cache_size * sizeof(*ctx->mode_cache));
         ctx->mode_cache_tag = 1;
     }
     if (ctx->part_ctrls.skip_revisit_by_rd_bound) {
-        memset(ctx->prev_rd_bound_state, 0, sizeof(ctx->prev_rd_bound_state));
+        if (ctx->prev_rd_bound_set_cnt > PREV_PARTITION_SET_MAX) {
+            memset(ctx->prev_rd_bound_state, 0, sizeof(ctx->prev_rd_bound_state));
+        } else {
+            uint8_t* const state = &ctx->prev_rd_bound_state[0][0];
+            for (uint32_t i = 0; i < ctx->prev_rd_bound_set_cnt; i++) {
+                state[ctx->prev_rd_bound_set[i]] = 0;
+            }
+        }
+        ctx->prev_rd_bound_set_cnt = 0;
     }
 }
 
@@ -4286,6 +4301,13 @@ static void update_prev_rd_bound(ModeDecisionContext* ctx, const PC_TREE* pc_tre
     const int idx   = sb_mi_idx(ctx, pc_tree);
     int64_t*  bound = &ctx->prev_rd_bound[pc_tree->bsize][idx];
     uint8_t*  state = &ctx->prev_rd_bound_state[pc_tree->bsize][idx];
+    // first write of the entry since the reset: add it to the list of entries to reset
+    if (*state == 0 && ctx->prev_rd_bound_set_cnt <= PREV_PARTITION_SET_MAX) {
+        if (ctx->prev_rd_bound_set_cnt < PREV_PARTITION_SET_MAX) {
+            ctx->prev_rd_bound_set[ctx->prev_rd_bound_set_cnt] = (uint32_t)(state - &ctx->prev_rd_bound_state[0][0]);
+        }
+        ctx->prev_rd_bound_set_cnt++;
+    }
     if (found) {
         *bound = *state == 2 ? AVMMIN(best_rd, *bound) : best_rd;
         *state = 2;
@@ -4402,13 +4424,14 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     svt_aom_copy_neighbour_arrays(pcs, ctx, scratch_na_idx, MD_NEIGHBOR_ARRAY_INDEX, pc_tree);
     xd->ref_mv_bank     = *ref_mv_bank;
     xd->warp_param_bank = *warp_bank;
+    svt_aom_new_bank_id(ctx);
     xd->tree_type       = SHARED_PART;
     av2_mark_block_as_not_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
 
     // Luma tree of the region
     if (!pc_tree->region_luma) {
         pc_tree->region_luma = svt_aom_alloc_pc_tree_node(
-            cm, pc_tree->parent, pc_tree->index, bsize, mi_row, mi_col, LUMA_PART);
+            ctx, cm, pc_tree->parent, pc_tree->index, bsize, mi_row, mi_col, LUMA_PART);
         pc_tree->region_luma->region_type               = INTRA_REGION;
         pc_tree->region_luma->is_region_root            = 1;
         pc_tree->region_luma->extended_sdp_allowed_flag = 0;
@@ -4425,7 +4448,8 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
     if (luma_valid && luma->rdc.rd_cost < pc_tree->rdc.rd_cost) {
         svt_av2_sdp_copy_luma_mi_per_4x4(cm, mi_row, mi_col, mi_size_high[bsize], mi_size_wide[bsize]);
         if (!pc_tree->region_chroma) {
-            pc_tree->region_chroma = svt_aom_alloc_pc_tree_node(cm, pc_tree, 0, bsize, mi_row, mi_col, CHROMA_PART);
+            pc_tree->region_chroma = svt_aom_alloc_pc_tree_node(
+                ctx, cm, pc_tree, 0, bsize, mi_row, mi_col, CHROMA_PART);
             pc_tree->region_chroma->region_type = INTRA_REGION;
         }
         PC_TREE* const     chroma    = pc_tree->region_chroma;
@@ -4569,6 +4593,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     bool            first_shape_tested = false;
     REF_MV_BANK     ref_mv_bank_before_shapes = ctx->av2x->e_mbd.ref_mv_bank;
     WARP_PARAM_BANK warp_bank_before_shapes   = ctx->av2x->e_mbd.warp_param_bank;
+    const uint64_t  bank_id_before_shapes     = ctx->bank_id;
     // Private neighbour-array scratch slot for THIS recursion frame. Must be depth-indexed (not a
     // single shared slot) since children recursed into below (svt_aom_pick_partition) may
     // themselves need to save/restore their own state at a deeper depth - using a shared slot would
@@ -4694,8 +4719,11 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
             if (first_shape_tested && i == 0) {
                 //each shape should start with the same ref_mv_bank and warp_param_bank (the same as the square).
-                ctx->av2x->e_mbd.ref_mv_bank     = ref_mv_bank_before_shapes;
-                ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
+                if (ctx->bank_id != bank_id_before_shapes) {
+                    ctx->av2x->e_mbd.ref_mv_bank     = ref_mv_bank_before_shapes;
+                    ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
+                    ctx->bank_id                     = bank_id_before_shapes;
+                }
                 // Copy info of SQ block
                 svt_aom_copy_neighbour_arrays( //restore this node's saved scratch snapshot into the live array after done last ns block
                     pcs,
@@ -4765,8 +4793,14 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             } else {
                 // Allocate the child pc_tree node on the fly, the first time it's tested.
                 if (!pc_tree->split[partition][i]) {
-                    pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
-                        cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset, pc_tree->tree_type);
+                    pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(ctx,
+                                                                              cm,
+                                                                              pc_tree,
+                                                                              i,
+                                                                              subsize,
+                                                                              mi_row + mi_row_offset,
+                                                                              mi_col + mi_col_offset,
+                                                                              pc_tree->tree_type);
                     if (chroma_tree) {
                         pc_tree->split[partition][i]->is_cfl_allowed_for_this_chroma_partition =
                             pc_tree->is_cfl_allowed_for_this_chroma_partition |
@@ -4864,7 +4898,16 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree);
         // remember this block's partition for its next visit in this pass
         if (reuse_prev) {
-            *prev_partition_entry(ctx, pc_tree) = (uint8_t)pc_tree->partition;
+            uint8_t* const entry = prev_partition_entry(ctx, pc_tree);
+            // first write of the entry since the reset: add it to the list of entries to reset
+            if (*entry == PARTITION_INVALID && ctx->prev_partition_set_cnt <= PREV_PARTITION_SET_MAX) {
+                if (ctx->prev_partition_set_cnt < PREV_PARTITION_SET_MAX) {
+                    const uint32_t offset = (uint32_t)(entry - &ctx->prev_partition[0][0]);
+                    ctx->prev_partition_set[ctx->prev_partition_set_cnt] = offset;
+                }
+                ctx->prev_partition_set_cnt++;
+            }
+            *entry = (uint8_t)pc_tree->partition;
         }
         // Drop what the chosen shape does not use: untested shapes left from PD_PASS_0, and the NONE data.
         for (PARTITION_TYPE partition = PARTITION_HORZ; partition < ALL_PARTITION_TYPES; partition++) {

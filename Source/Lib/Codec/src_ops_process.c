@@ -288,13 +288,20 @@ static void tpl_store_block(PictureBufferDesc* pic, uint32_t x, uint32_t y, uint
 }
 
 // Reference patch: the block at full-pel (x, y) plus TPL_INTER_MARGIN on each side; reads stay in the
-// padded picture (border replicated beyond it)
-static void tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int size, uint16_t* patch) {
+// padded picture (border replicated beyond it). Returns the patch and its stride: the reference itself when it
+// is 16-bit and the patch lies inside the padded picture (no copy), else the copy in `patch`
+static const uint16_t* tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int size, uint16_t* patch,
+                                          int* stride) {
     const int extent = size + 2 * TPL_INTER_MARGIN;
     const int border = ref->border;
     x -= TPL_INTER_MARGIN;
     y -= TPL_INTER_MARGIN;
+    *stride = TPL_INTER_STRIDE;
     if (x >= -border && x + extent <= (int)ref->width + border) {
+        if (ref->packed_flag && y >= -border && y + extent <= (int)ref->height + border) {
+            *stride = ref->y_stride;
+            return (const uint16_t*)ref->y_buffer + y * ref->y_stride + x;
+        }
         // Columns inside the padded picture: whole-row copies, only the row is clamped
         for (int i = 0; i < extent; i++) {
             const int r   = clamp(y + i, -border, (int)ref->height + border - 1);
@@ -308,7 +315,7 @@ static void tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int s
                 }
             }
         }
-        return;
+        return patch;
     }
     for (int i = 0; i < extent; i++) {
         const int r   = clamp(y + i, -border, (int)ref->height + border - 1);
@@ -325,6 +332,7 @@ static void tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int s
             }
         }
     }
+    return patch;
 }
 
 // Luma sample of an 8-bit or packed 16-bit picture
@@ -487,23 +495,23 @@ static void tpl_init_frame_stats(PictureParentControlSet* pcs) {
 static uint8_t tpl_blk_idx_tab[21] = {
     /*CU index*/ 0, 1, 22, 43, 64, 2, 7, 12, 17, 23, 28, 33, 38, 44, 49, 54, 59, 65, 70, 75, 80};
 
-static void tpl_patch_buf(const uint16_t* patch, int size, struct buf_2d* buf) {
+static void tpl_patch_buf(const uint16_t* patch, int stride, int size, struct buf_2d* buf) {
     const int extent = size + 2 * TPL_INTER_MARGIN;
     buf->buf0        = (uint16_t*)patch;
-    buf->buf         = (uint16_t*)patch + TPL_INTER_MARGIN * TPL_INTER_STRIDE + TPL_INTER_MARGIN;
+    buf->buf         = (uint16_t*)patch + TPL_INTER_MARGIN * stride + TPL_INTER_MARGIN;
     buf->width = buf->crop_width = extent;
     buf->height = buf->crop_height = extent;
-    buf->stride                    = TPL_INTER_STRIDE;
+    buf->stride                    = stride;
 }
 
 // Sub-pel search around the full-pel MV; returns the refinement in 1/8 pel and its error
 static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const TplControls* ctrls,
-                                const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, const uint16_t* src, int size,
-                                const SubpelMvLimits* limits, unsigned int* err) {
+                                const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, int patch_stride,
+                                const uint16_t* src, int size, const SubpelMvLimits* limits, unsigned int* err) {
     const MV      zero_mv = {0, 0};
     struct buf_2d ref_buf;
     struct buf_2d src_buf;
-    tpl_patch_buf(patch, size, &ref_buf);
+    tpl_patch_buf(patch, patch_stride, size, &ref_buf);
     src_buf.buf = src_buf.buf0 = (uint16_t*)src;
     src_buf.width = src_buf.crop_width = size;
     src_buf.height = src_buf.crop_height = size;
@@ -532,10 +540,10 @@ static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const Tpl
 }
 
 // AVM 8-tap regular prediction from the patch; rel_mv is relative to the patch centre
-static void tpl_av2_inter_pred(const struct scale_factors* sf, const uint16_t* patch, MV rel_mv, int size, int bd,
-                               uint16_t* dst) {
+static void tpl_av2_inter_pred(const struct scale_factors* sf, const uint16_t* patch, int patch_stride, MV rel_mv,
+                               int size, int bd, uint16_t* dst) {
     struct buf_2d ref_buf;
-    tpl_patch_buf(patch, size, &ref_buf);
+    tpl_patch_buf(patch, patch_stride, size, &ref_buf);
     InterPredParams params;
     av2_init_inter_params(
         &params, size, size, TPL_INTER_MARGIN, TPL_INTER_MARGIN, 0, 0, bd, 0, sf, &ref_buf, EIGHTTAP_REGULAR);
@@ -548,14 +556,15 @@ static void tpl_inter_pred_from_ref(const PictureBufferDesc* ref, const struct s
                                     uint32_t y, int size, Mv mv, int bd, uint16_t* patch, uint16_t* dst) {
     const int fx = mv.x >> 3;
     const int fy = mv.y >> 3;
-    tpl_load_ref_patch(ref, (int)x + fx, (int)y + fy, size, patch);
-    const MV rel = {(int16_t)(mv.y - fy * 8), (int16_t)(mv.x - fx * 8)};
+    int                   ref_stride;
+    const uint16_t* const ref_patch = tpl_load_ref_patch(ref, (int)x + fx, (int)y + fy, size, patch, &ref_stride);
+    const MV              rel       = {(int16_t)(mv.y - fy * 8), (int16_t)(mv.x - fx * 8)};
     if (rel.row || rel.col) {
-        tpl_av2_inter_pred(sf, patch, rel, size, bd, dst);
+        tpl_av2_inter_pred(sf, ref_patch, ref_stride, rel, size, bd, dst);
     } else {
         for (int i = 0; i < size; i++) {
             memcpy(dst + i * size,
-                   patch + (TPL_INTER_MARGIN + i) * TPL_INTER_STRIDE + TPL_INTER_MARGIN,
+                   ref_patch + (TPL_INTER_MARGIN + i) * ref_stride + TPL_INTER_MARGIN,
                    size * sizeof(*dst));
         }
     }
@@ -780,15 +789,18 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 int                  best_cand = 0;
                 MV                   rel_mv    = {0, 0};
                 unsigned int         best_err  = UINT32_MAX;
+                const uint16_t*      ref_patch  = patch;
+                int                  ref_stride = TPL_INTER_STRIDE;
                 for (int i = 0; i < cand_count; i++) {
-                    tpl_load_ref_patch(ref_pic_ptr,
-                                       (int)mb_origin_x + (cand_x[i] >> 3),
-                                       (int)mb_origin_y + (cand_y[i] >> 3),
-                                       size,
-                                       patch);
+                    ref_patch = tpl_load_ref_patch(ref_pic_ptr,
+                                                   (int)mb_origin_x + (cand_x[i] >> 3),
+                                                   (int)mb_origin_y + (cand_y[i] >> 3),
+                                                   size,
+                                                   patch,
+                                                   &ref_stride);
                     unsigned int err;
                     const MV     rel = tpl_av2_subpel_search(
-                        pcs->av2_cm, tpl_xd, &pcs->tpl_ctrls, vfp, patch, src16, size, &limits, &err);
+                        pcs->av2_cm, tpl_xd, &pcs->tpl_ctrls, vfp, ref_patch, ref_stride, src16, size, &limits, &err);
                     if (err < best_err) {
                         best_err  = err;
                         best_cand = i;
@@ -796,11 +808,12 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     }
                 }
                 if (best_cand != cand_count - 1) {
-                    tpl_load_ref_patch(ref_pic_ptr,
-                                       (int)mb_origin_x + (cand_x[best_cand] >> 3),
-                                       (int)mb_origin_y + (cand_y[best_cand] >> 3),
-                                       size,
-                                       patch);
+                    ref_patch = tpl_load_ref_patch(ref_pic_ptr,
+                                                   (int)mb_origin_x + (cand_x[best_cand] >> 3),
+                                                   (int)mb_origin_y + (cand_y[best_cand] >> 3),
+                                                   size,
+                                                   patch,
+                                                   &ref_stride);
                 }
                 Mv best_mv             = {{cand_x[best_cand] + rel_mv.col, cand_y[best_cand] + rel_mv.row}};
                 ref_mvs[ref].as_mv.row = best_mv.y;
@@ -810,12 +823,12 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 const uint16_t* pred;
                 int             pred_stride;
                 if (rel_mv.row || rel_mv.col) {
-                    tpl_av2_inter_pred(&sf, patch, rel_mv, size, bd, pred16);
+                    tpl_av2_inter_pred(&sf, ref_patch, ref_stride, rel_mv, size, bd, pred16);
                     pred        = pred16;
                     pred_stride = size;
                 } else {
-                    pred        = patch + TPL_INTER_MARGIN * TPL_INTER_STRIDE + TPL_INTER_MARGIN;
-                    pred_stride = TPL_INTER_STRIDE;
+                    pred        = ref_patch + TPL_INTER_MARGIN * ref_stride + TPL_INTER_MARGIN;
+                    pred_stride = ref_stride;
                 }
 
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {

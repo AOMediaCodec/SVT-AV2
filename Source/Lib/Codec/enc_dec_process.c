@@ -1896,11 +1896,14 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                              &ed_ctx->md_ctx->av2x->e_mbd.tile,
                                              sb_origin_y / 4,
                                              sb_origin_x / 4);
+                        svt_aom_new_bank_id(ed_ctx->md_ctx);
 
-                        pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
                         if (pcs->cdf_ctrl.enabled) {
+                            // sets the SB context from its neighbours
                             update_sb_cdf_and_rate_est(
                                 pcs, ed_ctx, sb_ptr, sb_index, sb_origin_x, sb_origin_y, pic_width_in_sb, sb_size_log2);
+                        } else {
+                            pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
                         }
                         ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
 
@@ -1928,7 +1931,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
-                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
+                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(md_ctx,
+                                                                     ppcs->av2_cm,
                                                                      NULL,
                                                                      0,
                                                                      svt_aom_get_frame_sb_bsize(scs, pcs->slice_type),
@@ -1989,6 +1993,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                  &md_ctx->av2x->e_mbd.tile,
                                                  sb_origin_y / 4,
                                                  sb_origin_x / 4);
+                            svt_aom_new_bank_id(md_ctx);
                         }
 
                         // PD1 MD Tool(s): default MD Tool(s)
@@ -2056,6 +2061,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             svt_aom_free_pc_tree(md_ctx);
                             md_ctx->blk_ptr        = NULL;
                             md_ctx->pc_tree_chroma = svt_aom_alloc_pc_tree_node(
+                                md_ctx,
                                 ppcs->av2_cm,
                                 NULL,
                                 0,

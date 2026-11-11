@@ -676,6 +676,8 @@ typedef struct RD_INFO {
 } RD_INFO;
 
 // TODO: replace BlkStrut with PICK_MODE_CONTEXT
+#define PREV_PARTITION_SET_MAX 4096
+
 typedef struct PC_TREE {
     BLOCK_SIZE     bsize; // should be written once when struct is initialized, then never overwritten
     PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
@@ -721,6 +723,9 @@ typedef struct PC_TREE {
     struct PC_TREE*       region_chroma; // CHROMA_TREE of INTRA_REGION
     const struct PC_TREE* region_ref; // in an INTRA_REGION: the node of the normal tree at the same place (or NULL)
     int64_t region_budget; // in an INTRA_REGION luma tree: cost the node must stay below (INT64_MAX: none)
+    // free list the node returns to when freed (see svt_aom_alloc_pc_tree_node), and the next node of that list
+    struct PC_TREE** pool;
+    struct PC_TREE*  pool_next;
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
@@ -805,8 +810,18 @@ typedef struct ModeDecisionContext {
     PC_TREE* pc_tree_chroma;
     // BlkStructs of the pc_tree nodes, reused across blocks and SBs (svt_aom_alloc_blk_struct / svt_aom_free_blk_struct)
     BlkStructPool blk_pool;
+    // id of the current content of the MD xd's ref_mv_bank / warp_param_bank: every change of the two banks gets a new
+    // id, a snapshot keeps the id of the content it holds, so equal ids mean equal contents and a restore can be skipped
+    uint64_t bank_id;
+    uint64_t bank_id_last;
+    // freed pc_tree nodes, reused across blocks and SBs (svt_aom_alloc_pc_tree_node / svt_aom_free_pc_tree)
+    PC_TREE* pc_tree_pool;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    // offsets of the prev_partition entries set since the last reset, so that the reset touches only those;
+    // a count above PREV_PARTITION_SET_MAX means the list is not complete and the whole array is reset
+    uint32_t prev_partition_set[PREV_PARTITION_SET_MAX];
+    uint32_t prev_partition_set_cnt;
     // skip_revisit_by_rd_bound: rd bound per bsize and 4x4 position in the SB, valid when prev_rd_bound_state != 0
     // (1: no valid partition found, the bound is the largest failing budget; 2: the bound is the best rd cost)
     int64_t prev_rd_bound[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
@@ -822,6 +837,9 @@ typedef struct ModeDecisionContext {
     uint16_t                mode_cache_tag;
     const MdModeCacheEntry* inter_mode_cache[MD_NUM_CACHED_MODES];
     uint8_t                 mode_cache_intra_only;
+    // offsets of the prev_rd_bound_state entries set since the last reset (same rule as prev_partition_set)
+    uint32_t prev_rd_bound_set[PREV_PARTITION_SET_MAX];
+    uint32_t prev_rd_bound_set_cnt;
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
     uint8_t* part_boundaries;
     // Extended SDP: partitions allowed for the luma root of the intra region being searched, and their rates (as
@@ -1065,6 +1083,7 @@ typedef struct ModeDecisionContext {
     PictureBufferDesc* tx_coeffs;
     tran_low_t*        cfl_win_coeff;
     tran_low_t*        cctx_scratch_qcoeff;
+    tran_low_t*        cctx_scratch_search; // see the svt_cctx_scratch_* / svt_juv_scratch_* pointers of MACROBLOCK
     bool               cfl_win_valid;
     bool               cfl_win_trellised;
     int                cfl_win_block;
@@ -1166,6 +1185,11 @@ static INLINE const MdModeCacheEntry* get_reusable_intra_mode_cache(const ModeDe
     return cached_mode != NULL && cached_mode->mode < INTRA_MODE_END ? cached_mode : NULL;
 }
 
+// the ref_mv_bank / warp_param_bank of the MD xd were changed: their content gets an id never used before
+static inline void svt_aom_new_bank_id(ModeDecisionContext* ctx) {
+    ctx->bank_id = ++ctx->bank_id_last;
+}
+
 // Aim the destination of plane at the candidate prediction in the 10-bit MD: the 16-bit cand_bf->pred, no 8-bit view
 static INLINE void aim_xd_dst16_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionCandidateBuffer* cand_bf, int plane) {
     xd->plane[plane].dst.buf     = (uint16_t*)cand_bf->pred->buffer[plane];
@@ -1215,8 +1239,8 @@ void svt_aom_drain_blk_pool(BlkStructPool* pool);
 // Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
-PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                    int mi_row, int mi_col, TREE_TYPE tree_type);
+PC_TREE* svt_aom_alloc_pc_tree_node(ModeDecisionContext* ctx, const AV2_COMMON* const cm, PC_TREE* parent, int index,
+                                    BLOCK_SIZE bsize, int mi_row, int mi_col, TREE_TYPE tree_type);
 
 // Multi-Pass PD: Clear the previous pass's search results while keeping the allocated tree.
 void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);

@@ -1109,6 +1109,14 @@ typedef struct macroblock {
     tran_low_t* svt_cctx_reuse_qcoeff[2];
     tran_low_t* svt_cctx_reuse_dqcoeff[2];
     tran_low_t* svt_cctx_scratch_qcoeff[2];
+    // Scratch of the joint chroma (CCTX) search, owned by the mode decision context (no alloc/free per call):
+    // dqcoeff of the tested CCTX type (svt_cctx_scratch_dqcoeff_cap coefficients per plane), the original
+    // coefficients, and the dqcoeff / recon of the joint U/V distortion (MAX_TX_SQUARE each)
+    tran_low_t* svt_cctx_scratch_dqcoeff[2];
+    int         svt_cctx_scratch_dqcoeff_cap;
+    tran_low_t* svt_cctx_scratch_coeff[2];
+    tran_low_t* svt_juv_scratch_dqcoeff[2];
+    uint16_t*   svt_juv_scratch_recon[2];
 
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.

@@ -25,6 +25,8 @@ const int percents[2][FIXED_QP_OFFSET_COUNT] = {
     {75, 70, 60, 20, 15, 0}, {76, 60, 30, 15, 8, 4} // libaom offsets
 };
 
+static void drain_pc_tree_pool(ModeDecisionContext* ctx);
+
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
@@ -117,6 +119,7 @@ static void mode_decision_context_dctor(Ptr p) {
     // (should normally already be freed after each SB's encode_sb call via svt_aom_free_pc_tree,
     // but free defensively here too in case the context is destroyed mid-SB).
     svt_aom_free_pc_tree(obj);
+    drain_pc_tree_pool(obj);
     svt_aom_drain_blk_pool(&obj->blk_pool);
     if (obj->rate_est_table) {
         SVT_FREE_ARRAY(obj->rate_est_table);
@@ -138,6 +141,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_DELETE(obj->tx_coeffs);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_win_coeff);
     SVT_FREE_ALIGNED_ARRAY(obj->cctx_scratch_qcoeff);
+    SVT_FREE_ALIGNED_ARRAY(obj->cctx_scratch_search);
     SVT_DELETE(obj->temp_residual);
 #if !TEMP_NO_RECON
     SVT_DELETE(obj->temp_recon_ptr);
@@ -204,8 +208,9 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
 
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
-    blk_ptr->pool      = pool;
-    blk_ptr->pool_next = NULL;
+    blk_ptr->pool            = pool;
+    blk_ptr->pool_next       = NULL;
+    blk_ptr->initial_bank_id = 0;
     blk_ptr->pool_key  = key;
 
     blk_ptr->segment_id = 0;
@@ -343,10 +348,17 @@ static void free_blk_struct(BlkStruct* blk_ptr) {
  * is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
  * the root).
  */
-PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                    int mi_row, int mi_col, TREE_TYPE tree_type) {
-    PC_TREE* pc_tree;
-    SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
+PC_TREE* svt_aom_alloc_pc_tree_node(ModeDecisionContext* ctx, const AV2_COMMON* const cm, PC_TREE* parent, int index,
+                                    BLOCK_SIZE bsize, int mi_row, int mi_col, TREE_TYPE tree_type) {
+    // Reuse a freed node, cleared like a freshly calloc'ed one
+    PC_TREE* pc_tree = ctx->pc_tree_pool;
+    if (pc_tree) {
+        ctx->pc_tree_pool = pc_tree->pool_next;
+        memset(pc_tree, 0, sizeof(*pc_tree));
+    } else {
+        SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
+    }
+    pc_tree->pool   = &ctx->pc_tree_pool;
     pc_tree->parent = parent;
     pc_tree->index  = index;
     pc_tree->bsize  = bsize;
@@ -441,7 +453,16 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
             free_pc_tree_node_recursive(pc_tree->split[partition][i]);
         }
     }
-    SVT_FREE(pc_tree);
+    pc_tree->pool_next = *pc_tree->pool;
+    *pc_tree->pool     = pc_tree;
+}
+
+static void drain_pc_tree_pool(ModeDecisionContext* ctx) {
+    while (ctx->pc_tree_pool) {
+        PC_TREE* pc_tree  = ctx->pc_tree_pool;
+        ctx->pc_tree_pool = pc_tree->pool_next;
+        SVT_FREE(pc_tree);
+    }
 }
 
 void svt_aom_free_pc_tree_blk_data(PC_TREE* pc_tree, bool keep_regions) {
@@ -708,7 +729,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     // pc_tree is allocated on the fly, one node at a time (see svt_aom_alloc_pc_tree_node/
     // svt_aom_free_pc_tree); the root is allocated before MD starts for each SB.
-    ctx->pc_tree = NULL;
+    ctx->pc_tree      = NULL;
+    ctx->pc_tree_pool = NULL;
+    ctx->bank_id_last = 0;
+    svt_aom_new_bank_id(ctx);
+    // the first reset of prev_partition clears the whole array
+    ctx->prev_partition_set_cnt = PREV_PARTITION_SET_MAX + 1;
+    ctx->prev_rd_bound_set_cnt  = PREV_PARTITION_SET_MAX + 1;
 
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics);
@@ -735,6 +762,23 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * (sb_square >> 2));
+    {
+        // 2 x dqcoeff of a chroma plane, 2 x original coefficients, 2 x dqcoeff and 2 x 16-bit recon of a transform block
+        MACROBLOCK* const x      = ctx->av2x;
+        const uint32_t    uv_cap = sb_square >> 2;
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_search, 2 * uv_cap + 5 * MAX_TX_SQUARE);
+        tran_low_t* buf                 = ctx->cctx_scratch_search;
+        x->svt_cctx_scratch_dqcoeff[0]  = buf;
+        x->svt_cctx_scratch_dqcoeff[1]  = buf + uv_cap;
+        x->svt_cctx_scratch_dqcoeff_cap = (int)uv_cap;
+        buf += 2 * uv_cap;
+        x->svt_cctx_scratch_coeff[0]  = buf;
+        x->svt_cctx_scratch_coeff[1]  = buf + MAX_TX_SQUARE;
+        x->svt_juv_scratch_dqcoeff[0] = buf + 2 * MAX_TX_SQUARE;
+        x->svt_juv_scratch_dqcoeff[1] = buf + 3 * MAX_TX_SQUARE;
+        x->svt_juv_scratch_recon[0]   = (uint16_t*)(buf + 4 * MAX_TX_SQUARE);
+        x->svt_juv_scratch_recon[1]   = (uint16_t*)(buf + 4 * MAX_TX_SQUARE + MAX_TX_SQUARE / 2);
+    }
     if (svt_aom_get_inter_intra_level(enc_mode)) {
         for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
             SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);

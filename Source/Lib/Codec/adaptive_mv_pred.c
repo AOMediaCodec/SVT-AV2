@@ -338,7 +338,6 @@ void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME*
 // reset map buffers each frame useful for non multiple of sb resolutions
 void enc_setup_mi(CommonModeInfoParams* mi_params) {
     const int mi_grid_size = mi_params->mi_stride * calc_mi_size(mi_params->mi_rows);
-    memset(mi_params->mi_alloc, 0, mi_params->mi_alloc_size * sizeof(*mi_params->mi_alloc));
     memset(mi_params->mi_grid_base, 0, mi_grid_size * sizeof(*mi_params->mi_grid_base));
     memset(mi_params->tx_type_map, 0, mi_grid_size * sizeof(*mi_params->tx_type_map));
     memset(mi_params->cctx_type_map, 0, mi_grid_size * sizeof(*mi_params->cctx_type_map));
@@ -499,13 +498,17 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
             assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
-        xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
+        // the banks the block started with; still the ones of xd when nothing changed them since the block's snapshot
+        if (ctx->bank_id != blk_ptr->initial_bank_id) {
+            xd->ref_mv_bank     = blk_ptr->initial_ref_mv_bank;
+            xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+        }
+        svt_aom_new_bank_id(ctx);
         if (is_inter_block(mbmi, xd->tree_type) && cm->seq_params.enable_refmvbank) {
             av2_update_ref_mv_bank(cm, xd, 1, mbmi);
         } else {
             decide_rmb_unit_update_count(cm, xd, mbmi);
         }
-        xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
         if (is_inter_block(mbmi, xd->tree_type)) {
             av2_update_warp_param_bank(cm,
                                        xd,
