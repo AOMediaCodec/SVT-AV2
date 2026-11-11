@@ -30,8 +30,15 @@ static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
     for (int pli = 0; pli < 3; pli++) {
         ref_object->avm_ref_buf.ccso_info.sb_filter_control[pli] = ccso_sb_filter_control[pli];
     }
-    svt_av2_link_svt_to_avm_buffers(ref_object->reference_picture16b, &ref_object->avm_ref_buf.buf, bit_depth);
-    // The 8-bit picture of 8-bit encodes, for the 8-bit prediction path
+    // 8-bit encodes have no 16-bit reference: buf keeps the layout of the 8-bit picture (same size, border and stride)
+    // and no samples; the 8-bit samples are in lbd_buf, for the 8-bit prediction path
+    PictureBufferDesc* const layout = bit_depth == 8 ? ref_object->reference_picture : ref_object->reference_picture16b;
+    svt_av2_link_svt_to_avm_buffers(layout, &ref_object->avm_ref_buf.buf, bit_depth);
+    if (bit_depth == 8) {
+        for (int pli = 0; pli < 3; pli++) {
+            ref_object->avm_ref_buf.buf.buffers[pli] = NULL;
+        }
+    }
     if (bit_depth == 8 && ref_object->reference_picture) {
         const PictureBufferDesc* const pic8   = ref_object->reference_picture;
         ref_object->avm_ref_buf.lbd_buf[0]    = pic8->y_buffer;
@@ -41,8 +48,8 @@ static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
         ref_object->avm_ref_buf.lbd_stride[1] = pic8->u_stride;
         ref_object->avm_ref_buf.lbd_stride[2] = pic8->v_stride;
     }
-    ref_object->avm_ref_buf.width   = ref_object->reference_picture16b->width;
-    ref_object->avm_ref_buf.height  = ref_object->reference_picture16b->height;
+    ref_object->avm_ref_buf.width   = layout->width;
+    ref_object->avm_ref_buf.height  = layout->height;
     ref_object->avm_ref_buf.mi_rows = ref_object->mi_rows;
     ref_object->avm_ref_buf.mi_cols = ref_object->mi_cols;
     ref_object->avm_ref_buf.mvs     = ref_object->mvs;
@@ -181,10 +188,10 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
         initialize_samples_neighboring_reference_picture(ref_object->reference_picture);
     }
 
-    // Allocate a 16-bit (uint16_t per sample, non-split) picture for AVM inter prediction.
-    // For 8-bit encoding this will be filled by converting reference_picture after padding.
-    // For 10-bit encoding it mirrors the packed reference_picture dimensions in 16-bit format.
-    {
+    // 10-bit encodes: a 16-bit (uint16_t per sample, non-split) picture for AVM inter prediction, mirroring the packed
+    // reference_picture dimensions. 8-bit encodes predict from the 8-bit reference_picture only.
+    ref_object->reference_picture16b = NULL;
+    if (picture_buffer_desc_init_data_ptr->bit_depth > SVT_EIGHT_BIT) {
         PictureBufferDescInitData init_16b = *picture_buffer_desc_init_data_ptr;
         init_16b.bit_depth                 = SVT_TEN_BIT;
         init_16b.split_mode                = false;

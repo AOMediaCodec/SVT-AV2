@@ -283,8 +283,6 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     // Dims are aligned so the position indexing is consistent with the block origins used at query time.
     {
         IntraBCHashInfo* info   = &pcs->intrabc_hash_info;
-        const uint16_t*  y16    = (const uint16_t*)pcs->input_frame16bit->y_buffer; // picture (0,0)
-        const int        stride = pcs->input_frame16bit->y_stride;
         const int        cw     = pic_width;
         const int        ch     = pic_height;
 
@@ -306,7 +304,9 @@ static void generate_ibc_data(PictureControlSet* pcs) {
             const PictureBufferDesc* const in8 = pcs->ppcs->enhanced_pic;
             av2_generate_block_2x2_hash_value_lbd(info, in8->y_buffer, in8->y_stride, cw, ch, avm_hash, avm_same);
         } else {
-            av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash, avm_same);
+            // picture (0,0)
+            const uint16_t* const y16 = (const uint16_t*)pcs->input_frame16bit->y_buffer;
+            av2_generate_block_2x2_hash_value(info, y16, pcs->input_frame16bit->y_stride, cw, ch, avm_hash, avm_same);
         }
         for (int size = 4; size <= max_sb_size; size <<= 1) {
             av2_generate_block_hash_value(info, cw, ch, size, avm_hash, avm_hash, avm_same, avm_same);
@@ -745,8 +745,10 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         // Moved here from pic_mgr b/c pri/sec derivations depend on QP, which isn't derived in pic_mgr
         set_primary_ref_frame(pcs->ppcs->av2_cm);
 
-        //CHKN TODO Revisit after aving 8bit prediction path
-        prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
+        // The 16-bit source of 10-bit encodes (8-bit encodes have none)
+        if (pcs->input_frame16bit) {
+            prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
+        }
 
         if (pcs->slice_type != I_SLICE) {
             uint32_t b64_idx;
