@@ -5717,7 +5717,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
     if (sc_class1) {
-        if (enc_mode <= ENC_M2) {
+        if (enc_mode <= ENC_M1) {
+            depth_refinement_level = is_not_last_layer ? 1 : 2;
+        } else if (enc_mode <= ENC_M2) {
             depth_refinement_level = 2;
         } else if (enc_mode <= ENC_M3) {
             depth_refinement_level = 3;
