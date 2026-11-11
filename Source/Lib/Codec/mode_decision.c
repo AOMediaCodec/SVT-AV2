@@ -634,6 +634,30 @@ static bool is_valid_mv_diff(ModeDecisionContext* ctx, const AV2_COMMON* const c
     return true;
 }
 
+// The view of a reference at its frame origin (buf / buf8 there too: the callers move them to the block). 8-bit
+// encodes: the 8-bit reference only, the 16-bit view keeps its layout and no samples; 10-bit encodes: the 16-bit one.
+// False when the reference does not exist.
+static bool svt2_set_ref_view(PictureControlSet* pcs, const MACROBLOCKD* xd, struct buf_2d* pre,
+                              MV_REFERENCE_FRAME rf) {
+    const bool               lbd     = xd->bd == AVM_BITS_8;
+    const PictureBufferDesc* ref_pic = lbd ? svt_aom_get_ref_pic_buffer(pcs, rf)
+                                           : svt_aom_get_ref_pic16b_buffer(pcs, rf);
+    if (!ref_pic) {
+        return false;
+    }
+    pre->buf0        = lbd ? NULL : (uint16_t*)ref_pic->y_buffer;
+    pre->buf         = pre->buf0;
+    pre->stride      = (int)ref_pic->y_stride;
+    pre->width       = (int)ref_pic->width;
+    pre->height      = (int)ref_pic->height;
+    pre->crop_width  = (int)ref_pic->width;
+    pre->crop_height = (int)ref_pic->height;
+    pre->buf8_0      = lbd ? ref_pic->y_buffer : NULL;
+    pre->buf8        = pre->buf8_0;
+    pre->stride8     = lbd ? (int)ref_pic->y_stride : 0;
+    return true;
+}
+
 static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
                                         SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct) {
@@ -685,53 +709,11 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
             pd->pre[0].buf8_0  = NULL;
             pd->pre[0].stride8 = 0;
         }
-    } else {
-        PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[0]);
-
-        pd->pre[0].buf0        = (uint16_t*)ref_pic0->y_buffer;
-        pd->pre[0].buf         = (uint16_t*)ref_pic0->y_buffer;
-        pd->pre[0].stride      = (int)ref_pic0->y_stride;
-        pd->pre[0].width       = (int)ref_pic0->width;
-        pd->pre[0].height      = (int)ref_pic0->height;
-        pd->pre[0].crop_width  = (int)ref_pic0->width;
-        pd->pre[0].crop_height = (int)ref_pic0->height;
-        // 8-bit encodes: the 8-bit view of the reference as well, at the frame origin like the 16-bit one (buf8_0
-        // as buf0, buf8 as buf: the callers move it to the block). The 8-bit searches run on it; the searches still
-        // on the 16-bit path read the 16-bit view.
-        if (xd->bd == AVM_BITS_8) {
-            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, cand->mbmi.ref_frame[0]);
-            pd->pre[0].buf8_0                       = ref_pic8->buffer[0];
-            pd->pre[0].buf8                         = ref_pic8->buffer[0];
-            pd->pre[0].stride8                      = (int)ref_pic8->y_stride;
-        } else {
-            pd->pre[0].buf8    = NULL;
-            pd->pre[0].buf8_0  = NULL;
-            pd->pre[0].stride8 = 0;
-        }
+    } else if (!svt2_set_ref_view(pcs, xd, &pd->pre[0], cand->mbmi.ref_frame[0])) {
+        return false;
     }
-    if (has_second_ref(&cand->mbmi)) {
-        PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[1]);
-        if (!ref_pic1) {
-            return false;
-        }
-        pd->pre[1].buf0        = (uint16_t*)ref_pic1->y_buffer;
-        pd->pre[1].buf         = (uint16_t*)ref_pic1->y_buffer;
-        pd->pre[1].stride      = (int)ref_pic1->y_stride;
-        pd->pre[1].width       = (int)ref_pic1->width;
-        pd->pre[1].height      = (int)ref_pic1->height;
-        pd->pre[1].crop_width  = (int)ref_pic1->width;
-        pd->pre[1].crop_height = (int)ref_pic1->height;
-        // The 8-bit view of the second reference, as the first one's
-        if (xd->bd == AVM_BITS_8) {
-            const PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, cand->mbmi.ref_frame[1]);
-            pd->pre[1].buf8_0                       = ref_pic8->buffer[0];
-            pd->pre[1].buf8                         = ref_pic8->buffer[0];
-            pd->pre[1].stride8                      = (int)ref_pic8->y_stride;
-        } else {
-            pd->pre[1].buf8    = NULL;
-            pd->pre[1].buf8_0  = NULL;
-            pd->pre[1].stride8 = 0;
-        }
+    if (has_second_ref(&cand->mbmi) && !svt2_set_ref_view(pcs, xd, &pd->pre[1], cand->mbmi.ref_frame[1])) {
+        return false;
     }
     // Destination buffer (16-bit pred_buf16). ctx->pred_buf16 is a flat [MAX_SB_SQUARE]
     // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
@@ -746,15 +728,17 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         pd->dst.stride8 = 0;
     }
 
-    PictureBufferDesc* input_pic = pcs->input_frame16bit;
+    // The source of the search: 8-bit encodes the 8-bit picture (the 8-bit views of the block are kept, the 16-bit
+    // view keeps its layout and no samples), 10-bit encodes the 16-bit one
+    const bool         lbd       = xd->bd == AVM_BITS_8;
+    PictureBufferDesc* input_pic = lbd ? pcs->ppcs->enhanced_pic : pcs->input_frame16bit;
     if (!input_pic) {
         return false;
     }
     const uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    // The 16-bit source of the search; the 8-bit views of the block are kept
     *src_struct                       = ctx->av2x->plane[0].src;
-    src_struct->buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
-    src_struct->buf0                  = (uint16_t*)input_pic->y_buffer;
+    src_struct->buf                   = lbd ? NULL : ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+    src_struct->buf0                  = lbd ? NULL : (uint16_t*)input_pic->y_buffer;
     src_struct->width                 = input_pic->width;
     src_struct->height                = input_pic->height;
     src_struct->crop_width            = input_pic->width;
@@ -1322,35 +1306,21 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
         return;
     }
 
-    MACROBLOCK* const  x        = ctx->av2x;
-    MACROBLOCKD* const xd       = &x->e_mbd;
-    PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->mbmi.ref_frame[0]);
-    PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->mbmi.ref_frame[1]);
-    if (!ref_pic0 || !ref_pic1) {
-        return;
-    }
-
-    const MB_MODE_INFO        saved_mi   = *xd->mi[0];
+    MACROBLOCK* const         x          = ctx->av2x;
+    MACROBLOCKD* const        xd         = &x->e_mbd;
     struct macroblockd_plane* pd         = &xd->plane[0];
     const struct buf_2d       saved_pre0 = pd->pre[0];
     const struct buf_2d       saved_pre1 = pd->pre[1];
+    // The two references at the bit depth of the encode
+    if (!svt2_set_ref_view(pcs, xd, &pd->pre[0], base_cand->mbmi.ref_frame[0]) ||
+        !svt2_set_ref_view(pcs, xd, &pd->pre[1], base_cand->mbmi.ref_frame[1])) {
+        pd->pre[0] = saved_pre0;
+        pd->pre[1] = saved_pre1;
+        return;
+    }
 
-    *xd->mi[0] = base_cand->mbmi;
-
-    pd->pre[0].buf0        = (uint16_t*)ref_pic0->y_buffer;
-    pd->pre[0].buf         = (uint16_t*)ref_pic0->y_buffer;
-    pd->pre[0].stride      = (int)ref_pic0->y_stride;
-    pd->pre[0].width       = (int)ref_pic0->width;
-    pd->pre[0].height      = (int)ref_pic0->height;
-    pd->pre[0].crop_width  = (int)ref_pic0->width;
-    pd->pre[0].crop_height = (int)ref_pic0->height;
-    pd->pre[1].buf0        = (uint16_t*)ref_pic1->y_buffer;
-    pd->pre[1].buf         = (uint16_t*)ref_pic1->y_buffer;
-    pd->pre[1].stride      = (int)ref_pic1->y_stride;
-    pd->pre[1].width       = (int)ref_pic1->width;
-    pd->pre[1].height      = (int)ref_pic1->height;
-    pd->pre[1].crop_width  = (int)ref_pic1->width;
-    pd->pre[1].crop_height = (int)ref_pic1->height;
+    const MB_MODE_INFO saved_mi = *xd->mi[0];
+    *xd->mi[0]                  = base_cand->mbmi;
 
     const BLOCK_SIZE bsize                        = ctx->blk_geom->bsize;
     int              cwp_search_mask[MAX_CWP_NUM] = {0};
@@ -1638,7 +1608,11 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
         return;
     }
-    PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->mbmi.ref_frame[0]);
+    // 8-bit encodes search at 8 bits, from the 8-bit source and reference (BAWP is never inter-intra:
+    // is_interintra_allowed())
+    const bool         lbd     = !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
+    PictureBufferDesc* ref_pic = lbd ? svt_aom_get_ref_pic_buffer(pcs, base_cand->mbmi.ref_frame[0])
+                                     : svt_aom_get_ref_pic16b_buffer(pcs, base_cand->mbmi.ref_frame[0]);
     if (!ref_pic) {
         return;
     }
@@ -1661,24 +1635,32 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     const int                 bw        = block_size_wide[bsize];
     const int                 bh        = block_size_high[bsize];
     const BUFFER_SET          ii_dst    = {{ctx->ii_inter_pred, NULL, NULL}, {bw, 0, 0}};
-    setup_pred_plane(&pd->pre[0],
-                     (uint16_t*)ref_pic->buffer[0],
-                     (int)ref_pic->width,
-                     (int)ref_pic->height,
-                     (int)ref_pic->width,
-                     (int)ref_pic->height,
-                     (int)ref_pic->stride[0],
-                     xd->mi_row,
-                     xd->mi_col,
-                     NULL,
-                     pd->subsampling_x,
-                     pd->subsampling_y,
-                     &mbmi->chroma_ref_info);
+    if (lbd) {
+        // The 16-bit view keeps the layout of the reference and no samples
+        pd->pre[0].buf0        = NULL;
+        pd->pre[0].buf         = NULL;
+        pd->pre[0].width       = (int)ref_pic->width;
+        pd->pre[0].height      = (int)ref_pic->height;
+        pd->pre[0].crop_width  = (int)ref_pic->width;
+        pd->pre[0].crop_height = (int)ref_pic->height;
+        pd->pre[0].stride      = (int)ref_pic->stride[0];
+    } else {
+        setup_pred_plane(&pd->pre[0],
+                         (uint16_t*)ref_pic->buffer[0],
+                         (int)ref_pic->width,
+                         (int)ref_pic->height,
+                         (int)ref_pic->width,
+                         (int)ref_pic->height,
+                         (int)ref_pic->stride[0],
+                         xd->mi_row,
+                         xd->mi_col,
+                         NULL,
+                         pd->subsampling_x,
+                         pd->subsampling_y,
+                         &mbmi->chroma_ref_info);
+    }
     pd->dst.buf    = ctx->ii_inter_pred;
     pd->dst.stride = bw;
-    // 8-bit encodes search at 8 bits, from the 8-bit source and reference (BAWP is never inter-intra:
-    // is_interintra_allowed())
-    const bool     lbd         = !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
     const uint8_t* src8        = NULL;
     int            src8_stride = 0;
     int64_t        sse;
