@@ -1120,9 +1120,13 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
 
     // Work buffer for secondary transform
     DECLARE_ALIGNED(32, tran_low_t, temp_dqcoeff[MAX_TX_SQUARE]);
-    memcpy(temp_dqcoeff, dqcoeff, sizeof(tran_low_t) * tx_size_2d[tx_size]);
-
-    av2_inv_stxfm(temp_dqcoeff, &txfm_param);
+    // The copy is only needed when a secondary transform rewrites the coefficients
+    const tran_low_t* txfm_in = dqcoeff;
+    if (txfm_param.sec_tx_type) {
+        memcpy(temp_dqcoeff, dqcoeff, sizeof(tran_low_t) * tx_size_2d[tx_size]);
+        av2_inv_stxfm(temp_dqcoeff, &txfm_param);
+        txfm_in = temp_dqcoeff;
+    }
 
     MB_MODE_INFO* const mbmi = xd->mi[0];
     if (xd->lossless[mbmi->segment_id]) {
@@ -1130,14 +1134,14 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
         int             cur_dpcm_flag   = (plane == AVM_PLANE_Y) ? mbmi->use_dpcm_y : mbmi->use_dpcm_uv;
         int             cur_angle_delta = (plane == AVM_PLANE_Y) ? mbmi->angle_delta[0] : 0;
         if (cur_pred_mode == V_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
-            av2_highbd_inv_txfm_add_vert(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_highbd_inv_txfm_add_vert(txfm_in, dst, stride, &txfm_param);
         } else if (cur_pred_mode == H_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
-            av2_highbd_inv_txfm_add_horz(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_highbd_inv_txfm_add_horz(txfm_in, dst, stride, &txfm_param);
         } else {
-            av2_highbd_inv_txfm_add_master(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_highbd_inv_txfm_add_master(txfm_in, dst, stride, &txfm_param);
         }
     } else {
-        av2_highbd_inv_txfm_add_master(temp_dqcoeff, dst, stride, &txfm_param);
+        av2_highbd_inv_txfm_add_master(txfm_in, dst, stride, &txfm_param);
     }
 }
 
@@ -1190,9 +1194,13 @@ void av2_inverse_transform_block_lbd(const MACROBLOCKD* xd, const tran_low_t* dq
 
     // Work buffer for secondary transform
     DECLARE_ALIGNED(32, tran_low_t, temp_dqcoeff[MAX_TX_SQUARE]);
-    memcpy(temp_dqcoeff, dqcoeff, sizeof(tran_low_t) * tx_size_2d[tx_size]);
-
-    av2_inv_stxfm(temp_dqcoeff, &txfm_param);
+    // The copy is only needed when a secondary transform rewrites the coefficients
+    const tran_low_t* txfm_in = dqcoeff;
+    if (txfm_param.sec_tx_type) {
+        memcpy(temp_dqcoeff, dqcoeff, sizeof(tran_low_t) * tx_size_2d[tx_size]);
+        av2_inv_stxfm(temp_dqcoeff, &txfm_param);
+        txfm_in = temp_dqcoeff;
+    }
 
     MB_MODE_INFO* const mbmi = xd->mi[0];
     if (xd->lossless[mbmi->segment_id]) {
@@ -1200,14 +1208,14 @@ void av2_inverse_transform_block_lbd(const MACROBLOCKD* xd, const tran_low_t* dq
         int             cur_dpcm_flag   = (plane == AVM_PLANE_Y) ? mbmi->use_dpcm_y : mbmi->use_dpcm_uv;
         int             cur_angle_delta = (plane == AVM_PLANE_Y) ? mbmi->angle_delta[0] : 0;
         if (cur_pred_mode == V_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
-            av2_inv_txfm_add_vert_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_inv_txfm_add_vert_lbd(txfm_in, dst, stride, &txfm_param);
         } else if (cur_pred_mode == H_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
-            av2_inv_txfm_add_horz_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_inv_txfm_add_horz_lbd(txfm_in, dst, stride, &txfm_param);
         } else {
-            av2_inv_txfm_add_master_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+            av2_inv_txfm_add_master_lbd(txfm_in, dst, stride, &txfm_param);
         }
     } else {
-        av2_inv_txfm_add_master_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+        av2_inv_txfm_add_master_lbd(txfm_in, dst, stride, &txfm_param);
     }
 }
 

@@ -155,6 +155,8 @@ typedef struct BlkStruct {
 
     REF_MV_BANK     initial_ref_mv_bank;
     WARP_PARAM_BANK initial_warp_param_bank;
+    // id of the bank state the two snapshots above hold (ModeDecisionContext::bank_id when taken), 0: none
+    uint64_t initial_bank_id;
 
     // only for MD
     uint8_t*  neigh_left_recon[3];

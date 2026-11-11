@@ -6424,6 +6424,16 @@ static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet
     return scs->input_resolution >= INPUT_SIZE_1080p_RANGE ? 1.02 : 1.03;
 }
 
+// True when at least one transform block of the plane has coefficients
+static INLINE bool plane_has_eob(const uint16_t* eobs) {
+    for (int i = 0; i < MAX_TXBS_PER_BLOCK; i++) {
+        if (eobs[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /***************************************
 * Full Mode Decision
 ***************************************/
@@ -6617,10 +6627,17 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         int32_t* dst_u = (int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer;
         int32_t* dst_v = (int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer;
 
-        svt_memcpy(dst_y, src_y, y_area * sizeof(int32_t));
+        // The coefficients of a plane are read back only for the transform blocks with a non-zero eob
+        if (plane_has_eob(blk_ptr->eob_per_tx[AVM_PLANE_Y])) {
+            svt_memcpy(dst_y, src_y, y_area * sizeof(int32_t));
+        }
         if (ctx->has_uv && uv_area) {
-            svt_memcpy(dst_u, src_u, uv_area * sizeof(int32_t));
-            svt_memcpy(dst_v, src_v, uv_area * sizeof(int32_t));
+            if (plane_has_eob(blk_ptr->eob_per_tx[AVM_PLANE_U])) {
+                svt_memcpy(dst_u, src_u, uv_area * sizeof(int32_t));
+            }
+            if (plane_has_eob(blk_ptr->eob_per_tx[AVM_PLANE_V])) {
+                svt_memcpy(dst_v, src_v, uv_area * sizeof(int32_t));
+            }
         }
 
 #if TEMP_NO_RECON

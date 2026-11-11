@@ -695,7 +695,10 @@ void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BL
     // IST_SET_SIZE+IST_REDUCED_SET_SIZE-1 for ADST_ADST
     if (reuse == 0 || (txfm_param->sec_tx_type == 0 && txfm_param->sec_tx_set_idx == 0)) {
         av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
-        if (plane == 0) {
+        // temp_coeff is the input of the secondary transform: of this call, or of the next calls of the search loop
+        // (reuse != 0), which always starts with its own primary-only call. A primary-only call outside the search
+        // loop has no reader.
+        if (plane == 0 && (reuse != 0 || txfm_param->sec_tx_type != 0)) {
             memcpy(p->temp_coeff, coeff, tr_width * tr_height * sizeof(tran_low_t));
         }
     }
