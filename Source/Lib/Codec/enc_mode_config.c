@@ -6241,7 +6241,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
-    if (pd_pass == PD_PASS_1 && enc_mode == ENC_M4) {
+    if (pd_pass == PD_PASS_1 && enc_mode >= ENC_M4) {
         ctx->near_drl_cap      = 3;
         ctx->near_near_drl_cap = 2;
     } else {

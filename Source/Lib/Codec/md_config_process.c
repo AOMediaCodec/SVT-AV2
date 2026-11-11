@@ -793,6 +793,12 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             pcs->ppcs->ccso_ctrls.enabled = 0;
             pcs->ppcs->enable_restoration = 0;
             pcs->ppcs->gdf_ctrls.enabled  = 0;
+            // No block is coded: reset the per-superblock statistics that are published to the reference object
+            for (uint32_t sb_index = 0; sb_index < pcs->sb_total_count; ++sb_index) {
+                pcs->sb_intra[sb_index]       = 0;
+                pcs->sb_min_sq_size[sb_index] = MAX_SB_SIZE;
+                pcs->sb_max_sq_size[sb_index] = 0;
+            }
         }
 
         pcs->intra_coded_area   = 0;
