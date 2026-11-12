@@ -217,6 +217,7 @@ typedef struct PictureControlSet {
     uint16_t*    cdef_shadow_recon[3];
     uint16_t*    cdef_shadow_src[3];
     uint16_t*    ccso_ext_rec_y;
+    uint8_t*     ccso_ext_rec_y8; // the one of 8-bit encodes
     CcsoCtx      ccso_ctx; // persistent CCSO search state, grown on demand
     uint16_t*    dlf_shadow_recon[3];
     uint16_t*    dlf_shadow_src[3];

@@ -176,6 +176,11 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
                 av2_cdef->cdef_frame_enable              = 0;
             }
 
+            // 8-bit encodes run CCSO on their 8-bit recon and source: the CDEF shadows go before it
+            if (!is_16bit) {
+                svt_aom_cdef_free_shadows(pcs);
+            }
+
             // CCSO runs after CDEF
             if (ppcs->ccso_ctrls.enabled) {
                 svt_av2_ccso_search_and_frame(scs, pcs, context_ptr->cdef_xd);

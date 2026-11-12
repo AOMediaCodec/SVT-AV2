@@ -83,15 +83,18 @@ void svt_aom_ccso_free_frame_info(CcsoInfo* info) {
 }
 
 /*
-Copy cdef_shadow_recon's luma plane, padded by CCSO_PADDING_SIZE on every side, into
-pcs->ccso_ext_rec_y.
+Copy the pre-CDEF luma plane, padded by CCSO_PADDING_SIZE on every side, into pcs->ccso_ext_rec_y: from
+cdef_shadow_recon, or for 8-bit encodes from the 8-bit recon (which the CDEF apply has not written yet) into
+pcs->ccso_ext_rec_y8.
 */
 void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pcs) {
-    PictureParentControlSet* ppcs  = pcs->ppcs;
-    AV2_COMMON*              av2cm = ppcs->av2_cm;
+    PictureParentControlSet* ppcs     = pcs->ppcs;
+    AV2_COMMON*              av2cm    = ppcs->av2_cm;
+    bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     if (!ccso_frame_enabled(av2cm) || !(scs->seq_header.cdef_level && pcs->ppcs->cdef_level)) {
-        pcs->ccso_ext_rec_y = NULL;
+        pcs->ccso_ext_rec_y  = NULL;
+        pcs->ccso_ext_rec_y8 = NULL;
         return;
     }
 
@@ -101,12 +104,33 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
     int stride, height;
     ccso_plane_dims(av2cm, AVM_PLANE_Y, mi_cols, mi_rows, &stride, &height);
 
-    YV12_BUFFER_CONFIG luma_wrap;
-    ccso_wrap_yv12(&luma_wrap, av2cm, pcs->cdef_shadow_recon, 1, mi_cols, mi_rows);
-
     const int    width      = mi_cols << MI_SIZE_LOG2;
     const int    ext_stride = width + (CCSO_PADDING_SIZE << 1);
     const int    ext_height = height + (CCSO_PADDING_SIZE << 1);
+    if (!is_16bit) {
+        uint16_t* const    no_buffers[3] = {NULL, NULL, NULL};
+        YV12_BUFFER_CONFIG luma_wrap; // the plane size only
+        ccso_wrap_yv12(&luma_wrap, av2cm, no_buffers, 1, mi_cols, mi_rows);
+        const size_t ext_size = sizeof(*pcs->ccso_ext_rec_y8) * (size_t)ext_stride * ext_height;
+        SVT_MALLOC_NO_CHECK(pcs->ccso_ext_rec_y8, ext_size);
+        memset(pcs->ccso_ext_rec_y8, 0, ext_size);
+
+        PictureBufferDesc* recon_pic;
+        svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
+        const uint8_t* rec_y      = recon_pic->buffer[AVM_PLANE_Y];
+        const int      rec_stride = recon_pic->stride[AVM_PLANE_Y];
+        for (int r = 0; r < height; r++) {
+            svt_memcpy(&pcs->ccso_ext_rec_y8[(size_t)(r + CCSO_PADDING_SIZE) * ext_stride + CCSO_PADDING_SIZE],
+                       &rec_y[(size_t)r * rec_stride],
+                       width);
+        }
+        extend_ccso_border_lbd(&luma_wrap, pcs->ccso_ext_rec_y8, CCSO_PADDING_SIZE);
+        return;
+    }
+
+    YV12_BUFFER_CONFIG luma_wrap;
+    ccso_wrap_yv12(&luma_wrap, av2cm, pcs->cdef_shadow_recon, 1, mi_cols, mi_rows);
+
     const size_t ext_size   = sizeof(*pcs->ccso_ext_rec_y) * (size_t)ext_stride * ext_height;
     SVT_MALLOC_NO_CHECK(pcs->ccso_ext_rec_y, ext_size);
     memset(pcs->ccso_ext_rec_y, 0, ext_size);
@@ -122,6 +146,7 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
 
 void svt_aom_ccso_free_ext_rec_y(PictureControlSet* pcs) {
     SVT_FREE(pcs->ccso_ext_rec_y);
+    SVT_FREE(pcs->ccso_ext_rec_y8);
 }
 
 void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs) {
@@ -133,14 +158,16 @@ void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs) {
 Search + apply CCSO for the whole frame:
   1. run ccso_search() then ccso_frame();
   4. write the filtered shadow back into SVT's actual recon buffer.
+8-bit encodes search on their 8-bit recon and source and filter the 8-bit recon in place (nothing to write back).
 */
 void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* pcs, void* xd_ptr) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     AV2_COMMON*              av2cm    = ppcs->av2_cm;
     FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
     bool                     is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    const bool               has_ext  = is_16bit ? pcs->ccso_ext_rec_y != NULL : pcs->ccso_ext_rec_y8 != NULL;
 
-    if (!ccso_frame_enabled(av2cm) || !pcs->ccso_ext_rec_y) {
+    if (!ccso_frame_enabled(av2cm) || !has_ext) {
         // CCSO not enabled for this frame and so later frames must not reuse its filters
         if (av2cm->cur_frame) {
             for (int pli = 0; pli < CCSO_NUM_COMPONENTS; pli++) {
@@ -164,9 +191,13 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
         }
     }
 
-    // 1. Wrap the post-CDEF recon shadow; ccso_frame() filters it in place.
+    // 1. Wrap the post-CDEF recon shadow; ccso_frame() filters it in place. 8-bit encodes (which have freed the
+    //    shadows) wrap the plane sizes only and set the 8-bit views of the planes on their 8-bit recon.
+    PictureBufferDesc* recon_pic;
+    svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
+    uint16_t* const    no_buffers[3] = {NULL, NULL, NULL};
     YV12_BUFFER_CONFIG recon16;
-    ccso_wrap_yv12(&recon16, av2cm, pcs->cdef_shadow_recon, num_planes, mi_cols, mi_rows);
+    ccso_wrap_yv12(&recon16, av2cm, is_16bit ? pcs->cdef_shadow_recon : no_buffers, num_planes, mi_cols, mi_rows);
 
     MACROBLOCKD* xd = (MACROBLOCKD*)xd_ptr;
     memset(xd, 0, sizeof(*xd));
@@ -176,20 +207,36 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
         xd->plane[pli].subsampling_y = pli ? av2cm->seq_params.subsampling_y : 0;
     }
     av2_setup_dst_planes(xd->plane, &recon16, 0, 0, 0, num_planes, NULL);
+    if (!is_16bit) {
+        for (int pli = 0; pli < num_planes; pli++) {
+            xd->plane[pli].dst.buf8    = recon_pic->buffer[pli];
+            xd->plane[pli].dst.stride8 = recon_pic->stride[pli];
+        }
+    }
 
     // 2. The search reads the unfiltered post-CDEF recon and the source in place, in the recon and source shadows:
-    //    nothing writes them until the apply below, which runs after the whole search.
+    //    nothing writes them until the apply below, which runs after the whole search. 8-bit encodes: in their 8-bit
+    //    recon and source.
     uint16_t* rec_uv[MAX_MB_PLANE]        = {NULL};
     uint16_t* org_uv[MAX_MB_PLANE]        = {NULL};
+    uint8_t*  rec_uv8[MAX_MB_PLANE]       = {NULL};
+    uint8_t*  org_uv8[MAX_MB_PLANE]       = {NULL};
     int       rec_uv_stride[MAX_MB_PLANE] = {0};
     int       org_uv_stride[MAX_MB_PLANE] = {0};
     for (int pli = 0; pli < num_planes; pli++) {
-        int src_stride, src_height_unused;
-        ccso_plane_dims(av2cm, pli, mi_cols, mi_rows, &src_stride, &src_height_unused);
-        rec_uv[pli]        = xd->plane[pli].dst.buf;
-        rec_uv_stride[pli] = xd->plane[pli].dst.stride;
-        org_uv[pli]        = pcs->cdef_shadow_src[pli];
-        org_uv_stride[pli] = src_stride;
+        if (is_16bit) {
+            int src_stride, src_height_unused;
+            ccso_plane_dims(av2cm, pli, mi_cols, mi_rows, &src_stride, &src_height_unused);
+            rec_uv[pli]        = xd->plane[pli].dst.buf;
+            rec_uv_stride[pli] = xd->plane[pli].dst.stride;
+            org_uv[pli]        = pcs->cdef_shadow_src[pli];
+            org_uv_stride[pli] = src_stride;
+        } else {
+            rec_uv8[pli]       = xd->plane[pli].dst.buf8;
+            rec_uv_stride[pli] = xd->plane[pli].dst.stride8;
+            org_uv8[pli]       = ppcs->enhanced_pic->buffer[pli];
+            org_uv_stride[pli] = ppcs->enhanced_pic->stride[pli];
+        }
     }
 
     // 3. Search + apply CCSO
@@ -207,6 +254,9 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 rec_uv_stride,
                 org_uv,
                 org_uv_stride,
+                pcs->ccso_ext_rec_y8,
+                rec_uv8,
+                org_uv8,
                 (bool)frm_hdr->error_resilient_mode,
                 ccso_ctrls->ccso_param_reuse,
                 ccso_ctrls->ccso_reuse_bo_class_stats,
@@ -219,6 +269,11 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 ccso_ctrls->ccso_max_band_candidates,
                 &pcs->ccso_ctx);
 
+    if (!is_16bit) {
+        // The 8-bit recon is filtered in place
+        ccso_frame_lbd(&recon16, av2cm, xd, pcs->ccso_ext_rec_y8);
+        return;
+    }
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);
 
 #if CCSO_RECON_CHECK_ENABLED
@@ -245,9 +300,7 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     }
 #endif
 
-    // 4. Write the filtered shadow back to SVT's actual recon buffer
-    PictureBufferDesc* recon_pic;
-    svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
+    // 4. Write the filtered shadow back to SVT's actual recon buffer (10-bit encodes: 16 -> 16)
     for (int pli = 0; pli < num_planes; pli++) {
         const int is_uv      = pli > 0;
         const int stride     = recon16.strides[is_uv];
@@ -255,13 +308,9 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
         const int rec_stride = recon_pic->stride[pli];
         const int store_w    = AOMMIN(stride, rec_stride);
         uint16_t* src16      = recon16.buffers[pli];
-        if (is_16bit) {
-            uint16_t* rec = (uint16_t*)recon_pic->buffer[pli];
-            for (int r = 0; r < height; r++) {
-                svt_memcpy(&rec[(size_t)r * rec_stride], &src16[(size_t)r * stride], sizeof(uint16_t) * store_w);
-            }
-        } else {
-            svt_convert_16bit_to_8bit(src16, stride, recon_pic->buffer[pli], rec_stride, store_w, height);
+        uint16_t* rec        = (uint16_t*)recon_pic->buffer[pli];
+        for (int r = 0; r < height; r++) {
+            svt_memcpy(&rec[(size_t)r * rec_stride], &src16[(size_t)r * stride], sizeof(uint16_t) * store_w);
         }
     }
 }
