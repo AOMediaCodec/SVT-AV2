@@ -173,7 +173,15 @@ void svt_av2_dlf_search(PictureControlSet* pcs, struct macroblockd* xd) {
 
     // 3. Run the RD search into cm->lf using this frame's RD multiplier.
     const int rdmult = av2_compute_rd_mult(av2cm, ppcs->frm_hdr.quantization_params.base_q_idx);
-    av2_pick_filter_level(av2cm, xd, &recon16, &ref, &bak16, rdmult, num_planes);
+    av2_pick_filter_level(av2cm,
+                          xd,
+                          &recon16,
+                          &ref,
+                          &bak16,
+                          rdmult,
+                          num_planes,
+                          ppcs->dlf_ctrls.early_exit_convergence,
+                          ppcs->dlf_ctrls.pick_from_q);
 }
 
 /*

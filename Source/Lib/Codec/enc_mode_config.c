@@ -1277,26 +1277,10 @@ static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, u
     uint8_t dlf_level       = 0;
     uint8_t modulation_mode = 0; // 0: off, 1: only towards bd-rate, 2: both sides; , 3: only towards speed
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         dlf_level = 1;
-    } else if (enc_mode <= ENC_M6) {
-        dlf_level = is_not_last_layer ? 3 : 6;
-    } else if (enc_mode <= ENC_M7) {
-        dlf_level       = is_not_last_layer ? 3 : 6;
-        modulation_mode = 3;
-    } else if (enc_mode <= ENC_M9) {
-        dlf_level       = is_not_last_layer ? 6 : 0;
-        modulation_mode = 3;
-    } else if (enc_mode <= ENC_M11) {
-        if (pcs->coeff_lvl == HIGH_LVL) {
-            dlf_level = is_base ? 6 : 0;
-        } else {
-            dlf_level = is_base ? 6 : is_not_last_layer ? 7 : 0;
-        }
-        modulation_mode = 3;
     } else {
-        dlf_level       = 0;
-        modulation_mode = 3;
+        dlf_level = is_not_last_layer ? 2 : 3;
     }
 
     if (!is_base) {
@@ -1378,8 +1362,23 @@ static void svt_aom_set_dlf_controls(PictureParentControlSet* pcs, uint8_t dlf_l
     case 0:
         ctrls->enabled = 0;
         break;
+    case 1:
+        ctrls->enabled                = 1;
+        ctrls->early_exit_convergence = 0;
+        ctrls->pick_from_q            = false;
+        break;
+    case 2:
+        ctrls->enabled                = 1;
+        ctrls->early_exit_convergence = 1;
+        ctrls->pick_from_q            = false;
+        break;
+    case 3:
+        ctrls->enabled                = 1;
+        ctrls->early_exit_convergence = 1;
+        ctrls->pick_from_q            = true;
+        break;
     default:
-        ctrls->enabled = 1;
+        assert(0);
         break;
     }
 }
@@ -7385,7 +7384,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             dlf_enc_mode = AOMMAX(ENC_MR, enc_mode - 3);
         }
 
-        dlf_level = get_dlf_level_rtc(pcs, dlf_enc_mode, is_not_last_layer, (pcs->temporal_layer_index == 0));
+        // legacy levels: any non-zero = full search
+        dlf_level = get_dlf_level_rtc(pcs, dlf_enc_mode, is_not_last_layer, (pcs->temporal_layer_index == 0)) ? 1 : 0;
     }
     svt_aom_set_dlf_controls(pcs->ppcs, dlf_level);
 }
@@ -7540,7 +7540,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
             // use dlf_mode as if were being set for 3 presets lower
             dlf_enc_mode = AOMMAX(ENC_MR, enc_mode - 3);
         }
-        dlf_level = get_dlf_level_allintra(dlf_enc_mode, fast_decode, input_resolution);
+        // legacy levels: any non-zero = full search
+        dlf_level = get_dlf_level_allintra(dlf_enc_mode, fast_decode, input_resolution) ? 1 : 0;
     }
     svt_aom_set_dlf_controls(pcs->ppcs, dlf_level);
 }
