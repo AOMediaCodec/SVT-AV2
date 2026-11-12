@@ -122,6 +122,31 @@ void ccso_derive_src_block_c(const uint16_t* src_y, uint8_t* const src_cls0, uin
     }
 }
 
+// The 8-bit twin of the function above
+void ccso_derive_src_block_lbd_c(const uint8_t* src_y, uint8_t* const src_cls0, uint8_t* const src_cls1,
+                                 const int src_y_stride, const int src_cls_stride, const int x, const int y,
+                                 const int pic_width, const int pic_height, const int y_uv_hscale,
+                                 const int y_uv_vscale, const int qstep, const int neg_qstep, const int* src_loc,
+                                 const int blk_size_x, const int blk_size_y, const int edge_clf) {
+    int       src_cls[2];
+    const int y_end = AVMMIN(pic_height - y, blk_size_y);
+    const int x_end = AVMMIN(pic_width - x, blk_size_x);
+    for (int y_start = 0; y_start < y_end; y_start++) {
+        const int y_pos = y_start;
+        for (int x_start = 0; x_start < x_end; x_start++) {
+            const int x_pos = x + x_start;
+            cal_filter_support_lbd(src_cls,
+                                   &src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)],
+                                   qstep,
+                                   neg_qstep,
+                                   src_loc,
+                                   edge_clf);
+            src_cls0[(y_pos << y_uv_vscale) * src_cls_stride + (x_pos << y_uv_hscale)] = src_cls[0];
+            src_cls1[(y_pos << y_uv_vscale) * src_cls_stride + (x_pos << y_uv_hscale)] = src_cls[1];
+        }
+    }
+}
+
 /* Derive CCSO filter support information */
 static void ccso_derive_src_info(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) {
     CcsoCtxCommon*  s               = &ctx->ccso_cm;
@@ -491,7 +516,73 @@ void ccso_filter_block_hbd_with_buf_bo_only_c(const uint16_t* src_y, uint16_t* d
     }
 }
 
+// The 8-bit twin of the function above
+void ccso_filter_block_lbd_with_buf_bo_only_c(const uint8_t* src_y, uint8_t* dst_yuv, const uint8_t* src_cls0,
+                                              const uint8_t* src_cls1, const int src_y_stride, const int dst_stride,
+                                              const int src_cls_stride, const int x, const int y, const int pic_width,
+                                              const int pic_height, const int8_t* filter_offset, const int blk_size_x,
+                                              const int blk_size_y, const int y_uv_hscale, const int y_uv_vscale,
+                                              const int max_val, const uint8_t shift_bits, const uint8_t ccso_bo_only) {
+    assert(ccso_bo_only == 1);
+
+    (void)src_cls0;
+    (void)src_cls1;
+    (void)src_cls_stride;
+    (void)ccso_bo_only;
+
+    int       cur_src_cls0;
+    int       cur_src_cls1;
+    const int y_end = AVMMIN(pic_height - y, blk_size_y);
+    const int x_end = AVMMIN(pic_width - x, blk_size_x);
+    for (int y_start = 0; y_start < y_end; y_start++) {
+        const int y_pos = y_start;
+        for (int x_start = 0; x_start < x_end; x_start++) {
+            const int x_pos       = x + x_start;
+            cur_src_cls0          = 0;
+            cur_src_cls1          = 0;
+            const int band_num    = src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)] >> shift_bits;
+            const int lut_idx_ext = (band_num << 4) + (cur_src_cls0 << 2) + cur_src_cls1;
+            const int offset_val  = filter_offset[lut_idx_ext];
+            dst_yuv[y_pos * dst_stride + x_pos] = clamp(offset_val + dst_yuv[y_pos * dst_stride + x_pos], 0, max_val);
+        }
+    }
+}
+
 void ccso_filter_block_hbd_with_buf_c(const uint16_t* src_y, uint16_t* dst_yuv, const uint8_t* src_cls0,
+                                      const uint8_t* src_cls1, const int src_y_stride, const int dst_stride,
+                                      const int src_cls_stride, const int x, const int y, const int pic_width,
+                                      const int pic_height, const int8_t* filter_offset, const int blk_size_x,
+                                      const int blk_size_y, const int y_uv_hscale, const int y_uv_vscale,
+                                      const int max_val, const uint8_t shift_bits, const uint8_t ccso_bo_only) {
+    if (ccso_bo_only) {
+        (void)src_cls0;
+        (void)src_cls1;
+    }
+    int       cur_src_cls0;
+    int       cur_src_cls1;
+    const int y_end = AVMMIN(pic_height - y, blk_size_y);
+    const int x_end = AVMMIN(pic_width - x, blk_size_x);
+    for (int y_start = 0; y_start < y_end; y_start++) {
+        const int y_pos = y_start;
+        for (int x_start = 0; x_start < x_end; x_start++) {
+            const int x_pos = x + x_start;
+            if (!ccso_bo_only) {
+                cur_src_cls0 = src_cls0[(y_pos << y_uv_vscale) * src_cls_stride + (x_pos << y_uv_hscale)];
+                cur_src_cls1 = src_cls1[(y_pos << y_uv_vscale) * src_cls_stride + (x_pos << y_uv_hscale)];
+            } else {
+                cur_src_cls0 = 0;
+                cur_src_cls1 = 0;
+            }
+            const int band_num    = src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)] >> shift_bits;
+            const int lut_idx_ext = (band_num << 4) + (cur_src_cls0 << 2) + cur_src_cls1;
+            const int offset_val  = filter_offset[lut_idx_ext];
+            dst_yuv[y_pos * dst_stride + x_pos] = clamp(offset_val + dst_yuv[y_pos * dst_stride + x_pos], 0, max_val);
+        }
+    }
+}
+
+// The 8-bit twin of the function above
+void ccso_filter_block_lbd_with_buf_c(const uint8_t* src_y, uint8_t* dst_yuv, const uint8_t* src_cls0,
                                       const uint8_t* src_cls1, const int src_y_stride, const int dst_stride,
                                       const int src_cls_stride, const int x, const int y, const int pic_width,
                                       const int pic_height, const int8_t* filter_offset, const int blk_size_x,
@@ -745,6 +836,37 @@ uint64_t compute_distortion_block_c(const uint16_t* org, const int org_stride, c
                                     const int rec_stride, const int x, const int y, const int log2_filter_unit_size_y,
                                     const int log2_filter_unit_size_x, const int height, const int width,
                                     const int bd) {
+    (void)bd;
+    int      err;
+    uint64_t ssd = 0;
+    int      y_offset;
+    int      x_offset;
+    if (y + (1 << log2_filter_unit_size_y) >= height) {
+        y_offset = height - y;
+    } else {
+        y_offset = (1 << log2_filter_unit_size_y);
+    }
+
+    if (x + (1 << log2_filter_unit_size_x) >= width) {
+        x_offset = width - x;
+    } else {
+        x_offset = (1 << log2_filter_unit_size_x);
+    }
+
+    for (int y_off = 0; y_off < y_offset; y_off++) {
+        for (int x_off = 0; x_off < x_offset; x_off++) {
+            err = org[org_stride * y_off + x + x_off] - rec16[rec_stride * y_off + x + x_off];
+            ssd += err * err;
+        }
+    }
+    return ssd;
+}
+
+// The 8-bit twin of the function above
+uint64_t compute_distortion_block_lbd_c(const uint8_t* org, const int org_stride, const uint8_t* rec16,
+                                        const int rec_stride, const int x, const int y,
+                                        const int log2_filter_unit_size_y, const int log2_filter_unit_size_x,
+                                        const int height, const int width, const int bd) {
     (void)bd;
     int      err;
     uint64_t ssd = 0;

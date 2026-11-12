@@ -126,6 +126,32 @@ void cal_filter_support(int* rec_luma_idx, const uint16_t* rec_y, const int quan
     }
 }
 
+// The 8-bit twin of the function above
+void cal_filter_support_lbd(int* rec_luma_idx, const uint8_t* rec_y, const int quant_step_size,
+                            const int inv_quant_step, const int* rec_idx, const int edge_clf) {
+    if (edge_clf == 0) {
+        for (int i = 0; i < 2; i++) {
+            int d = rec_y[rec_idx[i]] - rec_y[0];
+            if (d > quant_step_size) {
+                rec_luma_idx[i] = 2;
+            } else if (d < inv_quant_step) {
+                rec_luma_idx[i] = 0;
+            } else {
+                rec_luma_idx[i] = 1;
+            }
+        }
+    } else { // if (edge_clf == 1)
+        for (int i = 0; i < 2; i++) {
+            int d = rec_y[rec_idx[i]] - rec_y[0];
+            if (d < inv_quant_step) {
+                rec_luma_idx[i] = 0;
+            } else {
+                rec_luma_idx[i] = 1;
+            }
+        }
+    }
+}
+
 /* Derive sample locations for CCSO */
 void derive_ccso_sample_pos(int* rec_idx, const int ccso_stride, const uint8_t ext_filter_support) {
     // Input sample locations for CCSO
@@ -209,6 +235,28 @@ void ccso_filter_block_hbd_wo_buf_bo_only_c(const uint16_t* src_y, uint16_t* dst
     }
 }
 
+// The 8-bit twin of the function above
+void ccso_filter_block_lbd_wo_buf_bo_only_c(const uint8_t* src_y, uint8_t* dst_yuv, const int x, const int y,
+                                            const int pic_width, const int pic_height, const int8_t* offset_buf,
+                                            const int src_y_stride, const int dst_stride, const int y_uv_hscale,
+                                            const int y_uv_vscale, const int max_val, const int blk_size_x,
+                                            const int blk_size_y, const bool isSingleBand, const uint8_t shift_bits) {
+    const int y_end = AVMMIN(pic_height - y, blk_size_y);
+    const int x_end = AVMMIN(pic_width - x, blk_size_x);
+    for (int y_start = 0; y_start < y_end; y_start++) {
+        const int y_pos = y_start;
+        for (int x_start = 0; x_start < x_end; x_start++) {
+            const int x_pos                     = x + x_start;
+            const int band_num                  = isSingleBand
+                ? 0
+                : src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)] >> shift_bits;
+            const int lut_idx_ext               = (band_num << 4);
+            const int offset_val                = offset_buf[lut_idx_ext];
+            dst_yuv[y_pos * dst_stride + x_pos] = clamp(offset_val + dst_yuv[y_pos * dst_stride + x_pos], 0, max_val);
+        }
+    }
+}
+
 void ccso_filter_block_hbd_wo_buf_c(const uint16_t* src_y, uint16_t* dst_yuv, const int x, const int y,
                                     const int pic_width, const int pic_height, int* src_cls, const int8_t* offset_buf,
                                     const int src_y_stride, const int dst_stride, const int y_uv_hscale,
@@ -229,6 +277,41 @@ void ccso_filter_block_hbd_wo_buf_c(const uint16_t* src_y, uint16_t* dst_yuv, co
                                    neg_thr,
                                    src_loc,
                                    edge_clf);
+            } else {
+                src_cls[0] = 0;
+                src_cls[1] = 0;
+            }
+            const int band_num                  = isSingleBand
+                ? 0
+                : src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)] >> shift_bits;
+            const int lut_idx_ext               = (band_num << 4) + (src_cls[0] << 2) + src_cls[1];
+            const int offset_val                = offset_buf[lut_idx_ext];
+            dst_yuv[y_pos * dst_stride + x_pos] = clamp(offset_val + dst_yuv[y_pos * dst_stride + x_pos], 0, max_val);
+        }
+    }
+}
+
+// The 8-bit twin of the function above
+void ccso_filter_block_lbd_wo_buf_c(const uint8_t* src_y, uint8_t* dst_yuv, const int x, const int y,
+                                    const int pic_width, const int pic_height, int* src_cls, const int8_t* offset_buf,
+                                    const int src_y_stride, const int dst_stride, const int y_uv_hscale,
+                                    const int y_uv_vscale, const int thr, const int neg_thr, const int* src_loc,
+                                    const int max_val, const int blk_size_x, const int blk_size_y,
+                                    const bool isSingleBand, const uint8_t shift_bits, const int edge_clf,
+                                    const uint8_t ccso_bo_only) {
+    const int y_end = AVMMIN(pic_height - y, blk_size_y);
+    const int x_end = AVMMIN(pic_width - x, blk_size_x);
+    for (int y_start = 0; y_start < y_end; y_start++) {
+        const int y_pos = y_start;
+        for (int x_start = 0; x_start < x_end; x_start++) {
+            const int x_pos = x + x_start;
+            if (!ccso_bo_only) {
+                cal_filter_support_lbd(src_cls,
+                                       &src_y[(y_pos << y_uv_vscale) * src_y_stride + (x_pos << y_uv_hscale)],
+                                       thr,
+                                       neg_thr,
+                                       src_loc,
+                                       edge_clf);
             } else {
                 src_cls[0] = 0;
                 src_cls[1] = 0;
