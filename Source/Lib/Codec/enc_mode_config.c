@@ -273,7 +273,7 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
     } else if (enc_mode <= ENC_M1) {
         me_ctx->me_sa.sa_min = is_base ? (SearchArea){84, 84} : (SearchArea){24, 24};
         me_ctx->me_sa.sa_max = is_base ? (SearchArea){224, 224} : (SearchArea){88, 88};
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         me_ctx->me_sa.sa_min = (SearchArea){24, 24};
         me_ctx->me_sa.sa_max = (SearchArea){88, 88};
     } else if (enc_mode <= ENC_M5) {
@@ -1217,7 +1217,7 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode, uint8_t is_base) {
         ccso_lvl = 3;
     } else if (enc_mode <= ENC_M3) {
         ccso_lvl = is_base ? 3 : 4;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         ccso_lvl = 4;
     } else {
         ccso_lvl = 0;
@@ -1258,7 +1258,7 @@ uint8_t svt_aom_get_ccso_level_rtc(EncMode enc_mode) {
 
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
     uint8_t cfl_level;
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M5) {
         cfl_level = 1;
     } else {
         cfl_level = 0;
@@ -1288,7 +1288,7 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
         wn_filter_lvl = 9;
     } else if (enc_mode <= ENC_M3) {
         wn_filter_lvl = is_base ? 9 : 6;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         wn_filter_lvl = 7;
     } else {
         wn_filter_lvl = 0;
@@ -3226,7 +3226,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode) {
     uint8_t cctx_level;
 
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M5) {
         cctx_level = 1;
     } else {
         cctx_level = 0;
@@ -3379,7 +3379,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
             wm_level = is_base ? 2 : is_not_last_layer ? 5 : 0;
         } else if (enc_mode <= ENC_M3) {
             wm_level = is_base ? 3 : is_not_last_layer ? 5 : 0;
-        } else if (enc_mode <= ENC_M4) {
+        } else if (enc_mode <= ENC_M5) {
             wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
         } else {
             wm_level = 0;
@@ -3391,7 +3391,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
             wm_level = is_base ? 2 : is_not_last_layer ? 3 : 5;
         } else if (enc_mode <= ENC_M1) {
             wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
-        } else if (enc_mode <= ENC_M4) {
+        } else if (enc_mode <= ENC_M5) {
             wm_level = is_not_last_layer ? 5 : 0;
         } else {
             wm_level = 0;
@@ -3444,7 +3444,7 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
         tip_level = 2;
     } else if (enc_mode <= ENC_M3) {
         tip_level = 3;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         tip_level = 4;
     } else {
         tip_level = 5;
@@ -3702,7 +3702,7 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
         sdp_level = 2;
     } else if (enc_mode <= ENC_M1) {
         sdp_level = 4;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         sdp_level = 1;
     } else {
         sdp_level = 0;
@@ -5840,7 +5840,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             } else {
                 depth_refinement_level = is_not_last_layer ? 4 : 5;
             }
-        } else if (enc_mode <= ENC_M4) {
+        } else if (enc_mode <= ENC_M5) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 7 : 8;
             } else {
@@ -6342,8 +6342,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
     ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
     ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
-    // M4+: NEW_NEARMV / NEAR_NEWMV candidates on base pictures only
-    ctx->new_near_injection = pd_pass == PD_PASS_0 ? 0 : (enc_mode <= ENC_M3 || pcs->temporal_layer_index == 0);
+    // M4: NEW_NEARMV / NEAR_NEWMV candidates on base pictures only; M5+: off
+    ctx->new_near_injection = pd_pass == PD_PASS_0
+        ? 0
+        : (enc_mode <= ENC_M3 || (enc_mode <= ENC_M4 && pcs->temporal_layer_index == 0));
     // MR: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
     ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MR) ? 0 : 1;
 
@@ -6393,7 +6395,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
             me_subpel_level = 5;
         }
     } else {
-        if (enc_mode <= ENC_M4) {
+        if (enc_mode <= ENC_M5) {
             me_subpel_level = 1;
         } else if (enc_mode <= ENC_M8) {
             me_subpel_level = 3;
@@ -6995,15 +6997,12 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     if (is_islice || transition_present) {
         pcs->skip_intra = 0;
     } else {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M4) {
             pcs->skip_intra = 0;
         } else {
             pcs->skip_intra = (is_ref || pcs->ref_intra_percentage > 50) ? 0 : 1;
         }
     }
-#if ALWAYS_USE_INTRA
-    pcs->skip_intra = 0;
-#endif
     uint32_t intra_level                = 0;
     uint32_t dist_based_ang_intra_level = 0;
 
@@ -7097,14 +7096,18 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                 pcs->dist_based_ref_pruning = is_not_last_layer ? 0 : 3;
             } else if (enc_mode <= ENC_M1) {
                 pcs->dist_based_ref_pruning = is_not_last_layer ? 2 : 3;
-            } else {
+            } else if (enc_mode <= ENC_M4) {
                 pcs->dist_based_ref_pruning = is_base ? 2 : 3;
+            } else {
+                pcs->dist_based_ref_pruning = 3;
             }
         } else {
             if (enc_mode <= ENC_MR) {
                 pcs->dist_based_ref_pruning = 0;
-            } else {
+            } else if (enc_mode <= ENC_M4) {
                 pcs->dist_based_ref_pruning = is_base ? 2 : 3;
+            } else {
+                pcs->dist_based_ref_pruning = 3;
             }
         }
     } else {
@@ -7194,7 +7197,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         } else {
             if (enc_mode <= ENC_M3) {
                 pcs->pic_depth_removal_level = 0;
-            } else if (enc_mode <= ENC_M4) {
+            } else if (enc_mode <= ENC_M5) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
                     if (pcs->coeff_lvl == HIGH_LVL) {
                         pcs->pic_depth_removal_level = 2;

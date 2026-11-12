@@ -167,86 +167,17 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                        bheight_uv >> 2);
         }
     }
-    if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        if (!ctx->hbd_md) {
-            if (has_luma) {
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-            }
-            copy_blk_recon_to_recon_pic(pcs,
-                                        ctx,
-                                        org_x,
-                                        org_y,
-                                        bwidth,
-                                        bheight,
-                                        blk_origin_x_uv,
-                                        blk_origin_y_uv,
-                                        bwidth_uv,
-                                        bheight_uv,
-                                        has_luma,
-                                        has_chroma);
-            if (has_chroma && !ctx->chroma_blind) {
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
-                                                    ctx->blk_ptr->neigh_top_recon[1],
-                                                    ctx->blk_ptr->neigh_left_recon[1],
-                                                    blk_origin_x_uv,
-                                                    blk_origin_y_uv,
-                                                    bwidth_uv,
-                                                    bheight_uv);
-                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cr,
-                                                    ctx->blk_ptr->neigh_top_recon[2],
-                                                    ctx->blk_ptr->neigh_left_recon[2],
-                                                    blk_origin_x_uv,
-                                                    blk_origin_y_uv,
-                                                    bwidth_uv,
-                                                    bheight_uv);
-            }
-        } else {
-            if (has_luma) {
-                svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[0],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[0],
-                                                         org_x,
-                                                         org_y,
-                                                         bwidth,
-                                                         bheight);
-            }
-            copy_blk_recon_to_recon_pic(pcs,
-                                        ctx,
-                                        org_x,
-                                        org_y,
-                                        bwidth,
-                                        bheight,
-                                        blk_origin_x_uv,
-                                        blk_origin_y_uv,
-                                        bwidth_uv,
-                                        bheight_uv,
-                                        has_luma,
-                                        has_chroma);
-            if (has_chroma && !ctx->chroma_blind) {
-                svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[1],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[1],
-                                                         blk_origin_x_uv,
-                                                         blk_origin_y_uv,
-                                                         bwidth_uv,
-                                                         bheight_uv);
-                svt_aom_update_recon_neighbor_array16bit(ctx->cr_recon_na_16bit,
-                                                         ctx->blk_ptr->neigh_top_recon_16bit[2],
-                                                         ctx->blk_ptr->neigh_left_recon_16bit[2],
-                                                         blk_origin_x_uv,
-                                                         blk_origin_y_uv,
-                                                         bwidth_uv,
-                                                         bheight_uv);
-            }
+    // The recon neighbor arrays are also read by inter tools: updated even when intra is skipped
+    if (!ctx->hbd_md) {
+        if (has_luma) {
+            svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
+                                                ctx->blk_ptr->neigh_top_recon[0],
+                                                ctx->blk_ptr->neigh_left_recon[0],
+                                                org_x,
+                                                org_y,
+                                                bwidth,
+                                                bheight);
         }
-    } else if (ctx->ibc_cur_sb) {
-        // Local IBC in the current SB reads the committed recon
         copy_blk_recon_to_recon_pic(pcs,
                                     ctx,
                                     org_x,
@@ -259,6 +190,60 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                     bheight_uv,
                                     has_luma,
                                     has_chroma);
+        if (has_chroma && !ctx->chroma_blind) {
+            svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
+                                                ctx->blk_ptr->neigh_top_recon[1],
+                                                ctx->blk_ptr->neigh_left_recon[1],
+                                                blk_origin_x_uv,
+                                                blk_origin_y_uv,
+                                                bwidth_uv,
+                                                bheight_uv);
+            svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cr,
+                                                ctx->blk_ptr->neigh_top_recon[2],
+                                                ctx->blk_ptr->neigh_left_recon[2],
+                                                blk_origin_x_uv,
+                                                blk_origin_y_uv,
+                                                bwidth_uv,
+                                                bheight_uv);
+        }
+    } else {
+        if (has_luma) {
+            svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
+                                                     ctx->blk_ptr->neigh_top_recon_16bit[0],
+                                                     ctx->blk_ptr->neigh_left_recon_16bit[0],
+                                                     org_x,
+                                                     org_y,
+                                                     bwidth,
+                                                     bheight);
+        }
+        copy_blk_recon_to_recon_pic(pcs,
+                                    ctx,
+                                    org_x,
+                                    org_y,
+                                    bwidth,
+                                    bheight,
+                                    blk_origin_x_uv,
+                                    blk_origin_y_uv,
+                                    bwidth_uv,
+                                    bheight_uv,
+                                    has_luma,
+                                    has_chroma);
+        if (has_chroma && !ctx->chroma_blind) {
+            svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
+                                                     ctx->blk_ptr->neigh_top_recon_16bit[1],
+                                                     ctx->blk_ptr->neigh_left_recon_16bit[1],
+                                                     blk_origin_x_uv,
+                                                     blk_origin_y_uv,
+                                                     bwidth_uv,
+                                                     bheight_uv);
+            svt_aom_update_recon_neighbor_array16bit(ctx->cr_recon_na_16bit,
+                                                     ctx->blk_ptr->neigh_top_recon_16bit[2],
+                                                     ctx->blk_ptr->neigh_left_recon_16bit[2],
+                                                     blk_origin_x_uv,
+                                                     blk_origin_y_uv,
+                                                     bwidth_uv,
+                                                     bheight_uv);
+        }
     }
 }
 
@@ -3091,9 +3076,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     //    av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
     //}
 #endif
-    if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        save_recon_to_blk_na(pcs, ctx, cand_bf);
-    }
+    // The recon neighbor arrays are also read by inter tools: saved even when intra is skipped
+    save_recon_to_blk_na(pcs, ctx, cand_bf);
 }
 
 /*
