@@ -81,6 +81,7 @@ set(arch_neutral_files
 
 set(multi_arch_files
     AvmFwdTxfm2dTest.cc
+    AvmHbdConvolve8Test.cc
     AvmHbdSadTest.cc
     AvmIntraDipTest.cc
     AvmLbdConvolveTest.cc
