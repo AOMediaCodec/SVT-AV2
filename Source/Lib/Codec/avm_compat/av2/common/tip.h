@@ -41,6 +41,9 @@ void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
                          CONV_BUF_TYPE *tmp_conv_dst,
                          CalcSubpelParamsFunc calc_subpel_params_func,
                          int copy_refined_mvs);
+// Its 8-bit twin: the 8-bit TIP frame (buffers8) from the 8-bit views of the two references
+void av2_setup_tip_frame_lbd(AV2_COMMON *cm, MACROBLOCKD *xd, CONV_BUF_TYPE *tmp_conv_dst,
+                             CalcSubpelParamsLbdFunc calc_subpel_params_func, int copy_refined_mvs);
 
 // Row based processing for TIP frame
 void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
@@ -50,6 +53,11 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                  uint16_t **mc_buf, CONV_BUF_TYPE *tmp_conv_dst,
                                  CalcSubpelParamsFunc calc_subpel_params_func,
                                  int copy_refined_mvs);
+// Its 8-bit twin
+void av2_tip_setup_tip_frame_row_lbd(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row, int blk_col_start,
+                                     int blk_row_end, int blk_col_end, int mvs_stride, int unit_blk_size,
+                                     int max_allow_blk_size, CONV_BUF_TYPE *tmp_conv_dst,
+                                     CalcSubpelParamsLbdFunc calc_subpel_params_func, int copy_refined_mvs);
 
 // Get the block width when blocks with same MV are combined.
 static AVM_INLINE int get_tip_block_width_with_same_mv(

@@ -142,6 +142,7 @@ static void picture_control_set_dctor(Ptr p) {
         uint16_t* tip_buf = obj->tip_frame.buf.store_buf_adr[plane] ? obj->tip_frame.buf.store_buf_adr[plane]
                                                                     : obj->tip_frame.buf.buffers[plane];
         SVT_FREE(tip_buf);
+        SVT_FREE(obj->tip_frame.buf.store_buf_adr8[plane]);
     }
     for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
         SVT_FREE(obj->id_offset_map[rf]);
@@ -482,7 +483,15 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
     }
 
     pcs->mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
-    if (svt_aom_get_tip_level(enc_mode)) {
+    // 8-bit encodes: the 8-bit TIP frame only
+    if (svt_aom_get_tip_level(enc_mode) && scs->encoder_bit_depth == SVT_EIGHT_BIT) {
+        avm_realloc_tip_frame_buffer_lbd(&pcs->tip_frame.buf,
+                                         scs->max_input_luma_width,
+                                         scs->max_input_luma_height,
+                                         (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
+                                         (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
+                                         AVM_ENC_NO_SCALE_BORDER);
+    } else if (svt_aom_get_tip_level(enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,
@@ -988,7 +997,15 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         }
     }
     memset(&object_ptr->tip_frame, 0, sizeof(object_ptr->tip_frame));
-    if (init_data_ptr->tip_enabled) {
+    // 8-bit encodes: the 8-bit TIP frame only
+    if (init_data_ptr->tip_enabled && init_data_ptr->bit_depth == SVT_EIGHT_BIT) {
+        avm_realloc_tip_frame_buffer_lbd(&object_ptr->tip_frame.buf,
+                                         init_data_ptr->picture_width,
+                                         init_data_ptr->picture_height,
+                                         subsampling_x,
+                                         subsampling_y,
+                                         AVM_ENC_NO_SCALE_BORDER);
+    } else if (init_data_ptr->tip_enabled) {
         avm_realloc_tip_frame_buffer(&object_ptr->tip_frame.buf,
                                      init_data_ptr->picture_width,
                                      init_data_ptr->picture_height,

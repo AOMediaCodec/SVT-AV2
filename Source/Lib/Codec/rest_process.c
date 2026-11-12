@@ -493,7 +493,7 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
         // TIP-first: the search already ran in MD config
         if (scs->tip_ctrls.output_early_term_margin < 0 && !pcs->tip_first_searched) {
             if (compute_tip_direct_output_mode_RD(ppcs->av2_cm,
-                                                  pcs->input_frame16bit,
+                                                  svt_av2_tip_source_pic(pcs),
                                                   &pcs->tip_direct_output_rd,
                                                   0,
                                                   0,

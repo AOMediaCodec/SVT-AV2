@@ -37,6 +37,10 @@ void av2_enc_calc_subpel_params(const MV *const src_mv,
 
 void avm_extend_frame_borders_c(YV12_BUFFER_CONFIG *ybf, const int num_planes,
                                 bool decoding);
+void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
+                                    MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,
+                                    const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
+                                    SubpelParams *subpel_params, int *src_stride);
 
 // Percentage threshold of number of blocks with available motion
 // projection in a frame to allow TIP mode
@@ -616,6 +620,209 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   xd->tmp_conv_dst = org_buf;
 }
 
+// The 8-bit twin of the function above: from the 8-bit views of the two references (pre_lbd)
+static AVM_INLINE void tip_build_inter_predictors_8x8_lbd(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, BLOCK_SIZE unit_bsize,
+    const MV mv[2], int mi_x, int mi_y,
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsLbdFunc calc_subpel_params_func,
+    uint8_t *dst, int dst_stride, uint8_t *dst0_16_refinemv,
+    uint8_t *dst1_16_refinemv, ReferenceArea ref_area[2],
+    MB_MODE_INFO *mbmi, const struct buf_2d_lbd pre_lbd[2]) {
+  // MV refinement is disabled; retain the scratch-buffer interface.
+  // TODO(any): currently this only works for y plane
+  assert(plane == 0);
+
+  int bw = block_size_wide[unit_bsize];
+  int bh = block_size_high[unit_bsize];
+
+  const int bd = cm->seq_params.bit_depth;
+
+  const int ss_x = plane ? cm->seq_params.subsampling_x : 0;
+  const int ss_y = plane ? cm->seq_params.subsampling_y : 0;
+  const int comp_pixel_x = (mi_x >> ss_x);
+  const int comp_pixel_y = (mi_y >> ss_y);
+  const int comp_bw = bw >> ss_x;
+  const int comp_bh = bh >> ss_y;
+
+  int_mv mv_refined[2 * 4];
+  memset(mv_refined, 0, 2 * 4 * sizeof(int_mv));
+
+  CONV_BUF_TYPE *org_buf = xd->tmp_conv_dst;
+  xd->tmp_conv_dst = tmp_conv_dst;
+
+  mbmi->mv[0].as_mv = mv[0];
+  mbmi->mv[1].as_mv = mv[1];
+  mbmi->ref_frame[0] = TIP_FRAME;
+  mbmi->ref_frame[1] = NONE_FRAME;
+  mbmi->interp_fltr = cm->tip_interp_filter;
+  mbmi->use_intrabc[xd->tree_type == CHROMA_PART] = 0;
+  mbmi->use_intrabc[0] = 0;
+  mbmi->motion_mode = SIMPLE_TRANSLATION;
+  mbmi->sb_type[PLANE_TYPE_Y] = unit_bsize;
+  mbmi->interinter_comp.type = COMPOUND_AVERAGE;
+  mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+  mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+  mbmi->morph_pred = 0;
+  mbmi->refinemv_flag = 0;
+
+  uint8_t *refinemv_ref0 = NULL;
+  uint8_t *refinemv_ref1 = NULL;
+
+  MV best_mv_ref[2] = { { mbmi->mv[0].as_mv.row, mbmi->mv[0].as_mv.col },
+                        { mbmi->mv[1].as_mv.row, mbmi->mv[1].as_mv.col } };
+
+  int apply_refinemv = (is_refinemv_allowed_tip_blocks(cm, mbmi) && plane == 0);
+  assert(IMPLIES(bw > 16, !apply_refinemv));
+
+  if (apply_refinemv) {
+    uint8_t *dst_ref0 = NULL, *dst_ref1 = NULL;
+    dst_ref0 = &dst0_16_refinemv[0];
+    dst_ref1 = &dst1_16_refinemv[0];
+    mbmi->refinemv_flag = 1;
+
+    apply_mv_refinement_lbd(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y, mv,
+                        calc_subpel_params_func, comp_pixel_x, comp_pixel_y,
+                        dst_ref0, dst_ref1, &refinemv_ref0, &refinemv_ref1,
+                        best_mv_ref, bw, bh, ref_area, pre_lbd);
+    REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
+    fill_subblock_refine_mv(refinemv_subinfo, bw, bh, best_mv_ref[0],
+                            best_mv_ref[1]);
+  }
+
+  if (plane == 0) {
+    mv_refined[0].as_mv = convert_mv_to_1_16th_pel(&best_mv_ref[0]);
+    mv_refined[1].as_mv = convert_mv_to_1_16th_pel(&best_mv_ref[1]);
+  }
+
+  // Arrays to hold optical flow offsets.
+  int vxy_bufs[4 * 4] = { 0 };
+  int *vx0 = vxy_bufs;
+  int *vx1 = vxy_bufs + (4 * 1);
+  int *vy0 = vxy_bufs + (4 * 2);
+  int *vy1 = vxy_bufs + (4 * 3);
+
+  // Pointers to gradient and dst buffers
+  int16_t *gx0 = xd->opfl_gxy_bufs,
+          *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1),
+          *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2),
+          *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
+  uint8_t *dst0 = NULL, *dst1 = NULL;
+
+  // The 8-bit P0 and P1 use the storage of the 16-bit ones
+  dst0 = (uint8_t *)xd->opfl_dst_bufs;
+  dst1 = dst0 + MAX_SB_SQUARE;
+  int do_pred = 1;
+  int opfl_dst_stride = bw;
+  if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
+    dst0 = refinemv_ref0;
+    dst1 = refinemv_ref1;
+    opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
+                      2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
+    do_pred = 0;
+  }
+
+  int do_opfl =
+      is_optflow_refinement_enabled(cm, xd, mbmi, plane, 1 /* tip_ref_frame */);
+  assert(IMPLIES(bw > 8, !do_opfl));
+
+  const unsigned int sad_thres =
+      cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT ? 15 : 6;
+
+  const int use_4x4 = 0;
+  if (do_opfl) {
+    if (do_pred) {
+      assert(opfl_dst_stride == bw);
+      InterPredParams params0, params1;
+      av2_opfl_build_inter_predictor_lbd(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
+                                     &params0, calc_subpel_params_func,
+                                     0, dst0, &best_mv_ref[0], bw, bh, &pre_lbd[0]);
+      av2_opfl_build_inter_predictor_lbd(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
+                                     &params1, calc_subpel_params_func,
+                                     1, dst1, &best_mv_ref[1], bw, bh, &pre_lbd[1]);
+    }
+    // The optical flow runs on 8x8 units only (above): the 8x8 SAD, as at bd = 8
+    assert(bw == 8 && bh == 8);
+    const unsigned int sad = svt_aom_sad8x8(dst0, opfl_dst_stride, dst1,
+                                            opfl_dst_stride);
+    if (sad < sad_thres) {
+      do_opfl = 0;
+    }
+  }
+
+  if (do_opfl) {
+    // Initialize refined mv
+    const MV mv0 = best_mv_ref[0];
+    const MV mv1 = best_mv_ref[1];
+
+    for (int mvi = 0; mvi < 4; mvi++) {
+      mv_refined[mvi * 2].as_mv = mv0;
+      mv_refined[mvi * 2 + 1].as_mv = mv1;
+    }
+    // Refine MV using optical flow. The final output MV will be in 1/16
+    // precision.
+    av2_get_optflow_based_mv_lbd(cm, xd, plane, mbmi, mv_refined, bw, bh, mi_x,
+                             mi_y, 0 /* build_for_decode */,
+                             calc_subpel_params_func, gx0, gy0, gx1, gy1, vx0,
+                             vy0, vx1, vy1, dst0, dst1, opfl_dst_stride, 0,
+                             use_4x4, best_mv_ref, bw, bh, pre_lbd);
+    xd->opfl_vxy_bufs[0] = *vx0;
+    xd->opfl_vxy_bufs[N_OF_OFFSETS * 1] = *vx1;
+    xd->opfl_vxy_bufs[N_OF_OFFSETS * 2] = *vy0;
+    xd->opfl_vxy_bufs[N_OF_OFFSETS * 3] = *vy1;
+  }
+
+  if (plane == 0) {
+    xd->mv_refined[0] = mv_refined[0];
+    xd->mv_refined[1] = mv_refined[1];
+  }
+
+  BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
+  const struct scale_factors *const sf0 = cm->tip_ref.ref_scale_factor[0];
+  const struct scale_factors *const sf1 = cm->tip_ref.ref_scale_factor[1];
+  uint8_t use_bacp = cm->features.enable_imp_msk_bld && !av2_is_scaled(sf0) &&
+                     !av2_is_scaled(sf1);
+
+  for (int ref = 0; ref < 2; ++ref) {
+    const struct scale_factors *const sf = cm->tip_ref.ref_scale_factor[ref];
+    struct buf_2d *const pred_buf = &xd->plane[plane].pre[ref];
+
+    InterPredParams inter_pred_params;
+    av2_init_inter_params(&inter_pred_params, comp_bw, comp_bh, comp_pixel_y,
+                          comp_pixel_x, ss_x, ss_y, bd, 0, sf, pred_buf,
+                          cm->tip_interp_filter);
+
+    if (apply_refinemv || do_opfl) {
+      inter_pred_params.use_ref_padding = 1;
+      inter_pred_params.ref_area = &ref_area[ref];
+    }
+
+    inter_pred_params.comp_mode = UNIFORM_COMP;
+
+    inter_pred_params.border_data.enable_bacp = use_bacp;
+    inter_pred_params.border_data.bacp_block_data =
+        &bacp_block_data[0];  // Always point to the first ref
+    inter_pred_params.sb_type = mbmi->sb_type[PLANE_TYPE_Y];
+    inter_pred_params.mask_comp = mbmi->interinter_comp;
+
+    inter_pred_params.conv_params =
+        get_conv_params_no_round(ref, plane, tmp_conv_dst, MAX_SB_SIZE, 1, bd);
+
+    if (do_opfl) {
+      av2_opfl_rebuild_inter_predictor_lbd(
+          dst, dst_stride, plane, mv_refined, &inter_pred_params, xd, mi_x,
+          mi_y, 0 /* build_for_decode */, cm, bw, ref,
+          calc_subpel_params_func, use_4x4, mbmi, bh, mv, 0, &pre_lbd[ref]);
+    } else {
+      const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&best_mv_ref[ref]);
+      av2_build_one_inter_predictor_lbd(dst, dst_stride, &mv_1_16th_pel,
+                                    &inter_pred_params, xd, mi_x, mi_y, ref,
+                                    &pre_lbd[ref], calc_subpel_params_func);
+    }
+  }
+
+  xd->tmp_conv_dst = org_buf;
+}
+
 static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
     const MV mv[2], int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
@@ -778,6 +985,170 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
   }
 }
 
+// The 8-bit twin of the function above: into the 8-bit view of the TIP frame, from the 8-bit views of
+// the two references (pre_lbd)
+static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger_lbd(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
+    const MV mv[2], int bw, int bh, int mi_x, int mi_y,
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsLbdFunc calc_subpel_params_func,
+    MB_MODE_INFO *tip_mbmi, const struct buf_2d_lbd pre_lbd[2]) {
+  TIP_PLANE *const tip = &tip_plane[plane];
+  struct buf_2d *const dst_buf = &tip->dst;
+  uint8_t *const dst = dst_buf->buf8;
+
+  BLOCK_SIZE unit_bsize = get_tip_bsize_from_bw_bh(bw, bh);
+  int unit_bw = block_size_wide[unit_bsize];
+  int unit_bh = block_size_high[unit_bsize];
+  xd->tree_type = SHARED_PART;
+  const int width = (cm->mi_params.mi_cols << MI_SIZE_LOG2);
+  const int height = (cm->mi_params.mi_rows << MI_SIZE_LOG2);
+  xd->mb_to_top_edge = -GET_MV_SUBPEL(mi_y);
+  xd->mb_to_bottom_edge = GET_MV_SUBPEL(height - bh - mi_y);
+  xd->mb_to_left_edge = -GET_MV_SUBPEL(mi_x);
+  xd->mb_to_right_edge = GET_MV_SUBPEL(width - bw - mi_x);
+  const int ss_x = plane ? cm->seq_params.subsampling_x : 0;
+  const int ss_y = plane ? cm->seq_params.subsampling_y : 0;
+  const int comp_pixel_x = (mi_x >> ss_x);
+  const int comp_pixel_y = (mi_y >> ss_y);
+  const int comp_bw = bw >> ss_x;
+  const int comp_bh = bh >> ss_y;
+
+  const int has_both_sides_refs = cm->has_both_sides_refs;
+  const int tip_wtd_index = cm->tip_global_wtd_index;
+  const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
+  const int is_compound = tip_weight != TIP_SINGLE_WTD;
+
+  uint8_t
+      dst0_16_refinemv[2 *
+                       (REFINEMV_SUBBLOCK_WIDTH +
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
+                       (REFINEMV_SUBBLOCK_HEIGHT +
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
+  uint8_t
+      dst1_16_refinemv[2 *
+                       (REFINEMV_SUBBLOCK_WIDTH +
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
+                       (REFINEMV_SUBBLOCK_HEIGHT +
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
+
+  const int apply_refinemv =
+      (cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
+       plane == 0 && has_both_sides_refs && is_compound &&
+       tip_weight == TIP_EQUAL_WTD);
+
+  ReferenceArea ref_area[2];
+  const int do_opfl = cm->features.opfl_refine_type != REFINE_NONE &&
+                      cm->seq_params.enable_tip_refinemv &&
+                      cm->features.use_optflow_tip && plane == 0;
+  int is_tip_mv_refine_disabled_for_unit_size_16x16 =
+      is_tip_mv_refinement_disabled_for_unit_size_16x16(
+          unit_bh, cm->seq_params.enable_tip_refinemv,
+          cm->features.tip_frame_mode);
+  const int do_ref_area_pad = cm->seq_params.enable_tip_refinemv &&
+                              cm->has_both_sides_refs &&
+                              !is_tip_mv_refine_disabled_for_unit_size_16x16;
+  if (do_ref_area_pad) {
+    MB_MODE_INFO *mbmi = &tip_mbmi[0];
+    mbmi->mv[0].as_mv = mv[0];
+    mbmi->mv[1].as_mv = mv[1];
+    mbmi->ref_frame[0] = TIP_FRAME;
+    mbmi->ref_frame[1] = NONE_FRAME;
+    mbmi->interp_fltr = EIGHTTAP_REGULAR;
+    mbmi->use_intrabc[xd->tree_type == CHROMA_PART] = 0;
+    mbmi->use_intrabc[0] = 0;
+    mbmi->morph_pred = 0;
+    mbmi->motion_mode = SIMPLE_TRANSLATION;
+    mbmi->sb_type[PLANE_TYPE_Y] = unit_bsize;
+    mbmi->interinter_comp.type = COMPOUND_AVERAGE;
+    mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+    mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+    const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    mbmi->chroma_ref_info.mi_row_chroma_base = mi_row;
+    mbmi->chroma_ref_info.mi_col_chroma_base = mi_col;
+    av2_get_reference_area_with_padding(cm, xd, plane, mbmi, mv, comp_bw,
+                                        comp_bh, mi_x, mi_y, ref_area, comp_bw,
+                                        comp_bh);
+  }
+
+  int dst_stride = dst_buf->stride8;
+  if (plane == 0 && !is_tip_mv_refine_disabled_for_unit_size_16x16 &&
+      is_any_mv_refinement_allowed_in_tip(cm) && is_compound &&
+      tip_weight == TIP_EQUAL_WTD && (do_opfl || apply_refinemv)) {
+    if (bw != unit_bw || bh != unit_bh) {
+      for (int h = 0; h < bh; h += unit_bh) {
+        for (int w = 0; w < bw; w += unit_bw) {
+          dst_buf->buf8 = dst + h * dst_stride + w;
+          tip_build_inter_predictors_8x8_and_bigger_lbd(
+              cm, xd, plane, tip_plane, mv, unit_bw, unit_bh, mi_x + w,
+              mi_y + h, tmp_conv_dst, calc_subpel_params_func,
+              tip_mbmi, pre_lbd);
+        }
+      }
+      dst_buf->buf8 = dst;
+      return;
+    }
+    tip_build_inter_predictors_8x8_lbd(
+        cm, xd, plane, unit_bsize, mv, mi_x, mi_y, tmp_conv_dst,
+        calc_subpel_params_func, dst, dst_stride, dst0_16_refinemv,
+        dst1_16_refinemv, ref_area, &tip_mbmi[1], pre_lbd);
+    return;
+  }
+
+  const int bd = cm->seq_params.bit_depth;
+
+  if (plane == 0) {
+    xd->mv_refined[0].as_mv = convert_mv_to_1_16th_pel(&mv[0]);
+    xd->mv_refined[1].as_mv = convert_mv_to_1_16th_pel(&mv[1]);
+  }
+
+  BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
+  const struct scale_factors *const sf0 = cm->tip_ref.ref_scale_factor[0];
+  const struct scale_factors *const sf1 = cm->tip_ref.ref_scale_factor[1];
+  uint8_t use_bacp = is_compound && tip_weight == TIP_EQUAL_WTD &&
+                     cm->features.enable_imp_msk_bld && !av2_is_scaled(sf0) &&
+                     !av2_is_scaled(sf1);
+
+  for (int ref = 0; ref < 1 + is_compound; ++ref) {
+    const struct scale_factors *const sf = cm->tip_ref.ref_scale_factor[ref];
+    struct buf_2d *const pred_buf = &xd->plane[plane].pre[ref];
+
+    InterPredParams inter_pred_params;
+    av2_init_inter_params(&inter_pred_params, comp_bw, comp_bh, comp_pixel_y,
+                          comp_pixel_x, ss_x, ss_y, bd, 0, sf, pred_buf,
+                          cm->tip_interp_filter);
+
+    if (is_compound) {
+      inter_pred_params.comp_mode = UNIFORM_COMP;
+    }
+
+    inter_pred_params.border_data.enable_bacp = use_bacp;
+    inter_pred_params.border_data.bacp_block_data =
+        &bacp_block_data[0];  // Always point to the first ref
+    inter_pred_params.sb_type = unit_bsize;
+    if (is_compound) {
+      inter_pred_params.mask_comp.type = COMPOUND_AVERAGE;
+    }
+
+    inter_pred_params.conv_params = get_conv_params_no_round(
+        ref, plane, tmp_conv_dst, MAX_SB_SIZE, is_compound, bd);
+
+    set_tip_interp_weight_factor(cm, ref, &inter_pred_params);
+
+    if (do_ref_area_pad) {
+      inter_pred_params.use_ref_padding = 1;
+      inter_pred_params.ref_area = &ref_area[ref];
+    }
+
+    const MV mv_1_16th_pel =
+        plane ? xd->mv_refined[ref].as_mv : convert_mv_to_1_16th_pel(&mv[ref]);
+
+    av2_build_one_inter_predictor_lbd(dst, dst_buf->stride8, &mv_1_16th_pel,
+                                  &inter_pred_params, xd, mi_x, mi_y, ref,
+                                  &pre_lbd[ref], calc_subpel_params_func);
+  }
+}
+
 static AVM_INLINE void tip_component_build_inter_predictors(
     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
     const MV mv[2], int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
@@ -786,6 +1157,17 @@ static AVM_INLINE void tip_component_build_inter_predictors(
   tip_build_inter_predictors_8x8_and_bigger(
       cm, xd, plane, tip_plane, mv, bw, bh, mi_x, mi_y, mc_buf, tmp_conv_dst,
       calc_subpel_params_func, tip_mbmi);
+}
+
+// The 8-bit twin of the function above
+static AVM_INLINE void tip_component_build_inter_predictors_lbd(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, TIP_PLANE *tip_plane,
+    const MV mv[2], int bw, int bh, int mi_x, int mi_y,
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsLbdFunc calc_subpel_params_func,
+    MB_MODE_INFO *tip_mbmi, const struct buf_2d_lbd pre_lbd[2]) {
+  tip_build_inter_predictors_8x8_and_bigger_lbd(
+      cm, xd, plane, tip_plane, mv, bw, bh, mi_x, mi_y, tmp_conv_dst,
+      calc_subpel_params_func, tip_mbmi, pre_lbd);
 }
 
 static INLINE void tip_setup_pred_plane(struct buf_2d *dst, uint16_t *src,
@@ -805,6 +1187,24 @@ static INLINE void tip_setup_pred_plane(struct buf_2d *dst, uint16_t *src,
   dst->stride = stride;
 }
 
+// The 8-bit twin of the function above: the 8-bit view of dst
+static INLINE void tip_setup_pred_plane_lbd(struct buf_2d *dst, uint8_t *src,
+                                        int width, int height, int crop_width,
+                                        int crop_height, int stride,
+                                        int tpl_row, int tpl_col,
+                                        const struct scale_factors *scale,
+                                        int subsampling_x, int subsampling_y) {
+  const int x = tpl_col >> subsampling_x;
+  const int y = tpl_row >> subsampling_y;
+  dst->buf8 = src + scaled_buffer_offset(x, y, stride, scale);
+  dst->buf8_0 = src;
+  dst->width = width;
+  dst->height = height;
+  dst->crop_width = crop_width;
+  dst->crop_height = crop_height;
+  dst->stride8 = stride;
+}
+
 static AVM_INLINE void tip_component_setup_dst_planes(
     AV2_COMMON *const cm, TIP_PLANE *const tip_plane, const int plane,
     const int tpl_row, const int tpl_col) {
@@ -819,6 +1219,26 @@ static AVM_INLINE void tip_component_setup_dst_planes(
     subsampling_y = cm->seq_params.subsampling_y;
   }
   tip_setup_pred_plane(&pd->dst, src->buffers[plane], src->widths[is_uv],
+                       src->heights[is_uv], src->crop_widths[is_uv],
+                       src->crop_heights[is_uv], src->strides[is_uv], tpl_row,
+                       tpl_col, NULL, subsampling_x, subsampling_y);
+}
+
+// The 8-bit twin of the function above: the 8-bit planes of the TIP frame
+static AVM_INLINE void tip_component_setup_dst_planes_lbd(
+    AV2_COMMON *const cm, TIP_PLANE *const tip_plane, const int plane,
+    const int tpl_row, const int tpl_col) {
+  const YV12_BUFFER_CONFIG *src = &cm->tip_ref.tip_frame->buf;
+  TIP_PLANE *const pd = &tip_plane[plane];
+  int is_uv = 0;
+  int subsampling_x = 0;
+  int subsampling_y = 0;
+  if (plane > 0) {
+    is_uv = 1;
+    subsampling_x = cm->seq_params.subsampling_x;
+    subsampling_y = cm->seq_params.subsampling_y;
+  }
+  tip_setup_pred_plane_lbd(&pd->dst, src->buffers8[plane], src->widths[is_uv],
                        src->heights[is_uv], src->crop_widths[is_uv],
                        src->crop_heights[is_uv], src->strides[is_uv], tpl_row,
                        tpl_col, NULL, subsampling_x, subsampling_y);
@@ -968,6 +1388,158 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   }
 }
 
+// The 8-bit twin of the function above: the 8-bit TIP frame from the 8-bit views of the two references
+void av2_tip_setup_tip_frame_row_lbd(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
+                                 int blk_col_start, int blk_row_end,
+                                 int blk_col_end, int mvs_stride,
+                                 int unit_blk_size, int max_allow_blk_size,
+                                 CONV_BUF_TYPE *tmp_conv_dst,
+                                 CalcSubpelParamsLbdFunc calc_subpel_params_func,
+                                 int copy_refined_mvs) {
+
+
+  const int num_planes = av2_num_planes(cm);
+  av2_setup_block_planes(
+      xd, cm->seq_params.subsampling_x, cm->seq_params.subsampling_y, num_planes);
+  xd->bd = cm->seq_params.bit_depth;
+  xd->mi_stride = cm->mi_params.mi_stride;
+
+  const int tpl_row = blk_row << TMVP_MI_SZ_LOG2;
+  const int tpl_col = blk_col_start << TMVP_MI_SZ_LOG2;
+  xd->mi_row = tpl_row >> MI_SIZE_LOG2;
+  xd->mi_col = tpl_col >> MI_SIZE_LOG2;
+
+  const int frame_width = (cm->mi_params.mi_cols << MI_SIZE_LOG2);
+  const int frame_height = (cm->mi_params.mi_rows << MI_SIZE_LOG2);
+  xd->mb_to_top_edge = -GET_MV_SUBPEL(tpl_row);
+  xd->mb_to_bottom_edge = GET_MV_SUBPEL(frame_height - unit_blk_size - tpl_row);
+  xd->mb_to_left_edge = -GET_MV_SUBPEL(tpl_col);
+  xd->mb_to_right_edge = GET_MV_SUBPEL(frame_width - unit_blk_size - tpl_col);
+  xd->tree_type = SHARED_PART;
+  xd->tmp_conv_dst = tmp_conv_dst;
+
+  assert(xd->opfl_vxy_bufs != NULL);
+  assert(xd->opfl_gxy_bufs != NULL);
+  assert(xd->opfl_dst_bufs != NULL);
+  assert(cm->tip_ref.tip_frame != NULL);
+  assert(cm->tip_ref.ref_frame_buffer[0] != NULL);
+  assert(cm->tip_ref.ref_frame_buffer[1] != NULL);
+
+
+  TIP *tip_ref = &cm->tip_ref;
+  const TPL_MV_REF *tpl_mvs_base = cm->tpl_mvs;
+  int enable_tip_refinemv = cm->seq_params.enable_tip_refinemv;
+
+  MV zero_mv[2];
+  memset(zero_mv, 0, sizeof(zero_mv));
+
+  MB_MODE_INFO tip_mbmi[2];
+  av2_zero(tip_mbmi);
+
+  const int step = (unit_blk_size >> TMVP_MI_SZ_LOG2);
+  for (int blk_col = blk_col_start; blk_col < blk_col_end; blk_col += step) {
+    const int tpl_offset = blk_row * mvs_stride;
+    const TPL_MV_REF *tpl_mvs = tpl_mvs_base + tpl_offset;
+    const int current_tpl_col = blk_col << TMVP_MI_SZ_LOG2;
+
+    int blk_width = unit_blk_size;
+    int blk_height = unit_blk_size;
+    if (is_tip_mv_refinement_disabled_for_unit_size_16x16(
+            unit_blk_size, enable_tip_refinemv, cm->features.tip_frame_mode)) {
+      blk_width = get_tip_block_width_with_same_mv(
+          cm, tpl_mvs, unit_blk_size, blk_col, blk_col_end, max_allow_blk_size);
+    }
+
+    tpl_mvs = tpl_mvs + blk_col;
+    MV mv[2];
+    if (tpl_mvs->mfmv0.as_int != 0 && tpl_mvs->mfmv0.as_int != INVALID_MV) {
+      tip_get_mv_projection(&mv[0], tpl_mvs->mfmv0.as_mv,
+                            tip_ref->ref_frames_offset_sf[0]);
+      tip_get_mv_projection(&mv[1], tpl_mvs->mfmv0.as_mv,
+                            tip_ref->ref_frames_offset_sf[1]);
+      mv[0].row = (MV_COMP_DATA_TYPE)clamp(
+          mv[0].row + cm->tip_global_motion.as_mv.row, MV_LOW + 1, MV_UPP - 1);
+      mv[0].col = (MV_COMP_DATA_TYPE)clamp(
+          mv[0].col + cm->tip_global_motion.as_mv.col, MV_LOW + 1, MV_UPP - 1);
+      mv[1].row = (MV_COMP_DATA_TYPE)clamp(
+          mv[1].row + cm->tip_global_motion.as_mv.row, MV_LOW + 1, MV_UPP - 1);
+      mv[1].col = (MV_COMP_DATA_TYPE)clamp(
+          mv[1].col + cm->tip_global_motion.as_mv.col, MV_LOW + 1, MV_UPP - 1);
+    } else {
+      mv[0] = cm->tip_global_motion.as_mv;
+      mv[1] = cm->tip_global_motion.as_mv;
+    }
+
+    for (int plane = 0; plane < av2_num_planes(cm); plane++) {
+      if (plane == 0 && copy_refined_mvs) {
+        REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
+        fill_subblock_refine_mv(refinemv_subinfo, blk_width, blk_height, mv[0],
+                                mv[1]);
+        xd->opfl_vxy_bufs[0] = 0;
+        xd->opfl_vxy_bufs[N_OF_OFFSETS * 1] = 0;
+        xd->opfl_vxy_bufs[N_OF_OFFSETS * 2] = 0;
+        xd->opfl_vxy_bufs[N_OF_OFFSETS * 3] = 0;
+      }
+
+      setup_pred_planes_for_tip(&cm->tip_ref, xd, plane, plane + 1,
+                                current_tpl_col >> MI_SIZE_LOG2,
+                                tpl_row >> MI_SIZE_LOG2);
+      // The 8-bit views of the two references at their frame origins, as the 16-bit ones above
+      const struct buf_2d_lbd pre_lbd[2] = {
+          { tip_ref->ref_frame_buffer[0]->lbd_buf[plane],
+            tip_ref->ref_frame_buffer[0]->lbd_stride[plane] },
+          { tip_ref->ref_frame_buffer[1]->lbd_buf[plane],
+            tip_ref->ref_frame_buffer[1]->lbd_stride[plane] }
+      };
+
+      tip_component_setup_dst_planes_lbd(cm, xd->tip_plane, plane, tpl_row,
+                                     current_tpl_col);
+      tip_component_build_inter_predictors_lbd(
+          cm, xd, plane, xd->tip_plane, mv, blk_width, blk_height, current_tpl_col,
+          tpl_row, tmp_conv_dst, calc_subpel_params_func, tip_mbmi, pre_lbd);
+
+      if (plane == 0 && copy_refined_mvs) {
+        MB_MODE_INFO mbmi;
+        av2_zero(mbmi);
+        mbmi.sb_type[PLANE_TYPE_Y] =
+            get_tip_bsize_from_bw_bh(blk_width, blk_height);
+        mbmi.ref_frame[0] = TIP_FRAME;
+        mbmi.ref_frame[1] = NONE_FRAME;
+        mbmi.mode = NEWMV;
+        mbmi.skip_mode = 0;
+        mbmi.motion_mode = SIMPLE_TRANSLATION;
+        mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+        mbmi.cwp_idx = 0;
+        mbmi.refinemv_flag = 0;
+
+        // Save the MVs before refinement into the TMVP list.
+        mbmi.mv[0].as_mv = cm->tip_global_motion.as_mv;
+        mbmi.mv[1].as_mv = cm->tip_global_motion.as_mv;
+
+        const int x_inside_boundary =
+            AVMMIN(blk_width >> MI_SIZE_LOG2, (blk_col_end - blk_col)
+                                                  << TMVP_SHIFT_BITS);
+        const int y_inside_boundary =
+            AVMMIN(step << TMVP_SHIFT_BITS, (blk_row_end - blk_row)
+                                                << TMVP_SHIFT_BITS);
+        if (cm->seq_params.order_hint_info.enable_ref_frame_mvs) {
+          if (enable_refined_mvs_in_tmvp(cm, xd, &mbmi)) {
+            av2_copy_frame_refined_mvs(cm, xd, &mbmi,
+                                       blk_row << TMVP_SHIFT_BITS,
+                                       blk_col << TMVP_SHIFT_BITS,
+                                       x_inside_boundary, y_inside_boundary);
+          } else {
+            av2_copy_frame_mvs(cm, xd, &mbmi, blk_row << TMVP_SHIFT_BITS,
+                               blk_col << TMVP_SHIFT_BITS, x_inside_boundary,
+                               y_inside_boundary);
+          }
+        }
+      }
+    }
+    blk_col += (blk_width >> TMVP_MI_SZ_LOG2) - step;
+  }
+}
+
 // Frame processing for TIP
 static void tip_setup_tip_frame_plane(
     AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row_start, int blk_col_start,
@@ -979,6 +1551,21 @@ static void tip_setup_tip_frame_plane(
     av2_tip_setup_tip_frame_row(cm, xd, blk_row, blk_col_start, blk_row_end,
                                 blk_col_end, mvs_stride, unit_blk_size,
                                 max_allow_blk_size, mc_buf, tmp_conv_dst,
+                                calc_subpel_params_func, copy_refined_mvs);
+  }
+}
+
+// The 8-bit twin of the function above
+static void tip_setup_tip_frame_plane_lbd(
+    AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row_start, int blk_col_start,
+    int blk_row_end, int blk_col_end, int mvs_stride, int unit_blk_size,
+    int max_allow_blk_size, CONV_BUF_TYPE *tmp_conv_dst,
+    CalcSubpelParamsLbdFunc calc_subpel_params_func, int copy_refined_mvs) {
+  const int step = (unit_blk_size >> TMVP_MI_SZ_LOG2);
+  for (int blk_row = blk_row_start; blk_row < blk_row_end; blk_row += step) {
+    av2_tip_setup_tip_frame_row_lbd(cm, xd, blk_row, blk_col_start, blk_row_end,
+                                blk_col_end, mvs_stride, unit_blk_size,
+                                max_allow_blk_size, tmp_conv_dst,
                                 calc_subpel_params_func, copy_refined_mvs);
   }
 }
@@ -1003,6 +1590,27 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
   }
 }
 
+// The 8-bit twin of the function above: the 8-bit TIP frame, then the borders of its 8-bit planes
+static AVM_INLINE void tip_setup_tip_frame_planes_lbd(
+    AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row_start, int blk_col_start,
+    int blk_row_end, int blk_col_end, int mvs_stride,
+    CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsLbdFunc calc_subpel_params_func,
+    int copy_refined_mvs, int extend_borders) {
+  int unit_blk_size = (get_unit_bsize_for_tip_frame(
+                           cm->features.tip_frame_mode, cm->tip_interp_filter,
+                           cm->seq_params.enable_tip_refinemv) == BLOCK_16X16)
+                          ? 16
+                          : 8;
+  tip_setup_tip_frame_plane_lbd(cm, xd, blk_row_start, blk_col_start, blk_row_end,
+                            blk_col_end, mvs_stride, unit_blk_size,
+                            MAX_BLOCK_SIZE_WITH_SAME_MV, tmp_conv_dst,
+                            calc_subpel_params_func, copy_refined_mvs);
+  if (extend_borders) {
+    avm_extend_frame_borders_lbd(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
+                             cm->decoding);
+  }
+}
+
 void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
                          CONV_BUF_TYPE *tmp_conv_dst,
                          CalcSubpelParamsFunc calc_subpel_params_func,
@@ -1016,15 +1624,60 @@ void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
                              copy_refined_mvs, 1);
 }
 
+// The 8-bit twin of the function above: the 8-bit TIP frame from the 8-bit views of the two references
+void av2_setup_tip_frame_lbd(AV2_COMMON *cm, MACROBLOCKD *xd,
+                         CONV_BUF_TYPE *tmp_conv_dst,
+                         CalcSubpelParamsLbdFunc calc_subpel_params_func,
+                         int copy_refined_mvs) {
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  tip_setup_tip_frame_planes_lbd(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols,
+                             tmp_conv_dst, calc_subpel_params_func,
+                             copy_refined_mvs, 1);
+}
+
 // Builds the TIP frame without its borders, for a build that is only measured against the source
 static void tip_setup_tip_frame_no_borders(AV2_COMMON *cm, MACROBLOCKD *xd) {
   const int mvs_rows =
       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
   const int mvs_cols =
       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-  tip_setup_tip_frame_planes(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols, NULL,
-                             xd->tmp_conv_dst, av2_enc_calc_subpel_params,
-                             0 /* copy_refined_mvs */, 0);
+  if (cm->seq_params.bit_depth == AVM_BITS_8) {
+    tip_setup_tip_frame_planes_lbd(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols,
+                                   xd->tmp_conv_dst, av2_enc_calc_subpel_params_lbd,
+                                   0 /* copy_refined_mvs */, 0);
+  } else {
+    tip_setup_tip_frame_planes(cm, xd, 0, 0, mvs_rows, mvs_cols, mvs_cols, NULL,
+                               xd->tmp_conv_dst, av2_enc_calc_subpel_params,
+                               0 /* copy_refined_mvs */, 0);
+  }
+}
+
+// The TIP frame build at the bit depth of the encode: 8-bit encodes build the 8-bit TIP frame from the 8-bit
+// references, the others the 16-bit one
+static void tip_build_frame(AV2_COMMON *cm, MACROBLOCKD *xd, int copy_refined_mvs) {
+  if (cm->seq_params.bit_depth == AVM_BITS_8) {
+    av2_setup_tip_frame_lbd(cm, xd, xd->tmp_conv_dst, av2_enc_calc_subpel_params_lbd, copy_refined_mvs);
+  } else {
+    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst, av2_enc_calc_subpel_params, copy_refined_mvs);
+  }
+}
+
+// One row of TIP units of the build above, at the bit depth of the encode
+static void tip_build_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row, int blk_col_start,
+                                int blk_row_end, int blk_col_end, int mvs_stride, int unit_blk_size,
+                                int max_allow_blk_size, int copy_refined_mvs) {
+  if (cm->seq_params.bit_depth == AVM_BITS_8) {
+    av2_tip_setup_tip_frame_row_lbd(cm, xd, blk_row, blk_col_start, blk_row_end, blk_col_end, mvs_stride,
+                                    unit_blk_size, max_allow_blk_size, xd->tmp_conv_dst,
+                                    av2_enc_calc_subpel_params_lbd, copy_refined_mvs);
+  } else {
+    av2_tip_setup_tip_frame_row(cm, xd, blk_row, blk_col_start, blk_row_end, blk_col_end, mvs_stride,
+                                unit_blk_size, max_allow_blk_size, NULL, xd->tmp_conv_dst,
+                                av2_enc_calc_subpel_params, copy_refined_mvs);
+  }
 }
 
 //from encodeframe.c
@@ -1068,6 +1721,39 @@ static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
   return 0;
 }
 
+// SSE of two 8-bit planes. The SIMD kernel sums a whole call in 32-bit lanes: calls of at most 512 columns by 64
+// rows cannot overflow them. Integer sums: the result is exact, the one of the same samples at 16 bits.
+static int64_t tip_plane_sse_lbd(const uint8_t *a, int a_stride, const uint8_t *b, int b_stride, int width,
+                                 int height) {
+  int64_t sse = 0;
+  for (int y = 0; y < height; y += 64) {
+    for (int x = 0; x < width; x += 512) {
+      sse += svt_aom_sse(a + (size_t)y * a_stride + x, a_stride, b + (size_t)y * b_stride + x, b_stride,
+                         AVMMIN(512, width - x), AVMMIN(64, height - y));
+    }
+  }
+  return sse;
+}
+
+// SSE of the weighted-TIP choice, on the visible samples of the source as linked in src: 8-bit encodes compare
+// the 8-bit TIP frame with the 8-bit source, on the same samples
+static int64_t tip_weight_sse(const AV2_COMMON *cm, const PictureBufferDesc *source_pic,
+                              const YV12_BUFFER_CONFIG *src, const YV12_BUFFER_CONFIG *tip) {
+  if (cm->seq_params.bit_depth != AVM_BITS_8) {
+    int64_t sse = avm_highbd_get_y_sse(src, tip);
+    sse += avm_highbd_get_u_sse(src, tip);
+    sse += avm_highbd_get_v_sse(src, tip);
+    return sse;
+  }
+  int64_t sse = 0;
+  for (int p = 0; p < 3; ++p) {
+    const int is_uv = p > 0;
+    sse += tip_plane_sse_lbd(source_pic->buffer[p], source_pic->stride[p], tip->buffers8[p],
+                             tip->strides[is_uv], src->crop_widths[is_uv], src->crop_heights[is_uv]);
+  }
+  return sse;
+}
+
 static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
     AV2_COMMON *const cm, PictureBufferDesc *source_pic) {
 
@@ -1098,9 +1784,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
 
         if (!have_source_pic) continue;
 
-        int64_t this_sse = avm_highbd_get_y_sse(svt_source_yv12, tip_frame_buf);
-        this_sse += avm_highbd_get_u_sse(svt_source_yv12, tip_frame_buf);
-        this_sse += avm_highbd_get_v_sse(svt_source_yv12, tip_frame_buf);
+        int64_t this_sse = tip_weight_sse(cm, source_pic, svt_source_yv12, tip_frame_buf);
         if (this_sse < best_sse) {
           best_wtd_index = wtd_index;
           best_sse = this_sse;
@@ -1111,9 +1795,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
       cm->tip_global_wtd_index = 0;
     }
 
-    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                        av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-    );
+    tip_build_frame(cm, xd, 0 /* copy_refined_mvs */);
   }
 
   tip_free_xd_scratch(xd);
@@ -1197,8 +1879,8 @@ void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
   //}
 }
 
-// Compare only visible samples. The source always stores uint16_t samples,
-// including when the coded bit depth is 8.
+// Compare only visible samples. The source is at the bit depth of the TIP frame: 8 bits in 8-bit encodes, 16
+// otherwise.
 // Sum of squared differences of two 16-bit planes. The SIMD kernel sums at most 512 columns per call, so that its
 // 32-bit lanes cannot overflow at 10 bits; deeper samples take the C loop. Integer sums: the result is exact.
 static int64_t tip_plane_sse(const uint16_t *a, int a_stride, const uint16_t *b,
@@ -1221,20 +1903,31 @@ static int64_t tip_plane_sse(const uint16_t *a, int a_stride, const uint16_t *b,
   return sse;
 }
 
+// SSE of the rows r0 .. r0 + rows - 1 of plane p of the TIP frame against the source, at the bit depth of the
+// encode: 8-bit encodes compare the 8-bit TIP frame with the 8-bit source
+static int64_t tip_source_plane_sse(const AV2_COMMON *cm, const PictureBufferDesc *source, int p, int r0,
+                                    int width, int rows) {
+  const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
+  const int src_stride = source->stride[p];
+  const int tip_stride = tip->strides[p != 0];
+  if (cm->seq_params.bit_depth == AVM_BITS_8) {
+    return tip_plane_sse_lbd(source->buffer[p] + (size_t)r0 * src_stride, src_stride,
+                             tip->buffers8[p] + (size_t)r0 * tip_stride, tip_stride, width, rows);
+  }
+  const uint16_t *src = (const uint16_t *)source->buffer[p];
+  return tip_plane_sse(src + (size_t)r0 * src_stride, src_stride, tip->buffers[p] + (size_t)r0 * tip_stride,
+                       tip_stride, width, rows, cm->seq_params.bit_depth);
+}
+
 static int64_t tip_source_sse(const AV2_COMMON *cm,
                               const PictureBufferDesc *source) {
-  const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
   int64_t sse = 0;
   for (int p = 0; p < av2_num_planes(cm); ++p) {
     const int ss_x = p ? cm->seq_params.subsampling_x : 0;
     const int ss_y = p ? cm->seq_params.subsampling_y : 0;
     const int width = (cm->width + (1 << ss_x) - 1) >> ss_x;
     const int height = (cm->height + (1 << ss_y) - 1) >> ss_y;
-    const int src_stride = source->stride[p];
-    const int tip_stride = tip->strides[p != 0];
-    const uint16_t *src = (const uint16_t *)source->buffer[p];
-    sse += tip_plane_sse(src, src_stride, tip->buffers[p], tip_stride, width,
-                         height, cm->seq_params.bit_depth);
+    sse += tip_source_plane_sse(cm, source, p, 0, width, height);
   }
   return sse;
 }
@@ -1267,7 +1960,6 @@ typedef struct {
 // y0 and the chroma rows it covers.
 static int64_t tip_band_sse(const AV2_COMMON *cm,
                             const PictureBufferDesc *source, int y0) {
-  const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
   const int y1 = AVMMIN(y0 + TIP_RANK_BAND_HEIGHT, cm->height);
   int64_t sse = 0;
   for (int p = 0; p < av2_num_planes(cm); ++p) {
@@ -1278,14 +1970,8 @@ static int64_t tip_band_sse(const AV2_COMMON *cm,
     const int r1 = (y1 == cm->height)
                        ? (cm->height + (1 << ss_y) - 1) >> ss_y
                        : y1 >> ss_y;
-    const int src_stride = source->stride[p];
-    const int tip_stride = tip->strides[p != 0];
-    const uint16_t *src = (const uint16_t *)source->buffer[p];
     if (r1 > r0) {
-      sse += tip_plane_sse(src + (size_t)r0 * src_stride, src_stride,
-                           tip->buffers[p] + (size_t)r0 * tip_stride,
-                           tip_stride, width, r1 - r0,
-                           cm->seq_params.bit_depth);
+      sse += tip_source_plane_sse(cm, source, p, r0, width, r1 - r0);
     }
   }
   return sse;
@@ -1379,10 +2065,9 @@ static int64_t tip_rank_build(AV2_COMMON *cm, MACROBLOCKD *xd,
         AVMMIN(rb->mvs_rows, (y0 + TIP_RANK_BAND_HEIGHT) >> TMVP_MI_SZ_LOG2);
     for (int blk_row = y0 >> TMVP_MI_SZ_LOG2; blk_row < row_end;
          blk_row += step) {
-      av2_tip_setup_tip_frame_row(
-          cm, xd, blk_row, 0, rb->mvs_rows, rb->mvs_cols, rb->mvs_cols,
-          unit_size, MAX_BLOCK_SIZE_WITH_SAME_MV, NULL, xd->tmp_conv_dst,
-          av2_enc_calc_subpel_params, 0);
+      tip_build_frame_row(cm, xd, blk_row, 0, rb->mvs_rows, rb->mvs_cols,
+                          rb->mvs_cols, unit_size,
+                          MAX_BLOCK_SIZE_WITH_SAME_MV, 0);
     }
     sse += tip_band_sse(cm, source, y0);
     if (tip_rank_cost(rb, sse, rate) >= stop_cost) {
@@ -1485,6 +2170,11 @@ bool allow_tip_direct_output(const AV2_COMMON *cm) {
 
 // Early termination of the TIP direct output search: bits of a TIP output frame
 #define TIP_OUTPUT_MIN_BITS 40
+
+PictureBufferDesc *svt_av2_tip_source_pic(const PictureControlSet *pcs) {
+  return pcs->ppcs->av2_cm->seq_params.bit_depth == AVM_BITS_8 ? pcs->ppcs->enhanced_pic
+                                                                : pcs->input_frame16bit;
+}
 
 int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
                                       const PictureBufferDesc *source_pic,
@@ -1642,9 +2332,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
           if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
 
           cm->tip_global_motion.as_int = ref_mv.as_int;
-          av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                              av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-          );
+          tip_build_frame(cm, xd, 0 /* copy_refined_mvs */);
           if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
             //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
           }
@@ -1671,9 +2359,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
       for (InterpFilter interp_filter = EIGHTTAP_REGULAR;
            interp_filter <= MULTITAP_SHARP; ++interp_filter) {
         cm->tip_interp_filter = interp_filter;
-        av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                            av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-        );
+        tip_build_frame(cm, xd, 0 /* copy_refined_mvs */);
         if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
           //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
         }
@@ -1808,7 +2494,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     }
     cm->tip_global_motion.as_int = 0;
     cm->tip_interp_filter = MULTITAP_SHARP;
-    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst, av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */);
+    tip_build_frame(cm, xd, 0 /* copy_refined_mvs */);
     tip_free_xd_scratch(xd);
     SVT_FREE(xd);
     return 0;
@@ -1850,7 +2536,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     // Full search (no early termination): there is no coded frame yet to compare against
     if (compute_tip_direct_output_mode_RD(
-            cm, pcs->input_frame16bit, tip, 0, 0, -1, ctrls->output_rank_band_period,
+            cm, svt_av2_tip_source_pic(pcs), tip, 0, 0, -1, ctrls->output_rank_band_period,
             ctrls->tip_first_zero_offset, ctrls->output_reuse_ref_build) == 0 &&
         tip->valid) {
       pcs->tip_first_searched = true;
@@ -1901,13 +2587,13 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
           rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
         const double tip_rdcost_bound = RDCOST_DBL_WITH_NATIVE_BD_DIST(
           rdmult, TIP_OUTPUT_MIN_BITS << 5,
-          tip_source_sse(cm, pcs->input_frame16bit) * (100 - pre_margin) / 100, cm->seq_params.bit_depth);
+          tip_source_sse(cm, svt_av2_tip_source_pic(pcs)) * (100 - pre_margin) / 100, cm->seq_params.bit_depth);
         pre_skip = tip_rdcost_bound >= coded_rdcost;
       }
       if (pre_skip) {
         memset(tip, 0, sizeof(*tip));
         tip->sse = tip->rate = INT64_MAX;
-      } else if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
+      } else if (compute_tip_direct_output_mode_RD(cm, svt_av2_tip_source_pic(pcs), tip, normal_rate, normal_sse,
                                                    early_term_margin,
                                                    pcs->scs->tip_ctrls.output_rank_band_period, 0,
                                                    pcs->scs->tip_ctrls.output_reuse_ref_build) != 0) {
@@ -1972,8 +2658,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     xd->global_motion = cm->global_motion;
     xd->cur_frame_force_integer_mv = cm->features.cur_frame_force_integer_mv;
     // Non-reference pictures have no persistent TMVP allocation in SVT.
-    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst, av2_enc_calc_subpel_params,
-               cm->cur_frame->mvs != NULL);
+    tip_build_frame(cm, xd, cm->cur_frame->mvs != NULL);
     tip_free_xd_scratch(xd);
     SVT_FREE(xd);
 
@@ -1990,13 +2675,19 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       const int width = src->widths[p != 0];
       const int height = src->heights[p != 0];
       for (int y = 0; y < height; ++y) {
+        if (cm->seq_params.bit_depth == SVT_EIGHT_BIT) {
+          // 8-bit encodes: the 8-bit TIP frame, widened into the 16-bit recon when the picture has one
+          const uint8_t *row8 = src->buffers8[p] + (size_t)y * src->strides[p != 0];
+          memcpy(recon8->buffer[p] + (size_t)y * recon8->stride[p], row8, width);
+          if (recon16 && recon16->buffer[p]) {
+            uint16_t *row16 = (uint16_t *)recon16->buffer[p] + (size_t)y * recon16->stride[p];
+            for (int x = 0; x < width; ++x) row16[x] = row8[x];
+          }
+          continue;
+        }
         const uint16_t *row = src->buffers[p] + (size_t)y * src->strides[p != 0];
         if (recon16 && recon16->buffer[p]) {
           memcpy((uint16_t *)recon16->buffer[p] + (size_t)y * recon16->stride[p], row, width * sizeof(*row));
-        }
-        if (cm->seq_params.bit_depth == SVT_EIGHT_BIT) {
-          for (int x = 0; x < width; ++x)
-            recon8->buffer[p][(size_t)y * recon8->stride[p] + x] = (uint8_t)row[x];
         }
       }
     }

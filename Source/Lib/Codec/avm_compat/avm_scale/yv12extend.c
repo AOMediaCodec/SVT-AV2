@@ -63,6 +63,47 @@ static void extend_plane_high(uint16_t *const src, int src_stride, int width,
   }
 }
 
+// The 8-bit twin of the function above
+static void extend_plane_high_lbd(uint8_t *const src, int src_stride, int width,
+                              int height, int extend_top, int extend_left,
+                              int extend_bottom, int extend_right) {
+  int i;
+  const int linesize = extend_left + extend_right + width;
+
+  /* copy the left and right most columns out */
+  uint8_t *src_ptr1 = src;
+  uint8_t *src_ptr2 = src + width - 1;
+  uint8_t *dst_ptr1 = src - extend_left;
+  uint8_t *dst_ptr2 = src + width;
+
+  for (i = 0; i < height; ++i) {
+    memset(dst_ptr1, src_ptr1[0], extend_left);
+    memset(dst_ptr2, src_ptr2[0], extend_right);
+    src_ptr1 += src_stride;
+    src_ptr2 += src_stride;
+    dst_ptr1 += src_stride;
+    dst_ptr2 += src_stride;
+  }
+
+  /* Now copy the top and bottom lines into each line of the respective
+   * borders
+   */
+  src_ptr1 = src - extend_left;
+  src_ptr2 = src + src_stride * (height - 1) - extend_left;
+  dst_ptr1 = src + src_stride * -extend_top - extend_left;
+  dst_ptr2 = src + src_stride * height - extend_left;
+
+  for (i = 0; i < extend_top; ++i) {
+    memcpy(dst_ptr1, src_ptr1, linesize * sizeof(uint8_t));
+    dst_ptr1 += src_stride;
+  }
+
+  for (i = 0; i < extend_bottom; ++i) {
+    memcpy(dst_ptr2, src_ptr2, linesize * sizeof(uint8_t));
+    dst_ptr2 += src_stride;
+  }
+}
+
 static void extend_frame(YV12_BUFFER_CONFIG *const ybf, int ext_size,
                          const int num_planes) {
   const int ss_x = ybf->uv_width < ybf->y_width;
@@ -85,11 +126,42 @@ static void extend_frame(YV12_BUFFER_CONFIG *const ybf, int ext_size,
   }
 }
 
+// The 8-bit twin of the function above: the 8-bit planes of ybf
+static void extend_frame_lbd(YV12_BUFFER_CONFIG *const ybf, int ext_size,
+                         const int num_planes) {
+  const int ss_x = ybf->uv_width < ybf->y_width;
+  const int ss_y = ybf->uv_height < ybf->y_height;
+
+  assert(ybf->y_height - ybf->y_crop_height < 16);
+  assert(ybf->y_width - ybf->y_crop_width < 16);
+  assert(ybf->y_height - ybf->y_crop_height >= 0);
+  assert(ybf->y_width - ybf->y_crop_width >= 0);
+
+  for (int plane = 0; plane < num_planes; ++plane) {
+    const int is_uv = plane > 0;
+    const int top = ext_size >> (is_uv ? ss_y : 0);
+    const int left = ext_size >> (is_uv ? ss_x : 0);
+    const int bottom = top;
+    const int right = left;
+    extend_plane_high_lbd(ybf->buffers8[plane], ybf->strides[is_uv],
+                      ybf->widths[is_uv], ybf->heights[is_uv], top, left,
+                      bottom, right);
+  }
+}
+
 void avm_extend_frame_borders_c(YV12_BUFFER_CONFIG *ybf, const int num_planes,
                                 bool decoding) {
   (void)decoding;
   // if (decoding) return;
   extend_frame(ybf, ybf->border, num_planes);
+}
+
+// The 8-bit twin of the function above: the borders of the 8-bit planes of ybf
+void avm_extend_frame_borders_lbd(YV12_BUFFER_CONFIG *ybf, const int num_planes,
+                                bool decoding) {
+  (void)decoding;
+  // if (decoding) return;
+  extend_frame_lbd(ybf, ybf->border, num_planes);
 }
 
 // void avm_extend_frame_inner_borders_c(YV12_BUFFER_CONFIG *ybf,
