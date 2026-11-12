@@ -6237,7 +6237,8 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
     ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
     ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
-    ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
+    // M4+: NEW_NEARMV / NEAR_NEWMV candidates on base pictures only
+    ctx->new_near_injection = pd_pass == PD_PASS_0 ? 0 : (enc_mode <= ENC_M3 || pcs->temporal_layer_index == 0);
     // MR: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
     ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MR) ? 0 : 1;
 
