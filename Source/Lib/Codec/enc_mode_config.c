@@ -3251,11 +3251,13 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
     }
 }
 
-uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t cctx_level;
 
-    if (enc_mode <= ENC_M5) {
+    if (enc_mode <= ENC_M4) {
         cctx_level = 1;
+    } else if (enc_mode <= ENC_M5) {
+        cctx_level = is_base ? 1 : 0;
     } else {
         cctx_level = 0;
     }
@@ -7054,7 +7056,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->txt_level = 5;
     }
 
-    pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode);
+    pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode, is_base);
 
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+

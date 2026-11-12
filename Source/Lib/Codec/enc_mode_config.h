@@ -60,7 +60,7 @@ uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode);
 void    svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level);
-uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode);
+uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode, uint8_t is_base);
 uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
