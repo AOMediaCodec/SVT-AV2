@@ -126,10 +126,6 @@ void svt_aom_ccso_free_ext_rec_y(PictureControlSet* pcs) {
 
 void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs) {
     svt_ccso_ctx_free(&pcs->ccso_ctx);
-    for (int pli = 0; pli < 3; pli++) {
-        SVT_FREE(pcs->ccso_rec_uv[pli]);
-        SVT_FREE(pcs->ccso_org_uv[pli]);
-    }
     svt_aom_ccso_free_frame_info(&pcs->avm_ref_buf.ccso_info);
 }
 
@@ -181,34 +177,19 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     }
     av2_setup_dst_planes(xd->plane, &recon16, 0, 0, 0, num_planes, NULL);
 
-    // 2. rec_uv/org_uv, allocated at luma resolution for every plane
-    const int    ccso_stride = xd->plane[0].dst.width;
-    const size_t sz          = sizeof(**pcs->ccso_rec_uv) * (size_t)xd->plane[0].dst.height * ccso_stride;
-    if (sz > pcs->ccso_uv_alloc_size) {
-        pcs->ccso_uv_alloc_size = 0;
-        for (int pli = 0; pli < 3; pli++) {
-            SVT_FREE(pcs->ccso_rec_uv[pli]);
-            SVT_MALLOC_NO_CHECK(pcs->ccso_rec_uv[pli], sz);
-            SVT_FREE(pcs->ccso_org_uv[pli]);
-            SVT_MALLOC_NO_CHECK(pcs->ccso_org_uv[pli], sz);
-        }
-        pcs->ccso_uv_alloc_size = sz;
-    }
-    uint16_t** rec_uv = pcs->ccso_rec_uv;
-    uint16_t** org_uv = pcs->ccso_org_uv;
+    // 2. The search reads the unfiltered post-CDEF recon and the source in place, in the recon and source shadows:
+    //    nothing writes them until the apply below, which runs after the whole search.
+    uint16_t* rec_uv[MAX_MB_PLANE]        = {NULL};
+    uint16_t* org_uv[MAX_MB_PLANE]        = {NULL};
+    int       rec_uv_stride[MAX_MB_PLANE] = {0};
+    int       org_uv_stride[MAX_MB_PLANE] = {0};
     for (int pli = 0; pli < num_planes; pli++) {
-        const int pic_height = xd->plane[pli].dst.height;
-        const int pic_width  = xd->plane[pli].dst.width;
-        const int dst_stride = xd->plane[pli].dst.stride;
-        int       src_stride, src_height_unused;
+        int src_stride, src_height_unused;
         ccso_plane_dims(av2cm, pli, mi_cols, mi_rows, &src_stride, &src_height_unused);
-        const uint16_t* src_org = pcs->cdef_shadow_src[pli]; // source shadow
-        for (int r = 0; r < pic_height; r++) {
-            for (int c = 0; c < pic_width; c++) {
-                rec_uv[pli][r * ccso_stride + c] = xd->plane[pli].dst.buf[r * dst_stride + c];
-                org_uv[pli][r * ccso_stride + c] = src_org[r * src_stride + c];
-            }
-        }
+        rec_uv[pli]        = xd->plane[pli].dst.buf;
+        rec_uv_stride[pli] = xd->plane[pli].dst.stride;
+        org_uv[pli]        = pcs->cdef_shadow_src[pli];
+        org_uv_stride[pli] = src_stride;
     }
 
     // 3. Search + apply CCSO
@@ -223,7 +204,9 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 full_lambda,
                 pcs->ccso_ext_rec_y,
                 rec_uv,
+                rec_uv_stride,
                 org_uv,
+                org_uv_stride,
                 (bool)frm_hdr->error_resilient_mode,
                 ccso_ctrls->ccso_param_reuse,
                 ccso_ctrls->ccso_reuse_bo_class_stats,
@@ -249,7 +232,7 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
         for (int r = 0; r < pic_height; r++) {
             for (int c = 0; c < pic_width; c++) {
                 const int64_t diff = (int64_t)xd->plane[pli].dst.buf[r * dst_stride + c] -
-                    (int64_t)org_uv[pli][r * ccso_stride + c];
+                    (int64_t)org_uv[pli][r * org_uv_stride[pli] + c];
                 ssd_after += (uint64_t)(diff * diff);
             }
         }
@@ -261,8 +244,6 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 (unsigned long long)ssd_after);
     }
 #endif
-
-    // rec_uv/org_uv are persistent on pcs (see above) - not freed here.
 
     // 4. Write the filtered shadow back to SVT's actual recon buffer
     PictureBufferDesc* recon_pic;

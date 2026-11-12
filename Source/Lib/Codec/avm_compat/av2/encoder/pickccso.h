@@ -36,6 +36,9 @@ typedef struct {
     const uint16_t* org_uv;
     const uint16_t* ext_rec_y;
     const uint16_t* rec_uv;
+
+    int             org_stride;
+    int             rec_stride;
     uint64_t*       unfiltered_dist_block;
     int             plane;
     int             rdmult;
@@ -157,7 +160,8 @@ bool av2_ccso_param_search(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd);
 
 void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame,
                  CcsoInfo* cur_frame_ccso_info, int rdmult, const uint16_t* ext_rec_y, uint16_t* rec_uv[MAX_MB_PLANE],
-                 uint16_t* org_uv[MAX_MB_PLANE], bool error_resilient_frame_seen
+                 const int rec_stride[MAX_MB_PLANE], uint16_t* org_uv[MAX_MB_PLANE], const int org_stride[MAX_MB_PLANE],
+                 bool error_resilient_frame_seen
 #if CONFIG_ENTROPY_STATS
                  ,
                  ThreadData* td
