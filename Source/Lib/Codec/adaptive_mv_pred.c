@@ -338,6 +338,7 @@ void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME*
 // reset map buffers each frame useful for non multiple of sb resolutions
 void enc_setup_mi(CommonModeInfoParams* mi_params) {
     const int mi_grid_size = mi_params->mi_stride * calc_mi_size(mi_params->mi_rows);
+    memset(mi_params->mi_alloc, 0, mi_params->mi_alloc_size * sizeof(*mi_params->mi_alloc));
     memset(mi_params->mi_grid_base, 0, mi_grid_size * sizeof(*mi_params->mi_grid_base));
     memset(mi_params->tx_type_map, 0, mi_grid_size * sizeof(*mi_params->tx_type_map));
     memset(mi_params->cctx_type_map, 0, mi_grid_size * sizeof(*mi_params->cctx_type_map));
