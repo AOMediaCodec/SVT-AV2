@@ -7238,7 +7238,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             } else if (enc_mode <= ENC_M5) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
                     if (pcs->coeff_lvl == HIGH_LVL) {
-                        pcs->pic_depth_removal_level = 2;
+                        pcs->pic_depth_removal_level = is_base ? 2 : 7;
                     } else {
                         pcs->pic_depth_removal_level = is_base ? 2 : 6;
                     }
