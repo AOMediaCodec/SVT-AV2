@@ -210,7 +210,7 @@ uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode) {
         tpl_group_level = 0;
     } else if (enc_mode <= ENC_M3) {
         tpl_group_level = 1;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         tpl_group_level = 2;
     } else if (enc_mode <= ENC_M5) {
         tpl_group_level = 1;
@@ -331,7 +331,7 @@ static uint8_t get_tpl_params_level(int8_t enc_mode) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M3) {
         tpl_params_level = 2;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         tpl_params_level = 3;
     } else if (enc_mode <= ENC_M7) {
         tpl_params_level = 4;

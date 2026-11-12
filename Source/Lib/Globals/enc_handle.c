@@ -3532,7 +3532,7 @@ static uint32_t select_sb_size(const SequenceControlSet* scs) {
     uint32_t chosen;
     if (scs->static_config.enc_mode <= ENC_M3) {
         chosen = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 128 : 256;
-    } else if (scs->static_config.enc_mode <= ENC_M4) {
+    } else if (scs->static_config.enc_mode <= ENC_M5) {
         chosen = scs->input_resolution >= INPUT_SIZE_4K_RANGE ? 256 : 128;
     } else {
         chosen = 64;
