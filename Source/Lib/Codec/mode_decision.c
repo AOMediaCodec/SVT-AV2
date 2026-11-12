@@ -653,24 +653,38 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
         // selection: search the generated TIP picture, not its two source refs.
 
         const YV12_BUFFER_CONFIG* tip_buf = &cm->tip_ref.tip_frame->buf;
-
-        setup_pred_plane(&pd->pre[0],
-                         tip_buf->y_buffer,
-                         tip_buf->y_width,
-                         tip_buf->y_height,
-                         tip_buf->y_crop_width,
-                         tip_buf->y_crop_height,
-                         tip_buf->y_stride,
-                         xd->mi_row,
-                         xd->mi_col,
-                         NULL,
-                         0,
-                         0,
-                         NULL);
-        // The TIP picture has no 8-bit view: TIP searches run on the 16-bit one at every bit depth
-        pd->pre[0].buf8    = NULL;
-        pd->pre[0].buf8_0  = NULL;
-        pd->pre[0].stride8 = 0;
+        if (xd->bd == AVM_BITS_8) {
+            // 8-bit encodes: the 8-bit TIP picture (there is no 16-bit one), at the block and at the frame origin
+            // as the 16-bit one of 10-bit encodes; the 16-bit view keeps the layout only
+            pd->pre[0].buf0        = NULL;
+            pd->pre[0].buf         = NULL;
+            pd->pre[0].width       = tip_buf->y_width;
+            pd->pre[0].height      = tip_buf->y_height;
+            pd->pre[0].crop_width  = tip_buf->y_crop_width;
+            pd->pre[0].crop_height = tip_buf->y_crop_height;
+            pd->pre[0].stride      = tip_buf->y_stride;
+            pd->pre[0].buf8_0      = tip_buf->buffers8[0];
+            pd->pre[0].buf8        = tip_buf->buffers8[0] + (ptrdiff_t)(MI_SIZE * xd->mi_row) * tip_buf->y_stride +
+                MI_SIZE * xd->mi_col;
+            pd->pre[0].stride8 = tip_buf->y_stride;
+        } else {
+            setup_pred_plane(&pd->pre[0],
+                             tip_buf->y_buffer,
+                             tip_buf->y_width,
+                             tip_buf->y_height,
+                             tip_buf->y_crop_width,
+                             tip_buf->y_crop_height,
+                             tip_buf->y_stride,
+                             xd->mi_row,
+                             xd->mi_col,
+                             NULL,
+                             0,
+                             0,
+                             NULL);
+            pd->pre[0].buf8    = NULL;
+            pd->pre[0].buf8_0  = NULL;
+            pd->pre[0].stride8 = 0;
+        }
     } else {
         PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->mbmi.ref_frame[0]);
 
@@ -2629,17 +2643,22 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
         int                      seed_rate_mv   = 0;
         struct macroblockd_plane saved_xd_plane = xd->plane[0];
 
-        av2_single_motion_search(
-            cm,
-            svt_get_avm_search_sites(ctx->av2_search_sites, &ctx->av2_search_sites_stride, xd->plane[0].pre[0].stride),
-            ctx->av2x,
-            bsize,
-            0,
-            &seed_rate_mv,
-            pcs->scs->tip_ctrls.newmv_search_range,
-            NULL,
-            &cand->mbmi.mv[0],
-            &refmv);
+        // 8-bit encodes search the 8-bit TIP picture, 10-bit encodes the 16-bit one
+        const bool                     lbd                  = xd->bd == AVM_BITS_8;
+        single_motion_search_fp* const single_motion_search = lbd ? av2_single_motion_search_lbd
+                                                                  : av2_single_motion_search;
+        single_motion_search(cm,
+                             svt_get_avm_search_sites(ctx->av2_search_sites,
+                                                      &ctx->av2_search_sites_stride,
+                                                      lbd ? xd->plane[0].pre[0].stride8 : xd->plane[0].pre[0].stride),
+                             ctx->av2x,
+                             bsize,
+                             0,
+                             &seed_rate_mv,
+                             pcs->scs->tip_ctrls.newmv_search_range,
+                             NULL,
+                             &cand->mbmi.mv[0],
+                             &refmv);
         xd->plane[0] = saved_xd_plane;
     }
     RESTORE_MI(xd->mi[0], mi0org);

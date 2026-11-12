@@ -815,7 +815,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             av2_setup_motion_field(pcs->ppcs->av2_cm);
         }
 
-        av2_enc_setup_tip_frame(pcs->ppcs->av2_cm, pcs->input_frame16bit, scs->tip_ctrls.one_sided_all);
+        av2_enc_setup_tip_frame(pcs->ppcs->av2_cm, svt_av2_tip_source_pic(pcs), scs->tip_ctrls.one_sided_all);
         // TIP-first: decide whether the normal encode is skipped
         svt_av2_tip_first_decide(pcs);
         if (pcs->tip_first_skip) {

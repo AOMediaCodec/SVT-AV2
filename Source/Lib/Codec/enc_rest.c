@@ -445,6 +445,46 @@ int avm_realloc_tip_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height,
     return 0;
 }
 
+int avm_realloc_tip_frame_buffer_lbd(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border) {
+    if (!ybf) {
+        return -1;
+    }
+    for (int p = 0; p < 3; p++) {
+        SVT_FREE(ybf->store_buf_adr8[p]);
+    }
+    memset(ybf, 0, sizeof(*ybf));
+    // The layout of the 16-bit TIP frame
+    const int aligned_w = (width + 15) & ~15;
+    const int aligned_h = (height + 15) & ~15;
+    const int y_stride  = aligned_w + 2 * border;
+    const int uv_stride = (aligned_w >> ss_x) + 2 * border;
+    const int y_h       = aligned_h + 2 * border;
+    const int uv_h      = (aligned_h >> ss_y) + 2 * border;
+    SVT_CALLOC_NO_CHECK(ybf->store_buf_adr8[0], 1, (size_t)y_stride * y_h);
+    SVT_CALLOC_NO_CHECK(ybf->store_buf_adr8[1], 1, (size_t)uv_stride * uv_h);
+    SVT_CALLOC_NO_CHECK(ybf->store_buf_adr8[2], 1, (size_t)uv_stride * uv_h);
+    if (!ybf->store_buf_adr8[0] || !ybf->store_buf_adr8[1] || !ybf->store_buf_adr8[2]) {
+        return -1;
+    }
+    ybf->strides[0]      = y_stride;
+    ybf->strides[1]      = uv_stride;
+    ybf->widths[0]       = width;
+    ybf->widths[1]       = width >> ss_x;
+    ybf->heights[0]      = height;
+    ybf->heights[1]      = height >> ss_y;
+    ybf->crop_widths[0]  = width;
+    ybf->crop_widths[1]  = width >> ss_x;
+    ybf->crop_heights[0] = height;
+    ybf->crop_heights[1] = height >> ss_y;
+    ybf->subsampling_x   = ss_x;
+    ybf->subsampling_y   = ss_y;
+    ybf->border          = border;
+    ybf->buffers8[0]     = ybf->store_buf_adr8[0] + (size_t)border * y_stride + border;
+    ybf->buffers8[1]     = ybf->store_buf_adr8[1] + (size_t)border * uv_stride + border;
+    ybf->buffers8[2]     = ybf->store_buf_adr8[2] + (size_t)border * uv_stride + border;
+    return 0;
+}
+
 // Set up the MACROBLOCK the LR search needs: plane subsampling, frame entropy context, RD
 // multiplier, and LR mode costs (svt_av2_fill_lr_rates).
 static void lr_setup_x(MACROBLOCK* x, ModeCosts* mode_costs, PictureControlSet* pcs, AV2_COMMON* cm, int num_planes,

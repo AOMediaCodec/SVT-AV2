@@ -62,6 +62,9 @@ void svt_av2_tip_first_decide(struct PictureControlSet* pcs);
 // svt_av2_finalize_tip_mode); every picture publishes, as the next picture of the layer waits for it
 void svt_av2_tip_first_publish(struct PictureControlSet* pcs);
 
+// The source the TIP frame is compared with: the 8-bit picture in 8-bit encodes (8-bit TIP frame), the 16-bit
+// one otherwise
+PictureBufferDesc* svt_av2_tip_source_pic(const struct PictureControlSet* pcs);
 int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result,
                                       int64_t coded_rate, int64_t coded_sse, int early_term_margin,
                                       int rank_band_period, int zero_offset_only, int reuse_ref_build);

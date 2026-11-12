@@ -3966,8 +3966,8 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                    best_mv_ref[1].col == center_mvs[1].col)));
 }
 
-// 8-bit version of apply_mv_refinement() for a non-TIP block, with the same refined MVs and predictions at bd = 8
-static void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw, int bh,
+// 8-bit version of apply_mv_refinement(), with the same refined MVs and predictions at bd = 8
+void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw, int bh,
                                     int mi_x, int mi_y, const MV mv[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func, int pre_x, int pre_y,
                                     uint8_t *dst_ref0, uint8_t *dst_ref1, uint8_t **dst_ref0_ptr,

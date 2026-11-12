@@ -108,6 +108,10 @@ typedef struct yv12_buffer_config {
     // uses an external refernece, and restore those buffer pointers after the
     // external reference frame is no longer used.
     uint16_t* store_buf_adr[3];
+    // 8-bit planes, of the TIP frame of 8-bit encodes (which has no 16-bit ones): same layout and origins as
+    // buffers / store_buf_adr
+    uint8_t* buffers8[3];
+    uint8_t* store_buf_adr8[3];
 
     // Global motion search data
 #if CONFIG_AV2_ENCODER
@@ -185,6 +189,10 @@ int avm_realloc_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int
 
 int avm_realloc_tip_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border,
                                  int byte_alignment, void* fb, void* cb, void* cb_priv, bool alloc_pyramid);
+// The TIP frame of 8-bit encodes: the layout of the one above with 8-bit planes only (buffers8)
+int avm_realloc_tip_frame_buffer_lbd(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border);
+// The border extension of the 8-bit planes
+void avm_extend_frame_borders_lbd(YV12_BUFFER_CONFIG* ybf, const int num_planes, bool decoding);
 
 // int avm_free_frame_buffer(YV12_BUFFER_CONFIG *ybf);
 

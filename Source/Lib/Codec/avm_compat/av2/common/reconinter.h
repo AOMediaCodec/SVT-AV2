@@ -1008,6 +1008,12 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                          uint16_t *dst_ref1, uint16_t **dst_ref0_ptr,
                          uint16_t **dst_ref1_ptr, MV *best_mv_ref, int pu_width,
                          int pu_height, ReferenceArea ref_area[2]);
+// Its 8-bit version, on the 8-bit views of the references
+void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw, int bh,
+                             int mi_x, int mi_y, const MV mv[2], CalcSubpelParamsLbdFunc calc_subpel_params_func,
+                             int pre_x, int pre_y, uint8_t *dst_ref0, uint8_t *dst_ref1, uint8_t **dst_ref0_ptr,
+                             uint8_t **dst_ref1_ptr, MV *best_mv_ref, int pu_width, int pu_height,
+                             ReferenceArea ref_area[2], const struct buf_2d_lbd pre_lbd[2]);
 //
 // // check if padding is required during motion compensation
 // // return 1 means reference pixel is outside of the reference range and padding
