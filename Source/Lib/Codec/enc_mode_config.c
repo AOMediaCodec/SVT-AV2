@@ -7225,7 +7225,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         } else {
             if (enc_mode <= ENC_M3) {
                 pcs->pic_depth_removal_level = 0;
-            } else if (enc_mode <= ENC_M5) {
+            } else if (enc_mode <= ENC_M4) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
                     if (pcs->coeff_lvl == HIGH_LVL) {
                         pcs->pic_depth_removal_level = 2;
@@ -7234,6 +7234,16 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                     }
                 } else {
                     pcs->pic_depth_removal_level = is_not_last_layer ? 11 : 14;
+                }
+            } else if (enc_mode <= ENC_M5) {
+                if (input_resolution <= INPUT_SIZE_360p_RANGE) {
+                    if (pcs->coeff_lvl == HIGH_LVL) {
+                        pcs->pic_depth_removal_level = 2;
+                    } else {
+                        pcs->pic_depth_removal_level = is_base ? 2 : 6;
+                    }
+                } else {
+                    pcs->pic_depth_removal_level = is_not_last_layer ? 11 : 15;
                 }
             } else if (enc_mode <= ENC_M8) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
