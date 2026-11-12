@@ -181,6 +181,7 @@ void svt_av2_dlf_search(PictureControlSet* pcs, struct macroblockd* xd) {
                           rdmult,
                           num_planes,
                           ppcs->dlf_ctrls.early_exit_convergence,
+                          ppcs->dlf_ctrls.fast_search,
                           ppcs->dlf_ctrls.pick_from_q);
 }
 

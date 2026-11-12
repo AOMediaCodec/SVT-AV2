@@ -665,6 +665,7 @@ typedef struct CdefReconControls {
 typedef struct DlfCtrls {
     uint8_t enabled; // if true, run the AV2 (AVM) picture-level DLF search + apply for this frame
     uint8_t early_exit_convergence; // stop the offset search at the n-th convergence point (0: off)
+    bool    fast_search; // luma: one offset for both edge directions only; chroma: one search pass
     bool    pick_from_q; // no search: offsets 0, strength derived from q
 } DlfCtrls;
 

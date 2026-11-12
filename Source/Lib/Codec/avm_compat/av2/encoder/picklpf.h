@@ -146,7 +146,7 @@ struct macroblockd;
  */
 void av2_pick_filter_level(struct AV2Common* cm, struct macroblockd* xd, YV12_BUFFER_CONFIG* rec,
                            const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult, int num_planes,
-                           int early_exit_convergence, int pick_from_q);
+                           int early_exit_convergence, int fast_search, int pick_from_q);
 // void search_tip_filter_level(AV2_COMP *cpi, struct AV2Common *cm);
 
 #ifdef __cplusplus
