@@ -302,28 +302,28 @@ static void ccso_pre_compute_class_err(const AV2_COMMON* cm, CcsoCtx* ctx, MACRO
                                 dst_unit[x_pos];
                             ctx->total_class_cnt[cur_src_cls0][cur_src_cls1][band_num][fb_idx - 1]++;
                         }
-                        ref_unit += ctx->ccso_stride;
-                        dst_unit += ctx->ccso_stride;
+                        ref_unit += s->org_stride;
+                        dst_unit += s->rec_stride;
                         src_y_unit += scaled_ext_stride; // scaled means already done + y_uv_vscale
                         src_unit0 += scaled_stride;
                         src_unit1 += scaled_stride;
                     }
-                    ref_unit -= ctx->ccso_stride * y_end_unit;
-                    dst_unit -= ctx->ccso_stride * y_end_unit;
+                    ref_unit -= s->org_stride * y_end_unit;
+                    dst_unit -= s->rec_stride * y_end_unit;
                     src_y_unit -= scaled_ext_stride * y_end_unit;
                     src_unit0 -= scaled_stride * y_end_unit;
                     src_unit1 -= scaled_stride * y_end_unit;
                 }
                 // move to next unit (sb) row
-                ref_unit += unit_size_y * ctx->ccso_stride;
-                dst_unit += unit_size_y * ctx->ccso_stride;
+                ref_unit += unit_size_y * s->org_stride;
+                dst_unit += unit_size_y * s->rec_stride;
                 src_y_unit += scaled_ext_stride * unit_size_y;
                 src_unit0 += scaled_stride * unit_size_y;
                 src_unit1 += scaled_stride * unit_size_y;
             }
         }
-        ref += (ctx->ccso_stride << blk_log2_y);
-        dst += (ctx->ccso_stride << blk_log2_y);
+        ref += (s->org_stride << blk_log2_y);
+        dst += (s->rec_stride << blk_log2_y);
         src_y += (ctx->ccso_stride_ext << (blk_log2_y + y_uv_vscale));
         src_cls0 += (ctx->ccso_stride << (blk_log2_y + y_uv_vscale));
         src_cls1 += (ctx->ccso_stride << (blk_log2_y + y_uv_vscale));
@@ -399,23 +399,23 @@ static void ccso_bo_class_stats_pass(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBL
                             ctx->total_class_err_bo[band_num][fb_idx - 1] += ref_unit[x_pos] - dst_unit[x_pos];
                             ctx->total_class_cnt_bo[band_num][fb_idx - 1]++;
                         }
-                        ref_unit += ctx->ccso_stride;
-                        dst_unit += ctx->ccso_stride;
+                        ref_unit += s->org_stride;
+                        dst_unit += s->rec_stride;
                         src_y_unit += scaled_ext_stride;
                     }
-                    ref_unit -= ctx->ccso_stride * y_end_unit;
-                    dst_unit -= ctx->ccso_stride * y_end_unit;
+                    ref_unit -= s->org_stride * y_end_unit;
+                    dst_unit -= s->rec_stride * y_end_unit;
                     src_y_unit -= scaled_ext_stride * y_end_unit;
                 }
 
                 // move to next unit (sb) row
-                ref_unit += unit_size_y * ctx->ccso_stride;
-                dst_unit += unit_size_y * ctx->ccso_stride;
+                ref_unit += unit_size_y * s->org_stride;
+                dst_unit += unit_size_y * s->rec_stride;
                 src_y_unit += unit_size_y * scaled_ext_stride;
             }
         }
-        ref += (ctx->ccso_stride << blk_log2_y);
-        dst += (ctx->ccso_stride << blk_log2_y);
+        ref += (s->org_stride << blk_log2_y);
+        dst += (s->rec_stride << blk_log2_y);
         src_y += (ctx->ccso_stride_ext << (blk_log2_y + y_uv_vscale));
     }
 }
@@ -773,15 +773,14 @@ uint64_t compute_distortion_block_c(const uint16_t* org, const int org_stride, c
 
 /* Compute SSE */
 static void compute_distortion(const AV2_COMMON* cm, const CcsoCtx* ctx, MACROBLOCKD* xd, const uint16_t* rec16,
-                               uint64_t* distortion_buf, uint64_t* total_distortion) {
+                               const int rec_stride, uint64_t* distortion_buf, uint64_t* total_distortion) {
     const CcsoCtxCommon* s                     = &ctx->ccso_cm;
     const uint16_t*      org                   = s->org_uv;
     const int            blk_log2_y            = s->log2_filter_unit_size_y;
     const int            blk_log2_x            = s->log2_filter_unit_size_x;
     const int            plane                 = s->plane;
     const int            distortion_buf_stride = s->ccso_nhfb;
-    const int            org_stride            = ctx->ccso_stride;
-    const int            rec_stride            = ctx->ccso_stride;
+    const int            org_stride            = s->org_stride;
     const int            subsampling_y         = xd->plane[plane].subsampling_y;
     const int            subsampling_x         = xd->plane[plane].subsampling_x;
     const int            height                = xd->plane[plane].dst.crop_height;
@@ -1342,14 +1341,21 @@ static AVM_INLINE void run_training(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* x
                     av2_copy_array(filter_offset, ctx->ref_frame_ccso_info->filter_offset[plane], max_band * 16);
                 }
             }
-            av2_copy_array(ctx->temp_rec_uv_buf, s->rec_uv, xd->plane[plane].dst.height * ctx->ccso_stride);
+            // SVT: the unfiltered recon is read in place with its own stride, so it is copied row by row into the
+            // trial buffer (which keeps the luma width as its stride)
+            const int copy_w = xd->plane[plane].dst.width;
+            for (int r = 0; r < xd->plane[plane].dst.height; r++) {
+                av2_copy_array(
+                    ctx->temp_rec_uv_buf + (size_t)r * ctx->ccso_stride, s->rec_uv + (size_t)r * s->rec_stride, copy_w);
+            }
             if (plane > 0) {
                 ccso_try_chroma_filter(cm, ctx, xd, filter_offset);
             } else {
                 ccso_try_luma_filter(cm, ctx, xd, filter_offset);
             }
 
-            compute_distortion(cm, ctx, xd, ctx->temp_rec_uv_buf, ctx->training_dist_block, &filtered_dist_frame);
+            compute_distortion(
+                cm, ctx, xd, ctx->temp_rec_uv_buf, ctx->ccso_stride, ctx->training_dist_block, &filtered_dist_frame);
         }
 
         uint64_t cur_total_dist = 0;
@@ -1843,8 +1849,8 @@ static void finalize_ccso_plane(AV2_COMMON* cm, CcsoCtx* ctx, /*ThreadData* td,*
 /* Derive the look-up table for a color component */
 static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                CcsoInfo* cur_frame_ccso_info, const int plane, const uint16_t* org_uv,
-                               const uint16_t* ext_rec_y, const uint16_t* rec_uv, int rdmult,
-                               bool error_resilient_frame_seen,
+                               const int org_stride, const uint16_t* ext_rec_y, const uint16_t* rec_uv,
+                               const int rec_stride, int rdmult, bool error_resilient_frame_seen,
 #if CONFIG_ENTROPY_STATS
                                ThreadData* td,
 #endif
@@ -1913,8 +1919,10 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
     // init ccso search context
     CcsoCtxCommon* ccso_cm           = &ctx->ccso_cm;
     ccso_cm->org_uv                  = org_uv;
+    ccso_cm->org_stride              = org_stride;
     ccso_cm->ext_rec_y               = ext_rec_y;
     ccso_cm->rec_uv                  = rec_uv;
+    ccso_cm->rec_stride              = rec_stride;
     ccso_cm->unfiltered_dist_block   = ctx->unfiltered_dist_block; //cpi->unfiltered_dist_block;
     ccso_cm->plane                   = plane;
     ccso_cm->rdmult                  = rdmult;
@@ -1946,7 +1954,7 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
     ctx->ccso_stride_ext     = ccso_stride + (CCSO_PADDING_SIZE << 1);
 
     uint64_t unfiltered_dist_frame;
-    compute_distortion(cm, ctx, xd, rec_uv, ctx->unfiltered_dist_block, &unfiltered_dist_frame);
+    compute_distortion(cm, ctx, xd, rec_uv, rec_stride, ctx->unfiltered_dist_block, &unfiltered_dist_frame);
     unfiltered_dist_frame               = ROUND_POWER_OF_TWO(unfiltered_dist_frame, (xd->bd - 8) * 2);
     const uint64_t best_unfiltered_cost = adjust_unfiltered_plane_rdcost(
         RDCOST(rdmult, av2_cost_literal(1), unfiltered_dist_frame * 16), 0 /*cpi->sf.lc_sf.skip_plane_ccso*/);
@@ -2012,7 +2020,8 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
 /* Derive the look-up table for a frame */
 void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame,
                  CcsoInfo* cur_frame_ccso_info, int rdmult, const uint16_t* ext_rec_y, uint16_t* rec_uv[MAX_MB_PLANE],
-                 uint16_t* org_uv[MAX_MB_PLANE], bool error_resilient_frame_seen
+                 const int rec_stride[MAX_MB_PLANE], uint16_t* org_uv[MAX_MB_PLANE], const int org_stride[MAX_MB_PLANE],
+                 bool error_resilient_frame_seen
 #if CONFIG_ENTROPY_STATS
                  ,
                  ThreadData* td
@@ -2052,8 +2061,10 @@ void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_
                                cur_frame_ccso_info,
                                plane,
                                org_uv[plane],
+                               org_stride[plane],
                                ext_rec_y,
                                rec_uv[plane],
+                               rec_stride[plane],
                                rdmult_plane,
                                error_resilient_frame_seen,
 #if CONFIG_ENTROPY_STATS
