@@ -273,7 +273,7 @@ static AVM_INLINE int is_filter_valid(int qindex, int delta_q, int delta_side, i
 
 void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUFFER_CONFIG* rec,
                            const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult, int num_planes,
-                           int early_exit_convergence, int pick_from_q) {
+                           int early_exit_convergence, int fast_search, int pick_from_q) {
     // AV2_COMMON *const cm = &cpi->common;
     // const int num_planes = av2_num_planes(cm);
     struct loopfilter* const lf = &cm->lf;
@@ -369,8 +369,8 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
         best_single_delta_side[dir] = offset;
         best_single_delta_q[dir]    = offset;
     }
-    // both directions different offset
-    for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
+    // both directions different offset (not in the fast search)
+    for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS && !fast_search; ++dir) {
         offset                                  = search_filter_offsets(cm,
                                                                         xd,
                                                                         rec,
@@ -425,7 +425,8 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
             no_deblocking_sse         = get_sse_plane_active_region(cm, src, rec, plane);
             no_deblocking_cost[plane] = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 rdmult * CHROMA_LAMBDA_MULT, 0, no_deblocking_sse, bit_depth);
-            for (int pass = 0; pass < 2; ++pass) {
+            // one pass in the fast search
+            for (int pass = 0; pass < (fast_search ? 1 : 2); ++pass) {
                 offset                          = search_filter_offsets(cm,
                                                                         xd,
                                                                         rec,

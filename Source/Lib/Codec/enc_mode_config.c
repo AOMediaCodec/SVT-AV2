@@ -1379,8 +1379,10 @@ static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, u
 
     if (enc_mode <= ENC_M2) {
         dlf_level = 1;
+    } else if (enc_mode <= ENC_M4) {
+        dlf_level = is_not_last_layer ? 2 : 4;
     } else {
-        dlf_level = is_not_last_layer ? 2 : 3;
+        dlf_level = is_base ? 3 : 4;
     }
 
     if (!is_base) {
@@ -1465,16 +1467,25 @@ static void svt_aom_set_dlf_controls(PictureParentControlSet* pcs, uint8_t dlf_l
     case 1:
         ctrls->enabled                = 1;
         ctrls->early_exit_convergence = 0;
+        ctrls->fast_search            = false;
         ctrls->pick_from_q            = false;
         break;
     case 2:
         ctrls->enabled                = 1;
         ctrls->early_exit_convergence = 1;
+        ctrls->fast_search            = false;
         ctrls->pick_from_q            = false;
         break;
     case 3:
         ctrls->enabled                = 1;
         ctrls->early_exit_convergence = 1;
+        ctrls->fast_search            = true;
+        ctrls->pick_from_q            = false;
+        break;
+    case 4:
+        ctrls->enabled                = 1;
+        ctrls->early_exit_convergence = 1;
+        ctrls->fast_search            = true;
         ctrls->pick_from_q            = true;
         break;
     default:
