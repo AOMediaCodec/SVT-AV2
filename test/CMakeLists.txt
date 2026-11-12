@@ -84,6 +84,7 @@ set(multi_arch_files
     AvmHbdConvolve8Test.cc
     AvmHbdSadTest.cc
     AvmIntraDipTest.cc
+    AvmLbdCcsoTest.cc
     AvmLbdConvolveTest.cc
     AvmLbdDrPredTest.cc
     AvmLbdIntraPredTest.cc

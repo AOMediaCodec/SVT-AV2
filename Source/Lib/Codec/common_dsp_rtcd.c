@@ -1338,11 +1338,17 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2(avm_highbd_subtract_block, avm_highbd_subtract_block_c, avm_highbd_subtract_block_sse2);
 
     SET_AVX2(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c, ccso_filter_block_hbd_wo_buf_bo_only_avx2);
+    SET_AVX2(ccso_filter_block_lbd_wo_buf_bo_only, ccso_filter_block_lbd_wo_buf_bo_only_c, ccso_filter_block_lbd_wo_buf_bo_only_avx2);
     SET_AVX2(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c, ccso_filter_block_hbd_wo_buf_avx2);
+    SET_AVX2(ccso_filter_block_lbd_wo_buf, ccso_filter_block_lbd_wo_buf_c, ccso_filter_block_lbd_wo_buf_avx2);
     SET_AVX2(ccso_derive_src_block, ccso_derive_src_block_c, ccso_derive_src_block_avx2);
+    SET_AVX2(ccso_derive_src_block_lbd, ccso_derive_src_block_lbd_c, ccso_derive_src_block_lbd_avx2);
     SET_AVX2(ccso_filter_block_hbd_with_buf_bo_only, ccso_filter_block_hbd_with_buf_bo_only_c, ccso_filter_block_hbd_with_buf_bo_only_avx2);
+    SET_AVX2(ccso_filter_block_lbd_with_buf_bo_only, ccso_filter_block_lbd_with_buf_bo_only_c, ccso_filter_block_lbd_with_buf_bo_only_avx2);
     SET_AVX2(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c, ccso_filter_block_hbd_with_buf_avx2);
+    SET_AVX2(ccso_filter_block_lbd_with_buf, ccso_filter_block_lbd_with_buf_c, ccso_filter_block_lbd_with_buf_avx2);
     SET_AVX2(compute_distortion_block, compute_distortion_block_c, compute_distortion_block_avx2);
+    SET_AVX2(compute_distortion_block_lbd, compute_distortion_block_lbd_c, compute_distortion_block_lbd_avx2);
 
     SET_AVX2(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c, gdf_set_lap_and_cls_unit_avx2);
     SET_AVX2(gdf_inference_unit, gdf_inference_unit_c, gdf_inference_unit_avx2);
@@ -2245,11 +2251,17 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(avm_highbd_subtract_block, avm_highbd_subtract_block_c, avm_highbd_subtract_block_neon);
 
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c);
+    SET_ONLY_C(ccso_filter_block_lbd_wo_buf_bo_only, ccso_filter_block_lbd_wo_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c);
+    SET_ONLY_C(ccso_filter_block_lbd_wo_buf, ccso_filter_block_lbd_wo_buf_c);
     SET_ONLY_C(ccso_derive_src_block, ccso_derive_src_block_c);
+    SET_ONLY_C(ccso_derive_src_block_lbd, ccso_derive_src_block_lbd_c);
     SET_ONLY_C(ccso_filter_block_hbd_with_buf_bo_only, ccso_filter_block_hbd_with_buf_bo_only_c);
+    SET_ONLY_C(ccso_filter_block_lbd_with_buf_bo_only, ccso_filter_block_lbd_with_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c);
+    SET_ONLY_C(ccso_filter_block_lbd_with_buf, ccso_filter_block_lbd_with_buf_c);
     SET_ONLY_C(compute_distortion_block, compute_distortion_block_c);
+    SET_ONLY_C(compute_distortion_block_lbd, compute_distortion_block_lbd_c);
 
     SET_ONLY_C(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c);
     SET_ONLY_C(gdf_inference_unit, gdf_inference_unit_c);
@@ -3142,11 +3154,17 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_subtract_block, avm_highbd_subtract_block_c);
 
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c);
+    SET_ONLY_C(ccso_filter_block_lbd_wo_buf_bo_only, ccso_filter_block_lbd_wo_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c);
+    SET_ONLY_C(ccso_filter_block_lbd_wo_buf, ccso_filter_block_lbd_wo_buf_c);
     SET_ONLY_C(ccso_derive_src_block, ccso_derive_src_block_c);
+    SET_ONLY_C(ccso_derive_src_block_lbd, ccso_derive_src_block_lbd_c);
     SET_ONLY_C(ccso_filter_block_hbd_with_buf_bo_only, ccso_filter_block_hbd_with_buf_bo_only_c);
+    SET_ONLY_C(ccso_filter_block_lbd_with_buf_bo_only, ccso_filter_block_lbd_with_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c);
+    SET_ONLY_C(ccso_filter_block_lbd_with_buf, ccso_filter_block_lbd_with_buf_c);
     SET_ONLY_C(compute_distortion_block, compute_distortion_block_c);
+    SET_ONLY_C(compute_distortion_block_lbd, compute_distortion_block_lbd_c);
 
     SET_ONLY_C(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c);
     SET_ONLY_C(gdf_inference_unit, gdf_inference_unit_c);

@@ -37,6 +37,9 @@ void extend_ccso_border(const YV12_BUFFER_CONFIG* frame, uint16_t* buf, const in
 
 void cal_filter_support(int* rec_luma_idx, const uint16_t* rec_y, const int quant_step_size, const int inv_quant_step,
                         const int* rec_idx, const int edge_clf);
+// Its 8-bit twin
+void cal_filter_support_lbd(int* rec_luma_idx, const uint8_t* rec_y, const int quant_step_size,
+                            const int inv_quant_step, const int* rec_idx, const int edge_clf);
 
 // ext_filter_support must be less than 7.
 void derive_ccso_sample_pos(int* rec_idx, const int ccso_stride, const uint8_t ext_filter_support);
