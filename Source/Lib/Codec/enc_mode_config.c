@@ -5741,10 +5741,8 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         } else if (enc_mode <= ENC_M4) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 7 : 8;
-            } else if (pcs->coeff_lvl == NORMAL_LVL) {
-                depth_refinement_level = is_not_last_layer ? 4 : 8;
             } else {
-                depth_refinement_level = 5;
+                depth_refinement_level = is_not_last_layer ? 4 : 8;
             }
         } else {
             depth_refinement_level = 5;
