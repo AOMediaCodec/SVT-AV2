@@ -129,7 +129,7 @@ static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV
                                  const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult,
                                  const int last_frame_q_offsets[MAX_MB_PLANE][NUM_EDGE_DIRS],
                                  const int last_frame_side_offsets[MAX_MB_PLANE][NUM_EDGE_DIRS], double* best_cost_ret,
-                                 int plane, int search_side_offset, int dir) {
+                                 int plane, int search_side_offset, int dir, int early_exit_convergence) {
     const uint8_t df_par_bits       = cm->seq_params.df_par_bits_minus2 + 2;
     const int     df_par_min_val    = (-(1 << (df_par_bits - 1)));
     const int     df_par_max_val    = ((1 << (df_par_bits - 1)) - 1);
@@ -171,6 +171,7 @@ static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV
     ss_err[offset_mid + ZERO_DF_OFFSET] = best_err;
     offset_best                         = offset_mid;
 
+    int tot_convergence = 0;
     while (filter_step > 0) {
         const int offset_high = AVMMIN(offset_mid + filter_step, max_filter_offset);
         const int offset_low  = AVMMAX(offset_mid - filter_step, min_filter_offset);
@@ -214,7 +215,9 @@ static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV
 
         // Half the step distance if the best filter value was the same as last time
         if (offset_best == offset_mid) {
-            filter_step /= 2;
+            tot_convergence++;
+            // Stop at the early_exit_convergence-th convergence point (0: off)
+            filter_step    = tot_convergence == early_exit_convergence ? 0 : filter_step / 2;
             filt_direction = 0;
         } else {
             filt_direction = (offset_best < offset_mid) ? -1 : 1;
@@ -269,8 +272,8 @@ static AVM_INLINE int is_filter_valid(int qindex, int delta_q, int delta_side, i
 }
 
 void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUFFER_CONFIG* rec,
-                           const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult,
-                           int num_planes) {
+                           const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult, int num_planes,
+                           int early_exit_convergence, int pick_from_q) {
     // AV2_COMMON *const cm = &cpi->common;
     // const int num_planes = av2_num_planes(cm);
     struct loopfilter* const lf = &cm->lf;
@@ -302,6 +305,19 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
     // } else {
     const int bit_depth   = cm->seq_params.bit_depth;
     const int base_qindex = cm->quant_params.base_qindex;
+
+    // No search: offsets 0, each plane on unless the strength derived from q is 0
+    if (pick_from_q) {
+        const int u_qindex = base_qindex + cm->quant_params.u_ac_delta_q + cm->seq_params.base_uv_ac_delta_q;
+        const int v_qindex = base_qindex + cm->quant_params.v_ac_delta_q + cm->seq_params.base_uv_ac_delta_q;
+        const int luma_on  = is_filter_valid(base_qindex, 0, 0, bit_depth);
+        lf->apply_deblocking_filter[VERT_EDGE] = lf->apply_deblocking_filter[HORZ_EDGE] = luma_on;
+        lf->apply_deblocking_filter_u = num_planes > 1 && luma_on && is_filter_valid(u_qindex, 0, 0, bit_depth);
+        lf->apply_deblocking_filter_v = num_planes > 1 && luma_on && is_filter_valid(v_qindex, 0, 0, bit_depth);
+        lf->delta_q_luma[0] = lf->delta_q_luma[1] = lf->delta_q_u = lf->delta_q_v = 0;
+        lf->delta_side_luma[0] = lf->delta_side_luma[1] = lf->delta_side_u = lf->delta_side_v = 0;
+        return;
+    }
 
     double no_deblocking_cost[MAX_MB_PLANE] = {DBL_MAX, DBL_MAX, DBL_MAX};
 
@@ -341,7 +357,8 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
                                        &best_single_cost,
                                        AVM_PLANE_Y,
                                        search_side_offset,
-                                       /*dir=*/2);
+                                       /*dir=*/2,
+                                       early_exit_convergence);
     for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
         last_frame_delta_side[AVM_PLANE_Y][dir] = offset;
         lf->delta_side_luma[dir]                = offset;
@@ -365,7 +382,8 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
                                                                         &best_dual_cost,
                                                                         AVM_PLANE_Y,
                                                                         search_side_offset,
-                                                                        dir);
+                                                                        dir,
+                                                                        early_exit_convergence);
         last_frame_delta_side[AVM_PLANE_Y][dir] = offset;
         lf->delta_side_luma[dir]                = offset;
 
@@ -419,7 +437,8 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
                                                                         &best_cost[plane],
                                                                         plane,
                                                                         search_side_offset,
-                                                                        dir);
+                                                                        dir,
+                                                                        early_exit_convergence);
                 last_frame_delta_side[plane][0] = offset;
                 *delta_side[plane]              = offset;
                 last_frame_delta_q[plane][0]    = offset;
