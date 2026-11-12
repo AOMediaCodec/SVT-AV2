@@ -1103,6 +1103,21 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_stat_merge_eval                = 0;
         ctrls->avm_stat_class_search              = 1;
         break;
+    case 10:
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 256;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
+        ctrls->avm_skip_frame_filter_rounding     = 1;
+        ctrls->skip_top_layers                    = 4;
+        ctrls->avm_use_ref_frame_filters          = 1;
+        ctrls->avm_chroma_base_only               = 1;
+        ctrls->avm_stat_merge_eval                = 1;
+        ctrls->avm_stat_class_search              = 1;
+        break;
     default:
         assert(0);
         break;
@@ -1288,8 +1303,10 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
         wn_filter_lvl = 9;
     } else if (enc_mode <= ENC_M3) {
         wn_filter_lvl = is_base ? 9 : 6;
-    } else if (enc_mode <= ENC_M5) {
+    } else if (enc_mode <= ENC_M4) {
         wn_filter_lvl = 7;
+    } else if (enc_mode <= ENC_M5) {
+        wn_filter_lvl = 10;
     } else {
         wn_filter_lvl = 0;
     }
