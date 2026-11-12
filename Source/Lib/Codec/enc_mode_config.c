@@ -13,7 +13,7 @@
 #define LOW_8x8_DIST_VAR_TH 25000
 #define HIGH_8x8_DIST_VAR_TH 50000
 #define MAX_LDP0_LVL 8 // Max supported ldp0 levels
-#define MAX_INTRA_LEVEL 10
+#define MAX_INTRA_LEVEL 5
 
 // Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
 // the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
@@ -4746,9 +4746,8 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
     return nic_scaling_level;
 }
 
-void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, bool is_not_last_layer,
-                                           int transition_present, uint32_t* intra_level_ptr,
-                                           uint32_t* dist_based_ang_intra_level_ptr) {
+void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool is_not_last_layer,
+                                           uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
@@ -4758,71 +4757,27 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, boo
     } else if (enc_mode <= ENC_M1) {
         intra_level                = is_not_last_layer ? 1 : 2;
         dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M2) {
         intra_level                = 2;
         dist_based_ang_intra_level = is_base ? 0 : 1;
-    } else if (enc_mode <= ENC_M5) {
-        intra_level                = is_base ? 1 : 6;
-        dist_based_ang_intra_level = is_islice ? 0 : 2;
-    } else if (enc_mode <= ENC_M7) {
-        intra_level                = is_base ? 2 : 6;
-        dist_based_ang_intra_level = is_islice ? 0 : 2;
-    } else if (enc_mode <= ENC_M11) {
-        intra_level                = (is_islice || transition_present == 1) ? 4 : 6;
-        dist_based_ang_intra_level = is_islice ? 0 : 2;
     } else {
-        intra_level                = MAX_INTRA_LEVEL - 1;
-        dist_based_ang_intra_level = 0;
+        intra_level                = is_base ? 2 : 3;
+        dist_based_ang_intra_level = is_base ? 0 : 1;
     }
 
     *intra_level_ptr                = intra_level;
     *dist_based_ang_intra_level_ptr = dist_based_ang_intra_level;
 }
 
-void svt_aom_get_intra_mode_levels_rtc(EncMode enc_mode, bool is_islice, int transition_present, bool flat_rtc_tune,
-                                       uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
-    uint32_t intra_level;
-    uint32_t dist_based_ang_intra_level;
-
-    if ((!flat_rtc_tune && enc_mode <= ENC_M7) || (flat_rtc_tune && enc_mode <= ENC_M9)) {
-        intra_level                = (is_islice || transition_present == 1) ? 1 : 6;
-        dist_based_ang_intra_level = 1;
-    } else if (enc_mode <= ENC_M9) {
-        intra_level                = (is_islice || transition_present == 1) ? 4 : 6;
-        dist_based_ang_intra_level = 1;
-    } else if (enc_mode <= ENC_M11) {
-        intra_level                = (is_islice || transition_present == 1) ? 4 : 6;
-        dist_based_ang_intra_level = 2;
-    } else {
-        intra_level                = MAX_INTRA_LEVEL - 1;
-        dist_based_ang_intra_level = 0;
-    }
-
-    *intra_level_ptr                = intra_level;
-    *dist_based_ang_intra_level_ptr = dist_based_ang_intra_level;
+void svt_aom_get_intra_mode_levels_rtc(bool is_islice, int transition_present, uint32_t* intra_level_ptr,
+                                       uint32_t* dist_based_ang_intra_level_ptr) {
+    *intra_level_ptr                = (is_islice || transition_present == 1) ? 1 : 2;
+    *dist_based_ang_intra_level_ptr = 1;
 }
 
-void svt_aom_get_intra_mode_levels_allintra(EncMode enc_mode, uint32_t* intra_level_ptr,
-                                            uint32_t* dist_based_ang_intra_level_ptr) {
-    uint32_t intra_level;
-    uint32_t dist_based_ang_intra_level;
-
-    if (enc_mode <= ENC_M4) {
-        intra_level                = 1;
-        dist_based_ang_intra_level = 0;
-    } else if (enc_mode <= ENC_M5) {
-        intra_level                = 2;
-        dist_based_ang_intra_level = 0;
-    } else if (enc_mode <= ENC_M7) {
-        intra_level                = 7;
-        dist_based_ang_intra_level = 0;
-    } else {
-        intra_level                = 8;
-        dist_based_ang_intra_level = 0;
-    }
-
-    *intra_level_ptr                = intra_level;
-    *dist_based_ang_intra_level_ptr = dist_based_ang_intra_level;
+void svt_aom_get_intra_mode_levels_allintra(uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
+    *intra_level_ptr                = 1;
+    *dist_based_ang_intra_level_ptr = 0;
 }
 
 static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_level) {
@@ -5334,71 +5289,43 @@ static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level)
 #endif
 }
 
-/*
-Loop over TPL blocks in the SB to update intra information.  Return 1 if the stats for the SB are valid; else return 0.
-
-sb_ang_intra_count: Number of TPL blocks in the SB where the best_mode was an angular intra mode
-sb_max_intra: The maximum intra mode selected by any TPL block in the SB (SV1_DC_PRED is lowest, SV1_PAETH_PRED is highest)
-sb_intra_count: Number of TPL blocks in the SB where the best_mode was an intra mode
-*/
-static bool get_sb_tpl_intra_stats(PictureControlSet* pcs, ModeDecisionContext* ctx, int* sb_ang_intra_count,
-                                   PredictionMode* sb_max_intra, int* sb_intra_count) {
+// Count the TPL blocks of the SB whose best mode is an intra mode. Returns false if no valid
+// TPL intra data is available for the SB (TPL off, not ready, or intra not tested in TPL).
+static bool get_sb_tpl_intra_count(PictureControlSet* pcs, ModeDecisionContext* ctx, int* sb_intra_count) {
     PictureParentControlSet* ppcs = pcs->ppcs;
 
-    // Check that TPL data is available and that INTRA was tested in TPL.
-    // Note that not all INTRA modes may be tested in TPL.
-    if (ppcs->tpl_ctrls.enable && ppcs->tpl_src_data_ready &&
-        (pcs->temporal_layer_index < ppcs->hierarchical_levels || !ppcs->tpl_ctrls.disable_intra_pred_nref)) {
-        const int      aligned16_width = (ppcs->aligned_width + 15) >> 4;
-        const uint32_t mb_origin_x     = ctx->sb_origin_x;
-        const uint32_t mb_origin_y     = ctx->sb_origin_y;
-        const int      tpl_blk_size    = ppcs->tpl_ctrls.dispenser_search_level == 0 ? 16
-            : ppcs->tpl_ctrls.dispenser_search_level == 1                            ? 32
-                                                                                     : 64;
-        // tpl_src_stats_buffer is created for 16x16 always, so TPL dispenser is for larger block sizes
-        // the step between blocks must be adjusted
-        const int tpl_blk_step = ppcs->tpl_ctrls.dispenser_search_level == 0 ? 1
-            : ppcs->tpl_ctrls.dispenser_search_level == 1                    ? 2
-                                                                             : 4;
-
-        // Get actual SB width (for cases of incomplete SBs)
-        int sb_cols = MAX(1, get_visible_sb_width(ppcs, mb_origin_x) / tpl_blk_size);
-        int sb_rows = MAX(1, get_visible_sb_height(ppcs, mb_origin_y) / tpl_blk_size);
-
-        int            ang_intra_count = 0;
-        PredictionMode max_intra       = SV1_DC_PRED;
-        int            intra_count     = 0;
-
-        // Loop over all blocks in the SB
-        for (int i = 0; i < sb_rows; i++) {
-            TplSrcStats* tpl_src_stats_buffer =
-                &ppcs->pa_me_data->tpl_src_stats_buffer[((mb_origin_y >> 4) + (i * tpl_blk_step)) * aligned16_width +
-                                                        (mb_origin_x >> 4)];
-            for (int j = 0; j < sb_cols; j++) {
-                if (is_intra_mode(tpl_src_stats_buffer->best_mode)) {
-                    max_intra = MAX(max_intra, tpl_src_stats_buffer->best_mode);
-                    intra_count++;
-                }
-
-                if (av1_is_directional_mode(tpl_src_stats_buffer->best_mode)) {
-                    ang_intra_count++;
-                }
-                tpl_src_stats_buffer += tpl_blk_step;
-            }
-        }
-
-        *sb_ang_intra_count = ang_intra_count;
-        *sb_max_intra       = max_intra;
-        *sb_intra_count     = intra_count;
-        return 1;
+    if (!ppcs->tpl_ctrls.enable || !ppcs->tpl_src_data_ready ||
+        (pcs->temporal_layer_index >= ppcs->hierarchical_levels && ppcs->tpl_ctrls.disable_intra_pred_nref)) {
+        return false;
     }
-    return 0;
+    const int      aligned16_width = (ppcs->aligned_width + 15) >> 4;
+    const uint32_t mb_origin_x     = ctx->sb_origin_x;
+    const uint32_t mb_origin_y     = ctx->sb_origin_y;
+    const int      dispenser_lvl   = ppcs->tpl_ctrls.dispenser_search_level;
+    const int      tpl_blk_size    = dispenser_lvl == 0 ? 16 : dispenser_lvl == 1 ? 32 : 64;
+    // tpl_src_stats_buffer is always at 16x16 granularity, so step over it for larger TPL blocks
+    const int tpl_blk_step = tpl_blk_size >> 4;
+    // Visible SB size (incomplete SBs at the picture boundary)
+    const int sb_cols = MAX(1, get_visible_sb_width(ppcs, mb_origin_x) / tpl_blk_size);
+    const int sb_rows = MAX(1, get_visible_sb_height(ppcs, mb_origin_y) / tpl_blk_size);
+
+    const TplSrcStats* sb_tpl_src_stats =
+        &ppcs->pa_me_data->tpl_src_stats_buffer[(mb_origin_y >> 4) * aligned16_width + (mb_origin_x >> 4)];
+    int intra_count = 0;
+    for (int i = 0; i < sb_rows; i++) {
+        const TplSrcStats* tpl_src_stats = sb_tpl_src_stats + i * tpl_blk_step * aligned16_width;
+        for (int j = 0; j < sb_cols; j++) {
+            intra_count += is_intra_mode(tpl_src_stats->best_mode);
+            tpl_src_stats += tpl_blk_step;
+        }
+    }
+    *sb_intra_count = intra_count;
+    return true;
 }
 
 static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t intra_level,
                             uint8_t dist_based_ang_intra_level) {
-    IntraCtrls*              ctrls = &ctx->intra_ctrls;
-    PictureParentControlSet* ppcs  = pcs->ppcs;
+    IntraCtrls* ctrls = &ctx->intra_ctrls;
 
     // If intra is disallowed at the pic level, must disallow at SB level
     if (pcs->skip_intra) {
@@ -5409,80 +5336,47 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
 
     switch (intra_level) {
     case 0:
-        ctrls->enable_intra   = 0;
-        ctrls->intra_mode_end = DC_PRED;
+        ctrls->enable_intra            = 0;
+        ctrls->intra_mode_end          = DC_PRED;
+        ctrls->angular_pred_level      = 1;
+        ctrls->tpl_no_intra_ang_off_th = 0;
         break;
     case 1:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = PAETH_PRED;
+        ctrls->enable_intra            = 1;
+        ctrls->intra_mode_end          = PAETH_PRED;
+        ctrls->angular_pred_level      = 1;
+        ctrls->tpl_no_intra_ang_off_th = 0;
         break;
     case 2:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_H_PRED;
+        ctrls->enable_intra            = 1;
+        ctrls->intra_mode_end          = SMOOTH_H_PRED;
+        ctrls->angular_pred_level      = 1;
+        ctrls->tpl_no_intra_ang_off_th = 0;
         break;
     case 3:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = PAETH_PRED;
-        // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
-            int            sb_ang_intra_count;
-            PredictionMode sb_max_intra;
-            int            sb_intra_count;
-            if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                ctrls->intra_mode_end = sb_max_intra;
-            }
-        }
+        ctrls->enable_intra            = 1;
+        ctrls->intra_mode_end          = SMOOTH_H_PRED;
+        ctrls->angular_pred_level      = 4;
+        ctrls->tpl_no_intra_ang_off_th = 30;
         break;
-    case 4:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_H_PRED;
-        // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
-            int            sb_ang_intra_count;
-            PredictionMode sb_max_intra;
-            int            sb_intra_count;
-            if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                ctrls->intra_mode_end = sb_max_intra;
-            }
-        }
-        break;
-    case 5:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_PRED;
-        // There is no check that all TPL modes are checked, so should only use info about
-        // general intra modes, not the specific intra mode selected or whether it's angular
-        if (ppcs->tpl_ctrls.enable) {
-            int            sb_ang_intra_count;
-            PredictionMode sb_max_intra;
-            int            sb_intra_count;
-            if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
-                if (sb_intra_count > 0) {
-                    ctrls->intra_mode_end = PAETH_PRED;
-                } else if (pcs->ref_intra_percentage < 30) {
-                    ctrls->intra_mode_end = SMOOTH_PRED;
-                }
-            }
-        }
-        break;
-    case 6:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_PRED;
-        break;
-    case 7:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_PRED;
-        break;
-    case 8:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = SMOOTH_PRED;
-        break;
-    case MAX_INTRA_LEVEL - 1:
-        ctrls->enable_intra   = 1;
-        ctrls->intra_mode_end = DC_PRED;
+    case MAX_INTRA_LEVEL - 1: // DC only (PD0)
+        ctrls->enable_intra            = 1;
+        ctrls->intra_mode_end          = DC_PRED;
+        ctrls->angular_pred_level      = 1;
+        ctrls->tpl_no_intra_ang_off_th = 0;
         break;
     default:
         assert(0);
         break;
+    }
+
+    // No directional mode in the SB if TPL found no intra block in it and the refs have little intra
+    if (ctrls->enable_intra && ctrls->tpl_no_intra_ang_off_th && ctrls->angular_pred_level &&
+        pcs->ref_intra_percentage < ctrls->tpl_no_intra_ang_off_th) {
+        int sb_intra_count;
+        if (get_sb_tpl_intra_count(pcs, ctx, &sb_intra_count) && !sb_intra_count) {
+            ctrls->angular_pred_level = 0;
+        }
     }
 
     switch (dist_based_ang_intra_level) {
@@ -5495,11 +5389,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->skip_angular_delta1_th = 25;
         ctrls->skip_angular_delta2_th = 25;
         ctrls->skip_angular_delta3_th = 25;
-        break;
-    case 2:
-        ctrls->skip_angular_delta1_th = 20;
-        ctrls->skip_angular_delta2_th = 10;
-        ctrls->skip_angular_delta3_th = 5;
         break;
     default:
         assert(0);
@@ -6860,7 +6749,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     uint32_t dist_based_ang_intra_level = 0;
 
     svt_aom_get_intra_mode_levels_default(
-        enc_mode, is_islice, is_base, is_not_last_layer, transition_present, &intra_level, &dist_based_ang_intra_level);
+        enc_mode, is_base, is_not_last_layer, &intra_level, &dist_based_ang_intra_level);
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
@@ -7217,8 +7106,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     uint32_t intra_level                = 0;
     uint32_t dist_based_ang_intra_level = 0;
 
-    svt_aom_get_intra_mode_levels_rtc(
-        enc_mode, is_islice, transition_present, flat_rtc, &intra_level, &dist_based_ang_intra_level);
+    svt_aom_get_intra_mode_levels_rtc(is_islice, transition_present, &intra_level, &dist_based_ang_intra_level);
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
@@ -7434,7 +7322,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     uint32_t intra_level                = 0;
     uint32_t dist_based_ang_intra_level = 0;
 
-    svt_aom_get_intra_mode_levels_allintra(enc_mode, &intra_level, &dist_based_ang_intra_level);
+    svt_aom_get_intra_mode_levels_allintra(&intra_level, &dist_based_ang_intra_level);
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;

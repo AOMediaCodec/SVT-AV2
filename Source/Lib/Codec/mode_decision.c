@@ -5993,6 +5993,25 @@ void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* 
     *cand_total_cnt = cand_cnt;
 }
 
+// Return true if the directional mode / angle delta is not searched at angular_pred_level
+static INLINE bool skip_directional_mode(uint8_t angular_pred_level, PREDICTION_MODE mode, int angle_delta) {
+    switch (angular_pred_level) {
+    case 0:
+        return true;
+    case 1:
+        return false;
+    case 2:
+        return abs(angle_delta) == 1 || abs(angle_delta) == 2;
+    case 3:
+        return angle_delta != 0;
+    case 4:
+        return angle_delta != 0 || (mode != V_PRED && mode != H_PRED);
+    default:
+        assert(0);
+        return false;
+    }
+}
+
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt = *candidate_total_cnt;
     ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
@@ -6026,6 +6045,10 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
         // TODO: intra_mode_end should be AV2 type. It should probably be changed to be max_y_mode_idx instead
         // b/c modes can be re-ordered, so a fixed max may not be optimal.
         if (mbmi.mode > ctx->intra_ctrls.intra_mode_end) {
+            continue;
+        }
+        if (av2_is_directional_mode(mbmi.mode) &&
+            skip_directional_mode(ctx->intra_ctrls.angular_pred_level, mbmi.mode, mbmi.angle_delta[PLANE_TYPE_Y])) {
             continue;
         }
 

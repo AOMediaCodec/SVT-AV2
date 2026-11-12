@@ -578,9 +578,16 @@ typedef struct MdRateEstCtrls {
 } MdRateEstCtrls;
 
 typedef struct IntraCtrls {
+    // 0: intra off, 1: intra on
     uint8_t enable_intra;
-    // the last intra prediciton mode generated starting from SV1_DC_PRED, min: SV1_DC_PRED, max: SV1_PAETH_PRED
+    // Last luma intra mode searched, from DC_PRED up to PAETH_PRED (modes in PREDICTION_MODE order)
     uint8_t intra_mode_end;
+    // Directional modes searched: 0: none, 1: all angle deltas, 2: angle deltas 0 and +/-3,
+    // 3: angle delta 0 only, 4: angle delta 0 of V_PRED and H_PRED only
+    uint8_t angular_pred_level;
+    // Turn off directional modes in the SB if TPL found no intra block in it and the refs intra
+    // percentage is below this threshold (0: off)
+    uint8_t tpl_no_intra_ang_off_th;
     int8_t  skip_angular_delta1_th;
     int8_t  skip_angular_delta2_th;
     int8_t  skip_angular_delta3_th;
