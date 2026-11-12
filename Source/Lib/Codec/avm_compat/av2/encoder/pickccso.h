@@ -36,6 +36,10 @@ typedef struct {
     const uint16_t* org_uv;
     const uint16_t* ext_rec_y;
     const uint16_t* rec_uv;
+    // SVT: their 8-bit views, read by the search of 8-bit encodes (which leaves the 16-bit ones NULL)
+    const uint8_t* org_uv8;
+    const uint8_t* ext_rec_y8;
+    const uint8_t* rec_uv8;
 
     int             org_stride;
     int             rec_stride;
@@ -145,6 +149,7 @@ typedef struct {
     bool*     best_filter_control;
     bool*     final_filter_control;
     uint16_t* temp_rec_uv_buf;
+    uint8_t*  temp_rec_uv_buf8; // SVT: the trial buffer of 8-bit encodes (only one of the two is allocated)
     uint8_t*  src_cls0;
     uint8_t*  src_cls1;
     int       alloc_sb_count;
@@ -161,6 +166,7 @@ bool av2_ccso_param_search(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd);
 void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame,
                  CcsoInfo* cur_frame_ccso_info, int rdmult, const uint16_t* ext_rec_y, uint16_t* rec_uv[MAX_MB_PLANE],
                  const int rec_stride[MAX_MB_PLANE], uint16_t* org_uv[MAX_MB_PLANE], const int org_stride[MAX_MB_PLANE],
+                 const uint8_t* ext_rec_y8, uint8_t* rec_uv8[MAX_MB_PLANE], uint8_t* org_uv8[MAX_MB_PLANE],
                  bool error_resilient_frame_seen
 #if CONFIG_ENTROPY_STATS
                  ,

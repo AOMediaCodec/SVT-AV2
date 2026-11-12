@@ -34,6 +34,8 @@ extern "C" {
 void av2_copy_ccso_filters(CcsoInfo* to, CcsoInfo* from, int plane, bool frame_level, bool block_level, int sb_count);
 
 void extend_ccso_border(const YV12_BUFFER_CONFIG* frame, uint16_t* buf, const int d);
+// Its 8-bit twin
+void extend_ccso_border_lbd(const YV12_BUFFER_CONFIG* frame, uint8_t* buf, const int d);
 
 void cal_filter_support(int* rec_luma_idx, const uint16_t* rec_y, const int quant_step_size, const int inv_quant_step,
                         const int* rec_idx, const int edge_clf);
@@ -45,13 +47,29 @@ void cal_filter_support_lbd(int* rec_luma_idx, const uint8_t* rec_y, const int q
 void derive_ccso_sample_pos(int* rec_idx, const int ccso_stride, const uint8_t ext_filter_support);
 
 void ccso_frame(YV12_BUFFER_CONFIG* frame, AV2_COMMON* cm, MACROBLOCKD* xd, uint16_t* ext_rec_y);
+// Its 8-bit twin
+void ccso_frame_lbd(YV12_BUFFER_CONFIG* frame, AV2_COMMON* cm, MACROBLOCKD* xd, uint8_t* ext_rec_y);
 
 // Apply CCSO for each process block row
 void av2_apply_ccso_filter_for_row(AV2_COMMON* cm, MACROBLOCKD* xd, const uint16_t* src_y, uint16_t* dst_yuv,
                                    int* src_loc, int* src_cls, int blk_row, int thr, int blk_size, int blk_size_proc,
                                    int blk_log2_x, int blk_log2_y, int unit_log2_x, int unit_log2_y, int plane);
+// Its 8-bit twin
+void av2_apply_ccso_filter_for_row_lbd(AV2_COMMON* cm, MACROBLOCKD* xd, const uint8_t* src_y, uint8_t* dst_yuv,
+                                       int* src_loc, int* src_cls, int blk_row, int thr, int blk_size,
+                                       int blk_size_proc, int blk_log2_x, int blk_log2_y, int unit_log2_x,
+                                       int unit_log2_y, int plane);
 
 void ccso_filter_block_hbd_wo_buf_4x4_c(AV2_COMMON* cm, const uint16_t* src_y, uint16_t* dst_yuv, int tile_col_start,
+                                        int tile_row_start, const int x, const int y, const int pic_width,
+                                        const int pic_height, int* src_cls, const int8_t* offset_buf,
+                                        const int src_y_stride, const int dst_stride, const int y_uv_hscale,
+                                        const int y_uv_vscale, const int thr, const int neg_thr, const int* src_loc,
+                                        const int max_val, const int blk_size_x, const int blk_size_y,
+                                        const bool isSingleBand, const uint8_t shift_bits, const int edge_clf,
+                                        const uint8_t ccso_bo_only, int plane);
+// Its 8-bit twin
+void ccso_filter_block_lbd_wo_buf_4x4_c(AV2_COMMON* cm, const uint8_t* src_y, uint8_t* dst_yuv, int tile_col_start,
                                         int tile_row_start, const int x, const int y, const int pic_width,
                                         const int pic_height, int* src_cls, const int8_t* offset_buf,
                                         const int src_y_stride, const int dst_stride, const int y_uv_hscale,

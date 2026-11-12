@@ -229,6 +229,88 @@ static void ccso_derive_src_info(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) 
     }
 }
 
+// The 8-bit twin of the function above
+static void ccso_derive_src_info_lbd(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) {
+    CcsoCtxCommon* s               = &ctx->ccso_cm;
+    uint8_t*       src_cls0        = ctx->src_cls0;
+    uint8_t*       src_cls1        = ctx->src_cls1;
+    const uint16_t qstep           = quant_sz[ctx->scale_idx][ctx->quant_idx];
+    const uint8_t  filter_sup      = ctx->ext_filter_support;
+    const int      edge_clf        = ctx->edge_clf;
+    const int      ccso_stride     = ctx->ccso_stride;
+    const int      ccso_stride_ext = ctx->ccso_stride_ext;
+    const int      pic_height      = xd->plane[s->plane].dst.height;
+    const int      pic_width       = xd->plane[s->plane].dst.width;
+    const int      y_uv_hscale     = xd->plane[s->plane].subsampling_x;
+    const int      y_uv_vscale     = xd->plane[s->plane].subsampling_y;
+    const uint8_t* src_y           = s->ext_rec_y8;
+    const int      blk_log2_y      = s->log2_filter_unit_size_y;
+    const int      blk_log2_x      = s->log2_filter_unit_size_x;
+    const int      blk_size_y      = 1 << blk_log2_y;
+    const int      blk_size_x      = 1 << blk_log2_x;
+    const int      unit_log2_x     = AVMMIN(s->log2_proc_unit_size, blk_log2_x);
+    const int      unit_size_x     = 1 << unit_log2_x;
+    const int      unit_log2_y     = AVMMIN(s->log2_proc_unit_size, blk_log2_y);
+    const int      unit_size_y     = 1 << unit_log2_y;
+    const int      neg_qstep       = qstep * -1;
+    int            src_loc[2];
+
+    derive_ccso_sample_pos(src_loc, ccso_stride_ext, filter_sup);
+    src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
+    for (int y = 0; y < pic_height; y += blk_size_y) {
+        for (int x = 0; x < pic_width; x += blk_size_x) {
+            // check BRU skip in entire CCSO FU, this means no signal needed
+            if (bru_is_fu_skipped_mbmi(cm,
+                                       x >> (MI_SIZE_LOG2 - y_uv_hscale),
+                                       y >> (MI_SIZE_LOG2 - y_uv_vscale),
+                                       blk_size_x >> (MI_SIZE_LOG2 - y_uv_hscale),
+                                       blk_size_y >> (MI_SIZE_LOG2 - y_uv_vscale))) {
+                continue;
+            }
+            // reset begining of FSU
+            const uint8_t* src_y_unit = src_y;
+            uint8_t*       src_unit_0 = src_cls0;
+            uint8_t*       src_unit_1 = src_cls1;
+            const int      y_end      = AVMMIN(pic_height - y, blk_size_y);
+            const int      x_end      = AVMMIN(pic_width - x, blk_size_x);
+            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+                    const int mbmi_idx = get_mi_grid_idx(&cm->mi_params,
+                                                         (y + unit_y) >> (MI_SIZE_LOG2 - y_uv_vscale),
+                                                         (x + unit_x) >> (MI_SIZE_LOG2 - y_uv_hscale));
+                    if (cm->bru.enabled && cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                        continue;
+                    }
+                    ccso_derive_src_block_lbd(src_y_unit,
+                                              src_unit_0,
+                                              src_unit_1,
+                                              ccso_stride_ext,
+                                              ccso_stride,
+                                              x + unit_x,
+                                              y + unit_y,
+                                              pic_width,
+                                              pic_height,
+                                              y_uv_hscale,
+                                              y_uv_vscale,
+                                              qstep,
+                                              neg_qstep,
+                                              src_loc,
+                                              unit_size_x,
+                                              unit_size_y,
+                                              edge_clf);
+                }
+                // progress FPU
+                src_y_unit += (ccso_stride_ext << (unit_log2_y + y_uv_vscale));
+                src_unit_0 += (ccso_stride << (unit_log2_y + y_uv_vscale));
+                src_unit_1 += (ccso_stride << (unit_log2_y + y_uv_vscale));
+            }
+        }
+        src_y += (ccso_stride_ext << (blk_log2_y + y_uv_vscale));
+        src_cls0 += (ccso_stride << (blk_log2_y + y_uv_vscale));
+        src_cls1 += (ccso_stride << (blk_log2_y + y_uv_vscale));
+    }
+}
+
 /* Compute the aggregated residual between original and reconstructed sample for
  * each entry of the LUT */
 static void ccso_pre_compute_class_err(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) {
@@ -306,6 +388,143 @@ static void ccso_pre_compute_class_err(const AV2_COMMON* cm, CcsoCtx* ctx, MACRO
             const uint16_t* src_y_unit = src_y;
             const uint8_t*  src_unit0  = src_cls0;
             const uint8_t*  src_unit1  = src_cls1;
+            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+                    const int y_end_unit = AVMMIN(pic_height - y - unit_y, unit_size_y);
+                    const int x_end_unit = AVMMIN(pic_width - x - unit_x, unit_size_x);
+                    // FPU skip
+                    const int mbmi_idx = get_mi_grid_idx(&cm->mi_params,
+                                                         (y + unit_y) >> (MI_SIZE_LOG2 - y_uv_vscale),
+                                                         (x + unit_x) >> (MI_SIZE_LOG2 - y_uv_hscale));
+                    if (cm->bru.enabled && cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                        continue;
+                    }
+                    for (int y_start = 0; y_start < y_end_unit; y_start++) {
+                        for (int x_start = 0; x_start < x_end_unit; x_start++) {
+                            const int x_pos    = x + unit_x + x_start;
+                            cur_src_cls0       = src_unit0[x_pos << y_uv_hscale];
+                            cur_src_cls1       = src_unit1[x_pos << y_uv_hscale];
+                            const int band_num = src_y_unit[x_pos << y_uv_hscale] >> shift_bits;
+                            ctx->total_class_err[cur_src_cls0][cur_src_cls1][band_num][fb_idx - 1] += ref_unit[x_pos] -
+                                dst_unit[x_pos];
+                            ctx->total_class_cnt[cur_src_cls0][cur_src_cls1][band_num][fb_idx - 1]++;
+                        }
+                        ref_unit += s->org_stride;
+                        dst_unit += s->rec_stride;
+                        src_y_unit += scaled_ext_stride; // scaled means already done + y_uv_vscale
+                        src_unit0 += scaled_stride;
+                        src_unit1 += scaled_stride;
+                    }
+                    ref_unit -= s->org_stride * y_end_unit;
+                    dst_unit -= s->rec_stride * y_end_unit;
+                    src_y_unit -= scaled_ext_stride * y_end_unit;
+                    src_unit0 -= scaled_stride * y_end_unit;
+                    src_unit1 -= scaled_stride * y_end_unit;
+                }
+                // move to next unit (sb) row
+                ref_unit += unit_size_y * s->org_stride;
+                dst_unit += unit_size_y * s->rec_stride;
+                src_y_unit += scaled_ext_stride * unit_size_y;
+                src_unit0 += scaled_stride * unit_size_y;
+                src_unit1 += scaled_stride * unit_size_y;
+            }
+        }
+        ref += (s->org_stride << blk_log2_y);
+        dst += (s->rec_stride << blk_log2_y);
+        src_y += (ctx->ccso_stride_ext << (blk_log2_y + y_uv_vscale));
+        src_cls0 += (ctx->ccso_stride << (blk_log2_y + y_uv_vscale));
+        src_cls1 += (ctx->ccso_stride << (blk_log2_y + y_uv_vscale));
+    }
+
+    // Store the computed error and count to reuse the same for a given band
+    if (reuse_ccso_class_info(cm)) {
+        for (int d0 = 0; d0 < ctx->max_edge_interval; ++d0) {
+            for (int d1 = 0; d1 < ctx->max_edge_interval; ++d1) {
+                av2_copy_array(
+                    ctx->reuse_total_class_err[d0][d1][0], ctx->total_class_err[d0][d1][0], max_band * sb_count);
+                av2_copy_array(
+                    ctx->reuse_total_class_cnt[d0][d1][0], ctx->total_class_cnt[d0][d1][0], max_band * sb_count);
+            }
+        }
+    }
+}
+
+// The 8-bit twin of the function above
+static void ccso_pre_compute_class_err_lbd(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) {
+    CcsoCtxCommon* s               = &ctx->ccso_cm;
+    const uint8_t  shift_bits      = ctx->shift_bits;
+    const uint8_t  init_shift_bits = ctx->init_shift_bits;
+    const int      sb_count        = s->sb_count;
+    const int      max_band        = 1 << (cm->seq_params.bit_depth - shift_bits);
+
+    for (int d0 = 0; d0 < ctx->max_edge_interval; d0++) {
+        for (int d1 = 0; d1 < ctx->max_edge_interval; d1++) {
+            av2_zero_array(ctx->total_class_err[d0][d1][0], max_band * sb_count);
+            av2_zero_array(ctx->total_class_cnt[d0][d1][0], max_band * sb_count);
+        }
+    }
+    // Error and count of previously computed bands are reused to compute
+    // error and count of the new lower bands.
+    if ((init_shift_bits != shift_bits) && reuse_ccso_class_info(cm)) {
+        const int num_bins_to_be_summed = 1 << (shift_bits - init_shift_bits);
+        for (int d0 = 0; d0 < ctx->max_edge_interval; d0++) {
+            for (int d1 = 0; d1 < ctx->max_edge_interval; d1++) {
+                for (int fb_cnt = 0; fb_cnt < sb_count; fb_cnt++) {
+                    for (int band_num = 0; band_num < max_band; band_num++) {
+                        const int bin_index = (band_num * num_bins_to_be_summed);
+                        for (int cur_bin_index = bin_index; cur_bin_index < bin_index + num_bins_to_be_summed;
+                             cur_bin_index++) {
+                            ctx->total_class_err[d0][d1][band_num][fb_cnt] +=
+                                ctx->reuse_total_class_err[d0][d1][cur_bin_index][fb_cnt];
+
+                            ctx->total_class_cnt[d0][d1][band_num][fb_cnt] +=
+                                ctx->reuse_total_class_cnt[d0][d1][cur_bin_index][fb_cnt];
+                        }
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    uint8_t*       src_cls0          = ctx->src_cls0;
+    uint8_t*       src_cls1          = ctx->src_cls1;
+    const int      pic_height        = xd->plane[s->plane].dst.height;
+    const int      pic_width         = xd->plane[s->plane].dst.width;
+    const int      y_uv_hscale       = xd->plane[s->plane].subsampling_x;
+    const int      y_uv_vscale       = xd->plane[s->plane].subsampling_y;
+    const uint8_t* src_y             = s->ext_rec_y8;
+    const uint8_t* ref               = s->org_uv8;
+    const uint8_t* dst               = s->rec_uv8;
+    const int      blk_log2_y        = s->log2_filter_unit_size_y;
+    const int      blk_log2_x        = s->log2_filter_unit_size_x;
+    const int      blk_size_y        = 1 << blk_log2_y;
+    const int      blk_size_x        = 1 << blk_log2_x;
+    const int      scaled_ext_stride = (ctx->ccso_stride_ext << y_uv_vscale);
+    const int      scaled_stride     = (ctx->ccso_stride << y_uv_vscale);
+    const int      unit_log2_x       = AVMMIN(s->log2_proc_unit_size, blk_log2_x);
+    const int      unit_size_x       = 1 << unit_log2_x;
+    const int      unit_log2_y       = AVMMIN(s->log2_proc_unit_size, blk_log2_y);
+    const int      unit_size_y       = 1 << unit_log2_y;
+    int            fb_idx            = 0;
+    uint8_t        cur_src_cls0;
+    uint8_t        cur_src_cls1;
+
+    src_y += CCSO_PADDING_SIZE * ctx->ccso_stride_ext + CCSO_PADDING_SIZE;
+    for (int y = 0; y < pic_height; y += blk_size_y) {
+        for (int x = 0; x < pic_width; x += blk_size_x) {
+            fb_idx++;
+            if (cm->bru.enabled && !ctx->filter_control[fb_idx - 1]) {
+                continue; // FSU skip
+            }
+            const int y_end = AVMMIN(pic_height - y, blk_size_y);
+            const int x_end = AVMMIN(pic_width - x, blk_size_x);
+            // reset temp pointers for sbs
+            const uint8_t* ref_unit   = ref;
+            const uint8_t* dst_unit   = dst;
+            const uint8_t* src_y_unit = src_y;
+            const uint8_t* src_unit0  = src_cls0;
+            const uint8_t* src_unit1  = src_cls1;
             for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
                 for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
                     const int y_end_unit = AVMMIN(pic_height - y - unit_y, unit_size_y);
@@ -445,12 +664,93 @@ static void ccso_bo_class_stats_pass(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBL
     }
 }
 
+// The 8-bit twin of the function above
+static void ccso_bo_class_stats_pass_lbd(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd, const uint8_t shift_bits,
+                                         const int max_band) {
+    CcsoCtxCommon* s                 = &ctx->ccso_cm;
+    const int      pic_height        = xd->plane[s->plane].dst.height;
+    const int      pic_width         = xd->plane[s->plane].dst.width;
+    const int      y_uv_hscale       = xd->plane[s->plane].subsampling_x;
+    const int      y_uv_vscale       = xd->plane[s->plane].subsampling_y;
+    const uint8_t* src_y             = s->ext_rec_y8;
+    const uint8_t* ref               = s->org_uv8;
+    const uint8_t* dst               = s->rec_uv8;
+    const int      blk_log2_y        = s->log2_filter_unit_size_y;
+    const int      blk_log2_x        = s->log2_filter_unit_size_x;
+    const int      blk_size_y        = 1 << blk_log2_y;
+    const int      blk_size_x        = 1 << blk_log2_x;
+    const int      scaled_ext_stride = (ctx->ccso_stride_ext << y_uv_vscale);
+    const int      unit_log2_x       = AVMMIN(s->log2_proc_unit_size, blk_log2_x);
+    const int      unit_size_x       = 1 << unit_log2_x;
+    const int      unit_log2_y       = AVMMIN(s->log2_proc_unit_size, blk_log2_y);
+    const int      unit_size_y       = 1 << unit_log2_y;
+    int            fb_idx            = 0;
+
+    src_y += CCSO_PADDING_SIZE * ctx->ccso_stride_ext + CCSO_PADDING_SIZE;
+    av2_zero_array(ctx->total_class_err_bo[0], max_band * s->sb_count);
+    av2_zero_array(ctx->total_class_cnt_bo[0], max_band * s->sb_count);
+    for (int y = 0; y < pic_height; y += blk_size_y) {
+        for (int x = 0; x < pic_width; x += blk_size_x) {
+            fb_idx++;
+            assert(ctx->filter_control);
+            if (cm->bru.enabled && !ctx->filter_control[fb_idx - 1]) {
+                continue;
+            }
+            const int y_end = AVMMIN(pic_height - y, blk_size_y);
+            const int x_end = AVMMIN(pic_width - x, blk_size_x);
+            assert(ctx->filter_control);
+            // reset temp pointers for sbs
+            const uint8_t* ref_unit   = ref;
+            const uint8_t* dst_unit   = dst;
+            const uint8_t* src_y_unit = src_y;
+            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+                    const int y_end_unit = AVMMIN(pic_height - y - unit_y, unit_size_y);
+                    const int x_end_unit = AVMMIN(pic_width - x - unit_x, unit_size_x);
+                    const int mbmi_idx   = get_mi_grid_idx(&cm->mi_params,
+                                                           (y + unit_y) >> (MI_SIZE_LOG2 - y_uv_vscale),
+                                                           (x + unit_x) >> (MI_SIZE_LOG2 - y_uv_hscale));
+                    if (cm->bru.enabled && cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                        continue;
+                    }
+                    for (int y_start = 0; y_start < y_end_unit; y_start++) {
+                        for (int x_start = 0; x_start < x_end_unit; x_start++) {
+                            const int x_pos    = x + unit_x + x_start;
+                            const int band_num = src_y_unit[x_pos << y_uv_hscale] >> shift_bits;
+                            ctx->total_class_err_bo[band_num][fb_idx - 1] += ref_unit[x_pos] - dst_unit[x_pos];
+                            ctx->total_class_cnt_bo[band_num][fb_idx - 1]++;
+                        }
+                        ref_unit += s->org_stride;
+                        dst_unit += s->rec_stride;
+                        src_y_unit += scaled_ext_stride;
+                    }
+                    ref_unit -= s->org_stride * y_end_unit;
+                    dst_unit -= s->rec_stride * y_end_unit;
+                    src_y_unit -= scaled_ext_stride * y_end_unit;
+                }
+
+                // move to next unit (sb) row
+                ref_unit += unit_size_y * s->org_stride;
+                dst_unit += unit_size_y * s->rec_stride;
+                src_y_unit += unit_size_y * scaled_ext_stride;
+            }
+        }
+        ref += (s->org_stride << blk_log2_y);
+        dst += (s->rec_stride << blk_log2_y);
+        src_y += (ctx->ccso_stride_ext << (blk_log2_y + y_uv_vscale));
+    }
+}
+
 // pre compute classes for band offset only option
 static void ccso_pre_compute_class_err_bo(const AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd) {
     CcsoCtxCommon* s        = &ctx->ccso_cm;
     const int      max_band = 1 << ctx->max_band_log2;
     if (!s->reuse_bo_class_stats || !reuse_ccso_class_info(cm)) {
-        ccso_bo_class_stats_pass(cm, ctx, xd, ctx->shift_bits, max_band);
+        if (xd->bd == AVM_BITS_8) {
+            ccso_bo_class_stats_pass_lbd(cm, ctx, xd, ctx->shift_bits, max_band);
+        } else {
+            ccso_bo_class_stats_pass(cm, ctx, xd, ctx->shift_bits, max_band);
+        }
         return;
     }
 
@@ -459,7 +759,11 @@ static void ccso_pre_compute_class_err_bo(const AV2_COMMON* cm, CcsoCtx* ctx, MA
     // plane at CCSO_BAND_NUM bands and sum.
     const int sb_count = s->sb_count;
     if (!ctx->bo_fine_stats_ready) {
-        ccso_bo_class_stats_pass(cm, ctx, xd, cm->seq_params.bit_depth - CCSO_BO_FINE_BAND_LOG2, CCSO_BAND_NUM);
+        if (xd->bd == AVM_BITS_8) {
+            ccso_bo_class_stats_pass_lbd(cm, ctx, xd, cm->seq_params.bit_depth - CCSO_BO_FINE_BAND_LOG2, CCSO_BAND_NUM);
+        } else {
+            ccso_bo_class_stats_pass(cm, ctx, xd, cm->seq_params.bit_depth - CCSO_BO_FINE_BAND_LOG2, CCSO_BAND_NUM);
+        }
         av2_copy_array(ctx->bo_fine_class_err, ctx->total_class_err_bo[0], CCSO_BAND_NUM * sb_count);
         av2_copy_array(ctx->bo_fine_class_cnt, ctx->total_class_cnt_bo[0], CCSO_BAND_NUM * sb_count);
         ctx->bo_fine_stats_ready = true;
@@ -720,6 +1024,111 @@ static void ccso_try_luma_filter(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd, 
     }
 }
 
+// The 8-bit twin of the function above
+static void ccso_try_luma_filter_lbd(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd, const int8_t* filter_offset) {
+    CcsoCtxCommon* s               = &ctx->ccso_cm;
+    const uint8_t* src_y           = s->ext_rec_y8;
+    const int      blk_log2        = s->log2_filter_unit_size_y;
+    const int      plane           = s->plane;
+    uint8_t*       dst_yuv         = ctx->temp_rec_uv_buf8;
+    const int      dst_stride      = ctx->ccso_stride;
+    uint8_t*       src_cls0        = ctx->src_cls0;
+    uint8_t*       src_cls1        = ctx->src_cls1;
+    const uint8_t  shift_bits      = ctx->shift_bits;
+    const uint8_t  ccso_bo_only    = ctx->ccso_bo_only;
+    const int      ccso_stride     = ctx->ccso_stride;
+    const int      ccso_stride_ext = ctx->ccso_stride_ext;
+    const int      pic_height      = xd->plane[plane].dst.height;
+    const int      pic_width       = xd->plane[plane].dst.width;
+    const int      max_val         = (1 << cm->seq_params.bit_depth) - 1;
+    const int      blk_size        = 1 << blk_log2;
+    int            fb_idx          = 0;
+
+    src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
+    // luma only
+    int unit_log2 = cm->mib_size_log2 + MI_SIZE_LOG2;
+    if (unit_log2 > blk_log2) {
+        unit_log2 = blk_log2;
+    }
+    const int unit_size = 1 << (unit_log2);
+    for (int y = 0; y < pic_height; y += blk_size) {
+        for (int x = 0; x < pic_width; x += blk_size) {
+            fb_idx++;
+            assert(ctx->filter_control);
+            if (cm->bru.enabled && !ctx->filter_control[fb_idx - 1]) {
+                continue; // FSU level skip
+            }
+            const uint8_t* src_y_unit = src_y;
+            uint8_t*       dst_unit   = dst_yuv;
+            const uint8_t* src_unit0  = src_cls0;
+            const uint8_t* src_unit1  = src_cls1;
+            const int      y_end      = AVMMIN(pic_height - y, blk_size);
+            const int      x_end      = AVMMIN(pic_width - x, blk_size);
+            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size) {
+                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size) {
+                    // FPU level skip
+                    const int mbmi_idx = get_mi_grid_idx(
+                        &cm->mi_params, (y + unit_y) >> MI_SIZE_LOG2, (x + unit_x) >> MI_SIZE_LOG2);
+                    if (cm->bru.enabled && cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                        continue;
+                    }
+                    if (ccso_bo_only) {
+                        ccso_filter_block_lbd_with_buf_bo_only(src_y_unit,
+                                                               dst_unit,
+                                                               src_unit0,
+                                                               src_unit1,
+                                                               ccso_stride_ext,
+                                                               dst_stride,
+                                                               ccso_stride,
+                                                               x + unit_x,
+                                                               y + unit_y,
+                                                               pic_width,
+                                                               pic_height,
+                                                               filter_offset,
+                                                               unit_size,
+                                                               unit_size,
+                                                               // y_uv_scale in h and v shall be zero
+                                                               0,
+                                                               0,
+                                                               max_val,
+                                                               shift_bits,
+                                                               ccso_bo_only);
+                    } else {
+                        ccso_filter_block_lbd_with_buf(src_y_unit,
+                                                       dst_unit,
+                                                       src_unit0,
+                                                       src_unit1,
+                                                       ccso_stride_ext,
+                                                       dst_stride,
+                                                       ccso_stride,
+                                                       x + unit_x,
+                                                       y + unit_y,
+                                                       pic_width,
+                                                       pic_height,
+                                                       filter_offset,
+                                                       unit_size,
+                                                       unit_size,
+                                                       // y_uv_scale in h and v shall be zero
+                                                       0,
+                                                       0,
+                                                       max_val,
+                                                       shift_bits,
+                                                       0);
+                    }
+                }
+                dst_unit += (dst_stride << unit_log2);
+                src_y_unit += (ccso_stride_ext << unit_log2);
+                src_unit0 += (ccso_stride << unit_log2);
+                src_unit1 += (ccso_stride << unit_log2);
+            }
+        }
+        dst_yuv += (dst_stride << blk_log2);
+        src_y += (ccso_stride_ext << blk_log2);
+        src_cls0 += (ccso_stride << blk_log2);
+        src_cls1 += (ccso_stride << blk_log2);
+    }
+}
+
 /* Apply CCSO on chroma component at encoder (high bit-depth) */
 static void ccso_try_chroma_filter(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd, const int8_t* filter_offset) {
     CcsoCtxCommon*  s               = &ctx->ccso_cm;
@@ -799,6 +1208,118 @@ static void ccso_try_chroma_filter(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd
                                                                ccso_bo_only);
                     } else {
                         ccso_filter_block_hbd_with_buf(src_y_unit,
+                                                       dst_unit,
+                                                       src_unit0,
+                                                       src_unit1,
+                                                       ccso_stride_ext,
+                                                       dst_stride,
+                                                       ccso_stride,
+                                                       x + unit_x,
+                                                       y + unit_y,
+                                                       pic_width,
+                                                       pic_height,
+                                                       filter_offset,
+                                                       unit_size_x,
+                                                       unit_size_y,
+                                                       y_uv_hscale,
+                                                       y_uv_vscale,
+                                                       max_val,
+                                                       shift_bits,
+                                                       0);
+                    }
+                }
+                dst_unit += (dst_stride << unit_log2_y);
+                src_y_unit += (ccso_stride_ext << (unit_log2_y + y_uv_vscale));
+                src_unit0 += (ccso_stride << (unit_log2_y + y_uv_vscale));
+                src_unit1 += (ccso_stride << (unit_log2_y + y_uv_vscale));
+            }
+        }
+        dst_yuv += (dst_stride << blk_log2_y);
+        src_y += (ccso_stride_ext << (blk_log2_y + y_uv_vscale));
+        src_cls0 += (ccso_stride << (blk_log2_y + y_uv_vscale));
+        src_cls1 += (ccso_stride << (blk_log2_y + y_uv_vscale));
+    }
+}
+
+// The 8-bit twin of the function above
+static void ccso_try_chroma_filter_lbd(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* xd, const int8_t* filter_offset) {
+    CcsoCtxCommon* s               = &ctx->ccso_cm;
+    const uint8_t* src_y           = s->ext_rec_y8;
+    const int      blk_log2_y      = s->log2_filter_unit_size_y;
+    const int      blk_log2_x      = s->log2_filter_unit_size_x;
+    const int      plane           = s->plane;
+    uint8_t*       dst_yuv         = ctx->temp_rec_uv_buf8;
+    const int      dst_stride      = ctx->ccso_stride;
+    uint8_t*       src_cls0        = ctx->src_cls0;
+    uint8_t*       src_cls1        = ctx->src_cls1;
+    const uint8_t  shift_bits      = ctx->shift_bits;
+    const uint8_t  ccso_bo_only    = ctx->ccso_bo_only;
+    const int      ccso_stride     = ctx->ccso_stride;
+    const int      ccso_stride_ext = ctx->ccso_stride_ext;
+    const int      pic_height      = xd->plane[plane].dst.height;
+    const int      pic_width       = xd->plane[plane].dst.width;
+    const int      y_uv_hscale     = xd->plane[plane].subsampling_x;
+    const int      y_uv_vscale     = xd->plane[plane].subsampling_y;
+    const int      max_val         = (1 << cm->seq_params.bit_depth) - 1;
+    const int      blk_size_y      = 1 << blk_log2_y;
+    const int      blk_size_x      = 1 << blk_log2_x;
+    int            fb_idx          = 0;
+
+    src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
+    int unit_log2_x = cm->mib_size_log2 + MI_SIZE_LOG2 - y_uv_hscale;
+    if (unit_log2_x > blk_log2_x) {
+        unit_log2_x = blk_log2_x;
+    }
+    const int unit_size_x = 1 << unit_log2_x;
+    int       unit_log2_y = cm->mib_size_log2 + MI_SIZE_LOG2 - y_uv_vscale;
+    if (unit_log2_y > blk_log2_y) {
+        unit_log2_y = blk_log2_y;
+    }
+    const int unit_size_y = 1 << unit_log2_y;
+    for (int y = 0; y < pic_height; y += blk_size_y) {
+        for (int x = 0; x < pic_width; x += blk_size_x) {
+            fb_idx++;
+            assert(ctx->filter_control);
+            if (cm->bru.enabled && !ctx->filter_control[fb_idx - 1]) {
+                continue;
+            }
+            const uint8_t* src_y_unit = src_y;
+            uint8_t*       dst_unit   = dst_yuv;
+            const uint8_t* src_unit0  = src_cls0;
+            const uint8_t* src_unit1  = src_cls1;
+            const int      y_end      = AVMMIN(pic_height - y, blk_size_y);
+            const int      x_end      = AVMMIN(pic_width - x, blk_size_x);
+            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+                    // FPU level skip
+                    const int mbmi_idx = get_mi_grid_idx(&cm->mi_params,
+                                                         (y + unit_y) >> (MI_SIZE_LOG2 - y_uv_vscale),
+                                                         (x + unit_x) >> (MI_SIZE_LOG2 - y_uv_hscale));
+                    if (cm->bru.enabled && cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                        continue;
+                    }
+                    if (ccso_bo_only) {
+                        ccso_filter_block_lbd_with_buf_bo_only(src_y_unit,
+                                                               dst_unit,
+                                                               src_unit0,
+                                                               src_unit1,
+                                                               ccso_stride_ext,
+                                                               dst_stride,
+                                                               ccso_stride,
+                                                               x + unit_x,
+                                                               y + unit_y,
+                                                               pic_width,
+                                                               pic_height,
+                                                               filter_offset,
+                                                               unit_size_x,
+                                                               unit_size_y,
+                                                               y_uv_hscale,
+                                                               y_uv_vscale,
+                                                               max_val,
+                                                               shift_bits,
+                                                               ccso_bo_only);
+                    } else {
+                        ccso_filter_block_lbd_with_buf(src_y_unit,
                                                        dst_unit,
                                                        src_unit0,
                                                        src_unit1,
@@ -968,6 +1489,90 @@ static void compute_distortion(const AV2_COMMON* cm, const CcsoCtx* ctx, MACROBL
                                                   height,
                                                   width,
                                                   cm->seq_params.bit_depth);
+            }
+            distortion_buf[(y >> blk_log2_y) * distortion_buf_stride + (x >> blk_log2_x)] = sb_ssd;
+            *total_distortion += sb_ssd;
+        }
+        org += (org_stride << blk_log2_y);
+        rec16 += (rec_stride << blk_log2_y);
+    }
+}
+
+// The 8-bit twin of the function above
+static void compute_distortion_lbd(const AV2_COMMON* cm, const CcsoCtx* ctx, MACROBLOCKD* xd, const uint8_t* rec16,
+                                   const int rec_stride, uint64_t* distortion_buf, uint64_t* total_distortion) {
+    const CcsoCtxCommon* s                     = &ctx->ccso_cm;
+    const uint8_t*       org                   = s->org_uv8;
+    const int            blk_log2_y            = s->log2_filter_unit_size_y;
+    const int            blk_log2_x            = s->log2_filter_unit_size_x;
+    const int            plane                 = s->plane;
+    const int            distortion_buf_stride = s->ccso_nhfb;
+    const int            org_stride            = s->org_stride;
+    const int            subsampling_y         = xd->plane[plane].subsampling_y;
+    const int            subsampling_x         = xd->plane[plane].subsampling_x;
+    const int            height                = xd->plane[plane].dst.crop_height;
+    const int            width                 = xd->plane[plane].dst.crop_width;
+    const int            unit_log2_x           = AVMMIN(s->log2_proc_unit_size, blk_log2_x);
+    const int            unit_log2_y           = AVMMIN(s->log2_proc_unit_size, blk_log2_y);
+    const int            unit_size_x           = 1 << unit_log2_x;
+    const int            unit_size_y           = 1 << unit_log2_y;
+    const int            blk_size_x            = 1 << blk_log2_x;
+    const int            blk_size_y            = 1 << blk_log2_y;
+
+    *total_distortion = 0;
+    for (int y = 0; y < height; y += blk_size_y) {
+        for (int x = 0; x < width; x += blk_size_x) {
+            const int h_scale = MI_SIZE_LOG2 - subsampling_x;
+            const int v_scale = MI_SIZE_LOG2 - subsampling_y;
+            // check BRU skip in entire CCSO FSU
+            if (bru_is_fu_skipped_mbmi(cm, x >> h_scale, y >> v_scale, blk_size_x >> h_scale, blk_size_y >> v_scale)) {
+                distortion_buf[(y >> blk_log2_y) * distortion_buf_stride + (x >> blk_log2_x)] = 0;
+                continue;
+            }
+            // All unified into pixel size
+            uint64_t sb_ssd = 0;
+            if (cm->bru.enabled) {
+                const uint8_t* org_unit = org;
+                const uint8_t* rec_unit = rec16;
+                const int      y_end    = AVMMIN(height - y, blk_size_y);
+                const int      x_end    = AVMMIN(width - x, blk_size_x);
+                for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+                    for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+                        // skip if unit skip
+                        const int mbmi_idx = get_mi_grid_idx(
+                            &cm->mi_params, (y + unit_y) >> v_scale, (x + unit_x) >> h_scale);
+                        if (cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode != BRU_ACTIVE_SB) {
+                            continue;
+                        }
+                        // skip if unit skip
+                        sb_ssd += compute_distortion_block_lbd(org_unit,
+                                                               org_stride,
+                                                               rec_unit,
+                                                               rec_stride,
+                                                               x + unit_x,
+                                                               y + unit_y,
+                                                               unit_log2_y,
+                                                               unit_log2_x,
+                                                               height,
+                                                               width,
+                                                               cm->seq_params.bit_depth);
+                    }
+                    // offset org, rec16 here
+                    org_unit += (org_stride << unit_log2_x);
+                    rec_unit += (rec_stride << unit_log2_x);
+                }
+            } else {
+                sb_ssd = compute_distortion_block_lbd(org,
+                                                      org_stride,
+                                                      rec16,
+                                                      rec_stride,
+                                                      x,
+                                                      y,
+                                                      blk_log2_y,
+                                                      blk_log2_x,
+                                                      height,
+                                                      width,
+                                                      cm->seq_params.bit_depth);
             }
             distortion_buf[(y >> blk_log2_y) * distortion_buf_stride + (x >> blk_log2_x)] = sb_ssd;
             *total_distortion += sb_ssd;
@@ -1347,8 +1952,14 @@ void av2_ccso_alloc_search_buffers(AV2_COMMON* cm, CcsoCtx* ctx, int ccso_stride
 
     if (luma_size > ctx->alloc_luma_size) {
         ctx->alloc_luma_size = 0;
-        SVT_FREE(ctx->temp_rec_uv_buf);
-        SVT_MALLOC_NO_CHECK(ctx->temp_rec_uv_buf, luma_size * sizeof(*ctx->temp_rec_uv_buf));
+        // SVT: 8-bit encodes allocate the 8-bit trial buffer only
+        if (cm->seq_params.bit_depth == AVM_BITS_8) {
+            SVT_FREE(ctx->temp_rec_uv_buf8);
+            SVT_MALLOC_NO_CHECK(ctx->temp_rec_uv_buf8, luma_size * sizeof(*ctx->temp_rec_uv_buf8));
+        } else {
+            SVT_FREE(ctx->temp_rec_uv_buf);
+            SVT_MALLOC_NO_CHECK(ctx->temp_rec_uv_buf, luma_size * sizeof(*ctx->temp_rec_uv_buf));
+        }
 
         SVT_FREE(ctx->src_cls0);
         SVT_MALLOC_NO_CHECK(ctx->src_cls0, luma_size * sizeof(*ctx->src_cls0));
@@ -1426,6 +2037,7 @@ void svt_ccso_ctx_free(CcsoCtx* ctx /*AV2_COMP* cpi*/) {
     SVT_FREE(ctx->best_filter_control);
     SVT_FREE(ctx->final_filter_control);
     SVT_FREE(ctx->temp_rec_uv_buf);
+    SVT_FREE(ctx->temp_rec_uv_buf8);
     SVT_FREE(ctx->src_cls0);
     SVT_FREE(ctx->src_cls1);
     SVT_FREE(ctx->unfiltered_dist_block); //avm_free(cpi->unfiltered_dist_block);
@@ -1465,19 +2077,47 @@ static AVM_INLINE void run_training(AV2_COMMON* cm, CcsoCtx* ctx, MACROBLOCKD* x
             }
             // SVT: the unfiltered recon is read in place with its own stride, so it is copied row by row into the
             // trial buffer (which keeps the luma width as its stride)
+            // (8-bit encodes: on the 8-bit views)
             const int copy_w = xd->plane[plane].dst.width;
-            for (int r = 0; r < xd->plane[plane].dst.height; r++) {
-                av2_copy_array(
-                    ctx->temp_rec_uv_buf + (size_t)r * ctx->ccso_stride, s->rec_uv + (size_t)r * s->rec_stride, copy_w);
-            }
-            if (plane > 0) {
-                ccso_try_chroma_filter(cm, ctx, xd, filter_offset);
-            } else {
-                ccso_try_luma_filter(cm, ctx, xd, filter_offset);
-            }
+            if (xd->bd == AVM_BITS_8) {
+                for (int r = 0; r < xd->plane[plane].dst.height; r++) {
+                    av2_copy_array(ctx->temp_rec_uv_buf8 + (size_t)r * ctx->ccso_stride,
+                                   s->rec_uv8 + (size_t)r * s->rec_stride,
+                                   copy_w);
+                }
+                if (plane > 0) {
+                    ccso_try_chroma_filter_lbd(cm, ctx, xd, filter_offset);
+                } else {
+                    ccso_try_luma_filter_lbd(cm, ctx, xd, filter_offset);
+                }
 
-            compute_distortion(
-                cm, ctx, xd, ctx->temp_rec_uv_buf, ctx->ccso_stride, ctx->training_dist_block, &filtered_dist_frame);
+                compute_distortion_lbd(cm,
+                                       ctx,
+                                       xd,
+                                       ctx->temp_rec_uv_buf8,
+                                       ctx->ccso_stride,
+                                       ctx->training_dist_block,
+                                       &filtered_dist_frame);
+            } else {
+                for (int r = 0; r < xd->plane[plane].dst.height; r++) {
+                    av2_copy_array(ctx->temp_rec_uv_buf + (size_t)r * ctx->ccso_stride,
+                                   s->rec_uv + (size_t)r * s->rec_stride,
+                                   copy_w);
+                }
+                if (plane > 0) {
+                    ccso_try_chroma_filter(cm, ctx, xd, filter_offset);
+                } else {
+                    ccso_try_luma_filter(cm, ctx, xd, filter_offset);
+                }
+
+                compute_distortion(cm,
+                                   ctx,
+                                   xd,
+                                   ctx->temp_rec_uv_buf,
+                                   ctx->ccso_stride,
+                                   ctx->training_dist_block,
+                                   &filtered_dist_frame);
+            }
         }
 
         uint64_t cur_total_dist = 0;
@@ -1665,7 +2305,11 @@ static AVM_INLINE bool /*void*/ search_max_band_log2(AV2_COMMON* cm, CcsoCtx* ct
             ccso_pre_compute_class_err_bo(cm, ctx, xd);
         } else {
             if (ctx->init_shift_bits != ctx->shift_bits || !reuse_ccso_class_info(cm)) {
-                ccso_pre_compute_class_err(cm, ctx, xd);
+                if (xd->bd == AVM_BITS_8) {
+                    ccso_pre_compute_class_err_lbd(cm, ctx, xd);
+                } else {
+                    ccso_pre_compute_class_err(cm, ctx, xd);
+                }
             } else {
                 const int max_band = 1 << max_band_log2;
 
@@ -1721,14 +2365,22 @@ static AVM_INLINE bool /*void*/ search_edge_clf(AV2_COMMON* cm, CcsoCtx* ctx, MA
         return false; //return;
     }
     if (!ctx->ccso_bo_only) {
-        ccso_derive_src_info(cm, ctx, xd);
+        if (xd->bd == AVM_BITS_8) {
+            ccso_derive_src_info_lbd(cm, ctx, xd);
+        } else {
+            ccso_derive_src_info(cm, ctx, xd);
+        }
 
         // compute the total_class_err for minimum shift_bits possible before the
         // below loop starts, later use the same in the ccso_pre_compute_class_err
         // calls.
         ctx->init_shift_bits = cm->seq_params.bit_depth - total_band_log2;
         ctx->shift_bits      = ctx->init_shift_bits;
-        ccso_pre_compute_class_err(cm, ctx, xd);
+        if (xd->bd == AVM_BITS_8) {
+            ccso_pre_compute_class_err_lbd(cm, ctx, xd);
+        } else {
+            ccso_pre_compute_class_err(cm, ctx, xd);
+        }
     }
 
     return search_max_band_log2(cm, ctx, xd); //search_max_band_log2(cm, ctx, xd);
@@ -1972,7 +2624,8 @@ static void finalize_ccso_plane(AV2_COMMON* cm, CcsoCtx* ctx, /*ThreadData* td,*
 static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                CcsoInfo* cur_frame_ccso_info, const int plane, const uint16_t* org_uv,
                                const int org_stride, const uint16_t* ext_rec_y, const uint16_t* rec_uv,
-                               const int rec_stride, int rdmult, bool error_resilient_frame_seen,
+                               const int rec_stride, const uint8_t* org_uv8, const uint8_t* ext_rec_y8,
+                               const uint8_t* rec_uv8, int rdmult, bool error_resilient_frame_seen,
 #if CONFIG_ENTROPY_STATS
                                ThreadData* td,
 #endif
@@ -2044,6 +2697,9 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
     ccso_cm->org_stride              = org_stride;
     ccso_cm->ext_rec_y               = ext_rec_y;
     ccso_cm->rec_uv                  = rec_uv;
+    ccso_cm->org_uv8                 = org_uv8;
+    ccso_cm->ext_rec_y8              = ext_rec_y8;
+    ccso_cm->rec_uv8                 = rec_uv8;
     ccso_cm->rec_stride              = rec_stride;
     ccso_cm->unfiltered_dist_block   = ctx->unfiltered_dist_block; //cpi->unfiltered_dist_block;
     ccso_cm->plane                   = plane;
@@ -2076,7 +2732,11 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
     ctx->ccso_stride_ext     = ccso_stride + (CCSO_PADDING_SIZE << 1);
 
     uint64_t unfiltered_dist_frame;
-    compute_distortion(cm, ctx, xd, rec_uv, rec_stride, ctx->unfiltered_dist_block, &unfiltered_dist_frame);
+    if (xd->bd == AVM_BITS_8) {
+        compute_distortion_lbd(cm, ctx, xd, rec_uv8, rec_stride, ctx->unfiltered_dist_block, &unfiltered_dist_frame);
+    } else {
+        compute_distortion(cm, ctx, xd, rec_uv, rec_stride, ctx->unfiltered_dist_block, &unfiltered_dist_frame);
+    }
     unfiltered_dist_frame               = ROUND_POWER_OF_TWO(unfiltered_dist_frame, (xd->bd - 8) * 2);
     const uint64_t best_unfiltered_cost = adjust_unfiltered_plane_rdcost(
         RDCOST(rdmult, av2_cost_literal(1), unfiltered_dist_frame * 16), 0 /*cpi->sf.lc_sf.skip_plane_ccso*/);
@@ -2143,6 +2803,7 @@ static void derive_ccso_filter(/*AV2_COMP* cpi*/ CcsoCtx* ctx, AV2_COMMON* cm, M
 void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame,
                  CcsoInfo* cur_frame_ccso_info, int rdmult, const uint16_t* ext_rec_y, uint16_t* rec_uv[MAX_MB_PLANE],
                  const int rec_stride[MAX_MB_PLANE], uint16_t* org_uv[MAX_MB_PLANE], const int org_stride[MAX_MB_PLANE],
+                 const uint8_t* ext_rec_y8, uint8_t* rec_uv8[MAX_MB_PLANE], uint8_t* org_uv8[MAX_MB_PLANE],
                  bool error_resilient_frame_seen
 #if CONFIG_ENTROPY_STATS
                  ,
@@ -2187,6 +2848,9 @@ void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_
                                ext_rec_y,
                                rec_uv[plane],
                                rec_stride[plane],
+                               org_uv8[plane],
+                               ext_rec_y8,
+                               rec_uv8[plane],
                                rdmult_plane,
                                error_resilient_frame_seen,
 #if CONFIG_ENTROPY_STATS
