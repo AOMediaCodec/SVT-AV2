@@ -59,10 +59,10 @@
 #include "avm_compat/av2/common/intra_dip.h"
 #include "enc_dec_process.h"
 
-void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd, uint8_t* y_intra_mode_list);
-void               get_uv_intra_mode_set(MB_MODE_INFO* mi, uint8_t* uv_intra_mode_list);
-void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
-int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
+void get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd, uint8_t* y_intra_mode_list);
+void get_uv_intra_mode_set(MB_MODE_INFO* mi, uint8_t* uv_intra_mode_list);
+void av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
+int  get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 
 // From rdopt.c
 static INLINE int is_compound_mode_disallowed(PREDICTION_MODE mode, int ref_frame0, int ref_frame1) {
@@ -1232,7 +1232,7 @@ static bool pick_comp_type(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
 
     // Skip compound on MV length
     if (ctx->inter_comp_ctrls.max_mv_length) {
-        const uint16_t max_mv_length = ctx->inter_comp_ctrls.max_mv_length;
+        const uint16_t            max_mv_length = ctx->inter_comp_ctrls.max_mv_length;
         const MB_MODE_INFO* const mbmi          = &avg_cand->mbmi;
         if (abs(mbmi->mv[0].as_mv.col) > max_mv_length || abs(mbmi->mv[0].as_mv.row) > max_mv_length ||
             abs(mbmi->mv[1].as_mv.col) > max_mv_length || abs(mbmi->mv[1].as_mv.row) > max_mv_length) {
@@ -1725,8 +1725,8 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
                          pd->subsampling_y,
                          &mbmi->chroma_ref_info);
     }
-    pd->dst.buf    = ctx->ii_inter_pred;
-    pd->dst.stride = bw;
+    pd->dst.buf                = ctx->ii_inter_pred;
+    pd->dst.stride             = bw;
     const uint8_t* src8        = NULL;
     int            src8_stride = 0;
     int64_t        sse;
@@ -3547,7 +3547,19 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             // starts from the ref MVs and moves the other MV with the projected and scaled MVD. Only the first
             // JOINT_AMVD_SCALE_FACTOR_CNT scale modes are valid with AMVD. JOINT_NEWMV_OPTFLOW reuses these MVs and is
             // copied from this cand by av2_inject_optflow_candidates
-            if (ctx->amvd_ctrls.inj_joint_new && rf[0] != rf[1] &&
+            bool joint_gated = false;
+            if (ctx->jmvd_ctrls.dist_vs_mvd_th || ctx->jmvd_ctrls.mvp_dist_th) {
+                // JMVD gates (as in av2_inject_jmvd_candidates)
+                MV_COST_PARAMS mv_cost_params;
+                MV             ref_mv      = kZeroMv;
+                MV             mv_dist_est = {.row = 0, .col = 4};
+                init_mv_cost_params(&mv_cost_params, x->mv_costs, 1, &ref_mv, cm->features.fr_mv_precision, 0);
+                int      mv_cost    = av2_get_mv_err_cost(&mv_dist_est, &mv_cost_params);
+                uint32_t distortion = MAX(ctx->best_fp_mvp_dist[rf[0]], ctx->best_fp_mvp_dist[rf[1]]);
+                joint_gated         = distortion < (uint32_t)mv_cost * ctx->jmvd_ctrls.dist_vs_mvd_th ||
+                    distortion < block_size_wide[bsize] * block_size_high[bsize] * ctx->jmvd_ctrls.mvp_dist_th;
+            }
+            if (ctx->amvd_ctrls.inj_joint_new && !joint_gated && rf[0] != rf[1] &&
                 is_valid_comp_ref_priority(ctx, JOINT_NEWMV, rf[0], rf[1])) {
                 MB_MODE_INFO base_mbmi         = *mi0org;
                 base_mbmi.mode                 = JOINT_NEWMV;
@@ -4018,10 +4030,10 @@ bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContex
 
 // Refine survivors once at the selected stage, using current neighbor data.
 bool svt_aom_refine_warp_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    AV2_COMMON* const   cm               = pcs->ppcs->av2_cm;
-    MACROBLOCK* const   x                = ctx->av2x;
-    MACROBLOCKD* const  xd               = &x->e_mbd;
-    MB_MODE_INFO* const mbmi             = &cand->mbmi;
+    AV2_COMMON* const   cm   = pcs->ppcs->av2_cm;
+    MACROBLOCK* const   x    = ctx->av2x;
+    MACROBLOCKD* const  xd   = &x->e_mbd;
+    MB_MODE_INFO* const mbmi = &cand->mbmi;
     if (!is_warp_mode(mbmi->motion_mode) || (mbmi->mode == WARPMV && !mbmi->warpmv_with_mvd_flag)) {
         return false;
     }
@@ -4350,7 +4362,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                 const int_mv       mv0 = mbmi->mv[0];
                 WarpedMotionParams wm_params0;
                 memset(&wm_params0, 0, sizeof(wm_params0));
-                bool               model_valid = true;
+                bool model_valid = true;
                 if (!av2_extend_warp_model(neighbor_is_above,
                                            bsize,
                                            &mbmi->mv[0].as_mv,
@@ -4591,7 +4603,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
                 int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand0->mbmi);
                 if ((allowed_motion_modes & (1 << WARP_DELTA))) {
-                    int max_warp_ref_idx = xd->valid_num_warp_candidates[ref_frame_type];
+                    int                  max_warp_ref_idx = xd->valid_num_warp_candidates[ref_frame_type];
                     static const uint8_t max_pyr_prec1[5] = {0, UINT8_MAX, UINT8_MAX, 3, 2};
                     const int            prune_level      = ctx->wm_ctrls.prune_warp_delta_modes;
                     const int            pyramid_level    = pcs->ppcs->temporal_layer_index + 1;
@@ -5884,7 +5896,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
                 full_pixel_search_fp* const full_pixel_search = lbd ? av2_full_pixel_search_lbd : av2_full_pixel_search;
 
                 sme                = full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
-                const MV   dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
+                const MV   dv_av2  = get_mv_from_fullmv(&best.as_fullmv);
                 const bool same_bv = hash_hit && best.as_fullmv.row == best_hash_mv.row &&
                     best.as_fullmv.col == best_hash_mv.col;
                 if (sme < INT_MAX &&
@@ -6082,11 +6094,11 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
 // Inject the MRLS candidates (mrl_index != 0) of the default-reference-line candidate at base_idx
 void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t base_idx,
                                    uint32_t* cand_total_cnt) {
-    ModeDecisionCandidate* cand_array            = ctx->fast_cand_array;
-    const bool             is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
-    const int              mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
-    const bool             allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
-    uint32_t               cand_cnt              = *cand_total_cnt;
+    ModeDecisionCandidate*        cand_array            = ctx->fast_cand_array;
+    const bool                    is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
+    const int                     mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
+    const bool                    allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
+    uint32_t                      cand_cnt              = *cand_total_cnt;
     const MdModeCacheEntry* const cached_mi = ctx->mode_cache_intra_only ? get_reusable_intra_mode_cache(ctx) : NULL;
     for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
         if (cached_mi && mrl_index != cached_mi->mrl_index) {
@@ -6147,7 +6159,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     // The uv mode list depends only on the luma mode: built once per luma mode
     uint8_t          uv_mode_lists[INTRA_MODES][UV_INTRA_MODES];
     bool             uv_mode_list_valid[INTRA_MODES] = {false};
-    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
+    const BLOCK_SIZE bsize                           = ctx->blk_geom->bsize;
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
         mbmi.joint_y_mode_delta_angle = y_intra_mode_list[mode_idx];
@@ -6758,7 +6770,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const CHROMA_REF_INFO* cri_coeff      = &blk_ptr->mbmi.chroma_ref_info;
         const BLOCK_SIZE       bsize_uv_coeff = get_plane_block_size(
             cri_coeff->bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
-        const uint32_t         uv_area        = ctx->has_uv
+        const uint32_t uv_area = ctx->has_uv
             ? (uint32_t)block_size_wide[bsize_uv_coeff] * (uint32_t)block_size_high[bsize_uv_coeff]
             : 0;
 
@@ -6838,8 +6850,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 const CHROMA_REF_INFO* cri            = &blk_ptr->mbmi.chroma_ref_info;
                 const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(
                     cri->bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
-                const int              uv_w           = block_size_wide[plane_bsize_uv];
-                const int              uv_h           = block_size_high[plane_bsize_uv];
+                const int uv_w = block_size_wide[plane_bsize_uv];
+                const int uv_h = block_size_high[plane_bsize_uv];
                 // Copy U plane recon
                 for (int row = 0; row < uv_h; ++row) {
                     svt_memcpy(dst_recon_buffer->u_buffer +

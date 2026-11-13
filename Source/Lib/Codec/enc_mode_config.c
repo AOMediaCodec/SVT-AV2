@@ -4413,6 +4413,8 @@ uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
     if (enc_mode <= ENC_MR) {
         amvd_level = 1;
+    } else if (enc_mode <= ENC_M0) {
+        amvd_level = 3;
     } else {
         amvd_level = 0;
     }
@@ -4490,7 +4492,18 @@ static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         amvd_ctrls->inj_near_new_opfl = 0;
         amvd_ctrls->inj_opfl          = 1;
         amvd_ctrls->max_drl           = 2;
-        amvd_ctrls->dist_vs_mvd_th    = 20;
+        amvd_ctrls->dist_vs_mvd_th    = 0;
+        break;
+    case 3:
+        amvd_ctrls->enabled           = 1;
+        amvd_ctrls->inj_near_new      = 0;
+        amvd_ctrls->inj_new           = 1;
+        amvd_ctrls->inj_new_new       = 0;
+        amvd_ctrls->inj_joint_new     = 1;
+        amvd_ctrls->inj_near_new_opfl = 0;
+        amvd_ctrls->inj_opfl          = 1;
+        amvd_ctrls->max_drl           = 2;
+        amvd_ctrls->dist_vs_mvd_th    = 0;
         break;
     default:
         assert(0);
