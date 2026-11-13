@@ -3806,6 +3806,11 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
     }
   }
 
+  const int svt_cnt_px = bw * bh;
+  if (xd->svt_refinemv_cnt) {
+    xd->svt_refinemv_cnt[0]++;
+    xd->svt_refinemv_cnt[1] += svt_cnt_px;
+  }
   bw += 2 * SUBBLK_REF_EXT_LINES;
   bh += 2 * SUBBLK_REF_EXT_LINES;
 
@@ -3893,6 +3898,10 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
     if (sad0 < th) return;
   }
 
+  if (xd->svt_refinemv_cnt) {
+    xd->svt_refinemv_cnt[2]++;
+    xd->svt_refinemv_cnt[3] += svt_cnt_px;
+  }
   int min_sad = sad0;
   MV refined_mv[2];
   refined_mv[0] = center_mvs[0];
@@ -3995,6 +4004,11 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
         }
     }
 
+    const int svt_cnt_px = bw * bh;
+    if (xd->svt_refinemv_cnt) {
+        xd->svt_refinemv_cnt[0]++;
+        xd->svt_refinemv_cnt[1] += svt_cnt_px;
+    }
     bw += 2 * SUBBLK_REF_EXT_LINES;
     bh += 2 * SUBBLK_REF_EXT_LINES;
 
@@ -4090,6 +4104,10 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
             return;
     }
 
+    if (xd->svt_refinemv_cnt) {
+        xd->svt_refinemv_cnt[2]++;
+        xd->svt_refinemv_cnt[3] += svt_cnt_px;
+    }
     int min_sad = sad0;
     MV  refined_mv[2];
     refined_mv[0] = center_mvs[0];

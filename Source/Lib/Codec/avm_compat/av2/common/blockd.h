@@ -2405,6 +2405,9 @@ typedef struct macroblockd {
    * (set by svt_aom_inter_pu_prediction_av2() for that prediction only); svt_opfl_skipped reports a skip */
   int svt_skip_opfl;
   int svt_opfl_skipped;
+  /*! \brief SVT MD: refinemv counters, [0] sub-blocks, [1] their pixels, [2] searched, [3] their pixels;
+   * NULL when not counted */
+  uint64_t *svt_refinemv_cnt;
 } MACROBLOCKD;
 
 /*!\cond */

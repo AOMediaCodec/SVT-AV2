@@ -167,6 +167,11 @@ typedef struct OpflCtrls {
 typedef struct RefinemvCtrls {
     // RefineMV (SAD-based sub-block MV refinement) on regular compound blocks; sets enable_refinemv
     uint8_t enabled;
+    // MD bias against decoder work (%): a candidate cost grows by srch_bias x the share of its pixels in sub-blocks
+    // that run the full refinemv search, and by exit_bias x the share in sub-blocks that stop at the first SAD
+    // check; 0 off
+    uint8_t srch_bias;
+    uint8_t exit_bias;
 } RefinemvCtrls;
 
 typedef struct MVDsignCtrls {

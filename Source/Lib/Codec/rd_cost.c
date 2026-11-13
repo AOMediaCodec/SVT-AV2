@@ -1119,6 +1119,14 @@ void svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     cand_bf->fast_luma_rate = rate - cand_bf->fast_chroma_rate;
 }
 
+// Raises an inter candidate cost by its refinemv decoder work bias (cand_bf->refinemv_bias, per mille)
+uint64_t svt_refinemv_biased_cost(const ModeDecisionCandidateBuffer* cand_bf, uint64_t cost) {
+    if (!cand_bf->refinemv_bias || !is_inter_mode(cand_bf->cand->mbmi.mode) || cost >= MAX_MODE_COST) {
+        return cost;
+    }
+    return cost + cost * cand_bf->refinemv_bias / 1000;
+}
+
 /*********************************************************************************
  * svt_aom_av1_full_cost function is used to estimate the cost of a candidate mode
  * for full mode decision module.
@@ -1168,7 +1176,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
     uint64_t mode_distortion = recon_dist;
-    uint64_t mode_cost       = RDCOST(lambda, mode_rate, mode_distortion);
+    uint64_t mode_cost       = svt_refinemv_biased_cost(cand_bf, RDCOST(lambda, mode_rate, mode_distortion));
 
     // Assign full cost
     *(cand_bf->full_cost) = mode_cost;

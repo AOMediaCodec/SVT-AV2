@@ -1063,12 +1063,30 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
     };
     // The only chroma-only inter prediction (uv_inter_comp_only) is the BAWP chroma search, never an IntraBC block
     assert(!pu.ibc_pred || pu.plane_from == AVM_PLANE_Y);
+    const RefinemvCtrls* const rmv_ctrls = &pcs->scs->refinemv_ctrls;
+    const bool                 rmv_count = !ctx->uv_inter_comp_only && (rmv_ctrls->srch_bias || rmv_ctrls->exit_bias);
+    // See MACROBLOCKD::svt_refinemv_cnt
+    uint64_t rmv_cnt[4] = {0};
+    if (rmv_count) {
+        xd->svt_refinemv_cnt = rmv_cnt;
+    }
     if (hbd_md) {
         inter_pu_prediction_hbd(ctx, pcs, cand_bf, &pu);
     } else {
         // 10-bit encodes always use the 16-bit MD
         assert(ctx->encoder_bit_depth == SVT_EIGHT_BIT);
         inter_pu_prediction_lbd(ctx, pcs, cand_bf, &pu);
+    }
+    if (rmv_count) {
+        xd->svt_refinemv_cnt = NULL;
+        // srch_bias % weighted by the share of the block in searched sub-blocks, plus exit_bias % weighted by the
+        // share in sub-blocks that stop at the first SAD check; x 10 for per mille
+        const BLOCK_SIZE bsize   = cand->mbmi.sb_type[PLANE_TYPE_Y];
+        const uint64_t   blk_px  = block_size_wide[bsize] * block_size_high[bsize];
+        const uint64_t   srch_px = rmv_cnt[3];
+        const uint64_t   exit_px = rmv_cnt[1] - srch_px;
+        cand_bf->refinemv_bias   = (uint16_t)(10 * (rmv_ctrls->srch_bias * srch_px + rmv_ctrls->exit_bias * exit_px) /
+                                              blk_px);
     }
     cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
     cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];

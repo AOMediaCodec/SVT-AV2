@@ -542,6 +542,7 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
     ModeDecisionCandidate* cand        = cand_bf->cand;
     // Prediction
     ctx->uv_intra_comp_only = false;
+    cand_bf->refinemv_bias  = 0;
     product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) ||
                                  is_intrabc_block(&cand->mbmi, ctx->av2x->e_mbd.tree_type)](
         ctx->hbd_md, ctx, pcs, cand_bf);
@@ -603,6 +604,7 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
         uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
         *(cand_bf->fast_cost) = RDCOST(full_lambda, fast_rate, luma_fast_dist);
     }
+    *(cand_bf->fast_cost) = svt_refinemv_biased_cost(cand_bf, *(cand_bf->fast_cost));
 
     // Init full cost in case we bypass stage1/stage2
     *(cand_bf->full_cost) = *(cand_bf->fast_cost);
