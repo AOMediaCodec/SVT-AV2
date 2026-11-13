@@ -201,7 +201,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 
   // Further reduce the search range.
   if (search_range < INT_MAX) {
-    const search_site_config *search_site_cfg = &search_sites[NSTEP];
+    const search_site_config *search_site_cfg = &search_sites[cm->mv_search_method /*cpi->sf.mv_sf.search_method*/];
     // Max step_param is search_site_cfg->num_search_steps.
     if (search_range < 1) {
       step_param = search_site_cfg->num_search_steps;
@@ -483,7 +483,7 @@ void av2_single_motion_search_lbd(/*const AV2_COMP *const cpi,*/
 
     // Further reduce the search range.
     if (search_range < INT_MAX) {
-        const search_site_config *search_site_cfg = &search_sites[NSTEP];
+        const search_site_config *search_site_cfg = &search_sites[cm->mv_search_method /*cpi->sf.mv_sf.search_method*/];
         // Max step_param is search_site_cfg->num_search_steps.
         if (search_range < 1) {
             step_param = search_site_cfg->num_search_steps;

@@ -3197,6 +3197,15 @@ typedef struct AV2Common {
 
   // Skip the explicit ref indices in the frame header when the implicit ref mapping matches
   int implicit_ref_frame_map;
+
+  // Motion search method (Diamond, NSTEP, Hex, Big Diamond, Square, etc).
+  int mv_search_method;
+
+  // Use fast motion vector search algorithms for allowed mv precisions.
+  // Subpel mvs can use diamond search. Full pel mvs can use existing
+  // fast search algorithms if they are called through
+  // av2_single_motion_search() funtion
+  int fast_mv_search;
 } AV2_COMMON;
 
 /*!\cond */
