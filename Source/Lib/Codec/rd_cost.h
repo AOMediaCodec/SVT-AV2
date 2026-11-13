@@ -44,6 +44,7 @@ static INLINE void av2_set_error_per_bit(MvCosts* mv_costs, int rdmult) {
 
 void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
                        uint64_t pred_dist);
+uint64_t svt_refinemv_biased_cost(const ModeDecisionCandidateBuffer* cand_bf, uint64_t cost);
 
 int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,

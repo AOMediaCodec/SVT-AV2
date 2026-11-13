@@ -106,6 +106,7 @@ typedef struct {
   REFINEMV_SUBMB_INFO refinemv_subinfo[4];  // 2x2 MI units
   int opfl_vxy[4];
   int lbd;  // pred[] holds the 8-bit samples of an 8-bit build, rows packed
+  uint64_t refinemv_cnt[4];  // what the build added to xd->svt_refinemv_cnt
 } TipMemoEntry;
 
 typedef struct {
@@ -114,7 +115,7 @@ typedef struct {
   uint8_t order[TIPMEMO_WAYS];  // entry indices, most recently used first
 } TipMemoSlot;
 
-// About 8.1 MiB (3 planes x 1024 slots x 8 ways x 344 B), one per encoding
+// About 8.8 MiB (3 planes x 1024 slots x 8 ways x 376 B), one per encoding
 // thread, allocated at its first superblock of a frame that uses TIP.
 struct TipUnitMemo {
   TipUnitHooks hooks;  // the hooks set in MACROBLOCKD::svt_tip_unit_hooks
@@ -123,6 +124,7 @@ struct TipUnitMemo {
   TipUnitDst dst;      // where the unit being looked up writes its outputs
   TipMemoEntry *cur;   // entry of the unit being looked up
   int cur_hit;         // whether cur held the unit's outputs
+  uint64_t refinemv_cnt_start[4];  // xd->svt_refinemv_cnt before a missed build
   TipMemoSlot slot[MAX_MB_PLANE][TIPMEMO_SLOTS];
   TipMemoEntry entry[MAX_MB_PLANE][TIPMEMO_SLOTS][TIPMEMO_WAYS];
 };
@@ -359,6 +361,22 @@ static int tip_memo_begin(void *ctx, const AV2_COMMON *cm,
   return tip_memo_block_key((TipUnitMemo *)ctx, cm, xd, plane, mi, refine_y);
 }
 
+// Refinemv counters of a luma unit: a hit adds the stored ones, a miss notes
+// the counters for tip_memo_store(). In verify mode the rebuild counts itself.
+static void tip_memo_count(TipUnitMemo *memo, const MACROBLOCKD *xd,
+                           int plane) {
+  if (plane != AVM_PLANE_Y || xd->svt_refinemv_cnt == NULL) return;
+  for (int k = 0; k < 4; ++k) {
+#if !TIPMEMO_VERIFY
+    if (memo->cur_hit) {
+      xd->svt_refinemv_cnt[k] += memo->cur->refinemv_cnt[k];
+      continue;
+    }
+#endif
+    memo->refinemv_cnt_start[k] = xd->svt_refinemv_cnt[k];
+  }
+}
+
 // TipUnitHooks::lookup. In verify mode a hit is not restored: the unit is
 // rebuilt and tip_memo_store() checks the outputs.
 static int tip_memo_lookup_unit(void *ctx, const MACROBLOCKD *xd, int plane,
@@ -373,6 +391,7 @@ static int tip_memo_lookup_unit(void *ctx, const MACROBLOCKD *xd, int plane,
   memo->dst = d;
   memo->cur = tip_memo_lookup(memo, xd, plane, x, y, tip_mv, pu_width,
                               pu_height, &memo->cur_hit);
+  tip_memo_count(memo, xd, plane);
 #if !TIPMEMO_VERIFY
   if (memo->cur_hit) {
     tip_memo_restore(memo->cur, &memo->dst, plane);
@@ -397,6 +416,7 @@ static int tip_memo_lookup_unit_lbd(void *ctx, const MACROBLOCKD *xd,
   memo->dst = d;
   memo->cur = tip_memo_lookup(memo, xd, plane, x, y, tip_mv, pu_width,
                               pu_height, &memo->cur_hit);
+  tip_memo_count(memo, xd, plane);
 #if !TIPMEMO_VERIFY
   if (memo->cur_hit) {
     tip_memo_restore(memo->cur, &memo->dst, plane);
@@ -409,8 +429,14 @@ static int tip_memo_lookup_unit_lbd(void *ctx, const MACROBLOCKD *xd,
 // TipUnitHooks::store.
 static void tip_memo_store(void *ctx, const MACROBLOCKD *xd, int plane) {
   TipUnitMemo *const memo = (TipUnitMemo *)ctx;
-  (void)xd;
   tip_memo_save(memo->cur, memo->cur_hit, &memo->dst, plane);
+  if (plane == AVM_PLANE_Y && !memo->cur_hit) {
+    for (int k = 0; k < 4; ++k)
+      memo->cur->refinemv_cnt[k] =
+          xd->svt_refinemv_cnt
+              ? xd->svt_refinemv_cnt[k] - memo->refinemv_cnt_start[k]
+              : 0;
+  }
 }
 
 const TipUnitHooks *av2_tip_memo_sb_begin(const AV2_COMMON *cm,

@@ -3502,8 +3502,9 @@ void set_opfl_ctrls(OpflCtrls* ctrls, uint8_t opfl_level) {
     }
 }
 
-uint8_t svt_aom_get_refinemv_level(EncMode enc_mode) {
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode) {
     (void)enc_mode;
+    (void)fast_decode;
     uint8_t refinemv_level = 1;
     return refinemv_level;
 }
@@ -3511,10 +3512,19 @@ uint8_t svt_aom_get_refinemv_level(EncMode enc_mode) {
 void set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level) {
     switch (refinemv_level) {
     case 0:
-        ctrls->enabled = 0;
+        ctrls->enabled   = 0;
+        ctrls->srch_bias = 0;
+        ctrls->exit_bias = 0;
         break;
     case 1:
-        ctrls->enabled = 1;
+        ctrls->enabled   = 1;
+        ctrls->srch_bias = 0;
+        ctrls->exit_bias = 0;
+        break;
+    case 2:
+        ctrls->enabled   = 1;
+        ctrls->srch_bias = 5;
+        ctrls->exit_bias = 2;
         break;
     default:
         assert(0);

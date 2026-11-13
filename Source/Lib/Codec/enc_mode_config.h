@@ -23,7 +23,7 @@ uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_bawp_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_bawp_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_tip_level(EncMode enc_mode);
-uint8_t svt_aom_get_refinemv_level(EncMode enc_mode);
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode);
 uint8_t svt_aom_get_implicit_ref_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_allintra(EncMode enc_mode);
