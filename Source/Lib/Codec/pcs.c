@@ -1170,6 +1170,8 @@ static INLINE void init_tip_ref_frame(AV2_COMMON* const cm) {
 static void init_av2_cm_data(AV2_COMMON* cm) {
     init_tip_ref_frame(cm);
     init_ibp_info(cm->ibp_directional_weights);
+    cm->mv_search_method = NSTEP;
+    cm->fast_mv_search   = 0;
 }
 
 static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, Ptr object_init_data_ptr) {

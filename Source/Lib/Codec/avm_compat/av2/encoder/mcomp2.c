@@ -99,9 +99,7 @@ void av2_make_default_fullpel_ms_params(
 
   init_ms_buffers(&ms_params->ms_buffers, x);
 
-  // cleanup TODO: make this a signal and test the alternatives; NSTEP is avm's value up to
-  // speed 2 (DIAMOND from speed 3), and flex_mvres restricts the choice to those two anyway.
-  SEARCH_METHODS search_method = NSTEP;//mv_sf->search_method;
+  SEARCH_METHODS search_method = cm->mv_search_method;//mv_sf->search_method;
   //const int min_dim = AVMMIN(block_size_wide[bsize], block_size_high[bsize]);
   //if (mv_sf->use_bsize_dependent_search_method) {
   //  if (min_dim >= 32) {
@@ -115,8 +113,10 @@ void av2_make_default_fullpel_ms_params(
   // MV search of flex MV precision is supported only for NSTEP or DIAMOND
   // search
   if (cm->seq_params.enable_flex_mvres &&
+      (pb_mv_precision > MV_PRECISION_ONE_PEL ||
+       !cm->fast_mv_search /*!cpi->sf.mv_sf.fast_mv_search*/) &&
       (search_method != NSTEP && search_method != DIAMOND))
-    search_method = NSTEP;
+    search_method = cm->fast_mv_search /*cpi->sf.mv_sf.fast_mv_search*/ ? DIAMOND : NSTEP;
 
   av2_set_mv_search_method(ms_params, search_sites, search_method);
 
