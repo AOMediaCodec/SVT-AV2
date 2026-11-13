@@ -488,7 +488,7 @@ typedef struct WmCtrls {
     uint8_t fast_warp_delta_decoupled_search;
     uint8_t early_term_warp_delta_refine_th_perc; // 0 disables early termination
     // No WARP_DELTA search for references with index > 2 (avm prune_warp_delta_by_ref_idx)
-    bool prune_warp_delta_by_ref_idx;
+    bool    prune_warp_delta_by_ref_idx;
     uint8_t prune_warp_delta_modes;
     // Stop the warp MV refinement when an iteration improves the cost by less than 5% (avm warp_mv_refine_early_term)
     bool refine_early_term;
@@ -943,18 +943,18 @@ typedef struct ModeDecisionContext {
     CompMvSearchCtrls comp_mv_search_ctrls;
     AmvdCtrls         amvd_ctrls;
     // Chroma blind @ MD: luma only (used for PD_PASS_0)
-    bool              chroma_blind;
+    bool chroma_blind;
 #if EN_3X3_INJECTION
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
 #endif
-    uint16_t*         cfl_temp_luma_recon;
-    uint8_t*          cfl_temp_luma_recon8; // 8-bit encodes: the CfL windows at 8 bits, same strides
-    uint8_t*          cfl_temp_chroma_recon8;
-    bool              cfl_lbd; // the CfL search runs at 8 bits
-    uint32_t          cfl_temp_luma_stride;
-    uint16_t*         cfl_temp_chroma_recon;
-    uint32_t          cfl_temp_chroma_stride;
+    uint16_t* cfl_temp_luma_recon;
+    uint8_t*  cfl_temp_luma_recon8; // 8-bit encodes: the CfL windows at 8 bits, same strides
+    uint8_t*  cfl_temp_chroma_recon8;
+    bool      cfl_lbd; // the CfL search runs at 8 bits
+    uint32_t  cfl_temp_luma_stride;
+    uint16_t* cfl_temp_chroma_recon;
+    uint32_t  cfl_temp_chroma_stride;
 
     bool           cfl_recon_staged;
     uint16_t*      mrl_temp_luma_recon;
@@ -1162,15 +1162,15 @@ typedef struct ModeDecisionContext {
     uint8_t   inject_new_pme;
     uint8_t   reduce_comp_refs_near_near;
     // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
-    uint8_t         reduce_max_drl_refmvs;
+    uint8_t reduce_max_drl_refmvs;
     // Max DRL candidates for NEARMV, and per list for NEAR_NEARMV before reduce_max_drl_refmvs (0: no cap)
-    uint8_t         near_drl_cap;
-    uint8_t         near_near_drl_cap;
-    bool            ref_costs_initialized;
-    unsigned int    ref_costs_single[SINGLE_REF_FRAMES];
-    unsigned int    ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
+    uint8_t      near_drl_cap;
+    uint8_t      near_near_drl_cap;
+    bool         ref_costs_initialized;
+    unsigned int ref_costs_single[SINGLE_REF_FRAMES];
+    unsigned int ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
     // Maximum number of candidates MD can support
-    uint32_t max_nics;
+    uint32_t                 max_nics;
     InterpolationSearchCtrls ifs_ctrls;
     // If enabled, will bypass EncDec and copy recon/quant coeffs from MD
     bool bypass_encdec;
@@ -1204,9 +1204,9 @@ typedef struct ModeDecisionContext {
     // Local IBC may reference the coded blocks of the current SB
     uint8_t ibc_cur_sb;
     // Recon writer map of the SB: per 4x4 unit, the recon id of the block recon copied there last (0: not known)
-    uint32_t recon_map_y[MAX_MIB_SQUARE];
+    uint32_t  recon_map_y[MAX_MIB_SQUARE];
     uint32_t* recon_map_uv; // MAX_MIB_SQUARE scaled by the chroma area of the color format
-    int      recon_map_stride;
+    int       recon_map_stride;
     // hbd_md of the recon picture the map describes; UINT8_MAX when the map is to be reset before its next use
     uint8_t recon_map_hbd;
     // last recon id given to a BlkStruct::recon_tmp content, and its value at the last invalidation of the map
