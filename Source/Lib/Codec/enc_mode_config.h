@@ -115,8 +115,11 @@ uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_e
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
                                            uint8_t input_resolution);
 uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_enable_restoration);
-uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf, uint8_t fast_decode,
-                                      ResolutionRange input_resolution);
+uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode);
+uint8_t svt_aom_get_gdf_level_rtc(EncMode enc_mode);
+uint8_t svt_aom_get_gdf_level_allintra(EncMode enc_mode);
+uint8_t svt_aom_get_gdf_level_from_config(uint8_t gdf_level, int8_t config_enable_gdf, uint8_t fast_decode,
+                                          ResolutionRange input_resolution);
 void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
 
 int     get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer);
