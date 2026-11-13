@@ -1211,29 +1211,23 @@ static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, const MV_REFERE
     return skip_comp;
 }
 
-// Pick the best inter-inter compound type (AVG, DIFF or WEDGE) for a bipred AVG candidate.
-
-static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count) {
-    // index of MD_COMP_AVG candidate (to be used to copy cand info for other modes)
-    // assumes the avg cand is the previously injected candidate
-    const uint32_t         avg_cand_idx = *total_cand_count - 1;
-    ModeDecisionCandidate* avg_cand     = &ctx->fast_cand_array[avg_cand_idx];
-
+// Pick the best inter-inter compound type (AVG, DIFF or WEDGE) for a regular bipred AVG candidate. True if changed.
+static bool pick_comp_type(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* avg_cand) {
     // Get allowable compound types based on settings and block size
     MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
         pcs->ppcs->av2_cm, ctx->inter_comp_ctrls.tot_comp_types, ctx->blk_geom->bsize);
     if (tot_comp_types == (MD_COMP_AVG + 1)) {
-        return;
+        return false;
     }
 
     // Distortion-based ref pruning for compound types
     if (!is_valid_bipred_ref(ctx, INTER_COMP_GROUP, avg_cand->mbmi.ref_frame[0], avg_cand->mbmi.ref_frame[1])) {
-        return;
+        return false;
     }
 
     // Skip compound on neighbour info
     if (skip_compound_on_ref_types(ctx, avg_cand->mbmi.ref_frame)) {
-        return;
+        return false;
     }
 
     // Skip compound on MV length
@@ -1242,13 +1236,13 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
         const MB_MODE_INFO* const mbmi          = &avg_cand->mbmi;
         if (abs(mbmi->mv[0].as_mv.col) > max_mv_length || abs(mbmi->mv[0].as_mv.row) > max_mv_length ||
             abs(mbmi->mv[1].as_mv.col) > max_mv_length || abs(mbmi->mv[1].as_mv.row) > max_mv_length) {
-            return;
+            return false;
         }
     }
     // Generate the buffers that will be used in the DIFF/WEDGE search. Also applies the
     // pred0_to_pred1_mult early exit.
     if (svt_aom_calc_pred_masked_compound(pcs, ctx, avg_cand)) {
-        return;
+        return false;
     }
 
     INTERINTER_COMPOUND_DATA best_comp;
@@ -1256,7 +1250,77 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     const MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types, &best_comp);
     if (best_type != MD_COMP_AVG) {
         determine_compound_mode(ctx, avg_cand, best_type, &best_comp);
+        return true;
     }
+    return false;
+}
+
+static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count) {
+    // Deferred: MDS0 sees AVG, the survivors are searched at their stage
+    if (ctx->inter_comp_ctrls.search_stage == MD_STAGE_0) {
+        // assumes the avg cand is the previously injected candidate
+        pick_comp_type(pcs, ctx, &ctx->fast_cand_array[*total_cand_count - 1]);
+    }
+}
+
+bool svt_aom_refine_masked_comp_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                          ModeDecisionCandidate* cand) {
+    const InterCompCtrls* const ctrls = &ctx->inter_comp_ctrls;
+    MB_MODE_INFO* const         mbmi  = &cand->mbmi;
+    if (ctrls->search_stage == MD_STAGE_0 || !is_inter_mode(mbmi->mode) || !has_second_ref(mbmi) || mbmi->skip_mode ||
+        mbmi->use_amvd || mbmi->interinter_comp.type != COMPOUND_AVERAGE || mbmi->cwp_idx != CWP_EQUAL ||
+        mbmi->motion_mode != SIMPLE_TRANSLATION) {
+        return false;
+    }
+    // The modes searched at injection
+    bool searched_mode;
+    switch (mbmi->mode) {
+    case NEAR_NEARMV:
+        searched_mode = ctrls->do_near_near;
+        break;
+    case NEW_NEARMV:
+    case NEAR_NEWMV:
+        searched_mode = ctrls->do_nearest_near_new;
+        break;
+    case NEW_NEWMV:
+        searched_mode = ctrls->do_me || ctrls->do_pme || ctrls->do_3x3_bi;
+        break;
+    case GLOBAL_GLOBALMV:
+        searched_mode = ctrls->do_global;
+        break;
+    default:
+        searched_mode = false;
+        break;
+    }
+    if (!searched_mode) {
+        return false;
+    }
+    MdStage stage = ctrls->search_stage;
+    assert(stage <= MD_STAGE_3);
+    if (!ctx->perform_mds1) {
+        stage = MD_STAGE_3;
+    } else {
+        if (stage == MD_STAGE_1 && ctx->bypass_md_stage_1) {
+            stage = MD_STAGE_2;
+        }
+        if (stage == MD_STAGE_2 && ctx->bypass_md_stage_2) {
+            stage = MD_STAGE_3;
+        }
+    }
+    if (ctx->md_stage != stage) {
+        return false;
+    }
+
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    MB_MODE_INFO*      saved_mi;
+    SAVE_MI(saved_mi, xd->mi[0]);
+    SET_MI(xd->mi[0], mbmi);
+    // Filters may differ from injection, so build fresh
+    ctx->cmp_store.pred0_cnt = 0;
+    ctx->cmp_store.pred1_cnt = 0;
+    const bool changed       = pick_comp_type(pcs, ctx, cand);
+    RESTORE_MI(xd->mi[0], saved_mi);
+    return changed;
 }
 
 // The CWP weight search (set_cwp_search_mask()) of xd->mi[0], with pd->pre aimed at the 16-bit references: at 8 bits

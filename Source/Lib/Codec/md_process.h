@@ -128,6 +128,8 @@ typedef struct InterCompCtrls {
     // the AV1 convolve kernels, whose taps are selected on the width and stop at 128. Those blocks
     // fall back to the avm 16-bit path even when this is set.
     bool use_8bit_search;
+    // MDS0: DIFF/WEDGE searched at injection. MDS1-3: MDS0 sees AVG, survivors searched; skipped stages fall forward.
+    MdStage search_stage;
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {

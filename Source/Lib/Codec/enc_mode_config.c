@@ -2154,6 +2154,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->do_nearest_near_new = 0;
         inter_comp_ctrls->do_3x3_bi           = 0;
         inter_comp_ctrls->do_global           = 0;
+        inter_comp_ctrls->search_stage        = MD_STAGE_0;
         break;
     case 1: //FULL
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2171,6 +2172,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
+        inter_comp_ctrls->search_stage        = MD_STAGE_0;
         break;
     case 2:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2178,16 +2180,17 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->do_near_near        = 1;
         inter_comp_ctrls->do_me               = 1;
         inter_comp_ctrls->do_pme              = 1;
-        inter_comp_ctrls->do_nearest_near_new = 0;
-        inter_comp_ctrls->do_3x3_bi           = 0;
+        inter_comp_ctrls->do_nearest_near_new = 1;
+        inter_comp_ctrls->do_3x3_bi           = 1;
         inter_comp_ctrls->do_global           = 1;
 
         inter_comp_ctrls->skip_on_ref_info    = 0;
-        inter_comp_ctrls->use_rate            = 0;
+        inter_comp_ctrls->use_rate            = 1;
         inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
-        inter_comp_ctrls->pred0_to_pred1_mult = 1;
+        inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
+        inter_comp_ctrls->search_stage        = MD_STAGE_1;
         break;
     case 3:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2205,6 +2208,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
+        inter_comp_ctrls->search_stage        = MD_STAGE_1;
         break;
     case 4:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2222,6 +2226,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 4;
         inter_comp_ctrls->max_mv_length       = 32;
+        inter_comp_ctrls->search_stage        = MD_STAGE_1;
         break;
     default:
         assert(0);
@@ -6671,6 +6676,8 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 
     if (enc_mode <= ENC_M2) {
         comp_level = 1;
+    } else if (enc_mode <= ENC_M3) {
+        comp_level = 2;
     } else {
         comp_level = 0;
     }
