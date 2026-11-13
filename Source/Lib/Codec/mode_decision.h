@@ -153,6 +153,9 @@ bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, struct ModeDecisio
 // Refine at the selected stage; return true if changed. Keep the starting model on failure.
 bool   svt_aom_refine_warp_candidate(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                      ModeDecisionCandidate* cand);
+// Deferred compound type search of an AVG survivor at its stage; return true if the type changed.
+bool   svt_aom_refine_masked_comp_candidate(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                            ModeDecisionCandidate* cand);
 void   svt_aom_set_tuned_blk_lambda(struct ModeDecisionContext* ctx, PictureControlSet* pcs);
 void   svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlkStruct* blk_ptr);
 

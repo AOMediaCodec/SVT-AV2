@@ -512,17 +512,34 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
     return (satd_cost);
 }
 
+// MDS0 luma distortion: variance of the prediction residual
+static uint64_t mds0_luma_dist(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                               PictureBufferDesc* input_pic, const BlockLocation* loc) {
+    const uint32_t          input_origin_index = loc->input_origin_index;
+    const AomVarianceFnPtr* fn_ptr             = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
+    PictureBufferDesc*      pred               = cand_bf->pred;
+    unsigned int            sse;
+    if (!ctx->hbd_md) {
+        uint8_t* pred_y = pred->y_buffer;
+        uint8_t* src_y  = input_pic->y_buffer + input_origin_index;
+        return fn_ptr->vf(pred_y, pred->y_stride, src_y, input_pic->y_stride, &sse);
+    }
+    uint16_t* pred_y = ((uint16_t*)pred->y_buffer);
+    uint16_t* src_y  = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+    // vf_hbd_10  scales the bit depth internally.
+    return fn_ptr->vf_hbd_10(
+        CONVERT_TO_BYTEPTR(pred_y), pred->y_stride, CONVERT_TO_BYTEPTR(src_y), input_pic->y_stride, &sse);
+}
+
 // Returns true when the candidate is pruned by the MDS0 distortion check. A pruned candidate gets no rate (its
 // fast_luma_rate/fast_chroma_rate are left as the previous candidate of the buffer set them), so it must not be
 // processed by the subsequent MD stages.
 static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs, ModeDecisionContext* ctx,
                            PictureBufferDesc* input_pic, BlockLocation* loc) {
-    const uint32_t input_origin_index = loc->input_origin_index;
-    uint64_t       luma_fast_dist;
+    uint64_t luma_fast_dist;
     // AV2 lambda is already bit-depth adjusted, so use the active MD lambda directly.
     uint32_t               full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     ModeDecisionCandidate* cand        = cand_bf->cand;
-    PictureBufferDesc*     pred        = cand_bf->pred;
     // Prediction
     ctx->uv_intra_comp_only = false;
     product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) ||
@@ -537,21 +554,7 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
     //} else
     {
         // Distortion
-        if (!ctx->hbd_md) {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
-            unsigned int            sse;
-            uint8_t*                pred_y = pred->y_buffer;
-            uint8_t*                src_y  = input_pic->y_buffer + input_origin_index;
-            cand_bf->luma_fast_dist        = fn_ptr->vf(pred_y, pred->y_stride, src_y, input_pic->y_stride, &sse);
-        } else {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
-            unsigned int            sse;
-            uint16_t*               pred_y = ((uint16_t*)pred->y_buffer);
-            uint16_t*               src_y  = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
-            // vf_hbd_10  scales the bit depth internally.
-            cand_bf->luma_fast_dist = fn_ptr->vf_hbd_10(
-                CONVERT_TO_BYTEPTR(pred_y), pred->y_stride, CONVERT_TO_BYTEPTR(src_y), input_pic->y_stride, &sse);
-        }
+        cand_bf->luma_fast_dist = mds0_luma_dist(ctx, cand_bf, input_pic, loc);
         // Shift variance by 4 because we use full lambda in the cost (since variance is proportional to sse)
         // and full lambda is set with the expectation the variance is a squared metric shifted by 4 (the same
         // shift is applied to sse in the full loop)
@@ -2101,6 +2104,67 @@ static bool refine_warp_candidate(PictureControlSet* pcs, ModeDecisionContext* c
     return true;
 }
 
+// Keep the deferred compound type only if it beats the AVG on the MDS0 cost; else restore the AVG.
+static bool refine_comp_type(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                             PictureBufferDesc* input_pic, BlockLocation* loc) {
+    // Searched at injection
+    if (ctx->inter_comp_ctrls.search_stage == MD_STAGE_0) {
+        return false;
+    }
+    ModeDecisionCandidate* const   cand      = cand_bf->cand;
+    const INTERINTER_COMPOUND_DATA avg_comp  = cand->mbmi.interinter_comp;
+    const uint8_t                  avg_group = cand->mbmi.comp_group_idx;
+    if (!svt_aom_refine_masked_comp_candidate(pcs, ctx, cand)) {
+        return false;
+    }
+    const uint64_t avg_luma_rate   = cand_bf->fast_luma_rate;
+    const uint64_t avg_chroma_rate = cand_bf->fast_chroma_rate;
+    ctx->uv_intra_comp_only        = false;
+    ctx->uv_inter_comp_only        = false;
+    // Luma only, no filter search: when IFS or chroma runs, the full loop predicts again
+    const bool saved_do_ifs    = ctx->mds_do_ifs;
+    const bool saved_do_chroma = ctx->mds_do_chroma;
+    ctx->mds_do_ifs            = false;
+    ctx->mds_do_chroma         = false;
+    product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
+    uint64_t cost = mds0_luma_dist(ctx, cand_bf, input_pic, loc) << 4;
+    if (ctx->shut_fast_rate) {
+        cand_bf->fast_luma_rate   = 0;
+        cand_bf->fast_chroma_rate = 0;
+    } else {
+        svt_av2_fast_rate(pcs, ctx, cand_bf);
+        const uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+        cost                       = RDCOST(full_lambda, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, cost);
+    }
+    const bool keep = cost < *(cand_bf->fast_cost);
+    if (keep) {
+        // The old TX decisions no longer match the new prediction.
+        cand_bf->valid_tx_part                                          = false;
+        cand_bf->prev_luma_no_coeff                                     = false;
+        cand->mbmi.skip_txfm[ctx->av2x->e_mbd.tree_type == CHROMA_PART] = 0;
+    } else {
+        cand->mbmi.interinter_comp = avg_comp;
+        cand->mbmi.comp_group_idx  = avg_group;
+        // The MDS1/MDS3 full loop always follows, and predicts again when IFS or chroma runs
+        if (ctx->md_stage == MD_STAGE_2 || !(saved_do_ifs || saved_do_chroma)) {
+            product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
+        }
+        cand_bf->fast_luma_rate   = avg_luma_rate;
+        cand_bf->fast_chroma_rate = avg_chroma_rate;
+    }
+    ctx->mds_do_ifs    = saved_do_ifs;
+    ctx->mds_do_chroma = saved_do_chroma;
+    return keep;
+}
+
+static bool refine_inter_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                   ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
+                                   BlockLocation* loc) {
+    const bool comp_changed = refine_comp_type(pcs, ctx, cand_bf, input_pic, loc);
+    const bool warp_refined = refine_warp_candidate(pcs, ctx, cand_bf);
+    return comp_changed || warp_refined;
+}
+
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -2120,7 +2184,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
-        refine_warp_candidate(pcs, ctx, cand_bf);
+        refine_inter_candidate(pcs, ctx, cand_bf, input_pic, loc);
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
     }
 }
@@ -2153,9 +2217,9 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf     = cand_bf_ptr_array[cand_bf_idx];
         ModeDecisionCandidate*       cand        = cand_bf->cand;
-        const bool                   warp_refined = refine_warp_candidate(pcs, ctx, cand_bf);
-        // Recompute RD for a changed warp instead of reusing MDS1's cost.
-        if (!warp_refined && (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra)) {
+        const bool                   refined     = refine_inter_candidate(pcs, ctx, cand_bf, input_pic, loc);
+        // Recompute RD after refinement instead of reusing MDS1's cost.
+        if (!refined && (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra)) {
             continue;
         }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
@@ -2203,7 +2267,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             *(cand_bf->full_cost) = MAX_MODE_COST;
             continue;
         }
-        refine_warp_candidate(pcs, ctx, cand_bf);
+        refine_inter_candidate(pcs, ctx, cand_bf, input_pic, loc);
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         if (ctx->txt_ctrls.skip_tx_search_prev_no_coeff && cand_bf->prev_luma_no_coeff) {

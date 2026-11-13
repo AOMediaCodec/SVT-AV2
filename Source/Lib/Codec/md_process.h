@@ -125,6 +125,8 @@ typedef struct InterCompCtrls {
     // Data path of the mask search. false: always the avm 16-bit path. true: on an
     // 8-bit encode, at every block width. 10-bit always uses the avm 16-bit path.
     bool use_8bit_search;
+    // MDS0: DIFF/WEDGE searched at injection. MDS1-3: MDS0 sees AVG, survivors searched; skipped stages fall forward.
+    MdStage search_stage;
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {
