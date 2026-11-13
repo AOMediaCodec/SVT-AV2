@@ -3582,7 +3582,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 1;
         ctrls->output_reuse_ref_build   = 1;
-        ctrls->tip_first_margin_pct     = 1;
+        ctrls->tip_first_margin_pct     = -40;
         ctrls->tip_first_follow_parent  = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
@@ -3599,7 +3599,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_first_max_run        = 99;
         ctrls->tip_first_zero_offset    = 1;
         ctrls->output_reuse_ref_build   = 1;
-        ctrls->tip_first_margin_pct     = 1;
+        ctrls->tip_first_margin_pct     = -40;
         ctrls->tip_first_follow_parent  = 1;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
