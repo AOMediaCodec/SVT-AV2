@@ -886,6 +886,14 @@ typedef struct LOOP_FILTER_SPEED_FEATURES {
   // filters (optimize_frame_filters_with_rounding() in pickrst.c) and keep the
   // filters found by the class-count search.
   int skip_wienerns_frame_filter_rounding;
+
+  // If set and a reference frame has frame-level filters for the plane, use
+  // them (temporal prediction) and skip the class-count search.
+  int wienerns_use_ref_frame_filters;
+
+  // If set, the per-RU merge candidates are evaluated in the statistics
+  // domain, calibrated with the SSE of the RU's own filter.
+  int wienerns_stat_merge_eval;
 } LOOP_FILTER_SPEED_FEATURES;
 //
 // typedef struct FLEXMV_PRECISION_SPEED_FEATURES {

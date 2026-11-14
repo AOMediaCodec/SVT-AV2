@@ -39,6 +39,9 @@ typedef struct WnFilterCtrls {
     bool     avm_fast_frame_filter_opt;
     bool     avm_skip_frame_filter_rounding; // 1: skip the WIENER_NONSEP frame filter rounding refinement
     uint8_t  skip_top_layers; // no search on this many top temporal layers (0: search every layer)
+    bool     avm_use_ref_frame_filters; // 1: use a reference frame's frame filters, skip the class-count search
+    bool     avm_chroma_base_only; // 1: search chroma on the base layer only
+    bool     avm_stat_merge_eval; // 1: evaluate the per-RU merge candidates from the RU statistics
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {

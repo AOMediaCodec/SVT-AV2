@@ -190,6 +190,9 @@ typedef struct RstUnitSnapshot {
     int64_t               merge_bits;
     int64_t               merge_sse_cand;
     int64_t               merge_bits_cand;
+    // Difference between the SSE of filtering this RU with its own filter and the SSE predicted for that
+    // filter from the RU statistics. Calibrates the statistics-domain merge evaluations.
+    double stat_sse_offset;
     // Pointers to respective stats in RstUnitStats.
     const double* A;
     const double* b;
@@ -1961,10 +1964,24 @@ void populate_current_unit_indices(const RestSearchCtxt* rsc, const WienernsFilt
     }
 }
 
+static double calculate_distortion_improvement(const double* A, int stride, const double* b, int num_feat,
+                                               const int16_t* filter_taps, int tap_qstep);
+
+// Predicts the SSE of filtering an RU with the taps of one class from the RU statistics (single-class
+// statistics only): d = sse - 2 * b^T f + f^T A f.
+static double predict_sse_from_stats(const double* A, const double* b, int64_t sse_none, const int16_t* taps,
+                                     const WienernsFilterParameters* nsfilter_params) {
+    const int    tap_shift = nsfilter_params->nsfilter_config.prec_bits;
+    const int    tap_qstep = 1 << tap_shift;
+    const int    num_feat  = nsfilter_params->ncoeffs;
+    const double del_d     = calculate_distortion_improvement(A, num_feat, b, num_feat, taps, tap_qstep);
+    return (double)sse_none + del_d / ((double)tap_qstep * (double)tap_qstep);
+}
+
 double set_cand_merge_sse_and_bits(RestSearchCtxt* rsc, const WienernsFilterParameters* nsfilter_params,
                                    const AV2PixelRect* tile_rect, int begin_idx_cand, Vector* current_unit_stack,
                                    WienerNonsepInfo* token_wienerns_info_cand, RestorationUnitInfo* rui_merge_cand,
-                                   int wiener_class_id) {
+                                   int wiener_class_id, int use_stat_sse) {
     const int               last_idx  = ((RstUnitSnapshot*)avm_vector_back(current_unit_stack))->rest_unit_idx;
     const int               is_uv     = (rsc->plane != AVM_PLANE_Y);
     const MACROBLOCK* const x         = rsc->x;
@@ -1992,6 +2009,17 @@ double set_cand_merge_sse_and_bits(RestSearchCtxt* rsc, const WienernsFilterPara
 
         if (old_rusi->bru_unit_skipped) {
             old_unit->merge_sse_cand = 0;
+        } else if (use_stat_sse) {
+            // Single-class statistics: class wiener_class_id is class 0
+            assert(wiener_class_id == 0);
+            const double sse = predict_sse_from_stats(
+                                   old_unit->A,
+                                   old_unit->b,
+                                   old_rusi->sse[RESTORE_NONE],
+                                   const_nsfilter_taps(&rui_merge_cand->wienerns_info, wiener_class_id),
+                                   nsfilter_params) +
+                old_unit->stat_sse_offset;
+            old_unit->merge_sse_cand = (int64_t)AVMMAX(0.0, sse + 0.5);
         } else {
             const int ss_x           = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_x;
             const int ss_y           = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_y;
@@ -2314,6 +2342,9 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
 
     const int num_classes = rsc->num_filter_classes;
     assert(num_classes == rsc->wienerns_bank.filter[0].num_classes);
+    // Merge candidates are evaluated in the statistics domain only with single-class statistics
+    const int use_stat_merge = rsc->lpf_sf->wienerns_stat_merge_eval && num_classes == 1 &&
+        unit_stats->num_stats_classes == 1;
     if (num_classes > 1) {
         rui.wiener_class_id_restrict = -1;
         calc_finer_tile_search_error(rsc, limits, &rsc->tile_rect, &rui);
@@ -2363,6 +2394,15 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
     unit_snapshot.rest_unit_idx                 = rest_unit_idx;
     unit_snapshot.A                             = unit_stats->A;
     unit_snapshot.b                             = unit_stats->b;
+    unit_snapshot.stat_sse_offset               = 0;
+    if (use_stat_merge) {
+        unit_snapshot.stat_sse_offset = (double)rusi->sse[RESTORE_WIENER_NONSEP] -
+            predict_sse_from_stats(unit_stats->A,
+                                   unit_stats->b,
+                                   rusi->sse[RESTORE_NONE],
+                                   const_nsfilter_taps(&rusi->wienerns_info, 0),
+                                   nsfilter_params);
+    }
     rusi->best_rtype[RESTORE_WIENER_NONSEP - 1] = rtype;
     rsc->sse += rusi->sse[rtype];
     rsc->bits += bits_nomerge_base;
@@ -2522,8 +2562,10 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
 
             // After this call rsc will have updated buffers. We will reset below if
             // not merging.
-            finer_tile_search_wienerns(
-                rsc, NULL, &rsc->tile_rect, &rui_merge_cand, nsfilter_params, 1, begin_wienerns_bank, c_id);
+            if (!use_stat_merge) {
+                finer_tile_search_wienerns(
+                    rsc, NULL, &rsc->tile_rect, &rui_merge_cand, nsfilter_params, 1, begin_wienerns_bank, c_id);
+            }
 
             // Iterate through vector to set candidate merge sse and bits on
             // current_unit_stack.
@@ -2534,7 +2576,8 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
                                                                        current_unit_stack,
                                                                        &token_wienerns_info_cand,
                                                                        &rui_merge_cand,
-                                                                       c_id);
+                                                                       c_id,
+                                                                       use_stat_merge);
 
             // Find the candidate that brings the largest improvement over touched
             // RUs. The best such candidate can still be worse than nomerge.
@@ -3611,6 +3654,30 @@ static double optimize_frame_filters_with_rounding(RestSearchCtxt* rsc, WienerNo
 }
 #endif // USE_FINER_TILE
 
+// Whether a reference frame has frame filters usable for this plane (same conditions as the temporal
+// prediction search in find_optimal_num_classes_and_frame_filters())
+static int has_ref_frame_filters(const RestSearchCtxt* rsc) {
+    const int num_ref_frames = (frame_is_intra_only(rsc->cm) || frame_is_sframe(rsc->cm))
+        ? 0
+        : rsc->cm->ref_frames_info.num_total_refs;
+    for (int ref_idx = 0; ref_idx < num_ref_frames; ref_idx++) {
+        if (get_ref_frame_buf(rsc->cm, ref_idx)->is_restricted || ref_idx == rsc->cm->bru.update_ref_idx) {
+            continue;
+        }
+        RestorationInfo rsi = get_ref_frame_buf(rsc->cm, ref_idx)->rst_info[rsc->plane];
+        if (!rsi.frame_filters_on) {
+            const int alternate_plane = alternate_ref_plane(rsc->plane);
+            if (alternate_plane != -1) {
+                rsi = get_ref_frame_buf(rsc->cm, ref_idx)->rst_info[alternate_plane];
+            }
+        }
+        if (rsi.frame_filters_on) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // At the end of this routine all stats will be collapsed to one.
 static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
     const int max_num_classes_allowed = max_num_classes(rsc->plane);
@@ -3632,7 +3699,9 @@ static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
     int    num_stats_classes = rsc->num_stats_classes;
     initialize_stat_weights(rsc);
     rsc->temporal_pred_flag = 0;
-    for (int i = 0; i < num_try; ++i) {
+    // Reuse the frame filters of a reference frame (if any has them) instead of searching new ones
+    const int skip_class_search = rsc->lpf_sf->wienerns_use_ref_frame_filters && has_ref_frame_filters(rsc);
+    for (int i = 0; i < num_try && !skip_class_search; ++i) {
         const int num_target_classes = num_classes_to_try[i];
         assert(decode_num_filter_classes(encode_num_filter_classes(num_target_classes)) == num_target_classes);
         if (num_target_classes > max_num_classes_allowed) {
@@ -3664,6 +3733,13 @@ static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
         }
     }
 
+    if (skip_class_search) {
+        // The stats collapse to a single class, as after the search
+        if (num_stats_classes > 1) {
+            collapse_all_stats(rsc, num_stats_classes, 1);
+        }
+        best_num_classes = 1;
+    }
     assert(best_num_classes != -1);
     (void)best_utilization;
 
@@ -3671,7 +3747,7 @@ static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
     rsc->best_num_filter_classes = best_num_classes;
 
 #if USE_FINER_TILE
-    if (!rsc->lpf_sf->skip_wienerns_frame_filter_rounding) {
+    if (!skip_class_search && !rsc->lpf_sf->skip_wienerns_frame_filter_rounding) {
         tmp_filter            = best_filter;
         const double tmp_cost = optimize_frame_filters_with_rounding(rsc, &best_filter, best_cost_array);
         if (tmp_cost >= 0 && tmp_cost < best_cost) {
@@ -3681,11 +3757,13 @@ static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
         }
     }
 #endif // USE_FINER_TILE
-    assert(best_filter.num_classes == best_num_classes);
-    initialize_bank_with_best_frame_filter_match(rsc, &best_filter, &tmp_bank, 1);
+    if (!skip_class_search) {
+        assert(best_filter.num_classes == best_num_classes);
+        initialize_bank_with_best_frame_filter_match(rsc, &best_filter, &tmp_bank, 1);
 
-    int64_t filter_bits    = 0;
-    rsc->frame_filter_cost = calculate_frame_filters_cost(rsc, &tmp_bank, &best_filter, &filter_bits);
+        int64_t filter_bits    = 0;
+        rsc->frame_filter_cost = calculate_frame_filters_cost(rsc, &tmp_bank, &best_filter, &filter_bits);
+    }
 
     int8_t    best_ref_idx   = -1;
     const int num_ref_frames = (frame_is_intra_only(rsc->cm) || frame_is_sframe(rsc->cm))
