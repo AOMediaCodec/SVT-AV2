@@ -4068,8 +4068,7 @@ void svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_level)
 }
 
 uint8_t svt_aom_get_fsc_level_default(EncMode enc_mode) {
-    (void)enc_mode;
-    uint8_t fsc_level = 1;
+    uint8_t fsc_level = enc_mode <= ENC_M4 ? 1 : 0;
 #if SHUT_FSC
     fsc_level = 0;
 #endif
