@@ -1188,6 +1188,19 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
         break;
+    case 5: // level 4 with no search on the top 3 temporal layers
+        ctrls->enabled                                 = 1; // CCSO on
+        ctrls->ccso_early_termination                  = 2; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass                        = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse                        = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats               = 1;
+        ctrls->ccso_max_band_candidates                = 8;
+        ctrls->skip_top_layers                         = 3;
+        ctrls->ccso_ranked_search                      = 0;
+        ctrls->ccso_terminate_search_luma_pass_count   = 0;
+        ctrls->ccso_terminate_search_chroma_pass_count = 0;
+        ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        break;
     default:
         assert(0);
         break;
@@ -1233,7 +1246,7 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode, uint8_t is_base) {
     } else if (enc_mode <= ENC_M3) {
         ccso_lvl = is_base ? 3 : 4;
     } else if (enc_mode <= ENC_M5) {
-        ccso_lvl = 4;
+        ccso_lvl = 5;
     } else {
         ccso_lvl = 0;
     }
