@@ -2398,7 +2398,7 @@ uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode) {
     uint8_t gdf_level;
     if (enc_mode <= ENC_M2) {
         gdf_level = 1;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M5) {
         gdf_level = 2;
     } else {
         gdf_level = 0;
@@ -6759,7 +6759,7 @@ static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t al
 
 uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
     uint8_t imp_msk_bld_level;
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M5) {
         imp_msk_bld_level = 1;
     } else {
         imp_msk_bld_level = 0;
