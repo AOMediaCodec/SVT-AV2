@@ -638,13 +638,17 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     const WnFilterCtrls*       wnc = &ppcs->wn_filter_ctrls;
     LOOP_FILTER_SPEED_FEATURES lpf_sf;
     memset(&lpf_sf, 0, sizeof(lpf_sf));
-    lpf_sf.disable_loop_restoration_chroma     = !wnc->avm_search_chroma;
+    // Chroma: off, or searched on the base layer only
+    lpf_sf.disable_loop_restoration_chroma = !wnc->avm_search_chroma ||
+        (wnc->avm_chroma_base_only && ppcs->temporal_layer_index > 0);
     lpf_sf.disable_lr_filter                   = !wnc->enabled;
     lpf_sf.wienerns_refine_iters               = wnc->avm_refine_iters;
     lpf_sf.reduce_lr_unit_size_by_pyr          = wnc->avm_reduce_ru_size_by_pyr;
     lpf_sf.reduce_lr_unit_size_by_pyr_drop_low = wnc->avm_reduce_ru_size_by_pyr_drop_low;
     lpf_sf.wienerns_fast_frame_filter_opt      = wnc->avm_fast_frame_filter_opt;
     lpf_sf.skip_wienerns_frame_filter_rounding = wnc->avm_skip_frame_filter_rounding;
+    lpf_sf.wienerns_use_ref_frame_filters      = wnc->avm_use_ref_frame_filters;
+    lpf_sf.wienerns_stat_merge_eval            = wnc->avm_stat_merge_eval;
 
     // 5. Allocate search scratch (trial rst_frame, rlbs, wiener_class_id, frame-filter dictionary).
     avm_realloc_frame_buffer(&av2cm->rst_frame,
