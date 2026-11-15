@@ -821,6 +821,8 @@ typedef struct macroblock {
    *  Buffer used for upsampled prediction.
    */
     uint16_t* upsample_pred;
+    //! Scratch for the one-sided OPFL MV refinement: 6 * MAX_SB_SQUARE.
+    int16_t* omvs_scratch;
     /**@}*/
 
     /*****************************************************************************
