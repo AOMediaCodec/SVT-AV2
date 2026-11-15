@@ -593,6 +593,7 @@ typedef struct TxtControls {
     // than satd_early_exit_th_* percent above the best SATD of the TX block. 0: off, lower is more aggressive
     uint8_t satd_early_exit_th_intra;
     uint8_t satd_early_exit_th_inter;
+    bool    satd_early_exit_keep_idtx_1d;
 } TxtControls;
 
 typedef struct TcqCtrls {

@@ -2735,8 +2735,11 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                                       av2_get_max_eob(ctx->tx_size));
     if (satd < *ctx->best_satd)
       *ctx->best_satd = satd;
-    else if ((satd - *ctx->best_satd) * 100 >
-             *ctx->best_satd * ctx->satd_exit_th)
+    else if (!(x->txt_ctrls.satd_early_exit_keep_idtx_1d && ctx->is_inter &&
+               (primary_tx_type == IDTX || primary_tx_type == V_DCT ||
+                primary_tx_type == H_DCT)) &&
+             (satd - *ctx->best_satd) * 100 >
+                 *ctx->best_satd * ctx->satd_exit_th)
       return;
   }
   *coeffs_available = 1;
