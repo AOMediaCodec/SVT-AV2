@@ -510,11 +510,11 @@ typedef struct {
 //} JOINT_AMVDNEWMV_STATS;
 //
 int opfl_refine_fullpel_mv_one_sided(
-    const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const AV2_COMMON *cm, MACROBLOCK *x, MACROBLOCKD *xd,
     const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
     const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
 // Its 8-bit twin: the SAD and the block copies on the 8-bit views of the source and the reference
-int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
+int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCK *x, MACROBLOCKD *xd,
                                          const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
                                          const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
 //

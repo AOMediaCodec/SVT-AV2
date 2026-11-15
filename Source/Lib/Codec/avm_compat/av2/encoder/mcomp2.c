@@ -297,7 +297,7 @@ int get_opfl_mv_iterations(const AV2_COMMON *cm, const MB_MODE_INFO *mbmi) {
 // and one predicted block (P0) to derives an MV delta, which is by itself
 // relative to P0.
 int opfl_refine_fullpel_mv_one_sided(
-    const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const AV2_COMMON *cm, MACROBLOCK *x, MACROBLOCKD *xd,
     const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
     const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize) {
   (void)cm;
@@ -320,20 +320,18 @@ int opfl_refine_fullpel_mv_one_sided(
   int vx0, vx1, vy0, vy1;
   int16_t *gx0, *gy0;
   uint16_t *dst0 = NULL, *dst1 = NULL;
-  gx0 = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
-  gy0 = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
-  dst0 = (uint16_t *)svt_aom_memalign(32, bw * bh * sizeof(uint16_t));
-  dst1 = (uint16_t *)svt_aom_memalign(32, bw * bh * sizeof(uint16_t));
+  gx0 = x->omvs_scratch;
+  gy0 = x->omvs_scratch + MAX_SB_SQUARE;
+  dst0 = (uint16_t *)(x->omvs_scratch + 2 * MAX_SB_SQUARE);
+  dst1 = (uint16_t *)(x->omvs_scratch + 3 * MAX_SB_SQUARE);
 
   // Obrain Pred as dst0 and Cur as dst1
   avm_highbd_convolve_copy(pred_ptr, pred->stride, dst0, bw, bw, bh);
   avm_highbd_convolve_copy(src->buf, src->stride, dst1, bw, bw, bh);
 
   int grad_prec_bits;
-  int16_t *tmp0 =
-      (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
-  int16_t *tmp1 =
-      (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
+  int16_t *tmp0 = x->omvs_scratch + 4 * MAX_SB_SQUARE;
+  int16_t *tmp1 = x->omvs_scratch + 5 * MAX_SB_SQUARE;
   // tmp0 = (P0 + Cur) / 2, tmp1 = P0 - Cur
   if (bw < 8)
     av2_copy_pred_array_highbd_c(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1,
@@ -363,12 +361,6 @@ int opfl_refine_fullpel_mv_one_sided(
                          bits, &vx0, &vy0, &vx1, &vy1);
 #endif
 
-  svt_aom_free(tmp0);
-  svt_aom_free(tmp1);
-  svt_aom_free(dst0);
-  svt_aom_free(dst1);
-  svt_aom_free(gx0);
-  svt_aom_free(gy0);
   mv_refined[0].as_mv.row += vy0;
   mv_refined[0].as_mv.col += vx0;
   return 0;
@@ -376,7 +368,7 @@ int opfl_refine_fullpel_mv_one_sided(
 
 // The 8-bit twin of the function above: the SAD and the block copies on the 8-bit views of the source and the
 // reference (buf8 / stride8)
-int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
+int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCK *x, MACROBLOCKD *xd,
                                          const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
                                          const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize) {
     (void)cm;
@@ -399,18 +391,18 @@ int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
     int      vx0, vx1, vy0, vy1;
     int16_t *gx0, *gy0;
     uint8_t *dst0 = NULL, *dst1 = NULL;
-    gx0  = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
-    gy0  = (int16_t *)svt_aom_memalign(16, bw * bh * sizeof(int16_t));
-    dst0 = (uint8_t *)svt_aom_memalign(32, bw * bh * sizeof(uint8_t));
-    dst1 = (uint8_t *)svt_aom_memalign(32, bw * bh * sizeof(uint8_t));
+    gx0  = x->omvs_scratch;
+    gy0  = x->omvs_scratch + MAX_SB_SQUARE;
+    dst0 = (uint8_t *)(x->omvs_scratch + 2 * MAX_SB_SQUARE);
+    dst1 = (uint8_t *)(x->omvs_scratch + 3 * MAX_SB_SQUARE);
 
     // Obrain Pred as dst0 and Cur as dst1
     avm_convolve_copy(pred_ptr, pred->stride8, dst0, bw, bw, bh);
     avm_convolve_copy(src->buf8, src->stride8, dst1, bw, bw, bh);
 
     int      grad_prec_bits;
-    int16_t *tmp0 = (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
-    int16_t *tmp1 = (int16_t *)svt_aom_memalign(32, MAX_SB_SIZE * MAX_SB_SIZE * sizeof(int16_t));
+    int16_t *tmp0 = x->omvs_scratch + 4 * MAX_SB_SQUARE;
+    int16_t *tmp1 = x->omvs_scratch + 5 * MAX_SB_SQUARE;
     // tmp0 = (P0 + Cur) / 2, tmp1 = P0 - Cur
     if (bw < 8) {
         av2_copy_pred_array_lbd_c(dst0, dst1, bw, tmp0, tmp1, bw, bh, 1, -1, 1);
@@ -455,12 +447,6 @@ int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
     av2_opfl_mv_refinement(tmp1, bw, gx0, gy0, bw, bw, bh, 1, 0, grad_prec_bits, bits, &vx0, &vy0, &vx1, &vy1);
 #endif
 
-    svt_aom_free(tmp0);
-    svt_aom_free(tmp1);
-    svt_aom_free(dst0);
-    svt_aom_free(dst1);
-    svt_aom_free(gx0);
-    svt_aom_free(gy0);
     mv_refined[0].as_mv.row += vy0;
     mv_refined[0].as_mv.col += vx0;
     return 0;

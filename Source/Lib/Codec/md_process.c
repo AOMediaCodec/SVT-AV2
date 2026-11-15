@@ -97,6 +97,7 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_ALIGNED(obj->av2x->opfl_gxy_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_dst_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_tmp_bufs);
+        SVT_FREE_ALIGNED(obj->av2x->omvs_scratch);
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
             SVT_FREE_ARRAY(obj->av2x->e_mbd.interintra_top_neigh[plane]);
             SVT_FREE_ARRAY(obj->av2x->e_mbd.interintra_left_neigh[plane]);
@@ -715,6 +716,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->av2x->e_mbd.opfl_dst_bufs = ctx->av2x->opfl_dst_bufs;
     SVT_CALLOC_ALIGNED_ARRAY(ctx->av2x->opfl_tmp_bufs, MAX_SB_SQUARE * 2);
     ctx->av2x->e_mbd.opfl_tmp_bufs = ctx->av2x->opfl_tmp_bufs;
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->av2x->omvs_scratch, 6 * MAX_SB_SQUARE);
     SVT_CALLOC(ctx->av2x->upsample_pred, ((sb_size + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred  = ctx->av2x->upsample_pred;
     ctx->av2x->e_mbd.tmp_upsample_pred8 = (uint8_t*)ctx->av2x->upsample_pred;
