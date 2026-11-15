@@ -3674,8 +3674,10 @@ uint8_t svt_aom_get_opfl_level(EncMode enc_mode, uint8_t fast_decode, Resolution
     if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
         if (enc_mode <= ENC_M2) {
             opfl_level = 1;
-        } else {
+        } else if (enc_mode <= ENC_M4) {
             opfl_level = 3;
+        } else {
+            opfl_level = 4;
         }
     } else { // fast-decode 1 && fast-decode 2
         opfl_level = 0;
