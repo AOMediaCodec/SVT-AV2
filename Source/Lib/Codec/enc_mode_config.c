@@ -3321,19 +3321,37 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
 
 #define MAX_WARP_LVL 6
 
-uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
-                                     uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, uint8_t sc_class1,
+                                     int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t wm_level;
-    if (enc_mode <= ENC_MR) {
-        wm_level = 1;
-    } else if (enc_mode <= ENC_M0) {
-        wm_level = is_base ? 2 : is_not_last_layer ? 3 : 5;
-    } else if (enc_mode <= ENC_M1) {
-        wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
-    } else if (enc_mode <= ENC_M4) {
-        wm_level = is_not_last_layer ? 5 : 0;
+    if (sc_class1) {
+        if (enc_mode <= ENC_MR) {
+            wm_level = 1;
+        } else if (enc_mode <= ENC_M0) {
+            wm_level = is_not_last_layer ? 2 : 0;
+        } else if (enc_mode <= ENC_M1) {
+            wm_level = is_base ? 2 : is_not_last_layer ? 3 : 0;
+        } else if (enc_mode <= ENC_M2) {
+            wm_level = is_base ? 2 : is_not_last_layer ? 5 : 0;
+        } else if (enc_mode <= ENC_M3) {
+            wm_level = is_base ? 3 : is_not_last_layer ? 5 : 0;
+        } else if (enc_mode <= ENC_M4) {
+            wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
+        } else {
+            wm_level = 0;
+        }
     } else {
-        wm_level = 0;
+        if (enc_mode <= ENC_MR) {
+            wm_level = 1;
+        } else if (enc_mode <= ENC_M0) {
+            wm_level = is_base ? 2 : is_not_last_layer ? 3 : 5;
+        } else if (enc_mode <= ENC_M1) {
+            wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
+        } else if (enc_mode <= ENC_M4) {
+            wm_level = is_not_last_layer ? 5 : 0;
+        } else {
+            wm_level = 0;
+        }
     }
     // QP-banding
     if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
@@ -6835,8 +6853,13 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         (enc_mode >= ENC_M4 && ppcs->temporal_layer_index >= 3 && get_parent_warp_usage(pcs) < 60)) {
         pcs->wm_level = 0;
     } else {
-        pcs->wm_level = svt_aom_get_wm_level_default(
-            enc_mode, is_base, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
+        pcs->wm_level = svt_aom_get_wm_level_default(enc_mode,
+                                                     is_base,
+                                                     is_not_last_layer,
+                                                     sc_class1,
+                                                     sq_qp,
+                                                     scs->static_config.encoder_bit_depth,
+                                                     scs->seq_qp_mod);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode, sc_class1);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
