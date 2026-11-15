@@ -781,7 +781,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         x->svt_juv_scratch_recon[0]   = (uint16_t*)(buf + 4 * MAX_TX_SQUARE);
         x->svt_juv_scratch_recon[1]   = (uint16_t*)(buf + 4 * MAX_TX_SQUARE + MAX_TX_SQUARE / 2);
     }
-    if (svt_aom_get_inter_intra_level(enc_mode)) {
+    if (svt_aom_get_inter_intra_level(enc_mode, scs->static_config.screen_content_mode != 0, 1)) {
         for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
             SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
         }
