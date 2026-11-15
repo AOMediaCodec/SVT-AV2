@@ -311,10 +311,12 @@ int opfl_refine_fullpel_mv_one_sided(
   uint16_t *pred_ptr = &pred->buf[smv->row * pred->stride + smv->col];
 
 #if OMVS_EARLY_TERM
-  // Early termination based on SAD
-  // int sad = ms_params->vfp->sdf(dst0, bw, dst1, bw);
-  int sad = ms_params->vfp->sdf(src->buf, src->stride, pred_ptr, pred->stride);
-  if (sad < bw * bh * OMVS_SAD_THR) return 1;
+  if (!x->svt_omvs_early_term_off) {
+    // Early termination based on SAD
+    // int sad = ms_params->vfp->sdf(dst0, bw, dst1, bw);
+    int sad = ms_params->vfp->sdf(src->buf, src->stride, pred_ptr, pred->stride);
+    if (sad < bw * bh * OMVS_SAD_THR) return 1;
+  }
 #endif
 
   int vx0, vx1, vy0, vy1;
@@ -382,9 +384,11 @@ int opfl_refine_fullpel_mv_one_sided_lbd(const AV2_COMMON *cm, MACROBLOCK *x, MA
     uint8_t                   *pred_ptr = &pred->buf8[smv->row * pred->stride8 + smv->col];
 
 #if OMVS_EARLY_TERM
-    int sad = ms_params->vfp_lbd->sdf(src->buf8, src->stride8, pred_ptr, pred->stride8);
-    if (sad < bw * bh * OMVS_SAD_THR) {
-        return 1;
+    if (!x->svt_omvs_early_term_off) {
+        int sad = ms_params->vfp_lbd->sdf(src->buf8, src->stride8, pred_ptr, pred->stride8);
+        if (sad < bw * bh * OMVS_SAD_THR) {
+            return 1;
+        }
     }
 #endif
 

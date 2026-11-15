@@ -1100,6 +1100,7 @@ typedef struct macroblock {
     TxtControls txt_ctrls;
     TcqCtrls    tcq_ctrls;
     bool        svt_cctx_enabled; // CctxControls.enabled: the CCTX type search runs only when set
+    bool        svt_omvs_early_term_off;
     TxCache tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff
