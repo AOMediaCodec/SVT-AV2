@@ -135,7 +135,7 @@ void    set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level);
 void    set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_level);
 void    set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level);
 uint8_t get_inter_compound_level(EncMode enc_mode);
-uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode);
+uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool is_not_last_layer);
 void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool is_not_last_layer,
                                               uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr);
 void    svt_aom_get_intra_mode_levels_rtc(bool is_islice, int transition_present, uint32_t* intra_level_ptr,

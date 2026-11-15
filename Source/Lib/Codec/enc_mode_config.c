@@ -6686,16 +6686,30 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 }
 
 // Sets the AV2 sequence bit for inter-intra, and the MD inter-intra controls through the SVT-AV1 sequence flag
-uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode) {
+uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool is_not_last_layer) {
     uint8_t ii_level = 0;
-    if (enc_mode <= ENC_MR) {
-        ii_level = 1;
-    } else if (enc_mode <= ENC_M1) {
-        ii_level = 2;
-    } else if (enc_mode <= ENC_M2) {
-        ii_level = 3;
+    if (sc_class1) {
+        if (enc_mode <= ENC_MR) {
+            ii_level = 1;
+        } else if (enc_mode <= ENC_M1) {
+            ii_level = 2;
+        } else if (enc_mode <= ENC_M3) {
+            ii_level = is_not_last_layer ? 2 : 3;
+        } else if (enc_mode <= ENC_M4) {
+            ii_level = 3;
+        } else {
+            ii_level = 0;
+        }
     } else {
-        ii_level = 0;
+        if (enc_mode <= ENC_MR) {
+            ii_level = 1;
+        } else if (enc_mode <= ENC_M1) {
+            ii_level = 2;
+        } else if (enc_mode <= ENC_M2) {
+            ii_level = 3;
+        } else {
+            ii_level = 0;
+        }
     }
     return ii_level;
 }
@@ -6980,7 +6994,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for inter-intra level
     if (!is_islice) {
-        pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode);
+        pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode, sc_class1, is_not_last_layer);
     } else {
         pcs->inter_intra_level = 0;
     }
