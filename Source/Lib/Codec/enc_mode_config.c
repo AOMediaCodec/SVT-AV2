@@ -6196,6 +6196,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
                         &ctx->part_ctrls,
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
+    if (ppcs->sc_class1 && enc_mode <= ENC_M0 && pd_pass != PD_PASS_0) {
+        ctx->part_ctrls.ext_recur_depth_level = 0;
+    }
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
