@@ -6200,6 +6200,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    ctx->txt_ctrls.satd_early_exit_keep_idtx_1d = ppcs->sc_class1 && enc_mode <= ENC_M1;
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
