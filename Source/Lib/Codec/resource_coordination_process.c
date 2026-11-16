@@ -568,8 +568,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                   : svt_aom_get_amvd_level_default(scs->static_config.enc_mode);
     p->enable_adaptive_mvd        = !p->single_picture_header_flag && seq_amvd_level;
     const uint8_t seq_jmvd_level  = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc                  ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
-                                                  : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode, 1);
+        : scs->static_config.rtc
+        ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
+        : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode, 1, scs->input_resolution);
     p->enable_joint_mvd           = seq_jmvd_level ? 1 : 0;
     p->force_screen_content_tools = 2; /* adaptive */
     p->force_integer_mv           = 2; /* adaptive */
@@ -671,8 +672,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_idtx_intra              = seq_fsc_level ? 1 : 0;
     p->enable_fsc                     = p->enable_idtx_intra;
     const uint8_t seq_flex_mv_level   = scs->allintra ? svt_aom_get_flex_mv_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc                      ? svt_aom_get_flex_mv_level_rtc(scs->static_config.enc_mode)
-                                                      : svt_aom_get_flex_mv_level_default(scs->static_config.enc_mode);
+        : scs->static_config.rtc
+        ? svt_aom_get_flex_mv_level_rtc(scs->static_config.enc_mode)
+        : svt_aom_get_flex_mv_level_default(scs->static_config.enc_mode, scs->input_resolution);
     p->enable_flex_mvres              = !p->single_picture_header_flag && seq_flex_mv_level;
     p->enable_inter_ddt               = !p->single_picture_header_flag;
 
@@ -761,7 +763,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_refinemv        = scs->refinemv_ctrls.enabled;
     p->enable_opfl_refine     = scs->opfl_ctrls.refine;
     p->enable_tip_refinemv    = (scs->refinemv_ctrls.enabled || scs->opfl_ctrls.refine) && scs->tip_ctrls.tip_refinemv;
-    p->enable_refmvbank       = scs->allintra ? 0 : svt_aom_get_refmvbank_level((EncMode)scs->static_config.enc_mode);
+    p->enable_refmvbank       = scs->allintra
+        ? 0
+        : svt_aom_get_refmvbank_level((EncMode)scs->static_config.enc_mode, scs->input_resolution);
     p->enable_mvd_sign_derive = scs->mvd_sign_derive_ctrls.enabled;
     p->enable_sdp             = !p->monochrome && scs->sdp_ctrls.intra_sdp;
     p->enable_extended_sdp    = p->enable_sdp && !p->single_picture_header_flag && scs->sdp_ctrls.ext_sdp;
