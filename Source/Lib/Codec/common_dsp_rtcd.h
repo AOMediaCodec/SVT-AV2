@@ -2010,6 +2010,7 @@ RTCD_EXTERN void (*svt_aom_hadamard_4x4)(const int16_t *src_diff, ptrdiff_t src_
 
 #ifdef ARCH_AARCH64
 void avm_highbd_subtract_block_neon(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src, ptrdiff_t src_stride, const uint16_t* pred, ptrdiff_t pred_stride, int bd);
+uint64_t avm_mse_wxh_16bit_highbd_neon(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
 void svt_av2_copy_wxh_8bit_neon(uint8_t *src, uint32_t src_stride, uint8_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);
 void svt_av2_copy_wxh_16bit_neon(uint16_t *src, uint32_t src_stride, uint16_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);
 void svt_memcpy_neon(void *dst_ptr, void const *src_ptr, size_t size);

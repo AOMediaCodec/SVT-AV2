@@ -2250,7 +2250,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_chroma_lbd, av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c);
 
     // CDEF RD search MSE helper, ported from AVM. No NEON kernel exists in AVM.
-    SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
+    SET_NEON(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c, avm_mse_wxh_16bit_highbd_neon);
     SET_NEON(avm_highbd_subtract_block, avm_highbd_subtract_block_c, avm_highbd_subtract_block_neon);
 
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c);
