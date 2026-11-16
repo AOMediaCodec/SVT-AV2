@@ -45,6 +45,8 @@ set(all_files
     avm_affine_optflow_refine_avx512.c
     avm_highbd_convolve_avx512.c
     avm_highbd_fwd_txfm_avx512.c
+    avm_highbd_warp_affine_avx512.c
+    avm_intra_matrix_avx512.c
     compute_sad_intrin_avx512.c
     convolve_2d_avx512.c
     convolve_avx512.c
