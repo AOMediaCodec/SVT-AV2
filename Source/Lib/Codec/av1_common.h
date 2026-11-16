@@ -42,6 +42,7 @@ typedef struct WnFilterCtrls {
     bool     avm_use_ref_frame_filters; // 1: use a reference frame's frame filters, skip the class-count search
     bool     avm_chroma_base_only; // 1: search chroma on the base layer only
     bool     avm_stat_merge_eval; // 1: evaluate the per-RU merge candidates from the RU statistics
+    bool     avm_stat_class_search;
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {

@@ -21,6 +21,8 @@
 #include "av2/common/convolve2.h"
 #include "av2/common/filter.h"
 
+struct WienernsGatherTaps;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -34,6 +36,13 @@ void av2_wienerns_stats_batch_c(int64_t* A, const int16_t* feat, int feat_stride
 void av2_wienerns_stats_batch_sse4_1(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
 void av2_wienerns_stats_batch_avx2(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
 RTCD_EXTERN void (*av2_wienerns_stats_batch)(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
+
+void av2_wienerns_gather_features_1x16_c(int16_t* feat, int feat_stride, const uint16_t* dgd, const uint16_t* luma,
+                                         const struct WienernsGatherTaps* taps);
+void av2_wienerns_gather_features_1x16_avx2(int16_t* feat, int feat_stride, const uint16_t* dgd, const uint16_t* luma,
+                                            const struct WienernsGatherTaps* taps);
+RTCD_EXTERN void (*av2_wienerns_gather_features_1x16)(int16_t* feat, int feat_stride, const uint16_t* dgd,
+                                                      const uint16_t* luma, const struct WienernsGatherTaps* taps);
 
 // Data-driven intra prediction (DIP)
 void av2_dip_matrix_multiplication_c(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);

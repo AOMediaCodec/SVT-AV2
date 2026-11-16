@@ -897,6 +897,13 @@ typedef struct LOOP_FILTER_SPEED_FEATURES {
   // them (temporal prediction) and skip the class-count search.
   int wienerns_use_ref_frame_filters;
 
+  // If set, the number of classes of the WIENER_NONSEP frame-level filters is
+  // picked by evaluating every class-count candidate in the statistics domain
+  // (distortion from the accumulated A, b and the filter taps) instead of
+  // filtering the frame once per candidate. Only the winning class count is
+  // then evaluated by actually filtering, as before.
+  int wienerns_stat_class_search;
+
   // If set, the per-RU merge candidates are evaluated in the statistics
   // domain, calibrated with the SSE of the RU's own filter.
   int wienerns_stat_merge_eval;
