@@ -47,12 +47,15 @@ RTCD_EXTERN void (*av2_wienerns_gather_features_1x16)(int16_t* feat, int feat_st
 // Data-driven intra prediction (DIP)
 void av2_dip_matrix_multiplication_c(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
 void av2_dip_matrix_multiplication_avx2(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
+void av2_dip_matrix_multiplication_avx512(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
 RTCD_EXTERN void (*av2_dip_matrix_multiplication)(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
 
 void resample_output_c(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
                        uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
 void resample_output_avx2(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
                           uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+void resample_output_avx512(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
+                            uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
 RTCD_EXTERN void (*resample_output)(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
                                     uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
 void resample_output_lbd_c(uint8_t* dst, int dst_stride, const uint8_t* above_row, const uint8_t* left_col,

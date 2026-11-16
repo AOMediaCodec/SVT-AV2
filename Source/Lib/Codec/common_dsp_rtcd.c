@@ -850,7 +850,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_SSE41_AVX2(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_sse4_1, svt_av2_warp_affine_avx2);
 
-    SET_SSE41_AVX2(av2_highbd_warp_affine, av2_highbd_warp_affine_c, av2_highbd_warp_affine_sse4_1, av2_highbd_warp_affine_avx2);
+    SET_SSE41_AVX2_AVX512(av2_highbd_warp_affine, av2_highbd_warp_affine_c, av2_highbd_warp_affine_sse4_1, av2_highbd_warp_affine_avx2, av2_highbd_warp_affine_avx512);
     SET_SSE41(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c, av2_ext_highbd_warp_affine_sse4_1);
     SET_AVX2(av2_warp_affine_lbd, av2_warp_affine_lbd_c, av2_warp_affine_lbd_avx2);
     SET_SSE41(av2_ext_warp_affine_lbd, av2_ext_warp_affine_lbd_c, av2_ext_warp_affine_lbd_sse4_1);
@@ -1374,8 +1374,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c, av2_fwd_cross_chroma_tx_block_avx2);
     SET_AVX2(av2_inv_cross_chroma_tx_block, av2_inv_cross_chroma_tx_block_c, av2_inv_cross_chroma_tx_block_avx2);
     SET_SSE2_AVX2(av2_highbd_block_error, av2_highbd_block_error_c, av2_highbd_block_error_sse2, av2_highbd_block_error_avx2);
-    SET_AVX2(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c, av2_dip_matrix_multiplication_avx2);
-    SET_AVX2(resample_output, resample_output_c, resample_output_avx2);
+    SET_AVX2_AVX512(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c, av2_dip_matrix_multiplication_avx2, av2_dip_matrix_multiplication_avx512);
+    SET_AVX2_AVX512(resample_output, resample_output_c, resample_output_avx2, resample_output_avx512);
     SET_AVX2(resample_output_lbd, resample_output_lbd_c, resample_output_lbd_avx2);
     SET_SSE2_AVX2(avm_highbd_quantize_b, avm_highbd_quantize_b_c, avm_highbd_quantize_b_sse2, avm_highbd_quantize_b_avx2);
     SET_SSE2_AVX2(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c, avm_sum_squares_2d_i16_sse2, avm_sum_squares_2d_i16_avx2);
