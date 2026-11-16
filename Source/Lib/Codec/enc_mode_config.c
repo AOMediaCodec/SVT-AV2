@@ -4071,8 +4071,8 @@ uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode, ResolutionRange inpu
     uint8_t flex_mv_level;
     if (enc_mode <= ENC_M1) {
         flex_mv_level = 2;
-    } else if (enc_mode <= ENC_M3) {
-        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+    } else if (enc_mode <= ENC_M4) {
+        if (input_resolution >= INPUT_SIZE_1080p_RANGE) {
             flex_mv_level = 2;
         } else {
             flex_mv_level = 0;
@@ -6724,8 +6724,8 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_reso
     uint8_t refmvbank_level;
     if (enc_mode <= ENC_M1) {
         refmvbank_level = 1;
-    } else if (enc_mode <= ENC_M3) {
-        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+    } else if (enc_mode <= ENC_M4) {
+        if (input_resolution >= INPUT_SIZE_1080p_RANGE) {
             refmvbank_level = 1;
         } else {
             refmvbank_level = 0;
