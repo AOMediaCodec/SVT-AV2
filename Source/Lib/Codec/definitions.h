@@ -138,6 +138,7 @@ typedef struct TipCtrls {
     uint8_t output_reuse_ref_build;
     // TIP-first: TIP wins when its RD cost is at least this many % below the layer's last normal-encode RD cost
     uint8_t tip_first_margin_pct;
+    uint8_t tip_first_follow_parent;
     // Memoize TIP unit predictions within a superblock; does not change the output
     uint8_t unit_memo;
     // TIP partition breakouts (part_ctrls skip_breakout / part_rate_vs_none_rate_th_tip): 0 off, 1 as set by the partition level
@@ -1084,6 +1085,7 @@ typedef struct TipFirstLayerState {
     int64_t normal_rate;
     int64_t normal_sse;
     int     normal_qindex;
+    bool cur_tip;
 } TipFirstLayerState;
 
 // TIP-first state index of a picture: its temporal layer

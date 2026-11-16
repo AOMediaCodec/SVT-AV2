@@ -833,6 +833,10 @@ typedef struct PictureParentControlSet {
     int64_t tip_first_prev_decode_order;
     // TIP-first: an intra-only frame was coded since that picture, so the picture starts from an empty state
     bool tip_first_reset;
+    int64_t tip_first_parent_decode_order;
+    bool    tip_first_parent_taken;
+    bool    tip_first_parent_tip;
+    int64_t tip_first_wait_child_decode_order;
 
     bool similar_brightness_refs; //whether closest references have similar brightness
 

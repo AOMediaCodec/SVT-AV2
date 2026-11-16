@@ -149,9 +149,12 @@ SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, co
     memset(pd_ctx->tf_pic_array, 0, (1 << MAX_TEMPORAL_LAYERS) * sizeof(PictureParentControlSet*));
     pd_ctx->tf_pic_arr_cnt                          = 0;
     for (int layer = 0; layer < MAX_TEMPORAL_LAYERS; layer++) {
-        pd_ctx->tip_first_last_decode_order[layer] = -1;
-        pd_ctx->tip_first_reset[layer]             = false;
+        pd_ctx->tip_first_last_decode_order[layer]  = -1;
+        pd_ctx->tip_first_reset[layer]              = false;
+        pd_ctx->tip_first_child_decode_order[layer] = -1;
     }
+    pd_ctx->tip_first_prev_pic_decode_order         = -1;
+    pd_ctx->tip_first_prev_pic_layer                = 0;
     pd_ctx->picture_analysis_results_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->picture_analysis_results_resource_ptr, 0);
     pd_ctx->picture_decision_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
@@ -4322,6 +4325,20 @@ static void set_tip_first_order(PictureParentControlSet* pcs, PictureDecisionCon
     pcs->tip_first_reset                    = ctx->tip_first_reset[layer];
     ctx->tip_first_last_decode_order[layer] = (int64_t)pcs->decode_order;
     ctx->tip_first_reset[layer]             = false;
+
+    const bool has_parent = ctx->tip_first_prev_pic_decode_order >= 0 &&
+        ctx->tip_first_prev_pic_layer + 1 == pcs->temporal_layer_index;
+    pcs->tip_first_parent_decode_order = has_parent ? ctx->tip_first_prev_pic_decode_order : -1;
+    pcs->tip_first_parent_taken        = false;
+    pcs->tip_first_parent_tip          = false;
+    if (has_parent) {
+        const int parent_layer                          = svt_av2_tip_first_layer(ctx->tip_first_prev_pic_layer);
+        ctx->tip_first_child_decode_order[parent_layer] = (int64_t)pcs->decode_order;
+    }
+    pcs->tip_first_wait_child_decode_order   = ctx->tip_first_child_decode_order[layer];
+    ctx->tip_first_child_decode_order[layer] = -1;
+    ctx->tip_first_prev_pic_decode_order     = (int64_t)pcs->decode_order;
+    ctx->tip_first_prev_pic_layer            = pcs->temporal_layer_index;
 }
 
 // Derive settings used to encode the picture

@@ -144,6 +144,9 @@ typedef struct PictureDecisionContext {
     // frame came after it
     int64_t tip_first_last_decode_order[MAX_TEMPORAL_LAYERS];
     bool    tip_first_reset[MAX_TEMPORAL_LAYERS];
+    int64_t tip_first_prev_pic_decode_order;
+    uint8_t tip_first_prev_pic_layer;
+    int64_t tip_first_child_decode_order[MAX_TEMPORAL_LAYERS];
 } PictureDecisionContext;
 
 #endif // pd_process_h
