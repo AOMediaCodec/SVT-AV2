@@ -481,6 +481,7 @@ typedef struct WmCtrls {
     uint8_t max_winner_cands;
     // No WARP_DELTA search for references with index > 2 (avm prune_warp_delta_by_ref_idx)
     bool prune_warp_delta_by_ref_idx;
+    uint8_t prune_warp_delta_modes;
     // Stop the warp MV refinement when an iteration improves the cost by less than 5% (avm warp_mv_refine_early_term)
     bool refine_early_term;
 } WmCtrls;

@@ -3774,6 +3774,14 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     MB_MODE_INFO*          mi0org;
     SAVE_MI(mi0org, xd->mi[0]);
 
+    static const uint8_t max_pyr_mvd[5] = {0, UINT8_MAX, UINT8_MAX, 4, 3};
+    const int            prune_level    = ctx->wm_ctrls.prune_warp_delta_modes;
+    const int            pyramid_level  = pcs->ppcs->temporal_layer_index + 1;
+    int                  mvd_refs       = ctx->wm_ctrls.warpmv_mvd_refs;
+    if (prune_level) {
+        mvd_refs = pyramid_level >= max_pyr_mvd[prune_level] ? 0 : MIN(mvd_refs, 2);
+    }
+
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
         MV_REFERENCE_FRAME       rf[2];
@@ -3793,7 +3801,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
             if (xd->warp_param_stack[rf[0]][warp_ref_idx].proj_type == PROJ_DEFAULT) {
                 continue;
             }
-            const int mvd_refs = ctx->wm_ctrls.warpmv_mvd_refs;
             for (int mvd_flag = 0; mvd_flag < 1 + (warp_ref_idx < mvd_refs); mvd_flag++) {
                 ModeDecisionCandidate* cand = &cand_array[cand_idx];
 
@@ -4564,12 +4571,19 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand0->mbmi);
                 if ((allowed_motion_modes & (1 << WARP_DELTA))) {
                     int max_warp_ref_idx = xd->valid_num_warp_candidates[ref_frame_type];
+                    static const uint8_t max_pyr_prec1[5] = {0, UINT8_MAX, UINT8_MAX, 3, 2};
+                    const int            prune_level      = ctx->wm_ctrls.prune_warp_delta_modes;
+                    const int            pyramid_level    = pcs->ppcs->temporal_layer_index + 1;
 
                     //int warp_ref_idx = min(1, max_warp_ref_idx-1); //TODO: try 0 and 1
                     //int warp_precision_idx =0; //TODO:try 0 and 1
                     for (int warp_ref_idx = 0; warp_ref_idx < max_warp_ref_idx; warp_ref_idx++) {
                         for (int warp_precision_idx = 0; warp_precision_idx < NUM_WARP_PRECISION_MODES;
                              warp_precision_idx++) {
+                            if (prune_level && warp_precision_idx &&
+                                (warp_ref_idx >= 2 || pyramid_level >= max_pyr_prec1[prune_level])) {
+                                continue;
+                            }
                             ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
                             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
