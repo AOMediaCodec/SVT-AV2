@@ -358,6 +358,17 @@ INSTANTIATE_TEST_SUITE_P(
 
 #endif  // ARCH_X86_64
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AvmMse16BitHighbdTest,
+    ::testing::Combine(::testing::Values(AvmMseBlockSize(4, 4),
+                                         AvmMseBlockSize(4, 8),
+                                         AvmMseBlockSize(8, 4),
+                                         AvmMseBlockSize(8, 8)),
+                       ::testing::Values(&avm_mse_wxh_16bit_highbd_neon)));
+
+#endif  // ARCH_AARCH64
+
 // sum of squares test
 static uint32_t mb_ss_ref(const int16_t *src) {
     uint32_t res = 0;
