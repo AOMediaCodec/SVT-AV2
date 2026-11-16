@@ -779,6 +779,12 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     }
     if (enc_mode <= ENC_M3) {
         me_ctx->me_early_exit_th = 0;
+    } else if (enc_mode <= ENC_M4) {
+        if (scs->input_resolution >= INPUT_SIZE_4K_RANGE) {
+            me_ctx->me_early_exit_th = 0;
+        } else {
+            me_ctx->me_early_exit_th = BLOCK_SIZE_64 * BLOCK_SIZE_64 * 8;
+        }
     } else if ((!rtc_tune && enc_mode <= ENC_M10) || (rtc_tune && !scs->use_flat_ipp && enc_mode <= ENC_M9) ||
                (rtc_tune && scs->use_flat_ipp && enc_mode <= ENC_M10)) {
         me_ctx->me_early_exit_th = BLOCK_SIZE_64 * BLOCK_SIZE_64 * 8;
@@ -4061,10 +4067,16 @@ void svt_aom_set_fsc_controls(ModeDecisionContext* ctx, uint8_t fsc_level) {
     }
 }
 
-uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t flex_mv_level;
     if (enc_mode <= ENC_M1) {
         flex_mv_level = 2;
+    } else if (enc_mode <= ENC_M3) {
+        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+            flex_mv_level = 2;
+        } else {
+            flex_mv_level = 0;
+        }
     } else {
         flex_mv_level = 0;
     }
@@ -4112,7 +4124,7 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
     }
 }
 
-uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base) {
+uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base, ResolutionRange input_resolution) {
     uint8_t jmvd_level;
 
     if (enc_mode <= ENC_MR) {
@@ -4120,7 +4132,17 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base) {
     } else if (enc_mode <= ENC_M0) {
         jmvd_level = 2;
     } else if (enc_mode <= ENC_M1) {
-        jmvd_level = is_base ? 2 : 0;
+        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+            jmvd_level = 2;
+        } else {
+            jmvd_level = is_base ? 2 : 0;
+        }
+    } else if (enc_mode <= ENC_M2) {
+        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+            jmvd_level = 2;
+        } else {
+            jmvd_level = 0;
+        }
     } else {
         jmvd_level = 0;
     }
@@ -5798,8 +5820,18 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     } else {
         if (enc_mode <= ENC_M0) {
             depth_refinement_level = 2;
-        } else if (enc_mode <= ENC_M2) {
+        } else if (enc_mode <= ENC_M1) {
             depth_refinement_level = is_not_last_layer ? 3 : 4;
+        } else if (enc_mode <= ENC_M2) {
+            if (pcs->ppcs->input_resolution >= INPUT_SIZE_4K_RANGE) {
+                if (pcs->coeff_lvl == HIGH_LVL || pcs->coeff_lvl == NORMAL_LVL) {
+                    depth_refinement_level = is_not_last_layer ? 3 : 7;
+                } else {
+                    depth_refinement_level = is_not_last_layer ? 3 : 5;
+                }
+            } else {
+                depth_refinement_level = is_not_last_layer ? 3 : 4;
+            }
         } else if (enc_mode <= ENC_M3) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 4 : 8;
@@ -6688,20 +6720,32 @@ uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     return avg_cdf_level;
 }
 
-uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
+uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t refmvbank_level;
     if (enc_mode <= ENC_M1) {
         refmvbank_level = 1;
+    } else if (enc_mode <= ENC_M3) {
+        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+            refmvbank_level = 1;
+        } else {
+            refmvbank_level = 0;
+        }
     } else {
         refmvbank_level = 0;
     }
     return refmvbank_level;
 }
 
-uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
+    } else if (enc_mode <= ENC_M4) {
+        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+            update_cdf_level = 1;
+        } else {
+            update_cdf_level = 0;
+        }
     } else {
         update_cdf_level = 0;
     }
@@ -6884,7 +6928,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     mfmv_controls(pcs, mfmv_level);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode);
+    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, input_resolution);
     set_cdf_controls(pcs, update_cdf_level);
 
     pcs->pri_ref_search = enc_mode <= ENC_M3 ? 1 : 0;
@@ -6920,8 +6964,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->dip_level            = svt_aom_get_intra_dip_level_default(enc_mode);
     pcs->fsc_level            = svt_aom_get_fsc_level_default(enc_mode);
     // Set flexible MV resolution level
-    pcs->flex_mv_level        = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
-    pcs->jmvd_level           = svt_aom_get_jmvd_level_default(enc_mode, is_base);
+    pcs->flex_mv_level = frame_is_intra_only(av2_cm) ? 0
+                                                     : svt_aom_get_flex_mv_level_default(enc_mode, input_resolution);
+    pcs->jmvd_level    = svt_aom_get_jmvd_level_default(enc_mode, is_base, input_resolution);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_default(enc_mode);
     pcs->amvd_level           = svt_aom_get_amvd_level_default(enc_mode);
 
