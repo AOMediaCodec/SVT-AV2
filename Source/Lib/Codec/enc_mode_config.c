@@ -4312,6 +4312,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 0;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->prune_warp_delta_modes               = 0;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4334,6 +4335,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->prune_warp_delta_modes               = 0;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4356,6 +4358,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4378,6 +4381,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4400,6 +4404,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4422,6 +4427,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
@@ -4444,6 +4450,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
         // Only used when refinement_stage is MD_STAGE_0
