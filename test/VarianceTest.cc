@@ -367,6 +367,15 @@ INSTANTIATE_TEST_SUITE_P(
                                          AvmMseBlockSize(8, 8)),
                        ::testing::Values(&avm_mse_wxh_16bit_highbd_neon)));
 
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(
+    SVE, AvmMse16BitHighbdTest,
+    ::testing::Combine(::testing::Values(AvmMseBlockSize(4, 4),
+                                         AvmMseBlockSize(4, 8),
+                                         AvmMseBlockSize(8, 4),
+                                         AvmMseBlockSize(8, 8)),
+                       ::testing::Values(&avm_mse_wxh_16bit_highbd_sve)));
+#endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
 // sum of squares test
