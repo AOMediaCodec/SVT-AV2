@@ -11,6 +11,7 @@
  */
 
 #include <immintrin.h>
+#include <string.h>
 
 #include "config/av2_rtcd.h"
 
@@ -935,6 +936,160 @@ void refinemv_highbd_pad_mc_border_avx2(const uint16_t* src, int src_stride, uin
 // original and nothing has to be fetched from AVM to revive it. None of it is
 // compiled: SVT dispatches only the kernels above. Order and text are AVM's.
 // ---------------------------------------------------------------------------
+
+// Source bytes of one row: the copy valid samples starting at p, packed so that a byte shuffle can expand them.
+// cls 2 (copy >= 16): *a = p[0..16), *b = p[copy-16..copy). cls 1 (8..15): *a = p[0..8) | p[copy-8..copy).
+// cls 0 (4..7): *a = p[0..4) | p[copy-4..copy). Only samples inside [p, p + copy) are read.
+static INLINE void rmv_pad_lbd_load_row(const uint8_t* p, int copy, int cls, __m128i* a, __m128i* b) {
+    if (cls == 2) {
+        *a = _mm_loadu_si128((const __m128i*)p);
+        *b = _mm_loadu_si128((const __m128i*)(p + copy - 16));
+    } else if (cls == 1) {
+        *a = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)p), _mm_loadl_epi64((const __m128i*)(p + copy - 8)));
+    } else {
+        int32_t lo, hi;
+        memcpy(&lo, p, 4);
+        memcpy(&hi, p + copy - 4, 4);
+        *a = _mm_unpacklo_epi32(_mm_cvtsi32_si128(lo), _mm_cvtsi32_si128(hi));
+    }
+}
+
+// Shuffle controls for output positions pos: sample index j = clamp(pos - left, 0, copy - 1) inside the valid run,
+// mapped to its byte in the packed source (ctl_b is used by cls 2 only; bytes with the top bit set give 0).
+static INLINE void rmv_pad_lbd_controls(__m256i pos, int left, int copy, int cls, __m256i* ctl_a, __m256i* ctl_b) {
+    const __m256i j = _mm256_min_epi8(
+        _mm256_max_epi8(_mm256_sub_epi8(pos, _mm256_set1_epi8((char)left)), _mm256_setzero_si256()),
+        _mm256_set1_epi8((char)(copy - 1)));
+    if (cls == 2) {
+        const __m256i in_b = _mm256_cmpgt_epi8(j, _mm256_set1_epi8(15));
+        *ctl_a             = _mm256_or_si256(j, in_b);
+        *ctl_b             = _mm256_or_si256(_mm256_add_epi8(j, _mm256_set1_epi8((char)(16 - copy))),
+                                             _mm256_xor_si256(in_b, _mm256_set1_epi8(-1)));
+    } else {
+        const int     k    = cls == 1 ? 8 : 4;
+        const __m256i in_b = _mm256_cmpgt_epi8(j, _mm256_set1_epi8((char)(k - 1)));
+        *ctl_a             = _mm256_blendv_epi8(j, _mm256_add_epi8(j, _mm256_set1_epi8((char)(2 * k - copy))), in_b);
+        *ctl_b             = *ctl_a;
+    }
+}
+
+// AVX2 version of refinemv_pad_mc_border_lbd_c() for 8 <= b_w <= 32 and at least 4 samples inside the reference
+// area per row (other cases use the C code). Each output row is built once with byte shuffles and stored with exactly
+// b_w bytes (two overlapping stores); rows above / below the reference area repeat the stored row.
+void refinemv_pad_mc_border_lbd_avx2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int x0, int y0,
+                                     int b_w, int b_h, const ReferenceArea* ref_area) {
+    const int ref_x0 = ref_area->pad_block.x0;
+    const int ref_y0 = ref_area->pad_block.y0;
+    const int ref_x1 = ref_area->pad_block.x1;
+    const int ref_y1 = ref_area->pad_block.y1;
+
+    int left = x0 < ref_x0 ? ref_x0 - x0 : 0;
+    if (left > b_w) {
+        left = b_w;
+    }
+    int right = (x0 + b_w > ref_x1) ? (x0 + b_w - ref_x1) : 0;
+    if (right > b_w) {
+        right = b_w;
+    }
+    const int copy = b_w - left - right;
+    if (b_w < 8 || b_w > 32 || copy < 4) {
+        refinemv_pad_mc_border_lbd_c(src, src_stride, dst, dst_stride, x0, y0, b_w, b_h, ref_area);
+        return;
+    }
+    const int cls = copy >= 16 ? 2 : copy >= 8 ? 1 : 0;
+
+    // Get a pointer to the start of the real data for this row.
+    const uint8_t* ref_row = src - x0 - y0 * src_stride;
+    if (y0 >= ref_y1) {
+        ref_row += (ref_y1 - 1) * src_stride;
+    } else if (y0 >= ref_y0) {
+        ref_row += y0 * src_stride;
+    } else {
+        ref_row += ref_y0 * src_stride;
+    }
+    ref_row += x0 + left; // first sample inside the reference area
+
+    const __m256i iota = _mm256_setr_epi8(
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+    __m256i ctl_a, ctl_b;
+    __m128i a, b = _mm_setzero_si128();
+    if (b_w > 16) {
+        // lane 0: positions 0..15, lane 1: positions b_w-16..b_w-1
+        const __m256i pos = _mm256_add_epi8(
+            iota, _mm256_inserti128_si256(_mm256_setzero_si256(), _mm_set1_epi8((char)(b_w - 16)), 1));
+        rmv_pad_lbd_controls(pos, left, copy, cls, &ctl_a, &ctl_b);
+        do {
+            rmv_pad_lbd_load_row(ref_row, copy, cls, &a, &b);
+            __m256i out = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(a), ctl_a);
+            if (cls == 2) {
+                out = _mm256_or_si256(out, _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(b), ctl_b));
+            }
+            const __m128i lo = _mm256_castsi256_si128(out);
+            const __m128i hi = _mm256_extracti128_si256(out, 1);
+            do {
+                _mm_storeu_si128((__m128i*)dst, lo);
+                _mm_storeu_si128((__m128i*)(dst + b_w - 16), hi);
+                dst += dst_stride;
+                ++y0;
+                --b_h;
+            } while ((y0 <= ref_y0 || y0 >= ref_y1) && b_h);
+            ref_row += src_stride;
+        } while (b_h);
+    } else {
+        // bytes 0..7: positions 0..7, bytes 8..15: positions b_w-8..b_w-1
+        const __m256i pos = _mm256_add_epi8(iota,
+                                            _mm256_setr_epi8(0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             b_w - 16,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0,
+                                                             0));
+        rmv_pad_lbd_controls(pos, left, copy, cls, &ctl_a, &ctl_b);
+        const __m128i c_a = _mm256_castsi256_si128(ctl_a);
+        const __m128i c_b = _mm256_castsi256_si128(ctl_b);
+        do {
+            rmv_pad_lbd_load_row(ref_row, copy, cls, &a, &b);
+            __m128i out = _mm_shuffle_epi8(a, c_a);
+            if (cls == 2) {
+                out = _mm_or_si128(out, _mm_shuffle_epi8(b, c_b));
+            }
+            do {
+                _mm_storel_epi64((__m128i*)dst, out);
+                _mm_storeh_pd((double*)(dst + b_w - 8), _mm_castsi128_pd(out));
+                dst += dst_stride;
+                ++y0;
+                --b_h;
+            } while ((y0 <= ref_y0 || y0 >= ref_y1) && b_h);
+            ref_row += src_stride;
+        } while (b_h);
+    }
+}
 
 /* clang-format off */
 
