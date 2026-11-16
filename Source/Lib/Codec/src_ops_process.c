@@ -766,7 +766,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                         tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(mi_row, mi_col - mi_size, tpl_frame->stride, mis_log2)]
                             .mv[ref];
                 }
-                for (int c = -1; c < nb_count; c++) {
+                for (int c = -1; c < nb_count && cand_count < pcs->tpl_ctrls.max_mv_starts; c++) {
                     if (c >= 0 && nb_mvs[c].as_int == INVALID_MV) {
                         continue;
                     }

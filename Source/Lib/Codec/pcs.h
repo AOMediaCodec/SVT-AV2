@@ -568,6 +568,8 @@ typedef struct TplControls {
     subpel_depth;
     // Sub-pel search filter: USE_2_TAPS, USE_4_TAPS, USE_8_TAPS
     uint8_t subpel_search_type;
+    // Max number of search start points per reference: the PA-ME MV, then the above and left TPL MVs (1..3)
+    uint8_t max_mv_starts;
     // Specifies the subpel accuracy for diagonal position(s)
 } TplControls;
 
