@@ -2474,6 +2474,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     st->valid = true;
     st->last_tip = tip_output;
     st->run = 0;
+    st->cur_tip = tip_output;
   }
 
   void svt_av2_tip_first_publish(PictureControlSet *pcs) {
@@ -2530,21 +2531,30 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       *st = enc_ctx->tip_first.layer[layer];
       svt_release_mutex(enc_ctx->tip_first_mutex);
     }
+    st->cur_tip = false;
     // Lossless frames take TIP direct output only when it is exact, which is not checked here
     if (!allow_tip_direct_output(cm) || cm->quant_params.base_qindex == 0) return;
     const bool try_tip = st->last_tip && st->valid && st->run < ctrls->tip_first_max_run &&
         st->normal_qindex == cm->quant_params.base_qindex;
     const int64_t normal_rate = st->normal_rate;
     const int64_t normal_sse = st->normal_sse;
-    if (!try_tip) return;
+    const bool follow_parent = !st->valid && ctrls->tip_first_follow_parent && ppcs->tip_first_parent_tip;
+    // if (!try_tip) return;
+    if (!try_tip && !follow_parent) return;
 
     TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     // Full search (no early termination): there is no coded frame yet to compare against
+    const int zero_offset = follow_parent ? 0 : ctrls->tip_first_zero_offset;
     if (compute_tip_direct_output_mode_RD(
             cm, svt_av2_tip_source_pic(pcs), tip, 0, 0, -1, ctrls->output_rank_band_period,
-            ctrls->tip_first_zero_offset, ctrls->output_reuse_ref_build) == 0 &&
+            // ctrls->tip_first_zero_offset, ctrls->output_reuse_ref_build) == 0 &&
+            zero_offset, ctrls->output_reuse_ref_build) == 0 &&
         tip->valid) {
       pcs->tip_first_searched = true;
+      if (!st->valid) {
+        pcs->tip_first_skip = true;
+        return;
+      }
       const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
       const double tip_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, tip->rate, tip->sse, cm->seq_params.bit_depth);
       const double normal_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
@@ -2634,6 +2644,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       // TIP-first: coded as TIP direct output without a normal encode
       pcs->tip_first_state.last_tip = true;
       pcs->tip_first_state.run++;
+      pcs->tip_first_state.cur_tip = true;
     } else {
       const int ret = tip_output_wins_over_normal(pcs);
       if (ret <= 0) return ret;
@@ -2645,6 +2656,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
     if (xd == NULL || tip_init_xd(cm, xd)) {
       SVT_FREE(xd);
+      pcs->tip_first_state.cur_tip = false;
       return -1;
     }
 

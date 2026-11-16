@@ -72,6 +72,7 @@ typedef struct TipFirstState {
     TipFirstLayerState layer[MAX_TEMPORAL_LAYERS];
     // decode order of that picture; -1 before the first one
     int64_t published_decode_order[MAX_TEMPORAL_LAYERS];
+    int64_t parent_taken_decode_order[MAX_TEMPORAL_LAYERS];
 } TipFirstState;
 
 typedef struct EncodeContext {
