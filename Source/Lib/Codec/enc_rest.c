@@ -649,6 +649,7 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     lpf_sf.skip_wienerns_frame_filter_rounding = wnc->avm_skip_frame_filter_rounding;
     lpf_sf.wienerns_use_ref_frame_filters      = wnc->avm_use_ref_frame_filters;
     lpf_sf.wienerns_stat_merge_eval            = wnc->avm_stat_merge_eval;
+    lpf_sf.wienerns_stat_class_search          = wnc->avm_stat_class_search;
 
     // 5. Allocate search scratch (trial rst_frame, rlbs, wiener_class_id, frame-filter dictionary).
     avm_realloc_frame_buffer(&av2cm->rst_frame,
