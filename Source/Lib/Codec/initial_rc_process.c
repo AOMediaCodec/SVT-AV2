@@ -212,8 +212,6 @@ uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode) {
         tpl_group_level = 1;
     } else if (enc_mode <= ENC_M5) {
         tpl_group_level = 2;
-    } else if (enc_mode <= ENC_M5) {
-        tpl_group_level = 1;
     } else if (enc_mode <= ENC_M8) {
         tpl_group_level = 3;
     } else {
@@ -325,14 +323,16 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
     return tpl_ctrls->synth_blk_size;
 }
 
-static uint8_t get_tpl_params_level(int8_t enc_mode) {
+static uint8_t get_tpl_params_level(int8_t enc_mode, uint8_t is_base, uint8_t temporal_layer_index) {
     uint8_t tpl_params_level;
     if (enc_mode <= ENC_MR) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M3) {
         tpl_params_level = 2;
-    } else if (enc_mode <= ENC_M5) {
+    } else if (enc_mode <= ENC_M4) {
         tpl_params_level = 3;
+    } else if (enc_mode <= ENC_M5) {
+        tpl_params_level = is_base ? 3 : temporal_layer_index >= 4 ? 5 : 6;
     } else if (enc_mode <= ENC_M7) {
         tpl_params_level = 4;
     } else {
@@ -367,24 +367,26 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
 
     switch (tpl_level) {
     case 0:
-        tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->disable_intra_pred_nref = 0;
+        tpl_ctrls->compute_rate               = 0;
+        tpl_ctrls->disable_intra_pred_nref    = 0;
         tpl_ctrls->intra_mode_end             = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 0;
-        tpl_ctrls->use_sad_in_src_search   = 0;
-        tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->use_sad_in_src_search      = 0;
+        tpl_ctrls->dispenser_search_level     = 0;
+        tpl_ctrls->subpel_depth               = FULL_PEL;
         tpl_ctrls->subpel_search_type         = USE_2_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
         break;
     case 1:
-        tpl_ctrls->compute_rate            = 1;
-        tpl_ctrls->disable_intra_pred_nref = 0;
+        tpl_ctrls->compute_rate               = 1;
+        tpl_ctrls->disable_intra_pred_nref    = 0;
         tpl_ctrls->intra_mode_end             = PAETH_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
-        tpl_ctrls->use_sad_in_src_search   = 0;
-        tpl_ctrls->dispenser_search_level  = 0;
+        tpl_ctrls->use_sad_in_src_search      = 0;
+        tpl_ctrls->dispenser_search_level     = 0;
         tpl_ctrls->subpel_depth               = EIGHTH_PEL;
         tpl_ctrls->subpel_search_type         = USE_4_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
         break;
     case 2:
         tpl_ctrls->compute_rate               = 1;
@@ -392,45 +394,61 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_mode_end             = PAETH_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 0;
         tpl_ctrls->use_sad_in_src_search      = 0;
-        tpl_ctrls->dispenser_search_level  = 0;
+        tpl_ctrls->dispenser_search_level     = 0;
         tpl_ctrls->subpel_depth               = EIGHTH_PEL;
         tpl_ctrls->subpel_search_type         = USE_4_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
         break;
     case 3:
-        tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->disable_intra_pred_nref = 1;
+        tpl_ctrls->compute_rate               = 0;
+        tpl_ctrls->disable_intra_pred_nref    = 1;
         tpl_ctrls->intra_mode_end             = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 0;
-        tpl_ctrls->use_sad_in_src_search   = 1;
-        tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = QUARTER_PEL;
+        tpl_ctrls->use_sad_in_src_search      = 1;
+        tpl_ctrls->dispenser_search_level     = 0;
+        tpl_ctrls->subpel_depth               = QUARTER_PEL;
         tpl_ctrls->subpel_search_type         = USE_2_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
         break;
     case 4:
-        tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->disable_intra_pred_nref = 1;
+        tpl_ctrls->compute_rate               = 0;
+        tpl_ctrls->disable_intra_pred_nref    = 1;
         tpl_ctrls->intra_mode_end             = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 0;
-        tpl_ctrls->use_sad_in_src_search   = 1;
-        tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->use_sad_in_src_search      = 1;
+        tpl_ctrls->dispenser_search_level     = 0;
+        tpl_ctrls->subpel_depth               = FULL_PEL;
         tpl_ctrls->subpel_search_type         = USE_2_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
         break;
     case 5:
-        tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->disable_intra_pred_nref = 1;
+        tpl_ctrls->compute_rate               = 0;
+        tpl_ctrls->disable_intra_pred_nref    = 1;
         tpl_ctrls->intra_mode_end             = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 0;
-        tpl_ctrls->use_sad_in_src_search   = 1;
-        tpl_ctrls->dispenser_search_level  = 1;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->use_sad_in_src_search      = 1;
+        tpl_ctrls->dispenser_search_level     = 1;
+        tpl_ctrls->subpel_depth               = FULL_PEL;
         tpl_ctrls->subpel_search_type         = USE_2_TAPS;
+        tpl_ctrls->max_mv_starts              = 3;
+        break;
+    case 6:
+        tpl_ctrls->compute_rate               = 0;
+        tpl_ctrls->disable_intra_pred_nref    = 1;
+        tpl_ctrls->intra_mode_end             = DC_PRED;
+        tpl_ctrls->intra_use_recon_neighbours = 0;
+        tpl_ctrls->use_sad_in_src_search      = 1;
+        tpl_ctrls->dispenser_search_level     = 0;
+        tpl_ctrls->subpel_depth               = HALF_PEL;
+        tpl_ctrls->subpel_search_type         = USE_2_TAPS;
+        tpl_ctrls->max_mv_starts              = 1;
         break;
     default:
         assert(0);
         break;
     }
 }
+
 /*
  copy the number of pcs entries from the the output queue to extended  buffer
 */
@@ -528,8 +546,10 @@ void store_extended_group(PictureParentControlSet* pcs, InitialRateControlContex
 
     for (uint32_t pic_index = 0; pic_index < pcs->tpl_group_size; pic_index++) {
         if (!pcs->tpl_group[pic_index]->tpl_params_ready) {
-            set_tpl_params(pcs->tpl_group[pic_index], get_tpl_params_level(pcs->tpl_group[pic_index]->enc_mode));
-            pcs->tpl_group[pic_index]->tpl_params_ready = 1;
+            PictureParentControlSet* tpl_pcs = pcs->tpl_group[pic_index];
+            const uint8_t            is_base = tpl_pcs->temporal_layer_index == 0;
+            set_tpl_params(tpl_pcs, get_tpl_params_level(tpl_pcs->enc_mode, is_base, tpl_pcs->temporal_layer_index));
+            tpl_pcs->tpl_params_ready = 1;
         }
     }
 
