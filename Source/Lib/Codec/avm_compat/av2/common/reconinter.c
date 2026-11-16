@@ -3215,7 +3215,7 @@ void refinemv_highbd_pad_mc_border_c(const uint16_t *src, int src_stride,
 }
 
 // 8-bit version of refinemv_highbd_pad_mc_border_c()
-static void refinemv_pad_mc_border_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int x0,
+void refinemv_pad_mc_border_lbd_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int x0,
                                        int y0, int b_w, int b_h, const ReferenceArea *ref_area) {
     const int ref_x0 = ref_area->pad_block.x0;
     const int ref_y0 = ref_area->pad_block.y0;

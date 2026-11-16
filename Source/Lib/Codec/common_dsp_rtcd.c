@@ -570,6 +570,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(avm_highbd_sad12x20_ds, avm_highbd_sad12x20_ds_c, avm_highbd_sad12x20_ds_avx2);
     SET_AVX2(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c, avm_highbd_sad20x20_ds_avx2);
     SET_AVX2(refinemv_highbd_pad_mc_border, refinemv_highbd_pad_mc_border_c, refinemv_highbd_pad_mc_border_avx2);
+    SET_AVX2(refinemv_pad_mc_border_lbd, refinemv_pad_mc_border_lbd_c, refinemv_pad_mc_border_lbd_avx2);
     SET_SSE41_AVX2_AVX512(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c, av2_bicubic_grad_interpolation_highbd_sse4_1, av2_bicubic_grad_interpolation_highbd_avx2, av2_bicubic_grad_interpolation_highbd_avx512);
     SET_SSE41_AVX2_AVX512(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c, av2_opfl_mv_refinement_nxn_sse4_1, av2_opfl_mv_refinement_nxn_avx2, av2_opfl_mv_refinement_nxn_avx512);
     SET_SSE41(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c, av2_opfl_mv_refinement_8x8_sse4_1);
@@ -1478,6 +1479,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad12x20_ds, avm_highbd_sad12x20_ds_c);
     SET_ONLY_C(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c);
     SET_ONLY_C(refinemv_highbd_pad_mc_border, refinemv_highbd_pad_mc_border_c);
+    SET_ONLY_C(refinemv_pad_mc_border_lbd, refinemv_pad_mc_border_lbd_c);
     SET_ONLY_C(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c);
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);
@@ -2389,6 +2391,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad12x20_ds, avm_highbd_sad12x20_ds_c);
     SET_ONLY_C(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c);
     SET_ONLY_C(refinemv_highbd_pad_mc_border, refinemv_highbd_pad_mc_border_c);
+    SET_ONLY_C(refinemv_pad_mc_border_lbd, refinemv_pad_mc_border_lbd_c);
     SET_ONLY_C(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c);
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);

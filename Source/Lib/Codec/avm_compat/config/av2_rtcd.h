@@ -625,6 +625,13 @@ void refinemv_highbd_pad_mc_border_avx2(const uint16_t* src, int src_stride, uin
 RTCD_EXTERN void (*refinemv_highbd_pad_mc_border)(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride,
                                                   int x0, int y0, int b_w, int b_h, const ReferenceArea* ref_area);
 
+void refinemv_pad_mc_border_lbd_c(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int x0, int y0,
+                                  int b_w, int b_h, const ReferenceArea* ref_area);
+void refinemv_pad_mc_border_lbd_avx2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int x0, int y0,
+                                     int b_w, int b_h, const ReferenceArea* ref_area);
+RTCD_EXTERN void (*refinemv_pad_mc_border_lbd)(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int x0,
+                                               int y0, int b_w, int b_h, const ReferenceArea* ref_area);
+
 void av2_bicubic_grad_interpolation_highbd_c(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,
                                              const int stride, const int blk_width, const int blk_height);
 void av2_bicubic_grad_interpolation_highbd_sse4_1(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,
