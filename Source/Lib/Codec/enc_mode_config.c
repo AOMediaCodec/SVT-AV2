@@ -6737,7 +6737,7 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     const uint8_t            is_base = ppcs->temporal_layer_index == 0;
     double                   r0_th   = 0;
     AV2_COMMON*              cm      = ppcs->av2_cm;
-    cm->features.allow_ref_frame_mvs = 0;
+    cm->features.allow_ref_frame_mvs = ppcs->scs->tpl ? 0 : 1;
     switch (mfmv_level) {
     case 0:
         cm->features.allow_ref_frame_mvs = 0;
