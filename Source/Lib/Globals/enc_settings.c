@@ -798,7 +798,7 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->tf_strength > 4) {
+    if (config->tf_strength > 4 && config->tf_strength != TF_STRENGTH_AUTO) {
         SVT_ERROR("Temporal filtering strength must be between 0 and 4\n");
         return_error = SVT_ErrorBadParameter;
     }
@@ -974,7 +974,7 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->enable_variance_boost             = false;
     config_ptr->variance_boost_strength           = 2;
     config_ptr->variance_octile                   = 5;
-    config_ptr->tf_strength                       = 3;
+    config_ptr->tf_strength                       = TF_STRENGTH_AUTO;
     config_ptr->variance_boost_curve              = 0;
     config_ptr->luminance_qp_bias                 = 0;
     config_ptr->sharpness                         = 0;
