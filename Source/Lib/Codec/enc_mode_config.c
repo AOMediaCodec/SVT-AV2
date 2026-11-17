@@ -925,6 +925,16 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->sec0_only             = true;
         cdef_ctrls->best_ref_fs           = true;
         break;
+    case 7: // level 6 + CDEF off when most of the nearest references is skip
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FAST_SEARCH_LVL3;
+        cdef_ctrls->use_reference_cdef_fs = 0;
+        cdef_ctrls->use_skip_detector     = 1;
+        cdef_ctrls->use_qp_strength       = false;
+        cdef_ctrls->ref_strength_cands    = true;
+        cdef_ctrls->sec0_only             = true;
+        cdef_ctrls->best_ref_fs           = true;
+        break;
     default:
         assert(0);
         break;
@@ -1814,8 +1824,10 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = is_base ? 2 : 5;
     } else if (enc_mode <= ENC_M2) {
         cdef_search_level = 5;
-    } else {
+    } else if (enc_mode <= ENC_M4) {
         cdef_search_level = 6;
+    } else {
+        cdef_search_level = 7;
     }
     // TUNE_VMAF: CDEF is off on the highest temporal layer
     if (scs->static_config.tune == TUNE_VMAF && scs->static_config.cdef_level == DEFAULT && !is_not_last_layer) {
