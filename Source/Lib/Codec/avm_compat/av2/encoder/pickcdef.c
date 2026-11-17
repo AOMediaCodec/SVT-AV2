@@ -86,14 +86,15 @@ static INLINE void get_cdef_filter_strengths(CDEF_PICK_METHOD pick_method, int* 
 
 /* Search for the best strength to add as an option, knowing we
    already selected nb_strengths options. */
-static uint64_t search_one(int* lev, int nb_strengths, uint64_t mse[][TOTAL_STRENGTHS], int sb_count,
-                           CDEF_PICK_METHOD pick_method) {
-    uint64_t  tot_mse[TOTAL_STRENGTHS];
-    const int total_strengths = nb_cdef_strengths[pick_method];
-    int       i, j;
-    uint64_t  best_tot_mse = (uint64_t)1 << 63;
-    int       best_id      = 0;
-    memset(tot_mse, 0, sizeof(tot_mse));
+static uint64_t search_one(int* lev, int nb_strengths, uint64_t mse[][TOTAL_STRENGTHS], int sb_count, const int* cand,
+                           int ncand) {
+    uint64_t tot_mse[TOTAL_STRENGTHS];
+    int      i, a;
+    uint64_t best_tot_mse = (uint64_t)1 << 63;
+    int      best_id      = 0;
+    for (a = 0; a < ncand; a++) {
+        tot_mse[cand[a]] = 0;
+    }
     for (i = 0; i < sb_count; i++) {
         int      gi;
         uint64_t best_mse = (uint64_t)1 << 63;
@@ -103,19 +104,20 @@ static uint64_t search_one(int* lev, int nb_strengths, uint64_t mse[][TOTAL_STRE
                 best_mse = mse[i][lev[gi]];
             }
         }
-        /* Find best mse when adding each possible new option. */
-        for (j = 0; j < total_strengths; j++) {
-            uint64_t best = best_mse;
+        /* Find best mse when adding each searched option. */
+        for (a = 0; a < ncand; a++) {
+            const int j    = cand[a];
+            uint64_t  best = best_mse;
             if (mse[i][j] < best) {
                 best = mse[i][j];
             }
             tot_mse[j] += best;
         }
     }
-    for (j = 0; j < total_strengths; j++) {
-        if (tot_mse[j] < best_tot_mse) {
-            best_tot_mse = tot_mse[j];
-            best_id      = j;
+    for (a = 0; a < ncand; a++) {
+        if (tot_mse[cand[a]] < best_tot_mse) {
+            best_tot_mse = tot_mse[cand[a]];
+            best_id      = cand[a];
         }
     }
     lev[nb_strengths] = best_id;
@@ -125,14 +127,17 @@ static uint64_t search_one(int* lev, int nb_strengths, uint64_t mse[][TOTAL_STRE
 /* Search for the best luma+chroma strength to add as an option, knowing we
    already selected nb_strengths options. */
 static uint64_t search_one_dual(int* lev0, int* lev1, int nb_strengths, uint64_t (**mse)[TOTAL_STRENGTHS], int sb_count,
-                                CDEF_PICK_METHOD pick_method) {
-    uint64_t  tot_mse[TOTAL_STRENGTHS][TOTAL_STRENGTHS];
-    int       i, j;
-    uint64_t  best_tot_mse    = (uint64_t)1 << 63;
-    int       best_id0        = 0;
-    int       best_id1        = 0;
-    const int total_strengths = nb_cdef_strengths[pick_method];
-    memset(tot_mse, 0, sizeof(tot_mse));
+                                const int (*cand)[TOTAL_STRENGTHS], const int* ncand) {
+    uint64_t tot_mse[TOTAL_STRENGTHS][TOTAL_STRENGTHS];
+    int      i, a, b;
+    uint64_t best_tot_mse = (uint64_t)1 << 63;
+    int      best_id0     = 0;
+    int      best_id1     = 0;
+    for (a = 0; a < ncand[0]; a++) {
+        for (b = 0; b < ncand[1]; b++) {
+            tot_mse[cand[0][a]][cand[1][b]] = 0;
+        }
+    }
     for (i = 0; i < sb_count; i++) {
         int      gi;
         uint64_t best_mse = (uint64_t)1 << 63;
@@ -144,12 +149,13 @@ static uint64_t search_one_dual(int* lev0, int* lev1, int nb_strengths, uint64_t
                 best_mse = curr;
             }
         }
-        /* Find best mse when adding each possible new option. */
-        for (j = 0; j < total_strengths; j++) {
-            int k;
-            for (k = 0; k < total_strengths; k++) {
-                uint64_t best = best_mse;
-                uint64_t curr = mse[0][i][j];
+        /* Find best mse when adding each searched option pair. */
+        for (a = 0; a < ncand[0]; a++) {
+            const int j = cand[0][a];
+            for (b = 0; b < ncand[1]; b++) {
+                const int k    = cand[1][b];
+                uint64_t  best = best_mse;
+                uint64_t  curr = mse[0][i][j];
                 curr += mse[1][i][k];
                 if (curr < best) {
                     best = curr;
@@ -158,9 +164,10 @@ static uint64_t search_one_dual(int* lev0, int* lev1, int nb_strengths, uint64_t
             }
         }
     }
-    for (j = 0; j < total_strengths; j++) {
-        int k;
-        for (k = 0; k < total_strengths; k++) {
+    for (a = 0; a < ncand[0]; a++) {
+        const int j = cand[0][a];
+        for (b = 0; b < ncand[1]; b++) {
+            const int k = cand[1][b];
             if (tot_mse[j][k] < best_tot_mse) {
                 best_tot_mse = tot_mse[j][k];
                 best_id0     = j;
@@ -175,14 +182,14 @@ static uint64_t search_one_dual(int* lev0, int* lev1, int nb_strengths, uint64_t
 
 /* Search for the set of strengths that minimizes mse. */
 static uint64_t joint_strength_search(int* best_lev, int nb_strengths, uint64_t mse[][TOTAL_STRENGTHS], int sb_count,
-                                      CDEF_PICK_METHOD pick_method) {
+                                      CDEF_PICK_METHOD pick_method, const int* cand, int ncand) {
     uint64_t best_tot_mse;
     int      fast = (pick_method >= CDEF_FAST_SEARCH_LVL1 && pick_method <= CDEF_FAST_SEARCH_LVL3);
     int      i;
     best_tot_mse = (uint64_t)1 << 63;
     /* Greedy search: add one strength options at a time. */
     for (i = 0; i < nb_strengths; i++) {
-        best_tot_mse = search_one(best_lev, i, mse, sb_count, pick_method);
+        best_tot_mse = search_one(best_lev, i, mse, sb_count, cand, ncand);
     }
     /* Trying to refine the greedy search by reconsidering each
      already-selected option. */
@@ -192,7 +199,7 @@ static uint64_t joint_strength_search(int* best_lev, int nb_strengths, uint64_t 
             for (j = 0; j < nb_strengths - 1; j++) {
                 best_lev[j] = best_lev[j + 1];
             }
-            best_tot_mse = search_one(best_lev, nb_strengths - 1, mse, sb_count, pick_method);
+            best_tot_mse = search_one(best_lev, nb_strengths - 1, mse, sb_count, cand, ncand);
         }
     }
     return best_tot_mse;
@@ -200,14 +207,14 @@ static uint64_t joint_strength_search(int* best_lev, int nb_strengths, uint64_t 
 
 /* Search for the set of luma+chroma strengths that minimizes mse. */
 static uint64_t joint_strength_search_dual(int* best_lev0, int* best_lev1, int nb_strengths,
-                                           uint64_t (**mse)[TOTAL_STRENGTHS], int sb_count,
-                                           CDEF_PICK_METHOD pick_method) {
+                                           uint64_t (**mse)[TOTAL_STRENGTHS], int         sb_count,
+                                           const int (*cand)[TOTAL_STRENGTHS], const int* ncand) {
     uint64_t best_tot_mse;
     int      i;
     best_tot_mse = (uint64_t)1 << 63;
     /* Greedy search: add one strength options at a time. */
     for (i = 0; i < nb_strengths; i++) {
-        best_tot_mse = search_one_dual(best_lev0, best_lev1, i, mse, sb_count, pick_method);
+        best_tot_mse = search_one_dual(best_lev0, best_lev1, i, mse, sb_count, cand, ncand);
     }
     /* Trying to refine the greedy search by reconsidering each
      already-selected option. */
@@ -217,7 +224,7 @@ static uint64_t joint_strength_search_dual(int* best_lev0, int* best_lev1, int n
             best_lev0[j] = best_lev0[j + 1];
             best_lev1[j] = best_lev1[j + 1];
         }
-        best_tot_mse = search_one_dual(best_lev0, best_lev1, nb_strengths - 1, mse, sb_count, pick_method);
+        best_tot_mse = search_one_dual(best_lev0, best_lev1, nb_strengths - 1, mse, sb_count, cand, ncand);
     }
     return best_tot_mse;
 }
@@ -509,8 +516,15 @@ void av2_cdef_search(const YV12_BUFFER_CONFIG* frame, const YV12_BUFFER_CONFIG* 
             const int xoff    = CDEF_HBORDER * (fbc != 0);
             int       dirinit = 0;
             for (int pli = 0; pli < num_planes; pli++) {
-                for (int i = 0; i < CDEF_INBUF_SIZE; i++) {
-                    inbuf[i] = CDEF_VERY_LARGE;
+                // The filter reads the block and its borders only: fill that rectangle (row 0 / column 0 of inbuf are the
+                // block's -CDEF_VBORDER / -CDEF_HBORDER)
+                const int fill_h = (nvb << mi_high_l2[pli]) + 2 * CDEF_VBORDER;
+                const int fill_w = (nhb << mi_wide_l2[pli]) + 2 * CDEF_HBORDER;
+                for (int r = 0; r < fill_h; r++) {
+                    uint16_t* const fill_row = inbuf + r * CDEF_BSTRIDE;
+                    for (int c = 0; c < fill_w; c++) {
+                        fill_row[c] = CDEF_VERY_LARGE;
+                    }
                 }
                 /* We avoid filtering the pixels for which some of the pixels to
            average are outside the frame. We could change the filter instead,
@@ -632,6 +646,18 @@ void av2_cdef_finish(AV2_COMMON* cm, CDEF_PICK_METHOD pick_method, int rdmult, C
         }
     }
 
+    // Searched strengths of each plane (the others hold CDEF_SKIPPED_STRENGTH_MSE in every block), in index order
+    int       cand[2][TOTAL_STRENGTHS];
+    int       ncand[2]        = {0, 0};
+    const int total_strengths = nb_cdef_strengths[pick_method];
+    for (int p = 0; p < AVMMIN(num_planes, 2); p++) {
+        for (int j = 0; j < total_strengths; j++) {
+            if (!sb_count || mse[p][0][j] != CDEF_SKIPPED_STRENGTH_MSE) {
+                cand[p][ncand[p]++] = j;
+            }
+        }
+    }
+
     avm_cdf_prob cdef_strength_index0_cdf[CDEF_STRENGTH_INDEX0_CTX][CDF_SIZE(2)];
     avm_cdf_prob cdef_cdf[CDEF_STRENGTHS_NUM - 1][CDF_SIZE(CDEF_STRENGTHS_NUM)];
     av2_copy(cdef_strength_index0_cdf, cm->fc->cdef_strength_index0_cdf);
@@ -647,9 +673,10 @@ void av2_cdef_finish(AV2_COMMON* cm, CDEF_PICK_METHOD pick_method, int rdmult, C
         int      best_lev1[CDEF_MAX_STRENGTHS] = {0};
         uint64_t tot_mse;
         if (num_planes > 1) {
-            tot_mse = joint_strength_search_dual(best_lev0, best_lev1, nb_strengths, mse, sb_count, pick_method);
+            tot_mse = joint_strength_search_dual(
+                best_lev0, best_lev1, nb_strengths, mse, sb_count, (const int (*)[TOTAL_STRENGTHS])cand, ncand);
         } else {
-            tot_mse = joint_strength_search(best_lev0, nb_strengths, mse[0], sb_count, pick_method);
+            tot_mse = joint_strength_search(best_lev0, nb_strengths, mse[0], sb_count, pick_method, cand[0], ncand[0]);
         }
 
         int luma_strength_less_4_count   = 0;

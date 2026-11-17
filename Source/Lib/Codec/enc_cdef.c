@@ -59,6 +59,10 @@ static void cdef_wrap_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, uint16_t* cons
 static void cdef_load_plane(uint16_t* dst, int stride, int height, PictureBufferDesc* pic, int pli, bool is_16bit) {
     const int src_stride = pic->stride[pli];
     const int load_w     = AOMMIN(stride, src_stride);
+    // Columns the load does not cover (none when the picture stride is the wider one) stay zero
+    for (int r = 0; load_w < stride && r < height; r++) {
+        memset(&dst[(size_t)r * stride + load_w], 0, sizeof(uint16_t) * (stride - load_w));
+    }
     if (is_16bit) {
         const uint16_t* s = (const uint16_t*)pic->buffer[pli];
         for (int r = 0; r < height; r++) {
@@ -87,8 +91,6 @@ void svt_aom_cdef_build_shadows(SequenceControlSet* scs, PictureControlSet* pcs)
         const size_t sz = sizeof(uint16_t) * (size_t)stride * height;
         SVT_MALLOC_NO_CHECK(pcs->cdef_shadow_recon[pli], sz);
         SVT_MALLOC_NO_CHECK(pcs->cdef_shadow_src[pli], sz);
-        memset(pcs->cdef_shadow_recon[pli], 0, sz);
-        memset(pcs->cdef_shadow_src[pli], 0, sz);
         cdef_load_plane(pcs->cdef_shadow_recon[pli], stride, height, recon_pic, pli, is_16bit);
         cdef_load_plane(pcs->cdef_shadow_src[pli], stride, height, input_pic, pli, is_16bit);
     }
