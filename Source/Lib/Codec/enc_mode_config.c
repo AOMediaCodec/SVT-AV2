@@ -4582,10 +4582,8 @@ uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
         nic_level = is_base ? 5 : 8;
     } else if (enc_mode <= ENC_M3) {
         nic_level = is_base ? 6 : 9;
-    } else if (enc_mode <= ENC_M4) {
-        nic_level = is_base ? 7 : 9;
     } else {
-        nic_level = is_base ? 6 : 9;
+        nic_level = is_base ? 7 : 9;
     }
 
     return nic_level;
