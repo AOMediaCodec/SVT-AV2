@@ -559,7 +559,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->order_hint_info.order_hint_bits_minus_1 = 6;
     p->monotonic_output_order_flag             = 0;
     p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
-    p->def_max_drl_bits                        = 3;
+    p->def_max_drl_bits = (!scs->static_config.rtc && scs->static_config.enc_mode >= ENC_M5) ? 1 : 3;
     p->def_max_bvp_drl_bits                    = 3;
     // num_same_ref_compound kept at 0 because enabling did not improve BD-rate. To re-test later
     p->num_same_ref_compound      = 0; //p->single_picture_header_flag ? 0 : SAME_REF_COMPOUND_PRUNE;
