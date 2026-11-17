@@ -196,6 +196,8 @@ typedef struct DepthRemovalCtrls {
 typedef struct DepthRefinementCtrls {
     uint8_t max_up;
     uint8_t max_down;
+    // PD_PASS_1 down window capped at 2 levels where pd0_rd_density_score() is below this (0: off)
+    int16_t down_rd_density_th;
 
     // Scale the thresholds below with QP (svt_aom_get_qp_based_th_scaling_factors).
     bool q_weight;

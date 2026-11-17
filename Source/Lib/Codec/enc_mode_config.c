@@ -5715,6 +5715,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 0:
         ctrls->max_up               = 0;
         ctrls->max_down             = 0;
+        ctrls->down_rd_density_th   = 0;
         ctrls->trust_skip_min_size  = 0;
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
@@ -5724,6 +5725,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 1:
         ctrls->max_up               = 3;
         ctrls->max_down             = 3;
+        ctrls->down_rd_density_th   = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_3              = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5740,6 +5742,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 2:
         ctrls->max_up               = 2;
         ctrls->max_down             = 3;
+        ctrls->down_rd_density_th   = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5754,7 +5757,24 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         break;
     case 3:
         ctrls->max_up               = 2;
+        ctrls->max_down             = 3;
+        ctrls->down_rd_density_th   = 145;
+        ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_2              = 125;
+        ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_2            = 100;
+        ctrls->down_th_3            = 50;
+        ctrls->q_weight             = 1;
+        ctrls->trust_skip_min_size  = 0;
+        ctrls->trust_skip_max_qp    = 0;
+        ctrls->ref_min_sq_size_up   = 0;
+        ctrls->ref_min_sq_size_down = 0;
+        ctrls->cost_band_th         = 0;
+        break;
+    case 4:
+        ctrls->max_up               = 2;
         ctrls->max_down             = 2;
+        ctrls->down_rd_density_th   = 145;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5766,9 +5786,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 0;
         ctrls->cost_band_th         = 0;
         break;
-    case 4:
+    case 5:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
+        ctrls->down_rd_density_th   = 145;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5780,9 +5801,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
         break;
-    case 5:
+    case 6:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
+        ctrls->down_rd_density_th   = 145;
         ctrls->up_th_1              = 100;
         ctrls->up_th_2              = 75;
         ctrls->down_th_1            = 75;
@@ -5794,9 +5816,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
         break;
-    case 6:
+    case 7:
         ctrls->max_up               = 1;
         ctrls->max_down             = 1;
+        ctrls->down_rd_density_th   = 145;
         ctrls->up_th_1              = 75;
         ctrls->down_th_1            = 50;
         ctrls->q_weight             = 1;
@@ -5806,9 +5829,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 50;
         break;
-    case 7:
+    case 8:
         ctrls->max_up               = 1;
         ctrls->max_down             = 1;
+        ctrls->down_rd_density_th   = 145;
         ctrls->up_th_1              = 40;
         ctrls->down_th_1            = 20;
         ctrls->q_weight             = 1;
@@ -5818,9 +5842,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->ref_min_sq_size_down = 64;
         ctrls->cost_band_th         = 100;
         break;
-    case 8:
+    case 9:
         ctrls->max_up               = 0;
         ctrls->max_down             = 1;
+        ctrls->down_rd_density_th   = 145;
         ctrls->down_th_1            = 10;
         ctrls->q_weight             = 1;
         ctrls->trust_skip_min_size  = 32;
@@ -5878,61 +5903,61 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         } else if (enc_mode <= ENC_M2) {
             depth_refinement_level = 2;
         } else if (enc_mode <= ENC_M3) {
-            depth_refinement_level = 3;
+            depth_refinement_level = 4;
         } else {
-            depth_refinement_level = 5;
+            depth_refinement_level = 6;
         }
     } else {
         if (enc_mode <= ENC_M0) {
-            depth_refinement_level = 2;
+            depth_refinement_level = 3;
         } else if (enc_mode <= ENC_M1) {
-            depth_refinement_level = is_not_last_layer ? 3 : 4;
+            depth_refinement_level = is_not_last_layer ? 4 : 5;
         } else if (enc_mode <= ENC_M2) {
             if (pcs->ppcs->input_resolution >= INPUT_SIZE_4K_RANGE) {
                 if (pcs->coeff_lvl == HIGH_LVL || pcs->coeff_lvl == NORMAL_LVL) {
-                    depth_refinement_level = is_not_last_layer ? 3 : 7;
+                    depth_refinement_level = is_not_last_layer ? 4 : 8;
                 } else {
-                    depth_refinement_level = is_not_last_layer ? 3 : 5;
+                    depth_refinement_level = is_not_last_layer ? 4 : 6;
                 }
-            } else {
-                depth_refinement_level = is_not_last_layer ? 3 : 4;
-            }
-        } else if (enc_mode <= ENC_M3) {
-            if (pcs->coeff_lvl == HIGH_LVL) {
-                depth_refinement_level = is_not_last_layer ? 4 : 8;
-            } else if (pcs->coeff_lvl == NORMAL_LVL) {
-                depth_refinement_level = is_not_last_layer ? 4 : 8;
             } else {
                 depth_refinement_level = is_not_last_layer ? 4 : 5;
             }
+        } else if (enc_mode <= ENC_M3) {
+            if (pcs->coeff_lvl == HIGH_LVL) {
+                depth_refinement_level = is_not_last_layer ? 5 : 9;
+            } else if (pcs->coeff_lvl == NORMAL_LVL) {
+                depth_refinement_level = is_not_last_layer ? 5 : 9;
+            } else {
+                depth_refinement_level = is_not_last_layer ? 5 : 6;
+            }
         } else if (enc_mode <= ENC_M4) {
             if (pcs->coeff_lvl == HIGH_LVL) {
-                depth_refinement_level = is_not_last_layer ? 7 : 8;
+                depth_refinement_level = is_not_last_layer ? 8 : 9;
             } else {
-                depth_refinement_level = is_not_last_layer ? 4 : 8;
+                depth_refinement_level = is_not_last_layer ? 5 : 9;
             }
         } else if (enc_mode <= ENC_M5) {
             if (pcs->coeff_lvl == HIGH_LVL) {
-                depth_refinement_level = 8;
+                depth_refinement_level = 9;
             } else {
-                depth_refinement_level = is_not_last_layer ? 4 : 8;
+                depth_refinement_level = is_not_last_layer ? 5 : 9;
             }
         } else {
-            depth_refinement_level = 5;
+            depth_refinement_level = 6;
         }
     }
     // QP-banding
     if (scs->seq_qp_mod && !(sc_class1 && enc_mode <= ENC_M0) && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 &&
         !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
     } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) &&
                (enc_mode <= ENC_M2 || (enc_mode <= ENC_M3 && is_not_last_layer)) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(7, depth_refinement_level) : depth_refinement_level;
     } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M2) && !rtc_tune && !allintra &&
                sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        depth_refinement_level = depth_refinement_level ? MAX(8, depth_refinement_level) : depth_refinement_level;
+        depth_refinement_level = depth_refinement_level ? MAX(9, depth_refinement_level) : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
