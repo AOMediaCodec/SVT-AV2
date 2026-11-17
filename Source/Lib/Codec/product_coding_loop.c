@@ -2767,12 +2767,11 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-// For a square INTER block in PD1, return the split direction
-// (1 HORZ, 2 VERT; 0 both) whose half-to-half luma residual-energy asymmetry
-// exceeds hv_energy_asym_th % of the other split's.
+// For a square INTER block in PD1, return the split direction (1 HORZ, 2 VERT; 0 both) whose half-to-half luma
+// residual-energy asymmetry exceeds hv_energy_asym_th % of the other split's.
 static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* node,
-                           const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
-                           uint32_t input_origin) {
+                               const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
+                               uint32_t input_origin) {
     const AV2_COMMON* cm   = ctx->pcs->ppcs->av2_cm;
     const int         size = block_size_wide[node->bsize];
     if (size != block_size_high[node->bsize] || size < 8 || size > 64 ||
@@ -3124,7 +3123,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
     // PD_PASS_1: the direction the NONE residual picks (hv_energy_asym_th)
-    pc_tree->get_hv_asym_dir = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th
+    pc_tree->hv_asym_dir = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th
         ? get_hv_asym_dir(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index)
         : 0;
     // The winner holds the best TX output set
@@ -4277,8 +4276,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         (!use_pd0_info || pd0_partition_allowed[PARTITION_HORZ]);
     const bool vert_kept = partition_allowed[PARTITION_VERT] && !rate_skip_vert &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_VERT]);
-    if ((partition == PARTITION_HORZ && pc_tree->get_hv_asym_dir == 2 && vert_kept) ||
-        (partition == PARTITION_VERT && pc_tree->get_hv_asym_dir == 1 && horz_kept)) {
+    if ((partition == PARTITION_HORZ && pc_tree->hv_asym_dir == 2 && vert_kept) ||
+        (partition == PARTITION_VERT && pc_tree->hv_asym_dir == 1 && horz_kept)) {
         return false;
     }
 
@@ -4641,7 +4640,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             return false;
         }
     }
-    pc_tree->get_hv_asym_dir = 0;
+    pc_tree->hv_asym_dir = 0;
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
