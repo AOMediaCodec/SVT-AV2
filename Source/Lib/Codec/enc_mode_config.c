@@ -6477,8 +6477,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     if (pd_pass == PD_PASS_0) {
         if (enc_mode <= ENC_M0) {
             me_subpel_level = 1;
-        } else {
+        } else if (enc_mode <= ENC_M4) {
             me_subpel_level = 5;
+        } else {
+            me_subpel_level = 0;
         }
     } else {
         if (enc_mode <= ENC_M5) {
