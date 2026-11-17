@@ -3687,6 +3687,17 @@ static uint8_t get_refine_down_level(const PC_TREE* pc_tree, const DepthRefineme
     return 3;
 }
 
+// PD_PASS_0 rate-distortion density score of a block coded whole: low when PD_PASS_1's deepest level below it is
+// unlikely to pay. The log of the NONE winner's rate x distortion per pixel squared, and the temporal layer (bias in
+// down_rd_density_th)
+static double pd0_rd_density_score(const ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    const BlkStruct* const blk   = pc_tree->blk_data;
+    const double           area  = (double)block_size_wide[pc_tree->bsize] * block_size_high[pc_tree->bsize];
+    const double           score = 10 * log((blk->total_rate + 1.0) * (blk->full_dist + 1.0) / (area * area)) +
+        40 * ctx->pcs->temporal_layer_index;
+    return score;
+}
+
 static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDecisionContext* ctx,
                                               const PC_TREE* pc_tree, uint16_t ref_sb_min_sq_size) {
     if (!pc_tree || pc_tree->partition == PARTITION_INVALID) {
@@ -3725,6 +3736,12 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
                 pd0_info.refine_up   = 0;
                 pd0_info.refine_down = 0;
             }
+        }
+
+        // Down window capped at 2 levels where the deepest level below this block is unlikely to pay
+        if (ctrls->down_rd_density_th && pd0_info.refine_down > 2 && pc_tree->blk_data &&
+            pd0_rd_density_score(ctx, pc_tree) < ctrls->down_rd_density_th) {
+            pd0_info.refine_down = 2;
         }
 
         const int mi_row_end = MIN(pc_tree->mi_row + mi_size_high[pc_tree->bsize], cm->mi_params.mi_rows);
