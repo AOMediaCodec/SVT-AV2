@@ -23,6 +23,7 @@
 #define DEFAULT_QP 140
 // Have an unusual magic number to reduce probablity of user using them
 #define DEFAULT_TBR 2000513
+#define TF_STRENGTH_AUTO ((uint8_t)(~0))
 
 static INLINE int32_t svt_av2_get_default_qp(uint32_t encoder_bit_depth) {
     return DEFAULT_QP + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);

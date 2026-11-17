@@ -3142,6 +3142,13 @@ static void derive_tf_params(SequenceControlSet* scs) {
     const bool    do_tf    = scs->static_config.enable_tf && hierarchical_levels >= 1 && !scs->static_config.lossless;
     const EncMode enc_mode = scs->static_config.enc_mode;
     uint8_t       tf_level = 0;
+    // QP-banding: weaker TF at low QP (q-index <= 135).
+    if (scs->static_config.tf_strength == TF_STRENGTH_AUTO) {
+        scs->static_config.tf_strength = !scs->static_config.rtc &&
+                scs->static_config.qp <= 135 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)
+            ? 1
+            : 3;
+    }
     if (scs->static_config.pred_structure == LOW_DELAY) {
         // For LD, only use TF for non-SC content in RTC mode; the TF is tuned for RTC content
         if (!do_tf || scs->static_config.screen_content_mode == 1 || !scs->static_config.rtc) {
