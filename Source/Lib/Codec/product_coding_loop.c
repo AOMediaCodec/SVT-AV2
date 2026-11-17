@@ -2779,28 +2779,23 @@ static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* no
         node->mi_row * MI_SIZE + size > cm->height) {
         return 0;
     }
-    // the luma residual, rebuilt from the prediction
-    PictureBufferDesc* res  = ctx->temp_residual;
-    PictureBufferDesc* pred = cand_bf->pred;
-    svt_aom_residual_kernel(input_pic->y_buffer,
-                            input_origin,
-                            input_pic->y_stride,
-                            pred->y_buffer,
-                            0,
-                            pred->y_stride,
-                            (int16_t*)res->y_buffer,
-                            0,
-                            res->y_stride,
-                            ctx->hbd_md,
-                            size,
-                            size);
-    const int16_t* diff   = (const int16_t*)res->y_buffer;
-    const int      stride = res->y_stride;
-    const int      half   = size / 2;
-    uint64_t       q[4];
-    for (int i = 0; i < 4; i++) {
-        int sum;
-        q[i] = avm_sum_sse_2d_i16(diff + (i / 2) * half * stride + (i % 2) * half, stride, half, half, &sum);
+    // the luma residual energy of each quadrant, from the source and the prediction
+    const SpatialFullDistType sse  = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                 : svt_spatial_full_distortion_kernel;
+    PictureBufferDesc*        pred = cand_bf->pred;
+    const uint32_t            half = size / 2;
+    uint64_t                  q[4];
+    for (uint32_t i = 0; i < 4; i++) {
+        const uint32_t y = (i / 2) * half;
+        const uint32_t x = (i % 2) * half;
+        q[i]             = sse(input_pic->y_buffer,
+                               input_origin + y * input_pic->y_stride + x,
+                               input_pic->y_stride,
+                               pred->y_buffer,
+                               y * pred->y_stride + x,
+                               pred->y_stride,
+                               half,
+                               half);
     }
     // the imbalance each split separates: top / bottom for HORZ, left / right for VERT
     const uint64_t top    = q[0] + q[1];
@@ -2820,7 +2815,7 @@ static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* no
 }
 
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* const pc_tree,
-                            PictureBufferDesc* input_pic) {
+                            PictureBufferDesc* input_pic, bool hv_asym_used) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     const BlockGeom*              blk_geom = ctx->blk_geom;
@@ -3123,9 +3118,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
     // PD_PASS_1: the direction the NONE residual picks (hv_energy_asym_th)
-    pc_tree->hv_asym_dir = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th
-        ? get_hv_asym_dir(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index)
-        : 0;
+    pc_tree->hv_asym_dir = hv_asym_used ? get_hv_asym_dir(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index) : 0;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
@@ -4757,6 +4750,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         prev_partition != PARTITION_INVALID;
     const bool search_none_after_rect = ctx->part_ctrls.adaptive_partition_search_order && !forced_partition &&
         bru_is_sb_active(cm, mi_col, mi_row) && svt_av2_try_none_after_rect(xd, cm, pc_tree->bsize, mi_row, mi_col);
+    // PD_PASS_1: the NONE residual direction is read only if NONE goes first and both HORZ and VERT can be searched
+    const bool hv_asym_used = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th && !forced_partition &&
+        !search_none_after_rect && partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT] &&
+        (!use_pd0_info || (pd0_partition_allowed[PARTITION_HORZ] && pd0_partition_allowed[PARTITION_VERT]));
     for (int part_idx = 0; part_idx < ALL_PARTITION_TYPES; part_idx++) {
         const PARTITION_TYPE partition = !search_none_after_rect ? (PARTITION_TYPE)part_idx
             : part_idx < PARTITION_VERT                          ? (PARTITION_TYPE)(part_idx + 1)
@@ -4900,7 +4897,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                         : NULL;
                     set_inter_mode_cache(
                         ctx, cache_entry, frame_is_intra_only(cm) || pc_tree->region_type == INTRA_REGION);
-                    md_encode_block(pcs, ctx, pc_tree, input_pic);
+                    md_encode_block(pcs, ctx, pc_tree, input_pic, hv_asym_used);
                     set_inter_mode_cache(ctx, NULL, false);
                     if (cache_entry) {
                         const int64_t best   = pc_tree->rdc.valid ? AVMMIN(pc_tree->rdc.rd_cost, rd_budget) : rd_budget;
