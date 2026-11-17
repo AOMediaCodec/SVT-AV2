@@ -386,9 +386,10 @@ typedef struct PartitionCtrls {
     int parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
-    // PD_PASS_1, square inter blocks: search only HORZ or VERT, the one splitting the NONE winner's residual
-    // energy more unevenly between its halves, when that imbalance is at least this % of the other's. 0 is off
-    uint16_t pd1_hv_pick_th;
+    // Choose only HORZ or VERT, if its half-to-half
+    // residual-energy asymmetry exceeds hv_energy_asym_th % of the other split's.
+    // 100 = pick the larger asymmetry (for PD1, and if SQ is INTER)
+    uint16_t hv_energy_asym_th;
     // Skip testing an extended partition (3-way or uneven 4-way) if its signaling rate is significantly higher
     // than the rate of the best partition so far. Never applied to NONE/H/V. Specified as a percentage TH.
     // 0 is off, higher is more aggressive.
@@ -711,8 +712,8 @@ typedef struct PC_TREE {
     // that nested HORZ/VERT recursion never aliases an ancestor's in-flight saved snapshot.
     int  depth;
     bool tested_blk; // true once blk_data has been produced/encoded for this node as PARTITION_NONE
-    // PD_PASS_1: the direction the NONE residual picks (part_ctrls.pd1_hv_pick_th): 0 both, 1 HORZ, 2 VERT
-    uint8_t pd1_hv_pick;
+    // PD_PASS_1: the direction the NONE residual picks (part_ctrls.hv_energy_asym_th): 0 both, 1 HORZ, 2 VERT
+    uint8_t get_hv_asym_dir;
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;

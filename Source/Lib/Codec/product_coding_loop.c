@@ -2767,9 +2767,10 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-// PD_PASS_1, square inter block: the direction (1 HORZ, 2 VERT; 0 both) that splits the NONE winner's luma residual
-// energy more unevenly between its halves, when that imbalance is at least pd1_hv_pick_th % of the other direction's
-static uint8_t pd1_hv_pick(const ModeDecisionContext* ctx, const PC_TREE* node,
+// For a square INTER block in PD1, return the split direction
+// (1 HORZ, 2 VERT; 0 both) whose half-to-half luma residual-energy asymmetry
+// exceeds hv_energy_asym_th % of the other split's.
+static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* node,
                            const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                            uint32_t input_origin) {
     const AV2_COMMON* cm   = ctx->pcs->ppcs->av2_cm;
@@ -2809,7 +2810,7 @@ static uint8_t pd1_hv_pick(const ModeDecisionContext* ctx, const PC_TREE* node,
     const uint64_t right  = q[1] + q[3];
     const uint64_t horz   = top > bottom ? top - bottom : bottom - top;
     const uint64_t vert   = left > right ? left - right : right - left;
-    const uint64_t th     = ctx->part_ctrls.pd1_hv_pick_th;
+    const uint64_t th     = ctx->part_ctrls.hv_energy_asym_th;
     if (horz * 100 > vert * th) {
         return 1;
     }
@@ -3122,9 +3123,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
-    // PD_PASS_1: the direction the NONE residual picks (pd1_hv_pick_th)
-    pc_tree->pd1_hv_pick = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.pd1_hv_pick_th
-        ? pd1_hv_pick(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index)
+    // PD_PASS_1: the direction the NONE residual picks (hv_energy_asym_th)
+    pc_tree->get_hv_asym_dir = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th
+        ? get_hv_asym_dir(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index)
         : 0;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
@@ -4270,14 +4271,14 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             return false;
         }
     }
-    // PD_PASS_1, square inter block: only the direction its NONE residual picks (pd1_hv_pick_th); as with the rates
+    // PD_PASS_1, square inter block: only the direction its NONE residual picks (hv_energy_asym_th); as with the rates
     // above, the other direction is dropped only while the picked one is kept
     const bool horz_kept = partition_allowed[PARTITION_HORZ] && !rate_skip_horz &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_HORZ]);
     const bool vert_kept = partition_allowed[PARTITION_VERT] && !rate_skip_vert &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_VERT]);
-    if ((partition == PARTITION_HORZ && pc_tree->pd1_hv_pick == 2 && vert_kept) ||
-        (partition == PARTITION_VERT && pc_tree->pd1_hv_pick == 1 && horz_kept)) {
+    if ((partition == PARTITION_HORZ && pc_tree->get_hv_asym_dir == 2 && vert_kept) ||
+        (partition == PARTITION_VERT && pc_tree->get_hv_asym_dir == 1 && horz_kept)) {
         return false;
     }
 
@@ -4640,7 +4641,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             return false;
         }
     }
-    pc_tree->pd1_hv_pick = 0;
+    pc_tree->get_hv_asym_dir = 0;
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
