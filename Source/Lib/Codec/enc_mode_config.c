@@ -7016,7 +7016,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             if (enc_mode <= ENC_M4) {
                 mfmv_level = 1;
             } else {
-                mfmv_level = 4;
+                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
             }
         } else if (fast_decode == 1) {
             mfmv_level = 5;
