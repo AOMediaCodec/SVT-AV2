@@ -6986,12 +6986,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         mfmv_level = 0;
     } else {
         if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-            if (enc_mode <= ENC_MR) {
+            if (enc_mode <= ENC_M4) {
                 mfmv_level = 1;
-            } else if (enc_mode <= ENC_M2) {
-                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 2;
             } else {
-                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 5;
+                mfmv_level = 4;
             }
         } else if (fast_decode == 1) {
             mfmv_level = 5;
@@ -7359,12 +7357,10 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         mfmv_level = 0;
     } else {
         if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-            if (enc_mode <= ENC_MR) {
+            if (enc_mode <= ENC_M4) {
                 mfmv_level = 1;
-            } else if (enc_mode <= ENC_M8) {
-                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 2;
             } else {
-                mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
+                mfmv_level = 4;
             }
         } else {
             mfmv_level = 4;
