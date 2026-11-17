@@ -256,6 +256,108 @@ INSTANTIATE_TEST_SUITE_P(
 
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 
+using AvmMseBlockSize = std::tuple<int, int>;
+
+static constexpr int MAX_AVM_MSE_BLOCK_SIZE = 8 * 8;
+
+typedef uint64_t (*AvmMse16BitHighbdFunc)(uint16_t *, int, uint16_t *, int, int,
+                                          int);
+
+typedef ::testing::tuple<AvmMseBlockSize, AvmMse16BitHighbdFunc>
+    AvmMse16BitHighbdParam;
+
+class AvmMse16BitHighbdTest
+    : public ::testing::TestWithParam<AvmMse16BitHighbdParam> {
+  public:
+    AvmMse16BitHighbdTest()
+        : block_size_(TEST_GET_PARAM(0)), mse_tst_(TEST_GET_PARAM(1)) {
+        dst_data_ = reinterpret_cast<uint16_t *>(
+            svt_aom_memalign(16, MAX_AVM_MSE_BLOCK_SIZE * 2));
+        src_data_ = reinterpret_cast<uint16_t *>(
+            svt_aom_memalign(16, MAX_AVM_MSE_BLOCK_SIZE * 2));
+    }
+
+    ~AvmMse16BitHighbdTest() {
+        svt_aom_free(dst_data_);
+        dst_data_ = nullptr;
+        svt_aom_free(src_data_);
+        src_data_ = nullptr;
+    }
+
+    void run_match_test() {
+        const uint16_t mask = (1 << 12) - 1;
+        const int width = std::get<0>(block_size_);
+        const int height = std::get<1>(block_size_);
+        const int dst_stride_ = width;
+        const int src_stride_ = width;
+        SVTRandom rnd(0, mask);
+        for (int i = 0; i < 10; ++i) {
+            for (int j = 0; j < MAX_AVM_MSE_BLOCK_SIZE; ++j) {
+                dst_data_[j] = rnd.random();
+                src_data_[j] = rnd.random();
+            }
+
+            const uint64_t mse_ref = avm_mse_wxh_16bit_highbd_c(
+                dst_data_, dst_stride_, src_data_, src_stride_, width, height);
+            const uint64_t mse_tst = mse_tst_(
+                dst_data_, dst_stride_, src_data_, src_stride_, width, height);
+            ASSERT_EQ(mse_tst, mse_ref) << "MSE Error at iteration: " << i;
+        }
+    }
+
+    void run_max_test() {
+        const uint16_t mask = (1 << 12) - 1;
+        const int width = std::get<0>(block_size_);
+        const int height = std::get<1>(block_size_);
+        const int dst_stride_ = width;
+        const int src_stride_ = width;
+        for (int j = 0; j < MAX_AVM_MSE_BLOCK_SIZE; ++j) {
+            dst_data_[j] = mask;
+            src_data_[j] = 0;
+        }
+        const uint64_t mse_ref = avm_mse_wxh_16bit_highbd_c(
+            dst_data_, dst_stride_, src_data_, src_stride_, width, height);
+        const uint64_t mse_tst = mse_tst_(
+            dst_data_, dst_stride_, src_data_, src_stride_, width, height);
+
+        ASSERT_EQ(mse_tst, mse_ref);
+    }
+
+  private:
+    uint16_t *dst_data_;
+    uint16_t *src_data_;
+    std::tuple<int, int> block_size_;
+    AvmMse16BitHighbdFunc mse_tst_;
+};
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmMse16BitHighbdTest);
+
+TEST_P(AvmMse16BitHighbdTest, MatchTest) {
+    run_match_test();
+};
+
+TEST_P(AvmMse16BitHighbdTest, MaxTest) {
+    run_max_test();
+};
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE2, AvmMse16BitHighbdTest,
+    ::testing::Combine(::testing::Values(AvmMseBlockSize(4, 4),
+                                         AvmMseBlockSize(4, 8),
+                                         AvmMseBlockSize(8, 4),
+                                         AvmMseBlockSize(8, 8)),
+                       ::testing::Values(&avm_mse_wxh_16bit_highbd_sse2)));
+
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmMse16BitHighbdTest,
+    ::testing::Combine(::testing::Values(AvmMseBlockSize(4, 4),
+                                         AvmMseBlockSize(4, 8),
+                                         AvmMseBlockSize(8, 4),
+                                         AvmMseBlockSize(8, 8)),
+                       ::testing::Values(&avm_mse_wxh_16bit_highbd_avx2)));
+
+#endif  // ARCH_X86_64
+
 // sum of squares test
 static uint32_t mb_ss_ref(const int16_t *src) {
     uint32_t res = 0;
