@@ -65,6 +65,7 @@
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/encoder/partition_search.h"
 #include "coding_loop.h"
+#include "svt_av2_debug_macros.h"
 
 // static double get_partition_size_multiplier(BLOCK_SIZE bsize) {
 //   switch (bsize) {
@@ -6304,16 +6305,38 @@ static void dlk_rd_copy_to_16bit(const uint8_t* plane, uint32_t plane_stride, bo
     }
 }
 
-// SSE of two 16-bit areas.
+// Extent of an area in a plane that is inside the visible frame (tx_loop.c md_dist_extent(): avm
+// get_visible_dimensions() uses the frame dimensions >> subsampling). org and dim are in samples of the plane.
+static int dlk_rd_visible_extent(const AV2_COMMON* cm, int plane, int vertical, int org, int dim) {
+    const int frame = vertical ? cm->height >> (plane ? cm->seq_params.subsampling_y : 0)
+                               : cm->width >> (plane ? cm->seq_params.subsampling_x : 0);
+    return AVMMAX(0, AVMMIN(dim, frame - org));
+}
+
+// SSE of two 16-bit areas. A visible area cut by the frame edge may have a width that is not a multiple of 4 or an
+// odd height, which the SIMD kernels cannot take: such areas use the C kernel.
 static int64_t dlk_rd_sse16(uint16_t* a, int a_stride, uint16_t* b, int b_stride, int w, int h) {
+    if (w <= 0 || h <= 0) {
+        return 0;
+    }
+    if ((w & 3) || (h & 1)) {
+        return (int64_t)svt_full_distortion_kernel16_bits_c(
+            (uint8_t*)a, 0, (uint32_t)a_stride, (uint8_t*)b, 0, (uint32_t)b_stride, (uint32_t)w, (uint32_t)h);
+    }
     return (int64_t)svt_full_distortion_kernel16_bits(
         (uint8_t*)a, 0, (uint32_t)a_stride, (uint8_t*)b, 0, (uint32_t)b_stride, (uint32_t)w, (uint32_t)h);
 }
 
-// SSE of two MD-plane areas (8- or 16-bit), with the kernels tx_loop.c uses for full_dist.
+// SSE of two MD-plane areas (8- or 16-bit), with the kernels tx_loop.c uses for full_dist (C for odd sizes).
 static int64_t dlk_rd_plane_sse(const uint8_t* a, uint32_t a_stride, int ax, int ay, const uint8_t* b,
                                 uint32_t b_stride, int w, int h, bool hbd) {
-    const SpatialFullDistType dist_fn = hbd ? svt_full_distortion_kernel16_bits : svt_spatial_full_distortion_kernel;
+    if (w <= 0 || h <= 0) {
+        return 0;
+    }
+    const bool                odd     = (w & 3) || (h & 1);
+    const SpatialFullDistType dist_fn = hbd
+        ? (odd ? svt_full_distortion_kernel16_bits_c : svt_full_distortion_kernel16_bits)
+        : (odd ? svt_spatial_full_distortion_kernel_c : svt_spatial_full_distortion_kernel);
     return (int64_t)dist_fn(
         (uint8_t*)a, (uint32_t)(ay * a_stride + ax), a_stride, (uint8_t*)b, 0, b_stride, (uint32_t)w, (uint32_t)h);
 }
@@ -6351,15 +6374,26 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
     PictureBufferDesc*          rec_pic   = NULL;
     svt_aom_get_recon_pic(pcs, &rec_pic, ctx->hbd_md);
 
-    int64_t rec_dist = dlk_rd_plane_sse(
-        src->y_buffer, src->y_stride, x0, y0, blk_rec->y_buffer, blk_rec->y_stride, w, h, hbd);
+
+    // Distortions are measured over the visible frame, as full_dist; w x h (8-aligned picture) is still staged and
+    // deblocked
+    int64_t rec_dist = dlk_rd_plane_sse(src->y_buffer,
+                                        src->y_stride,
+                                        x0,
+                                        y0,
+                                        blk_rec->y_buffer,
+                                        blk_rec->y_stride,
+                                        dlk_rd_visible_extent(cm, 0, 0, x0, w),
+                                        dlk_rd_visible_extent(cm, 0, 1, y0, h),
+                                        hbd);
+
     if (pc_tree->chroma_ref_info.is_chroma_ref) {
         const CHROMA_REF_INFO* cri  = &blk_ptr->mbmi.chroma_ref_info;
         const BLOCK_SIZE       bs_uv = get_plane_block_size(cri->bsize_base, 1, 1);
         const int              cx    = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
         const int              cy    = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
-        const int              cw    = AVMMIN(block_size_wide[bs_uv], (int)(pcs->ppcs->aligned_width >> 1) - cx);
-        const int              ch    = AVMMIN(block_size_high[bs_uv], (int)(pcs->ppcs->aligned_height >> 1) - cy);
+        const int              cw    = dlk_rd_visible_extent(cm, 1, 0, cx, block_size_wide[bs_uv]);
+        const int              ch    = dlk_rd_visible_extent(cm, 1, 1, cy, block_size_high[bs_uv]);
         rec_dist += dlk_rd_plane_sse(
             src->u_buffer, src->u_stride, cx, cy, blk_rec->u_buffer, blk_rec->u_stride, cw, ch, hbd);
         rec_dist += dlk_rd_plane_sse(
@@ -6418,7 +6452,9 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
         area_src_stride = (int)stride;
     }
 
-    const int64_t unfiltered_y_dist = dlk_rd_sse16(area_src, area_src_stride, area_org, (int)stride, area_w, area_h);
+    const int     dist_w            = dlk_rd_visible_extent(cm, 0, 0, h_start, area_w);
+    const int     dist_h            = dlk_rd_visible_extent(cm, 0, 1, v_start, area_h);
+    const int64_t unfiltered_y_dist = dlk_rd_sse16(area_src, area_src_stride, area_org, (int)stride, dist_w, dist_h);
 
     // Temporarily point the block's mi grid at its final mode info (with the geometry set_offsets()
     // gives it), and derive final_qindex for it and for its above/left neighbours.
@@ -6487,7 +6523,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
         memcpy(nb_mbmi[i]->final_qindex_ac, nb_qindex[i][1], sizeof(nb_qindex[0][1]));
     }
 
-    const int64_t filtered_y_dist = dlk_rd_sse16(area_src, area_src_stride, area_org, (int)stride, area_w, area_h);
+    const int64_t filtered_y_dist = dlk_rd_sse16(area_src, area_src_stride, area_org, (int)stride, dist_w, dist_h);
 
     if (bit_depth <= 10) {
         return dist_normal * (filtered_y_dist - unfiltered_y_dist);
