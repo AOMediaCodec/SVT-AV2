@@ -1248,28 +1248,68 @@ static bool fsc_search_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx,
         allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi) && !(cached_mode && !cached_mode->fsc_y);
 }
 
+// MD distortion extent of a block in a plane: the part inside the visible frame (avm get_visible_dimensions(), which
+// uses frame dimensions >> subsampling), not the 8-aligned picture. org and dim are in samples of the plane.
+static INLINE uint32_t md_dist_extent(const PictureControlSet* pcs, int plane, int vertical, uint32_t org,
+                                      uint32_t dim) {
+    const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
+    const int               frame = vertical ? cm->height >> (plane ? cm->seq_params.subsampling_y : 0)
+                                             : cm->width >> (plane ? cm->seq_params.subsampling_x : 0);
+    return (uint32_t)AOMMAX(0, AOMMIN((int)dim, frame - (int)org));
+}
+
+// The SIMD distortion kernels take widths in multiples of 4 and even heights, which a block cut by the frame edge
+// may not have: such areas use the C kernels
+static uint64_t md_full_dist_8bit(uint8_t* input, uint32_t input_offset, uint32_t input_stride, uint8_t* recon,
+                                  int32_t recon_offset, uint32_t recon_stride, uint32_t area_width,
+                                  uint32_t area_height) {
+    if (!area_width || !area_height) {
+        return 0;
+    }
+    if ((area_width & 3) || (area_height & 1)) {
+        return svt_spatial_full_distortion_kernel_c(
+            input, input_offset, input_stride, recon, recon_offset, recon_stride, area_width, area_height);
+    }
+    return svt_spatial_full_distortion_kernel(
+        input, input_offset, input_stride, recon, recon_offset, recon_stride, area_width, area_height);
+}
+
+static uint64_t md_full_dist_16bit(uint8_t* input, uint32_t input_offset, uint32_t input_stride, uint8_t* recon,
+                                   int32_t recon_offset, uint32_t recon_stride, uint32_t area_width,
+                                   uint32_t area_height) {
+    if (!area_width || !area_height) {
+        return 0;
+    }
+    if ((area_width & 3) || (area_height & 1)) {
+        return svt_full_distortion_kernel16_bits_c(
+            input, input_offset, input_stride, recon, recon_offset, recon_stride, area_width, area_height);
+    }
+    return svt_full_distortion_kernel16_bits(
+        input, input_offset, input_stride, recon, recon_offset, recon_stride, area_width, area_height);
+}
+
 // Luma RD cost of the coded luma: coefficient rate + fsc_mode flag rate, and recon SSE
 static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, int flag_rate) {
     MACROBLOCK* const  x      = ctx->av2x;
     MACROBLOCKD* const xd     = &x->e_mbd;
-    const uint32_t     y_w    = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-    const uint32_t     y_h    = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-    const uint64_t     sse    = xd->bd == AVM_BITS_8 ? svt_spatial_full_distortion_kernel(x->plane[0].src.buf8,
-                                                                                          0,
-                                                                                          x->plane[0].src.stride8,
-                                                                                          xd->plane[0].dst.buf8,
-                                                                                          0,
-                                                                                          xd->plane[0].dst.stride8,
-                                                                                          y_w,
-                                                                                          y_h)
-                                                     : svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
-                                                                                         0,
-                                                                                         x->plane[0].src.stride,
-                                                                                         (uint8_t*)xd->plane[0].dst.buf,
-                                                                                         0,
-                                                                                         xd->plane[0].dst.stride,
-                                                                                         y_w,
-                                                                                         y_h);
+    const uint32_t     y_w    = md_dist_extent(pcs, 0, 0, ctx->blk_org_x, ctx->blk_geom->bwidth);
+    const uint32_t     y_h    = md_dist_extent(pcs, 0, 1, ctx->blk_org_y, ctx->blk_geom->bheight);
+    const uint64_t     sse    = xd->bd == AVM_BITS_8 ? md_full_dist_8bit(x->plane[0].src.buf8,
+                                                                         0,
+                                                                         x->plane[0].src.stride8,
+                                                                         xd->plane[0].dst.buf8,
+                                                                         0,
+                                                                         xd->plane[0].dst.stride8,
+                                                                         y_w,
+                                                                         y_h)
+                                                     : md_full_dist_16bit((uint8_t*)x->plane[0].src.buf,
+                                                                          0,
+                                                                          x->plane[0].src.stride,
+                                                                          (uint8_t*)xd->plane[0].dst.buf,
+                                                                          0,
+                                                                          xd->plane[0].dst.stride,
+                                                                          y_w,
+                                                                          y_h);
     const uint32_t     rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     return RDCOST(rdmult, x->svt_rdoq_rate[0] + flag_rate, svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md));
 }
@@ -1592,10 +1632,9 @@ static bool search_bawp_chroma(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     const int                 skip_ctx  = av2_get_skip_txfm_context(xd);
     const bool                lossless  = xd->lossless[mbmi->segment_id];
-    const uint32_t            y_w       = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-    const uint32_t            y_h       = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-    const SpatialFullDistType dist_fn   = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                      : svt_spatial_full_distortion_kernel;
+    const uint32_t            y_w       = md_dist_extent(pcs, 0, 0, ctx->blk_org_x, ctx->blk_geom->bwidth);
+    const uint32_t            y_h       = md_dist_extent(pcs, 0, 1, ctx->blk_org_y, ctx->blk_geom->bheight);
+    const SpatialFullDistType dist_fn   = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
     PictureBufferDesc* const  src       = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const uint64_t            pred_sse  = dist_fn(src->y_buffer,
                                                   loc->input_origin_index,
@@ -1842,11 +1881,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         const int blk_height_uv = block_size_high[plane_bsize_uv];
         uint64_t  pred_sse      = 0;
         {
-            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                         : svt_spatial_full_distortion_kernel;
+            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-            const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-            const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+            const uint32_t      y_w = md_dist_extent(pcs, 0, 0, ctx->blk_org_x, ctx->blk_geom->bwidth);
+            const uint32_t      y_h = md_dist_extent(pcs, 0, 1, ctx->blk_org_y, ctx->blk_geom->bheight);
             pred_sse += spatial_full_dist_type_fun(src->y_buffer,
                                                    input_origin_index,
                                                    src->y_stride,
@@ -1856,10 +1894,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                    y_w,
                                                    y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
-                const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
-                                          (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
-                const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
-                                          (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+                const uint32_t uv_w = md_dist_extent(pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)blk_width_uv);
+                const uint32_t uv_h = md_dist_extent(pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)blk_height_uv);
                 pred_sse += spatial_full_dist_type_fun(src->u_buffer,
                                                        input_cb_origin_in_index,
                                                        src->u_stride,
@@ -1885,11 +1921,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // Pixel-domain distortion: the TX path reconstructs in cand_bf->recon at the MD
         // buffer depth (16-bit when hbd_md, 8-bit otherwise), so source and kernel follow hbd_md.
         {
-            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                         : svt_spatial_full_distortion_kernel;
+            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-            const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-            const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+            const uint32_t      y_w = md_dist_extent(pcs, 0, 0, ctx->blk_org_x, ctx->blk_geom->bwidth);
+            const uint32_t      y_h = md_dist_extent(pcs, 0, 1, ctx->blk_org_y, ctx->blk_geom->bheight);
             cand_bf->full_dist      = spatial_full_dist_type_fun(src->y_buffer,
                                                                  input_origin_index,
                                                                  src->y_stride,
@@ -1899,10 +1934,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                  y_w,
                                                                  y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
-                const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
-                                          (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
-                const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
-                                          (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+                const uint32_t uv_w = md_dist_extent(pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)blk_width_uv);
+                const uint32_t uv_h = md_dist_extent(pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)blk_height_uv);
                 cand_bf->full_dist += spatial_full_dist_type_fun(src->u_buffer,
                                                                  input_cb_origin_in_index,
                                                                  src->u_stride,
@@ -1946,13 +1979,12 @@ static uint64_t sdp_chroma_recon_sse(PictureControlSet* pcs, ModeDecisionContext
                                      ModeDecisionCandidateBuffer* cand_bf, uint32_t input_cb_origin_in_index) {
     const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
         xd, xd->mi[0], AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
-    const SpatialFullDistType dist_fn = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                    : svt_spatial_full_distortion_kernel;
+    const SpatialFullDistType dist_fn = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
     PictureBufferDesc*        src     = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const uint32_t            uv_w    = MIN((uint32_t)block_size_wide[plane_bsize_uv],
-                                            (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
-    const uint32_t            uv_h    = MIN((uint32_t)block_size_high[plane_bsize_uv],
-                                            (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+    const uint32_t            uv_w    = md_dist_extent(
+        pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)block_size_wide[plane_bsize_uv]);
+    const uint32_t uv_h = md_dist_extent(
+        pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)block_size_high[plane_bsize_uv]);
     uint64_t                  sse     = dist_fn(src->u_buffer,
                                                 input_cb_origin_in_index,
                                                 src->u_stride,

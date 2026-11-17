@@ -624,7 +624,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     if (seq_wm_level) {
         p->seq_enabled_motion_modes |= (1 << WARP_CAUSAL) | (1 << WARP_DELTA) | (1 << WARP_EXTEND);
         p->enable_six_param_warp_delta         = 1;
-        p->seq_frame_motion_modes_present_flag = 1;
+        p->seq_frame_motion_modes_present_flag = 0;
     } else {
         p->enable_six_param_warp_delta         = 0;
         p->seq_frame_motion_modes_present_flag = 0;
