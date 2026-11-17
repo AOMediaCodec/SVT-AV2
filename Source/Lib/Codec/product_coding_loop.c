@@ -2767,7 +2767,59 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
+// PD_PASS_1, square inter block: the direction (1 HORZ, 2 VERT; 0 both) that splits the NONE winner's luma residual
+// energy more unevenly between its halves, when that imbalance is at least pd1_hv_pick_th % of the other direction's
+static uint8_t pd1_hv_pick(const ModeDecisionContext* ctx, const PC_TREE* node,
+                           const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
+                           uint32_t input_origin) {
+    const AV2_COMMON* cm   = ctx->pcs->ppcs->av2_cm;
+    const int         size = block_size_wide[node->bsize];
+    if (size != block_size_high[node->bsize] || size < 8 || size > 64 ||
+        !is_inter_ref_frame(cand_bf->cand->mbmi.ref_frame[0]) || node->mi_col * MI_SIZE + size > cm->width ||
+        node->mi_row * MI_SIZE + size > cm->height) {
+        return 0;
+    }
+    // the luma residual, rebuilt from the prediction
+    PictureBufferDesc* res  = ctx->temp_residual;
+    PictureBufferDesc* pred = cand_bf->pred;
+    svt_aom_residual_kernel(input_pic->y_buffer,
+                            input_origin,
+                            input_pic->y_stride,
+                            pred->y_buffer,
+                            0,
+                            pred->y_stride,
+                            (int16_t*)res->y_buffer,
+                            0,
+                            res->y_stride,
+                            ctx->hbd_md,
+                            size,
+                            size);
+    const int16_t* diff   = (const int16_t*)res->y_buffer;
+    const int      stride = res->y_stride;
+    const int      half   = size / 2;
+    uint64_t       q[4];
+    for (int i = 0; i < 4; i++) {
+        int sum;
+        q[i] = avm_sum_sse_2d_i16(diff + (i / 2) * half * stride + (i % 2) * half, stride, half, half, &sum);
+    }
+    // the imbalance each split separates: top / bottom for HORZ, left / right for VERT
+    const uint64_t top    = q[0] + q[1];
+    const uint64_t bottom = q[2] + q[3];
+    const uint64_t left   = q[0] + q[2];
+    const uint64_t right  = q[1] + q[3];
+    const uint64_t horz   = top > bottom ? top - bottom : bottom - top;
+    const uint64_t vert   = left > right ? left - right : right - left;
+    const uint64_t th     = ctx->part_ctrls.pd1_hv_pick_th;
+    if (horz * 100 > vert * th) {
+        return 1;
+    }
+    if (vert * 100 > horz * th) {
+        return 2;
+    }
+    return 0;
+}
+
+static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* const pc_tree,
                             PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
@@ -3070,6 +3122,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
+    // PD_PASS_1: the direction the NONE residual picks (pd1_hv_pick_th)
+    pc_tree->pd1_hv_pick = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.pd1_hv_pick_th
+        ? pd1_hv_pick(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index)
+        : 0;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
@@ -4191,6 +4247,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     // Only skip on H/V rates if both shapes are allowed
+    bool rate_skip_horz = false;
+    bool rate_skip_vert = false;
     if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->slice_type != I_SLICE || max_dim <= intra_max_dim) &&
         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT])) {
         // partition rates should only be non-zero when both partitions are allowed
@@ -4203,12 +4261,24 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         const bool keep_one = skip_horz && skip_vert && ctx->pd_pass == PD_PASS_1 && !partition_allowed[PARTITION_NONE];
         const PARTITION_TYPE kept = partition_rates[PARTITION_HORZ] <= partition_rates[PARTITION_VERT] ? PARTITION_HORZ
                                                                                                        : PARTITION_VERT;
-        if (partition == PARTITION_HORZ && skip_horz && !(keep_one && kept == PARTITION_HORZ)) {
+        rate_skip_horz = skip_horz && !(keep_one && kept == PARTITION_HORZ);
+        rate_skip_vert = skip_vert && !(keep_one && kept == PARTITION_VERT);
+        if (partition == PARTITION_HORZ && rate_skip_horz) {
             return false;
         }
-        if (partition == PARTITION_VERT && skip_vert && !(keep_one && kept == PARTITION_VERT)) {
+        if (partition == PARTITION_VERT && rate_skip_vert) {
             return false;
         }
+    }
+    // PD_PASS_1, square inter block: only the direction its NONE residual picks (pd1_hv_pick_th); as with the rates
+    // above, the other direction is dropped only while the picked one is kept
+    const bool horz_kept = partition_allowed[PARTITION_HORZ] && !rate_skip_horz &&
+        (!use_pd0_info || pd0_partition_allowed[PARTITION_HORZ]);
+    const bool vert_kept = partition_allowed[PARTITION_VERT] && !rate_skip_vert &&
+        (!use_pd0_info || pd0_partition_allowed[PARTITION_VERT]);
+    if ((partition == PARTITION_HORZ && pc_tree->pd1_hv_pick == 2 && vert_kept) ||
+        (partition == PARTITION_VERT && pc_tree->pd1_hv_pick == 1 && horz_kept)) {
+        return false;
     }
 
     // When PARTITION_SPLIT is a valid partition, don't test other recursive partitions
@@ -4570,6 +4640,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             return false;
         }
     }
+    pc_tree->pd1_hv_pick = 0;
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
