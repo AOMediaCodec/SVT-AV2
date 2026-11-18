@@ -397,6 +397,12 @@ typedef struct PartitionCtrls {
     // Skip H3/V3 when the best of NONE/H/V is H/V (inter frame only). 0: off, 1: neither sub-block splits at all,
     // 2: neither sub-block splits in the H3/V3 direction
     uint8_t prune_ext_part_rect;
+    // Skip HORZ_3 (VERT_3) from the HORZ (VERT) result. 0: off, 1: HORZ was searched, is not the best shape so far
+    // and was cut short, 2: as 1, and also when HORZ was allowed but not searched
+    uint8_t prune_part_3_with_rect;
+    // Skip HORZ_3 (VERT_3) when HORZ (VERT) was fully searched and lost to the best shape by at least this
+    // (per mille); -1: off
+    int prune_part_3_rect_loss_margin;
     // If true, skip HORZ_4B (VERT_4B) when HORZ_4A (VERT_4A) was searched and is not the best shape so far
     bool prune_part_4b_with_part_4a;
     // with prune_part_4b_with_part_4a: 4B is still searched if a fully searched 4A lost by less than this (per mille)

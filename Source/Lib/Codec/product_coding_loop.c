@@ -4109,6 +4109,19 @@ static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COM
                 partition_boundaries, pc_tree->bsize, mi_row, mi_col, can_search, prune_ext_part);
         }
     }
+    // a 3-way shape is skipped once the 2-way shape of its direction was skipped or lost
+    if (best_partition != PARTITION_INVALID && (partition == PARTITION_HORZ_3 || partition == PARTITION_VERT_3)) {
+        const PARTITION_TYPE rect   = partition == PARTITION_HORZ_3 ? PARTITION_HORZ : PARTITION_VERT;
+        const uint8_t        level  = ctx->part_ctrls.prune_part_3_with_rect;
+        const int            margin = ctx->part_ctrls.prune_part_3_rect_loss_margin;
+        if (!part_searched[rect]) {
+            prune_ext_part[partition] |= level == 2 && partition_allowed[rect];
+        } else if (best_partition != rect) {
+            prune_ext_part[partition] |= part_complete[rect]
+                ? margin >= 0 && part_cost[rect] * 1000 >= pc_tree->rdc.rd_cost * (1000 + margin)
+                : level >= 1;
+        }
+    }
     // 4B is skipped once 4A was searched and lost
     if (ctx->part_ctrls.prune_part_4b_with_part_4a &&
         (partition == PARTITION_HORZ_4B || partition == PARTITION_VERT_4B)) {
