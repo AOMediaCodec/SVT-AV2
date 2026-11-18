@@ -122,6 +122,11 @@ static void mode_decision_context_dctor(Ptr p) {
     svt_aom_free_pc_tree(obj);
     drain_pc_tree_pool(obj);
     svt_aom_drain_blk_pool(&obj->blk_pool);
+    while (obj->bank_saves.all) {
+        BankSave* save      = obj->bank_saves.all;
+        obj->bank_saves.all = save->all_next;
+        SVT_FREE(save);
+    }
     if (obj->rate_est_table) {
         SVT_FREE_ARRAY(obj->rate_est_table);
     }
@@ -202,6 +207,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
             *link               = blk_ptr->pool_next;
             blk_ptr->pool_next  = NULL;
             blk_ptr->segment_id = 0;
+            blk_ptr->recon_id   = 0;
             *blk_ptr_out        = blk_ptr;
             return SVT_ErrorNone;
         }
@@ -211,10 +217,12 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     SVT_MALLOC_ARRAY(blk_ptr, 1);
     blk_ptr->pool            = pool;
     blk_ptr->pool_next       = NULL;
+    blk_ptr->initial_bank    = NULL;
     blk_ptr->initial_bank_id = 0;
     blk_ptr->pool_key  = key;
 
     blk_ptr->segment_id = 0;
+    blk_ptr->recon_id   = 0;
 
     // avm av2_alloc_pmc(): palette color index map and map tokens (luma only)
     blk_ptr->color_index_map = NULL;
@@ -298,12 +306,98 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
 // Frees a BlkStruct for real (whatever its pool)
 static void free_blk_struct(BlkStruct* blk_ptr);
 
+BankSave* svt_aom_bank_snapshot(ModeDecisionContext* ctx) {
+    BankSavePool* const pool = &ctx->bank_saves;
+    BankSave*           save = pool->cur;
+    // a new save when the current content has none yet; it is filled before the content changes
+    if (!save || pool->cur_id != ctx->bank_id) {
+        save = pool->free;
+        if (save) {
+            pool->free = save->next;
+        } else {
+            SVT_MALLOC_OBJECT_NO_CHECK(save);
+            assert(save);
+            save->pool     = pool;
+            save->all_next = pool->all;
+            pool->all      = save;
+        }
+        save->refs   = 0;
+        save->filled = false;
+        pool->cur    = save;
+        pool->cur_id = ctx->bank_id;
+    }
+    save->refs++;
+    return save;
+}
+
+void svt_aom_bank_release(BankSave** save_ptr) {
+    BankSave* const save = *save_ptr;
+    if (!save) {
+        return;
+    }
+    *save_ptr = NULL;
+    assert(save->refs > 0);
+    if (--save->refs == 0) {
+        BankSavePool* const pool = save->pool;
+        if (pool->cur == save) {
+            pool->cur = NULL;
+        }
+        save->next = pool->free;
+        pool->free = save;
+    }
+}
+
+void svt_aom_bank_before_change(ModeDecisionContext* ctx) {
+    BankSavePool* const pool = &ctx->bank_saves;
+    BankSave* const     cur  = pool->cur;
+    if (!cur) {
+        return;
+    }
+    // a save that is not filled always holds the current content (of id cur_id)
+    assert(cur->filled || pool->cur_id == ctx->bank_id);
+    if (!cur->filled) {
+        const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+        cur->ref_mv_bank            = xd->ref_mv_bank;
+        cur->warp_param_bank        = xd->warp_param_bank;
+        cur->filled                 = true;
+    }
+    pool->cur = NULL;
+}
+
+void svt_aom_bank_restore(ModeDecisionContext* ctx, BankSave* save, uint64_t bank_id) {
+    svt_aom_bank_before_change(ctx);
+    // the content of id bank_id is not the current one: its save was filled before the banks changed
+    assert(save && save->filled);
+    MACROBLOCKD* const xd  = &ctx->av2x->e_mbd;
+    xd->ref_mv_bank        = save->ref_mv_bank;
+    xd->warp_param_bank    = save->warp_param_bank;
+    ctx->bank_id           = bank_id;
+    ctx->bank_saves.cur    = save;
+    ctx->bank_saves.cur_id = bank_id;
+}
+
+#if MEM_BANK_SNAPSHOT_VERIFY
+void svt_aom_bank_verify(const ModeDecisionContext* ctx, const BankSave* save, uint64_t bank_id,
+                         const REF_MV_BANK* ref_mv_bank, const WARP_PARAM_BANK* warp_param_bank) {
+    const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    // the same id: the current content of the xd banks; else the save, which must be filled
+    const bool current = ctx->bank_id == bank_id;
+    if (!save || (!current && !save->filled) ||
+        memcmp(current ? &xd->ref_mv_bank : &save->ref_mv_bank, ref_mv_bank, sizeof(*ref_mv_bank)) ||
+        memcmp(current ? &xd->warp_param_bank : &save->warp_param_bank, warp_param_bank, sizeof(*warp_param_bank))) {
+        fprintf(stderr, "MEM_BANK_SNAPSHOT_VERIFY: bank snapshot differs from its full copy\n");
+        abort();
+    }
+}
+#endif
+
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     BlkStruct* blk_ptr = *blk_ptr_ptr;
     if (!blk_ptr) {
         return;
     }
     *blk_ptr_ptr = NULL;
+    svt_aom_bank_release(&blk_ptr->initial_bank);
     if (blk_ptr->pool) {
         BlkStruct** head   = &blk_ptr->pool->head[blk_pool_bucket(&blk_ptr->pool_key)];
         blk_ptr->pool_next = *head;
