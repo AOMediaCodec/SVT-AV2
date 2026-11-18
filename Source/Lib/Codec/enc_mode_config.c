@@ -4367,6 +4367,29 @@ uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode) {
     return amvd_level;
 }
 
+// Sequence-level maximum number of DRL index bits (def_max_drl_bits)
+uint8_t svt_aom_get_max_drl_bits_default(EncMode enc_mode) {
+    uint8_t max_drl_bits;
+    if (enc_mode <= ENC_M4) {
+        max_drl_bits = 3;
+    } else {
+        max_drl_bits = 1;
+    }
+    return max_drl_bits;
+}
+
+uint8_t svt_aom_get_max_drl_bits_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t max_drl_bits = 3;
+    return max_drl_bits;
+}
+
+uint8_t svt_aom_get_max_drl_bits_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t max_drl_bits = 3;
+    return max_drl_bits;
+}
+
 static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t amvd_level) {
     AmvdCtrls* amvd_ctrls = &ctx->amvd_ctrls;
     const int  max_drl    = pcs->ppcs->av2_cm->features.max_drl_bits + 1;
