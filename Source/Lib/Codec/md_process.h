@@ -278,6 +278,8 @@ typedef struct MdSubPelSearchCtrls {
     SUBPEL_FORCE_STOP max_precision;
     // Specifies the maximum number of steps in logarithmic subpel search before giving up
     int subpel_iters_per_step;
+    // Do the ME sub-pel search after the MD reference pruning, only for the unpruned references (0: OFF, 1: ON)
+    uint8_t skip_pruned_refs;
 } MdSubPelSearchCtrls;
 
 typedef struct RdoqCtrls {
@@ -1118,6 +1120,8 @@ typedef struct ModeDecisionContext {
     int16_t  sprs_lev0_end_y;
     NicCtrls nic_ctrls;
     Mv       ref_mv;
+    // ref_mv used by the ME sub-pel search of each reference
+    Mv       me_ref_mv[INTER_REFS_PER_FRAME];
     uint16_t sb_index;
     uint64_t mds0_best_cost_per_class[CAND_CLASS_TOTAL];
     uint64_t mds0_best_cost;
