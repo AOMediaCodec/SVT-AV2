@@ -150,6 +150,11 @@ typedef struct TipCtrls {
     // MD stage 3 TIP predictions without MV delta copy the TIP frame (enc_inter_prediction.c tip_frame_copy()). Used from
     // TIP level 4 (M4 and faster), where the copy gives the same streams; at level 3 (M0) it differs on some 720p clips
     uint8_t md_tip_frame_copy;
+    // MD stage 0 TIP predictions take the TIP frame shifted by the block MV delta as their luma (enc_inter_prediction.c
+    // tip_frame_md0_approx(): a copy at whole-pel deltas, else bilinear) instead of predicting. An approximation, only
+    // for the MDS0 ranking: the later stages predict the block again. 0: off, 1: the TIP predictions with an MV delta,
+    // 2: also those without, 3: only those without (a copy of the TIP frame)
+    uint8_t md0_tip_frame_approx;
 } TipCtrls;
 
 typedef struct ImplicitRefCtrls {
