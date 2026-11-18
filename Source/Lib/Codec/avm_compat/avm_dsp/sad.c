@@ -66,6 +66,38 @@ unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, 
     return sad;
 }
 
+// The 24 SADs of the refinemv search (every other row, width x height), in the order of the neighbors[] list of
+// apply_mv_refinement(): the offsets (r, c) of [-2, 2] x [-2, 2] in raster order without (0, 0), ref0 read at
+// (2 + r, 2 + c) and ref1 at (2 - r, 2 - c) of their search windows
+void avm_refinemv_sad24_lbd_c(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
+                              uint32_t* sad) {
+    int idx = 0;
+    for (int r = -2; r <= 2; r++) {
+        for (int c = -2; c <= 2; c++) {
+            if (!r && !c) {
+                continue;
+            }
+            sad[idx++] = avm_sad_ds_lbd_c(
+                ref0 + (2 + r) * stride + 2 + c, stride, ref1 + (2 - r) * stride + 2 - c, stride, width, height);
+        }
+    }
+}
+
+// 16-bit version of avm_refinemv_sad24_lbd_c(): the plain SADs, which get_highbd_sad_ds() scales by the bit depth
+void avm_refinemv_sad24_highbd_c(const uint16_t* ref0, const uint16_t* ref1, int stride, int width, int height,
+                                 uint32_t* sad) {
+    int idx = 0;
+    for (int r = -2; r <= 2; r++) {
+        for (int c = -2; c <= 2; c++) {
+            if (!r && !c) {
+                continue;
+            }
+            sad[idx++] = highbd_sad_ds(
+                ref0 + (2 + r) * stride + 2 + c, stride, ref1 + (2 - r) * stride + 2 - c, stride, width, height);
+        }
+    }
+}
+
 #define highbd_sadMxN(m, n)                                                         \
     unsigned int avm_highbd_sad##m##x##n##_c(                                       \
         const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride) { \

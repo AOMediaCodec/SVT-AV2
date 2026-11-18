@@ -1947,3 +1947,168 @@ unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* 
                                     sum128);
     return (unsigned int)(_mm_cvtsi128_si32(s) + _mm_extract_epi32(s, 2));
 }
+
+// avm_refinemv_sad24_lbd_avx2(): the SAD at column offset c (k = 2 + c) of the two sampled rows in the lanes of
+// alo/ahi (ref0 window bytes 0..15 / 16..23) and blo/bhi (ref1), ref0 shifted by k bytes and ref1 by 4 - k
+#define RMV_SAD24_LBD_COL(i, k)                                                          \
+    do {                                                                                 \
+        __m256i va = _mm256_alignr_epi8(ahi, alo, (k));                                  \
+        __m256i vb = _mm256_alignr_epi8(bhi, blo, 4 - (k));                              \
+        if (width == 12) {                                                               \
+            va = _mm256_and_si256(va, mask12);                                           \
+            vb = _mm256_and_si256(vb, mask12);                                           \
+        }                                                                                \
+        acc[i] = _mm256_add_epi64(acc[i], _mm256_sad_epu8(va, vb));                      \
+        if (width == 20) {                                                               \
+            const __m256i ta = _mm256_and_si256(_mm256_srli_si256(ahi, (k)), mask4);     \
+            const __m256i tb = _mm256_and_si256(_mm256_srli_si256(bhi, 4 - (k)), mask4); \
+            acc[i]           = _mm256_add_epi64(acc[i], _mm256_sad_epu8(ta, tb));        \
+        }                                                                                \
+    } while (0)
+
+static AVM_FORCE_INLINE void refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int stride,
+                                                     const int width, int height, uint32_t* sad) {
+    const __m256i mask12 = _mm256_setr_epi32(-1, -1, -1, 0, -1, -1, -1, 0);
+    const __m256i mask4  = _mm256_setr_epi32(-1, 0, 0, 0, -1, 0, 0, 0);
+    int           idx    = 0;
+    for (int r = -2; r <= 2; r++) {
+        const uint8_t* a = ref0 + (2 + r) * stride;
+        const uint8_t* b = ref1 + (2 - r) * stride;
+        __m256i        acc[5];
+        for (int i = 0; i < 5; i++) {
+            acc[i] = _mm256_setzero_si256();
+        }
+        // Two sampled rows (y and y + 2) per iteration, one per lane, each loaded once for the 5 column offsets
+        for (int y = 0; y < height; y += 4) {
+            const uint8_t *a0 = a + y * stride, *a1 = a0 + 2 * stride;
+            const uint8_t *b0 = b + y * stride, *b1 = b0 + 2 * stride;
+            const __m256i  alo = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)a1),
+                                                  _mm_loadu_si128((const __m128i*)a0));
+            const __m256i  blo = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)b1),
+                                                  _mm_loadu_si128((const __m128i*)b0));
+            __m256i        ahi = _mm256_setzero_si256();
+            __m256i        bhi = _mm256_setzero_si256();
+            if (width == 20) {
+                // Bytes 16..23 (the rows hold 24 bytes)
+                ahi = _mm256_set_m128i(_mm_loadl_epi64((const __m128i*)(a1 + 16)),
+                                       _mm_loadl_epi64((const __m128i*)(a0 + 16)));
+                bhi = _mm256_set_m128i(_mm_loadl_epi64((const __m128i*)(b1 + 16)),
+                                       _mm_loadl_epi64((const __m128i*)(b0 + 16)));
+            }
+            RMV_SAD24_LBD_COL(0, 0);
+            RMV_SAD24_LBD_COL(1, 1);
+            if (r) {
+                RMV_SAD24_LBD_COL(2, 2);
+            }
+            RMV_SAD24_LBD_COL(3, 3);
+            RMV_SAD24_LBD_COL(4, 4);
+        }
+        for (int i = 0; i < 5; i++) {
+            if (!r && i == 2) {
+                continue;
+            }
+            const __m128i s = _mm_add_epi64(_mm256_castsi256_si128(acc[i]), _mm256_extracti128_si256(acc[i], 1));
+            sad[idx++]      = (uint32_t)(_mm_cvtsi128_si32(s) + _mm_extract_epi32(s, 2));
+        }
+    }
+}
+
+// The 24 refinemv search SADs (avm_refinemv_sad24_lbd_c()): widths 12 and 20 (the 8 and 16 sub-blocks plus 4), an even
+// number of sampled rows; anything else goes to the C version
+void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
+                                 uint32_t* sad) {
+    if (height % 4) {
+        avm_refinemv_sad24_lbd_c(ref0, ref1, stride, width, height, sad);
+    } else if (width == 20) {
+        refinemv_sad24_lbd_avx2(ref0, ref1, stride, 20, height, sad);
+    } else if (width == 12) {
+        refinemv_sad24_lbd_avx2(ref0, ref1, stride, 12, height, sad);
+    } else {
+        avm_refinemv_sad24_lbd_c(ref0, ref1, stride, width, height, sad);
+    }
+}
+
+// avm_refinemv_sad24_highbd_avx2(): the SAD at column offset c (k = 2 + c) of the two sampled rows in the lanes of
+// a0v/a1v/a2v (ref0 window samples 0..7 / 8..15 / 16..23) and b0v/b1v/b2v (ref1), ref0 shifted by k samples and ref1 by
+// 4 - k. The 16-bit sums of up to 3 differences of 12-bit samples cannot overflow
+#define RMV_SAD24_HBD_COL(i, k)                                                                                    \
+    do {                                                                                                           \
+        __m256i d0 = _mm256_abs_epi16(                                                                             \
+            _mm256_sub_epi16(_mm256_alignr_epi8(a1v, a0v, 2 * (k)), _mm256_alignr_epi8(b1v, b0v, 2 * (4 - (k))))); \
+        __m256i d1 = _mm256_abs_epi16(                                                                             \
+            _mm256_sub_epi16(_mm256_alignr_epi8(a2v, a1v, 2 * (k)), _mm256_alignr_epi8(b2v, b1v, 2 * (4 - (k))))); \
+        if (width == 12) {                                                                                         \
+            d1 = _mm256_and_si256(d1, mask4);                                                                      \
+        } else {                                                                                                   \
+            const __m256i d2 = _mm256_abs_epi16(                                                                   \
+                _mm256_sub_epi16(_mm256_srli_si256(a2v, 2 * (k)), _mm256_srli_si256(b2v, 2 * (4 - (k)))));         \
+            d0 = _mm256_add_epi16(d0, _mm256_and_si256(d2, mask4));                                                \
+        }                                                                                                          \
+        acc[i] = _mm256_add_epi32(acc[i], _mm256_madd_epi16(_mm256_add_epi16(d0, d1), ones));                      \
+    } while (0)
+
+static AVM_FORCE_INLINE void refinemv_sad24_highbd_avx2(const uint16_t* ref0, const uint16_t* ref1, int stride,
+                                                        const int width, int height, uint32_t* sad) {
+    const __m256i ones = _mm256_set1_epi16(1);
+    // The first 4 samples of each lane
+    const __m256i mask4 = _mm256_setr_epi32(-1, -1, 0, 0, -1, -1, 0, 0);
+    int           idx   = 0;
+    for (int r = -2; r <= 2; r++) {
+        const uint16_t* a = ref0 + (2 + r) * stride;
+        const uint16_t* b = ref1 + (2 - r) * stride;
+        __m256i         acc[5];
+        for (int i = 0; i < 5; i++) {
+            acc[i] = _mm256_setzero_si256();
+        }
+        // Two sampled rows (y and y + 2) per iteration, one per lane, each loaded once for the 5 column offsets
+        for (int y = 0; y < height; y += 4) {
+            const uint16_t *a0 = a + y * stride, *a1 = a0 + 2 * stride;
+            const uint16_t *b0 = b + y * stride, *b1 = b0 + 2 * stride;
+            const __m256i   a0v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)a1),
+                                                   _mm_loadu_si128((const __m128i*)a0));
+            const __m256i   b0v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)b1),
+                                                   _mm_loadu_si128((const __m128i*)b0));
+            const __m256i   a1v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(a1 + 8)),
+                                                   _mm_loadu_si128((const __m128i*)(a0 + 8)));
+            const __m256i   b1v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(b1 + 8)),
+                                                   _mm_loadu_si128((const __m128i*)(b0 + 8)));
+            __m256i         a2v = _mm256_setzero_si256();
+            __m256i         b2v = _mm256_setzero_si256();
+            if (width == 20) {
+                // Samples 16..23 (the rows hold 24 samples)
+                a2v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(a1 + 16)),
+                                       _mm_loadu_si128((const __m128i*)(a0 + 16)));
+                b2v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(b1 + 16)),
+                                       _mm_loadu_si128((const __m128i*)(b0 + 16)));
+            }
+            RMV_SAD24_HBD_COL(0, 0);
+            RMV_SAD24_HBD_COL(1, 1);
+            if (r) {
+                RMV_SAD24_HBD_COL(2, 2);
+            }
+            RMV_SAD24_HBD_COL(3, 3);
+            RMV_SAD24_HBD_COL(4, 4);
+        }
+        for (int i = 0; i < 5; i++) {
+            if (!r && i == 2) {
+                continue;
+            }
+            sad[idx++] = get_sad_from_mm256_epi32(&acc[i]);
+        }
+    }
+}
+
+// The 24 refinemv search SADs (avm_refinemv_sad24_highbd_c()), plain sums: widths 12 and 20, an even number of
+// sampled rows; anything else goes to the C version
+void avm_refinemv_sad24_highbd_avx2(const uint16_t* ref0, const uint16_t* ref1, int stride, int width, int height,
+                                    uint32_t* sad) {
+    if (height % 4) {
+        avm_refinemv_sad24_highbd_c(ref0, ref1, stride, width, height, sad);
+    } else if (width == 20) {
+        refinemv_sad24_highbd_avx2(ref0, ref1, stride, 20, height, sad);
+    } else if (width == 12) {
+        refinemv_sad24_highbd_avx2(ref0, ref1, stride, 12, height, sad);
+    } else {
+        avm_refinemv_sad24_highbd_c(ref0, ref1, stride, width, height, sad);
+    }
+}

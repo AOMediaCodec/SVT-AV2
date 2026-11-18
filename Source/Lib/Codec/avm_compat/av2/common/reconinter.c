@@ -3838,6 +3838,12 @@ static void av2_refinemv_build_predictors_lbd(MACROBLOCKD *xd, int mi_x, int mi_
     }
 }
 //
+// SVT: the 24 SADs of the refinemv search come from one avm_refinemv_sad24_*() call. Build with -DRMV_SAD24_VERIFY=1
+// to also compute each SAD with the per-offset kernel and abort on a difference.
+#ifndef RMV_SAD24_VERIFY
+#define RMV_SAD24_VERIFY 0
+#endif
+
 // SVT: the refinemv search builds its 24x24 window first and reads the centre test from the window interior, instead
 // of building the 20x20 centre window and then the 24x24 window, when the last search of this MACROBLOCKD did not stop
 // at the centre test (then the 20x20 build is saved; when the test does stop, the larger build is lost). The interior
@@ -4084,6 +4090,12 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
         dst_stride, refined_mv[0], refined_mv[1], inter_pred_params);
   }
 
+  // The 24 SADs in one call, in the order of neighbors[]; scaled by the bit
+  // depth as get_highbd_sad_ds() does
+  uint32_t sads[SMVR_SEARCH_NUM_NEIGHBORS];
+  avm_refinemv_sad24_highbd(dst_ref0, dst_ref1, dst_stride, bw, bh, sads);
+  assert(xd->bd == 8 || xd->bd == 10 || xd->bd == 12);
+  const int sad_shift = xd->bd == 12 ? 4 : xd->bd == 10 ? 2 : 0;
   for (int idx = 0; idx < SMVR_SEARCH_NUM_NEIGHBORS; ++idx) {
     const MV offset = { neighbors[idx].row, neighbors[idx].col };
 
@@ -4092,8 +4104,14 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
     uint16_t *dst_ref1_offset =
         dst_ref1 + (2 - offset.row) * dst_stride + 2 - offset.col;
 
-    const int this_sad = get_refinemv_sad(dst_ref0_offset, dst_ref1_offset,
-                                          dst_stride, bw, bh, xd->bd);
+    const int this_sad = (int)(sads[idx] >> sad_shift);
+#if RMV_SAD24_VERIFY
+    if (this_sad != get_refinemv_sad(dst_ref0_offset, dst_ref1_offset,
+                                     dst_stride, bw, bh, xd->bd)) {
+      fprintf(stderr, "RMV_SAD24_VERIFY: 16-bit SAD %d differs\n", idx);
+      abort();
+    }
+#endif
 
     if (this_sad < min_sad) {
       min_sad = this_sad;
@@ -4354,13 +4372,22 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
                                           pre_lbd);
     }
 
+    // The 24 SADs in one call, in the order of neighbors[]
+    uint32_t sads[SMVR_SEARCH_NUM_NEIGHBORS];
+    avm_refinemv_sad24_lbd(dst_ref0, dst_ref1, dst_stride, bw, bh, sads);
     for (int idx = 0; idx < SMVR_SEARCH_NUM_NEIGHBORS; ++idx) {
         const MV offset = {neighbors[idx].row, neighbors[idx].col};
 
         uint8_t *dst_ref0_offset = dst_ref0 + (2 + offset.row) * dst_stride + 2 + offset.col;
         uint8_t *dst_ref1_offset = dst_ref1 + (2 - offset.row) * dst_stride + 2 - offset.col;
 
-        const int this_sad = get_refinemv_sad_lbd(dst_ref0_offset, dst_ref1_offset, dst_stride, bw, bh);
+        const int this_sad = (int)sads[idx];
+#if RMV_SAD24_VERIFY
+        if (this_sad != get_refinemv_sad_lbd(dst_ref0_offset, dst_ref1_offset, dst_stride, bw, bh)) {
+            fprintf(stderr, "RMV_SAD24_VERIFY: 8-bit SAD %d differs\n", idx);
+            abort();
+        }
+#endif
 
         if (this_sad < min_sad) {
             min_sad     = this_sad;

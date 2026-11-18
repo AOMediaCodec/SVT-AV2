@@ -566,6 +566,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(avm_highbd_sad16x16_ds, avm_highbd_sad16x16_ds_c, avm_highbd_sad16x16_ds_avx2);
     SET_AVX2(avm_highbd_sad12x12_ds, avm_highbd_sad12x12_ds_c, avm_highbd_sad12x12_ds_avx2);
     SET_AVX2(avm_sad_ds_lbd, avm_sad_ds_lbd_c, avm_sad_ds_lbd_avx2);
+    SET_AVX2(avm_refinemv_sad24_lbd, avm_refinemv_sad24_lbd_c, avm_refinemv_sad24_lbd_avx2);
+    SET_AVX2(avm_refinemv_sad24_highbd, avm_refinemv_sad24_highbd_c, avm_refinemv_sad24_highbd_avx2);
     SET_AVX2(avm_highbd_sad20x12_ds, avm_highbd_sad20x12_ds_c, avm_highbd_sad20x12_ds_avx2);
     SET_AVX2(avm_highbd_sad12x20_ds, avm_highbd_sad12x20_ds_c, avm_highbd_sad12x20_ds_avx2);
     SET_AVX2(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c, avm_highbd_sad20x20_ds_avx2);
@@ -1486,6 +1488,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);
     SET_ONLY_C(av2_copy_pred_array_lbd, av2_copy_pred_array_lbd_c);
     SET_ONLY_C(avm_sad_ds_lbd, avm_sad_ds_lbd_c);
+    SET_ONLY_C(avm_refinemv_sad24_lbd, avm_refinemv_sad24_lbd_c);
+    SET_ONLY_C(avm_refinemv_sad24_highbd, avm_refinemv_sad24_highbd_c);
     SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(avm_blend_a64_mask_lbd, avm_blend_a64_mask_lbd_c);
@@ -2398,6 +2402,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);
     SET_ONLY_C(av2_copy_pred_array_lbd, av2_copy_pred_array_lbd_c);
     SET_ONLY_C(avm_sad_ds_lbd, avm_sad_ds_lbd_c);
+    SET_ONLY_C(avm_refinemv_sad24_lbd, avm_refinemv_sad24_lbd_c);
+    SET_ONLY_C(avm_refinemv_sad24_highbd, avm_refinemv_sad24_highbd_c);
     SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(avm_blend_a64_mask_lbd, avm_blend_a64_mask_lbd_c);
