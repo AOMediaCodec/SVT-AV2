@@ -377,6 +377,14 @@ typedef struct PadArea {
   PadBlock pad_block;
   uint16_t paded_ref_buf[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
   int paded_ref_buf_stride;
+  /*! \brief SVT: the padded block last copied into paded_ref_buf (reference
+   * samples clamped to pad_block): its extent, the reference buffer it was read
+   * from, and 1 for 16-bit / 2 for 8-bit samples (0: none, set wherever
+   * paded_ref_buf_stride is set). A later padded prediction of the same area
+   * whose padded block lies inside it reads it there instead of copying again */
+  int svt_cache;
+  PadBlock svt_cache_block;
+  const void *svt_cache_src;
 } ReferenceArea;
 
 // Macros for optical flow experiment where offsets are added in nXn blocks
@@ -2405,6 +2413,9 @@ typedef struct macroblockd {
    * (set by svt_aom_inter_pu_prediction_av2() for that prediction only); svt_opfl_skipped reports a skip */
   int svt_skip_opfl;
   int svt_opfl_skipped;
+  /*! \brief SVT: the last refinemv search of this MACROBLOCKD stopped at the
+   * centre test; picks the build order of the next one (same output) */
+  int svt_rmv_centre_exit;
   /*! \brief SVT MD: refinemv counters, [0] sub-blocks, [1] their pixels, [2] searched, [3] their pixels;
    * NULL when not counted */
   uint64_t *svt_refinemv_cnt;
