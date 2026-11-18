@@ -6047,6 +6047,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect             = 0;
+        ctrls->prune_part_3_with_rect          = 0;
+        ctrls->prune_part_3_rect_loss_margin   = -1;
         ctrls->ext_recur_depth_level           = 0;
         ctrls->dist_exit_th                    = 2;
         ctrls->rate_exit_th                    = 2500;
@@ -6081,6 +6083,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect             = 0;
+        ctrls->prune_part_3_with_rect          = 0;
+        ctrls->prune_part_3_rect_loss_margin   = -1;
         ctrls->ext_recur_depth_level           = 0;
         ctrls->dist_exit_th                    = 0;
         ctrls->rate_exit_th                    = 0;
@@ -6115,6 +6119,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 0;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 150;
         ctrls->rate_exit_th                    = 2500;
@@ -6149,6 +6155,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 0;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 150;
         ctrls->rate_exit_th                    = 2500;
@@ -6183,6 +6191,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 150;
         ctrls->rate_exit_th                    = 2500;
@@ -6217,6 +6227,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 150;
         ctrls->rate_exit_th                    = 2500;
@@ -6251,6 +6263,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 300;
         ctrls->rate_exit_th                    = 3000;
@@ -6285,6 +6299,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 450;
         ctrls->rate_exit_th                    = 4250;
@@ -6319,6 +6335,8 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_revisit_by_rd_bound        = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 2;
+        ctrls->prune_part_3_with_rect          = 2;
+        ctrls->prune_part_3_rect_loss_margin   = 0;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 300;
         ctrls->rate_exit_th                    = 3000;
