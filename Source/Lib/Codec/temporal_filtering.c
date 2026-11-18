@@ -2042,7 +2042,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     const int32_t delta_qindex_f = svt_av2_compute_qdelta_fp(
         q_val_fp8, q_val_target_fp8, MINQ, MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth), bit_depth);
     active_best_quality          = (int32_t)(active_worst_quality + delta_qindex_f);
-    q                            = active_best_quality;
+    q                            = MAX(active_best_quality - svt_av2_get_qindex_bit_depth_offset(bit_depth), 0);
 
     FP_ASSERT(q < (1 << 20));
     // Max q_factor is 255, therefore the upper bound of q_decay is 8.
