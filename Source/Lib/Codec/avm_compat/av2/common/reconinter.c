@@ -13,6 +13,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <limits.h>
 
 #include "av2/common/enums.h"
@@ -1938,6 +1939,7 @@ void make_inter_pred_of_nxn(
             mi_y + (j << inter_pred_params->subsampling_y),
             &ref_area_opfl.pad_block, pu_width, pu_height, ref, 0);
         ref_area_opfl.paded_ref_buf_stride = REF_BUFFER_WIDTH;
+        ref_area_opfl.svt_cache = 0;
         inter_pred_params->use_ref_padding = 1;
         inter_pred_params->ref_area = &ref_area_opfl;
       }
@@ -2115,6 +2117,7 @@ static void make_inter_pred_of_nxn_lbd(uint8_t *dst, int dst_stride, int_mv *con
                                                            ref,
                                                            0);
                 ref_area_opfl.paded_ref_buf_stride = REF_BUFFER_WIDTH;
+                ref_area_opfl.svt_cache = 0;
                 inter_pred_params->use_ref_padding = 1;
                 inter_pred_params->ref_area        = &ref_area_opfl;
             }
@@ -3311,6 +3314,21 @@ int update_extend_mc_border_params(const struct scale_factors *const sf,
   return 0;
 };
 //
+// SVT: the padded block of a prediction (block, after update_extend_mc_border_params()) lies in the block last padded
+// into the area (ReferenceArea::svt_cache*), of the same reference buffer and sample size. The padded samples are the
+// reference samples clamped to ref_area->pad_block, whatever block they were copied for, so the cached copy holds the
+// samples a new copy would write.
+// Build with -DRMV_PAD_CACHE_VERIFY=1 to pad again on every hit and abort if the samples differ.
+#ifndef RMV_PAD_CACHE_VERIFY
+#define RMV_PAD_CACHE_VERIFY 0
+#endif
+static AVM_INLINE int svt_pad_cache_hit(const ReferenceArea *ref_area, const PadBlock *block, const void *src,
+                                        int kind) {
+    const PadBlock *const c = &ref_area->svt_cache_block;
+    return ref_area->svt_cache == kind && ref_area->svt_cache_src == src && block->x0 >= c->x0 && block->x1 <= c->x1 &&
+        block->y0 >= c->y0 && block->y1 <= c->y1;
+}
+
 // // perform padding of the motion compensated
 // // block if requires. Padding is performed if
 // // the motion compensated block is partially
@@ -3320,7 +3338,7 @@ static void refinemv_extend_mc_border(
     MV32 scaled_mv, PadBlock block, int subpel_x_mv, int subpel_y_mv,
     int do_warp, int is_intrabc, uint16_t *paded_ref_buf,
     int paded_ref_buf_stride, uint16_t **pre, int *src_stride,
-    const ReferenceArea *ref_area) {
+    ReferenceArea *ref_area) {
   int x_pad = 0, y_pad = 0;
   if (update_extend_mc_border_params(sf, pre_buf, scaled_mv, &block,
                                      subpel_x_mv, subpel_y_mv, do_warp,
@@ -3332,11 +3350,34 @@ static void refinemv_extend_mc_border(
     const int b_w = block.x1 - block.x0;
     const int b_h = block.y1 - block.y0;
 
-    refinemv_highbd_pad_mc_border(buf_ptr, buf_stride, paded_ref_buf,
-                                  paded_ref_buf_stride, block.x0, block.y0, b_w,
-                                  b_h, ref_area);
+    // Where (block.x0, block.y0) is in paded_ref_buf
+    uint16_t *pad_origin = paded_ref_buf;
+    if (svt_pad_cache_hit(ref_area, &block, pre_buf->buf0, 1)) {
+      pad_origin += (block.y0 - ref_area->svt_cache_block.y0) *
+                        paded_ref_buf_stride +
+                    (block.x0 - ref_area->svt_cache_block.x0);
+#if RMV_PAD_CACHE_VERIFY
+      uint16_t chk[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
+      refinemv_highbd_pad_mc_border_c(buf_ptr, buf_stride, chk, b_w, block.x0,
+                                      block.y0, b_w, b_h, ref_area);
+      for (int r = 0; r < b_h; r++) {
+        if (memcmp(chk + r * b_w, pad_origin + r * paded_ref_buf_stride,
+                   b_w * sizeof(*chk))) {
+          fprintf(stderr, "RMV_PAD_CACHE_VERIFY: 16-bit padded block differs\n");
+          abort();
+        }
+      }
+#endif
+    } else {
+      refinemv_highbd_pad_mc_border(buf_ptr, buf_stride, paded_ref_buf,
+                                    paded_ref_buf_stride, block.x0, block.y0,
+                                    b_w, b_h, ref_area);
+      ref_area->svt_cache = 1;
+      ref_area->svt_cache_block = block;
+      ref_area->svt_cache_src = pre_buf->buf0;
+    }
     *src_stride = paded_ref_buf_stride;
-    *pre = paded_ref_buf +
+    *pre = pad_origin +
            y_pad * (AVM_INTERP_EXTEND - 1) * paded_ref_buf_stride +
            x_pad * (AVM_INTERP_EXTEND - 1);
   }
@@ -3347,7 +3388,7 @@ static void refinemv_extend_mc_border_lbd(const struct scale_factors *const sf, 
                                           const struct buf_2d_lbd *pre_lbd, MV32 scaled_mv, PadBlock block,
                                           int subpel_x_mv, int subpel_y_mv, int do_warp, int is_intrabc,
                                           uint8_t *paded_ref_buf, int paded_ref_buf_stride, const uint8_t **pre,
-                                          int *src_stride, const ReferenceArea *ref_area) {
+                                          int *src_stride, ReferenceArea *ref_area) {
     int x_pad = 0, y_pad = 0;
     if (update_extend_mc_border_params(
             sf, pre_buf, scaled_mv, &block, subpel_x_mv, subpel_y_mv, do_warp, is_intrabc, &x_pad, &y_pad, ref_area)) {
@@ -3357,10 +3398,30 @@ static void refinemv_extend_mc_border_lbd(const struct scale_factors *const sf, 
         const int            b_w        = block.x1 - block.x0;
         const int            b_h        = block.y1 - block.y0;
 
-        refinemv_pad_mc_border_lbd(
-            buf_ptr, buf_stride, paded_ref_buf, paded_ref_buf_stride, block.x0, block.y0, b_w, b_h, ref_area);
+        // Where (block.x0, block.y0) is in paded_ref_buf
+        uint8_t *pad_origin = paded_ref_buf;
+        if (svt_pad_cache_hit(ref_area, &block, pre_lbd->buf0, 2)) {
+            pad_origin += (block.y0 - ref_area->svt_cache_block.y0) * paded_ref_buf_stride +
+                (block.x0 - ref_area->svt_cache_block.x0);
+#if RMV_PAD_CACHE_VERIFY
+            uint8_t chk[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
+            refinemv_pad_mc_border_lbd_c(buf_ptr, buf_stride, chk, b_w, block.x0, block.y0, b_w, b_h, ref_area);
+            for (int r = 0; r < b_h; r++) {
+                if (memcmp(chk + r * b_w, pad_origin + r * paded_ref_buf_stride, b_w)) {
+                    fprintf(stderr, "RMV_PAD_CACHE_VERIFY: 8-bit padded block differs\n");
+                    abort();
+                }
+            }
+#endif
+        } else {
+            refinemv_pad_mc_border_lbd(
+                buf_ptr, buf_stride, paded_ref_buf, paded_ref_buf_stride, block.x0, block.y0, b_w, b_h, ref_area);
+            ref_area->svt_cache       = 2;
+            ref_area->svt_cache_block = block;
+            ref_area->svt_cache_src   = pre_lbd->buf0;
+        }
         *src_stride = paded_ref_buf_stride;
-        *pre        = paded_ref_buf + y_pad * (AVM_INTERP_EXTEND - 1) * paded_ref_buf_stride +
+        *pre        = pad_origin + y_pad * (AVM_INTERP_EXTEND - 1) * paded_ref_buf_stride +
             x_pad * (AVM_INTERP_EXTEND - 1);
     }
 }
@@ -3718,6 +3779,7 @@ void av2_get_reference_area_with_padding(const AV2_COMMON *cm, MACROBLOCKD *xd,
         cm, xd, plane, mi, mv[ref], bw, bh, mi_x, mi_y,
         &ref_area[ref].pad_block, pu_width, pu_height, ref, 0);
     ref_area[ref].paded_ref_buf_stride = REF_BUFFER_WIDTH;
+    ref_area[ref].svt_cache = 0;
   }
 }
 //
@@ -3776,6 +3838,37 @@ static void av2_refinemv_build_predictors_lbd(MACROBLOCKD *xd, int mi_x, int mi_
     }
 }
 //
+// SVT: the refinemv search builds its 24x24 window first and reads the centre test from the window interior, instead
+// of building the 20x20 centre window and then the 24x24 window, when the last search of this MACROBLOCKD did not stop
+// at the centre test (then the 20x20 build is saved; when the test does stop, the larger build is lost). The interior
+// holds the centre window samples: the centre window (centre MVs - 2 pixels, + 1 for the bilinear tap) lies inside the
+// reference area, where the padded 24x24 window holds the real samples too, and both have the phase of the centre
+// MVs. This needs that clamp_mv_to_umv_border_sb() moves neither build: checked on MVs within 4 pixels of the centre
+// with the smaller PU size of the two builds; otherwise the original order runs.
+// Build with -DRMV_CENTRE_REUSE_VERIFY=1 to also build the centre window and abort if its samples or SAD differ.
+#ifndef RMV_CENTRE_REUSE_VERIFY
+#define RMV_CENTRE_REUSE_VERIFY 0
+#endif
+static AVM_INLINE int svt_rmv_win_first(const MACROBLOCKD *xd, const MV mv[2], int pu_width, int pu_height) {
+    if (xd->svt_rmv_centre_exit)
+        return 0;
+    const int margin  = 4 << SUBPEL_BITS;
+    const int spel_x  = (AVM_INTERP_EXTEND + pu_width) << SUBPEL_BITS;
+    const int spel_y  = (AVM_INTERP_EXTEND + pu_height) << SUBPEL_BITS;
+    const int col_min = xd->mb_to_left_edge * 2 - spel_x;
+    const int col_max = xd->mb_to_right_edge * 2 + spel_x - SUBPEL_SHIFTS;
+    const int row_min = xd->mb_to_top_edge * 2 - spel_y;
+    const int row_max = xd->mb_to_bottom_edge * 2 + spel_y - SUBPEL_SHIFTS;
+    for (int ref = 0; ref < 2; ref++) {
+        // 1/16 pel, as clamp_mv_to_umv_border_sb() converts a luma MV
+        const int col = mv[ref].col * 2;
+        const int row = mv[ref].row * 2;
+        if (col - margin < col_min || col + margin > col_max || row - margin < row_min || row + margin > row_max)
+            return 0;
+    }
+    return 1;
+}
+
 void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                          MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
                          uint16_t **mc_buf, const MV mv[2],
@@ -3872,7 +3965,53 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
   const int dst_stride = REFINEMV_SUBBLOCK_WIDTH +
                          2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
   int sad0 = INT32_MAX >> 1;
-  if (!switchable_refinemv_flags) {
+  // SVT: the 24x24 window first, the centre test on its interior
+  const int svt_win_first = !switchable_refinemv_flags &&
+                            svt_rmv_win_first(xd, center_mvs, pu_width, pu_height);
+  if (svt_win_first) {
+#if RMV_CENTRE_REUSE_VERIFY
+    InterPredParams svt_centre_params[2] = { inter_pred_params[0],
+                                             inter_pred_params[1] };
+#endif
+    MV svt_win_mv[2];
+    for (int ref = 0; ref < 2; ref++) {
+      inter_pred_params[ref].use_ref_padding = 1;
+      inter_pred_params[ref].ref_area = &ref_area[ref];
+      inter_pred_params[ref].block_width = bw + 4;
+      inter_pred_params[ref].block_height = bh + 4;
+      inter_pred_params[ref].original_pu_width = pu_width + 4;
+      inter_pred_params[ref].original_pu_height = pu_height + 4;
+      svt_win_mv[ref].row = center_mvs[ref].row - 8 * SMVR_SEARCH_EXT_LINES;
+      svt_win_mv[ref].col = center_mvs[ref].col - 8 * SMVR_SEARCH_EXT_LINES;
+    }
+    av2_refinemv_build_predictors(
+        xd, mi_x, mi_y, mc_buf, calc_subpel_params_func, dst_ref0, dst_ref1,
+        dst_stride, svt_win_mv[0], svt_win_mv[1], inter_pred_params);
+    const int c = SMVR_SEARCH_EXT_LINES * dst_stride + SMVR_SEARCH_EXT_LINES;
+    sad0 = get_refinemv_sad(dst_ref0 + c, dst_ref1 + c, dst_stride, bw, bh,
+                            xd->bd);
+    *dst_ref0_ptr = dst_ref0 + c + SUBBLK_REF_EXT_LINES * dst_stride +
+                    SUBBLK_REF_EXT_LINES;
+    *dst_ref1_ptr = dst_ref1 + c + SUBBLK_REF_EXT_LINES * dst_stride +
+                    SUBBLK_REF_EXT_LINES;
+#if RMV_CENTRE_REUSE_VERIFY
+    av2_refinemv_build_predictors(xd, mi_x, mi_y, mc_buf,
+                                  calc_subpel_params_func, dsts0[1], dsts1[1],
+                                  dst_stride, center_mvs[0], center_mvs[1],
+                                  svt_centre_params);
+    int bad = sad0 != get_refinemv_sad(dsts0[1], dsts1[1], dst_stride, bw, bh,
+                                       xd->bd);
+    for (int r = 0; !bad && r < bh; r++)
+      bad = memcmp(dsts0[1] + r * dst_stride, dst_ref0 + c + r * dst_stride,
+                   bw * sizeof(*dst_ref0)) ||
+            memcmp(dsts1[1] + r * dst_stride, dst_ref1 + c + r * dst_stride,
+                   bw * sizeof(*dst_ref1));
+    if (bad) {
+      fprintf(stderr, "RMV_CENTRE_REUSE_VERIFY: 16-bit centre window differs\n");
+      abort();
+    }
+#endif
+  } else if (!switchable_refinemv_flags) {
     av2_refinemv_build_predictors(
         xd, mi_x, mi_y, mc_buf, calc_subpel_params_func, dst_ref0, dst_ref1,
         dst_stride, center_mvs[0], center_mvs[1], inter_pred_params);
@@ -3887,7 +4026,10 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
   }
   if (mi->ref_frame[0] == TIP_FRAME) {
     const int tip_sad_thres = bw * bh;
-    if (!switchable_refinemv_flags && sad0 < tip_sad_thres) return;
+    if (!switchable_refinemv_flags && sad0 < tip_sad_thres) {
+      xd->svt_rmv_centre_exit = 1;
+      return;
+    }
   }
 
   if (!switchable_refinemv_flags) {
@@ -3895,6 +4037,7 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
     int th = (bw * bh) << 1;
     sad0 -= (sad0 >> shift);
     assert(sad0 >= 0);
+    xd->svt_rmv_centre_exit = sad0 < th;
     if (sad0 < th) return;
   }
 
@@ -3923,20 +4066,23 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
   // offset for SAD calculation.
   const int ext_bw = bw + 4;
   const int ext_bh = bh + 4;
-  for (int ref = 0; ref < 2; ref++) {
-    inter_pred_params[ref].use_ref_padding = 1;
-    inter_pred_params[ref].ref_area = &ref_area[ref];
-    inter_pred_params[ref].block_width = ext_bw;
-    inter_pred_params[ref].block_height = ext_bh;
-    inter_pred_params[ref].original_pu_width = pu_width + 4;
-    inter_pred_params[ref].original_pu_height = pu_height + 4;
-    refined_mv[ref].row -= 8 * SMVR_SEARCH_EXT_LINES;
-    refined_mv[ref].col -= 8 * SMVR_SEARCH_EXT_LINES;
-  }
+  // Built already when svt_win_first
+  if (!svt_win_first) {
+    for (int ref = 0; ref < 2; ref++) {
+      inter_pred_params[ref].use_ref_padding = 1;
+      inter_pred_params[ref].ref_area = &ref_area[ref];
+      inter_pred_params[ref].block_width = ext_bw;
+      inter_pred_params[ref].block_height = ext_bh;
+      inter_pred_params[ref].original_pu_width = pu_width + 4;
+      inter_pred_params[ref].original_pu_height = pu_height + 4;
+      refined_mv[ref].row -= 8 * SMVR_SEARCH_EXT_LINES;
+      refined_mv[ref].col -= 8 * SMVR_SEARCH_EXT_LINES;
+    }
 
-  av2_refinemv_build_predictors(xd, mi_x, mi_y, mc_buf, calc_subpel_params_func,
-                                dst_ref0, dst_ref1, dst_stride, refined_mv[0],
-                                refined_mv[1], inter_pred_params);
+    av2_refinemv_build_predictors(
+        xd, mi_x, mi_y, mc_buf, calc_subpel_params_func, dst_ref0, dst_ref1,
+        dst_stride, refined_mv[0], refined_mv[1], inter_pred_params);
+  }
 
   for (int idx = 0; idx < SMVR_SEARCH_NUM_NEIGHBORS; ++idx) {
     const MV offset = { neighbors[idx].row, neighbors[idx].col };
@@ -4070,7 +4216,60 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
     // that it does not be selected
     const int dst_stride = REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
     int       sad0       = INT32_MAX >> 1;
-    if (!switchable_refinemv_flags) {
+    // SVT: the 24x24 window first, the centre test on its interior
+    const int svt_win_first = !switchable_refinemv_flags && svt_rmv_win_first(xd, center_mvs, pu_width, pu_height);
+    if (svt_win_first) {
+#if RMV_CENTRE_REUSE_VERIFY
+        InterPredParams svt_centre_params[2] = {inter_pred_params[0], inter_pred_params[1]};
+#endif
+        MV svt_win_mv[2];
+        for (int ref = 0; ref < 2; ref++) {
+            inter_pred_params[ref].use_ref_padding    = 1;
+            inter_pred_params[ref].ref_area           = &ref_area[ref];
+            inter_pred_params[ref].block_width        = bw + 4;
+            inter_pred_params[ref].block_height       = bh + 4;
+            inter_pred_params[ref].original_pu_width  = pu_width + 4;
+            inter_pred_params[ref].original_pu_height = pu_height + 4;
+            svt_win_mv[ref].row                       = center_mvs[ref].row - 8 * SMVR_SEARCH_EXT_LINES;
+            svt_win_mv[ref].col                       = center_mvs[ref].col - 8 * SMVR_SEARCH_EXT_LINES;
+        }
+        av2_refinemv_build_predictors_lbd(xd,
+                                          mi_x,
+                                          mi_y,
+                                          calc_subpel_params_func,
+                                          dst_ref0,
+                                          dst_ref1,
+                                          dst_stride,
+                                          svt_win_mv[0],
+                                          svt_win_mv[1],
+                                          inter_pred_params,
+                                          pre_lbd);
+        const int c   = SMVR_SEARCH_EXT_LINES * dst_stride + SMVR_SEARCH_EXT_LINES;
+        sad0          = get_refinemv_sad_lbd(dst_ref0 + c, dst_ref1 + c, dst_stride, bw, bh);
+        *dst_ref0_ptr = dst_ref0 + c + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+        *dst_ref1_ptr = dst_ref1 + c + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+#if RMV_CENTRE_REUSE_VERIFY
+        av2_refinemv_build_predictors_lbd(xd,
+                                          mi_x,
+                                          mi_y,
+                                          calc_subpel_params_func,
+                                          dsts0[1],
+                                          dsts1[1],
+                                          dst_stride,
+                                          center_mvs[0],
+                                          center_mvs[1],
+                                          svt_centre_params,
+                                          pre_lbd);
+        int bad = sad0 != (int)get_refinemv_sad_lbd(dsts0[1], dsts1[1], dst_stride, bw, bh);
+        for (int r = 0; !bad && r < bh; r++)
+            bad = memcmp(dsts0[1] + r * dst_stride, dst_ref0 + c + r * dst_stride, bw) ||
+                memcmp(dsts1[1] + r * dst_stride, dst_ref1 + c + r * dst_stride, bw);
+        if (bad) {
+            fprintf(stderr, "RMV_CENTRE_REUSE_VERIFY: 8-bit centre window differs\n");
+            abort();
+        }
+#endif
+    } else if (!switchable_refinemv_flags) {
         av2_refinemv_build_predictors_lbd(xd,
                                           mi_x,
                                           mi_y,
@@ -4091,8 +4290,10 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
     }
     if (mi->ref_frame[0] == TIP_FRAME) {
         const int tip_sad_thres = bw * bh;
-        if (!switchable_refinemv_flags && sad0 < tip_sad_thres)
+        if (!switchable_refinemv_flags && sad0 < tip_sad_thres) {
+            xd->svt_rmv_centre_exit = 1;
             return;
+        }
     }
 
     if (!switchable_refinemv_flags) {
@@ -4100,6 +4301,7 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
         int th    = (bw * bh) << 1;
         sad0 -= (sad0 >> shift);
         assert(sad0 >= 0);
+        xd->svt_rmv_centre_exit = sad0 < th;
         if (sad0 < th)
             return;
     }
@@ -4126,28 +4328,31 @@ void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, M
     // offset for SAD calculation.
     const int ext_bw = bw + 4;
     const int ext_bh = bh + 4;
-    for (int ref = 0; ref < 2; ref++) {
-        inter_pred_params[ref].use_ref_padding    = 1;
-        inter_pred_params[ref].ref_area           = &ref_area[ref];
-        inter_pred_params[ref].block_width        = ext_bw;
-        inter_pred_params[ref].block_height       = ext_bh;
-        inter_pred_params[ref].original_pu_width  = pu_width + 4;
-        inter_pred_params[ref].original_pu_height = pu_height + 4;
-        refined_mv[ref].row -= 8 * SMVR_SEARCH_EXT_LINES;
-        refined_mv[ref].col -= 8 * SMVR_SEARCH_EXT_LINES;
-    }
+    // Built already when svt_win_first
+    if (!svt_win_first) {
+        for (int ref = 0; ref < 2; ref++) {
+            inter_pred_params[ref].use_ref_padding    = 1;
+            inter_pred_params[ref].ref_area           = &ref_area[ref];
+            inter_pred_params[ref].block_width        = ext_bw;
+            inter_pred_params[ref].block_height       = ext_bh;
+            inter_pred_params[ref].original_pu_width  = pu_width + 4;
+            inter_pred_params[ref].original_pu_height = pu_height + 4;
+            refined_mv[ref].row -= 8 * SMVR_SEARCH_EXT_LINES;
+            refined_mv[ref].col -= 8 * SMVR_SEARCH_EXT_LINES;
+        }
 
-    av2_refinemv_build_predictors_lbd(xd,
-                                      mi_x,
-                                      mi_y,
-                                      calc_subpel_params_func,
-                                      dst_ref0,
-                                      dst_ref1,
-                                      dst_stride,
-                                      refined_mv[0],
-                                      refined_mv[1],
-                                      inter_pred_params,
-                                      pre_lbd);
+        av2_refinemv_build_predictors_lbd(xd,
+                                          mi_x,
+                                          mi_y,
+                                          calc_subpel_params_func,
+                                          dst_ref0,
+                                          dst_ref1,
+                                          dst_stride,
+                                          refined_mv[0],
+                                          refined_mv[1],
+                                          inter_pred_params,
+                                          pre_lbd);
+    }
 
     for (int idx = 0; idx < SMVR_SEARCH_NUM_NEIGHBORS; ++idx) {
         const MV offset = {neighbors[idx].row, neighbors[idx].col};
@@ -5311,6 +5516,7 @@ static void build_inter_predictors_8x8_and_bigger(
               cm, xd, plane, mi, mi_mv[ref], opfl_sub_bw, opfl_sub_bh, mi_x,
               mi_y, &ref_area_opfl[ref].pad_block, pu_width, pu_height, ref, 0);
           ref_area_opfl[ref].paded_ref_buf_stride = REF_BUFFER_WIDTH;
+          ref_area_opfl[ref].svt_cache = 0;
           inter_pred_params.use_ref_padding = 1;
           inter_pred_params.ref_area = &ref_area_opfl[ref];
         }
@@ -6052,6 +6258,7 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
                                                                ref,
                                                                0);
                     ref_area_opfl[ref].paded_ref_buf_stride = REF_BUFFER_WIDTH;
+                    ref_area_opfl[ref].svt_cache = 0;
                     inter_pred_params.use_ref_padding       = 1;
                     inter_pred_params.ref_area              = &ref_area_opfl[ref];
                 }
