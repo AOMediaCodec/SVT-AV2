@@ -2767,11 +2767,11 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-// For a square INTER block in PD1, return the split direction (1 HORZ, 2 VERT; 0 both) whose half-to-half luma
-// residual-energy asymmetry exceeds hv_energy_asym_th % of the other split's.
-static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* node,
-                               const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
-                               uint32_t input_origin) {
+// For a square INTER block in PD1, return the shapes to skip (1 HORZ, 2 VERT, 3 both) from the NONE winner's luma
+// quadrant energies (hv_energy_asym_th, hv_gain_th, hv_zero_energy_th, hv_flat_th, hv_flat_energy_th)
+static uint8_t get_hv_skip(const ModeDecisionContext* ctx, const PC_TREE* node,
+                           const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
+                           uint32_t input_origin) {
     const AV2_COMMON* cm   = ctx->pcs->ppcs->av2_cm;
     const int         size = block_size_wide[node->bsize];
     if (size != block_size_high[node->bsize] || size < 8 || size > 64 ||
@@ -2797,25 +2797,39 @@ static uint8_t get_hv_asym_dir(const ModeDecisionContext* ctx, const PC_TREE* no
                                half,
                                half);
     }
-    // the imbalance each split separates: top / bottom for HORZ, left / right for VERT
+    const PartitionCtrls* pc = &ctx->part_ctrls;
+    const uint64_t        e  = q[0] + q[1] + q[2] + q[3];
+    // area x squared quantizer step, x 64 (QUANT_TABLE_BITS); an energy per pixel of x % of the squared step is
+    // e * 6400 = x * step_area
+    const uint64_t dq        = ctx->av2x->plane[0].dequant_QTX[1];
+    const uint64_t step_area = (uint64_t)size * size * dq * dq;
+    if (pc->hv_zero_energy_th && e * 6400 < pc->hv_zero_energy_th * step_area) {
+        return 3;
+    }
+    // the gain each split separates: top / bottom for HORZ, left / right for VERT
     const uint64_t top    = q[0] + q[1];
     const uint64_t bottom = q[2] + q[3];
     const uint64_t left   = q[0] + q[2];
     const uint64_t right  = q[1] + q[3];
     const uint64_t horz   = top > bottom ? top - bottom : bottom - top;
     const uint64_t vert   = left > right ? left - right : right - left;
-    const uint64_t th     = ctx->part_ctrls.hv_energy_asym_th;
-    if (horz * 100 > vert * th) {
-        return 1;
+    if (pc->hv_flat_th && pc->hv_flat_energy_th && horz * 100 < e * pc->hv_flat_th && vert * 100 < e * pc->hv_flat_th &&
+        e * 6400 < pc->hv_flat_energy_th * step_area) {
+        return 3;
     }
-    if (vert * 100 > horz * th) {
-        return 2;
+    if (pc->hv_energy_asym_th) {
+        if (horz * 100 > vert * pc->hv_energy_asym_th && horz * 100 >= e * pc->hv_gain_th) {
+            return 2;
+        }
+        if (vert * 100 > horz * pc->hv_energy_asym_th && vert * 100 >= e * pc->hv_gain_th) {
+            return 1;
+        }
     }
     return 0;
 }
 
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* const pc_tree,
-                            PictureBufferDesc* input_pic, bool hv_asym_used) {
+                            PictureBufferDesc* input_pic, bool hv_skip_used) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     const BlockGeom*              blk_geom = ctx->blk_geom;
@@ -3117,8 +3131,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
-    // PD_PASS_1: the direction the NONE residual picks (hv_energy_asym_th)
-    pc_tree->hv_asym_dir = hv_asym_used ? get_hv_asym_dir(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index) : 0;
+    // PD_PASS_1: the shapes the NONE residual skips
+    pc_tree->hv_skip = hv_skip_used ? get_hv_skip(ctx, pc_tree, cand_bf, input_pic, loc.input_origin_index) : 0;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
@@ -4263,14 +4277,14 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             return false;
         }
     }
-    // PD_PASS_1, square inter block: only the direction its NONE residual picks (hv_energy_asym_th); as with the rates
-    // above, the other direction is dropped only while the picked one is kept
+    // PD_PASS_1, square inter block: the shapes its NONE residual skips; as with the rates above, one direction alone
+    // is dropped only while the other is kept
     const bool horz_kept = partition_allowed[PARTITION_HORZ] && !rate_skip_horz &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_HORZ]);
     const bool vert_kept = partition_allowed[PARTITION_VERT] && !rate_skip_vert &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_VERT]);
-    if ((partition == PARTITION_HORZ && pc_tree->hv_asym_dir == 2 && vert_kept) ||
-        (partition == PARTITION_VERT && pc_tree->hv_asym_dir == 1 && horz_kept)) {
+    if ((partition == PARTITION_HORZ && (pc_tree->hv_skip & 1) && (pc_tree->hv_skip == 3 || vert_kept)) ||
+        (partition == PARTITION_VERT && (pc_tree->hv_skip & 2) && (pc_tree->hv_skip == 3 || horz_kept))) {
         return false;
     }
 
@@ -4633,7 +4647,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             return false;
         }
     }
-    pc_tree->hv_asym_dir = 0;
+    pc_tree->hv_skip = 0;
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
@@ -4750,9 +4764,11 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         prev_partition != PARTITION_INVALID;
     const bool search_none_after_rect = ctx->part_ctrls.adaptive_partition_search_order && !forced_partition &&
         bru_is_sb_active(cm, mi_col, mi_row) && svt_av2_try_none_after_rect(xd, cm, pc_tree->bsize, mi_row, mi_col);
-    // PD_PASS_1: the NONE residual direction is read only if NONE goes first and both HORZ and VERT can be searched
-    const bool hv_asym_used = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.hv_energy_asym_th && !forced_partition &&
-        !search_none_after_rect && partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT] &&
+    // PD_PASS_1: the NONE residual skip is read only if NONE goes first and both HORZ and VERT can be searched
+    const bool hv_skip_used = ctx->pd_pass == PD_PASS_1 &&
+        (ctx->part_ctrls.hv_energy_asym_th || ctx->part_ctrls.hv_zero_energy_th || ctx->part_ctrls.hv_flat_th) &&
+        !forced_partition && !search_none_after_rect && partition_allowed[PARTITION_HORZ] &&
+        partition_allowed[PARTITION_VERT] &&
         (!use_pd0_info || (pd0_partition_allowed[PARTITION_HORZ] && pd0_partition_allowed[PARTITION_VERT]));
     for (int part_idx = 0; part_idx < ALL_PARTITION_TYPES; part_idx++) {
         const PARTITION_TYPE partition = !search_none_after_rect ? (PARTITION_TYPE)part_idx
@@ -4897,7 +4913,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                         : NULL;
                     set_inter_mode_cache(
                         ctx, cache_entry, frame_is_intra_only(cm) || pc_tree->region_type == INTRA_REGION);
-                    md_encode_block(pcs, ctx, pc_tree, input_pic, hv_asym_used);
+                    md_encode_block(pcs, ctx, pc_tree, input_pic, hv_skip_used);
                     set_inter_mode_cache(ctx, NULL, false);
                     if (cache_entry) {
                         const int64_t best   = pc_tree->rdc.valid ? AVMMIN(pc_tree->rdc.rd_cost, rd_budget) : rd_budget;

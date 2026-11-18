@@ -386,9 +386,18 @@ typedef struct PartitionCtrls {
     int parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
-    // PD_PASS_1, square inter blocks: choose only HORZ or VERT, if its half-to-half residual-energy asymmetry exceeds
-    // hv_energy_asym_th % of the other split's. 100 = pick the larger asymmetry, 0 is off
+    // PD_PASS_1, square inter blocks, from the NONE winner's luma quadrant energies (E the total, the gain of a split
+    // |top - bottom| for HORZ, |left - right| for VERT, the energy removed if the worse half matched the better one).
+    // Choose only HORZ or VERT, if its gain exceeds hv_energy_asym_th % of the other split's (100 = the larger
+    // gain) and hv_gain_th % of E. 0 is off
     uint16_t hv_energy_asym_th;
+    uint16_t hv_gain_th;
+    // Skip HORZ and VERT if E per pixel is below hv_zero_energy_th % of the squared quantizer step. 0 is off
+    uint16_t hv_zero_energy_th;
+    // Skip HORZ and VERT if both gains are below hv_flat_th % of E, and E per pixel is below hv_flat_energy_th % of
+    // the squared quantizer step. 0 is off
+    uint16_t hv_flat_th;
+    uint16_t hv_flat_energy_th;
     // Skip testing an extended partition (3-way or uneven 4-way) if its signaling rate is significantly higher
     // than the rate of the best partition so far. Never applied to NONE/H/V. Specified as a percentage TH.
     // 0 is off, higher is more aggressive.
@@ -711,8 +720,8 @@ typedef struct PC_TREE {
     // that nested HORZ/VERT recursion never aliases an ancestor's in-flight saved snapshot.
     int  depth;
     bool tested_blk; // true once blk_data has been produced/encoded for this node as PARTITION_NONE
-    // PD_PASS_1: the direction the NONE residual picks (part_ctrls.hv_energy_asym_th): 0 both, 1 HORZ, 2 VERT
-    uint8_t hv_asym_dir;
+    // PD_PASS_1: the shapes the NONE residual skips (part_ctrls.hv_energy_asym_th...): 1 HORZ, 2 VERT, 3 both
+    uint8_t hv_skip;
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
