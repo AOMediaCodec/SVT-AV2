@@ -1019,6 +1019,8 @@ typedef struct ModeDecisionContext {
     bool mds_do_rdoq;
     bool mds_do_tcq;
     bool mds_do_chroma;
+    // The luma of the current prediction is the MD stage 0 TIP frame approximation (tip_frame_md0_approx())
+    bool tip_md0_approx;
     // The prediction is the encode-pass rebuild of svt_refinemv_rebuild_subblock_mvs() (no TIP frame copy there)
     bool tmvp_rebuild;
     // TXS signals of the current MD stage: the only set the TX partition search reads
