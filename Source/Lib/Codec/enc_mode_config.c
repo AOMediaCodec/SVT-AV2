@@ -3542,6 +3542,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 0;
         ctrls->part_breakout            = 0;
         ctrls->one_sided_all            = 0;
+        ctrls->md_tip_frame_copy        = 0;
         break;
     case 1:
         ctrls->enabled                  = 1;
@@ -3559,6 +3560,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 0;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 0;
         break;
     case 2:
         ctrls->enabled                  = 1;
@@ -3576,6 +3578,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 0;
         break;
     case 3:
         ctrls->enabled                  = 1;
@@ -3593,6 +3596,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 0;
         break;
     case 4:
         ctrls->enabled                  = 1;
@@ -3610,6 +3614,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 1;
         break;
     case 5:
         ctrls->enabled                  = 1;
@@ -3627,6 +3632,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 1;
         break;
     case 6:
         ctrls->enabled                  = 2;
@@ -3644,6 +3650,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         ctrls->one_sided_all            = 1;
+        ctrls->md_tip_frame_copy        = 1;
         break;
     default:
         assert(0);
