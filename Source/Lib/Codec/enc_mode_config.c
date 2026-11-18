@@ -3056,30 +3056,42 @@ static void md_subpel_me_controls(ModeDecisionContext* ctx, uint8_t md_subpel_me
         md_subpel_me_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
         md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 0;
         break;
     case 2:
         md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
+        md_subpel_me_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
         md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 1;
         break;
     case 3:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
-        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
+        md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 1;
         break;
     case 4:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 1;
+        md_subpel_me_ctrls->subpel_iters_per_step = 2;
         md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 1;
         break;
     case 5:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 1;
+        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 1;
+        break;
+    case 6:
+        md_subpel_me_ctrls->enabled               = 1;
+        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
+        md_subpel_me_ctrls->subpel_iters_per_step = 1;
         md_subpel_me_ctrls->max_precision         = HALF_PEL;
+        md_subpel_me_ctrls->skip_pruned_refs      = 1;
         break;
     default:
         assert(0);
@@ -3102,18 +3114,21 @@ static void md_subpel_pme_controls(ModeDecisionContext* ctx, uint8_t md_subpel_p
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
         md_subpel_pme_ctrls->max_precision         = EIGHTH_PEL;
+        md_subpel_pme_ctrls->skip_pruned_refs      = 0;
         break;
     case 2:
         md_subpel_pme_ctrls->enabled               = 1;
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
         md_subpel_pme_ctrls->max_precision         = QUARTER_PEL;
+        md_subpel_pme_ctrls->skip_pruned_refs      = 0;
         break;
     case 3:
         md_subpel_pme_ctrls->enabled               = 1;
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
         md_subpel_pme_ctrls->max_precision         = HALF_PEL;
+        md_subpel_pme_ctrls->skip_pruned_refs      = 0;
         break;
     default:
         assert(0);
@@ -6488,17 +6503,19 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
         if (enc_mode <= ENC_M0) {
             me_subpel_level = 1;
         } else if (enc_mode <= ENC_M4) {
-            me_subpel_level = 5;
+            me_subpel_level = 6;
         } else {
             me_subpel_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_M5) {
+        if (enc_mode <= ENC_M4) {
             me_subpel_level = 1;
+        } else if (enc_mode <= ENC_M5) {
+            me_subpel_level = 2;
         } else if (enc_mode <= ENC_M8) {
-            me_subpel_level = 3;
+            me_subpel_level = 4;
         } else {
-            me_subpel_level = 5;
+            me_subpel_level = 6;
         }
     }
     md_subpel_me_controls(ctx, me_subpel_level);
@@ -6593,15 +6610,15 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     uint8_t me_subpel_level;
     if (pd_pass == PD_PASS_0) {
         if (enc_mode <= ENC_M1) {
-            me_subpel_level = 2;
+            me_subpel_level = 3;
         } else {
-            me_subpel_level = 5;
+            me_subpel_level = 6;
         }
     } else {
         if (enc_mode <= ENC_M9) {
-            me_subpel_level = 2;
+            me_subpel_level = 3;
         } else {
-            me_subpel_level = 5;
+            me_subpel_level = 6;
         }
     }
     md_subpel_me_controls(ctx, me_subpel_level);

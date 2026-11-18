@@ -1326,6 +1326,10 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                                     pcs->ppcs->enable_me_16x16);
     MdSubPelSearchCtrls md_subpel_me_ctrls = ctx->md_subpel_me_ctrls;
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
+    // Full-Pel only here, the sub-pel search is done after the MD reference pruning
+    if (do_subpel && md_subpel_me_ctrls.skip_pruned_refs && ctx->ref_pruning_ctrls.enabled) {
+        md_subpel_me_ctrls.max_precision = FULL_PEL;
+    }
 
     ctx->md_me_dist = (uint32_t)~0;
     for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
@@ -1376,6 +1380,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
             }
             ctx->post_subpel_me_mv_cost[ref] = (int32_t)~0;
             ctx->fp_me_mv[ref].as_int        = me_mv.as_int;
+            ctx->me_ref_mv[ref]              = ctx->ref_mv;
 
             if (do_subpel) {
                 ctx->post_subpel_me_mv_cost[ref] = md_subpel_search(SPEL_ME, pcs, ctx, md_subpel_me_ctrls, ref, &me_mv);
@@ -1626,6 +1631,50 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
 }
 
 bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, int ref);
+
+// ME sub-pel search for the references not pruned by the MD reference pruning
+static void md_subpel_me_unpruned_refs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    PictureBufferDesc* input_pic  = pcs->ppcs->enhanced_pic;
+    const Mv           ref_mv     = ctx->ref_mv;
+
+    ctx->md_me_dist = (uint32_t)~0;
+    for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
+        if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, ref)) {
+            continue;
+        }
+        // Check if any group using the ME MV is not pruned for this reference
+        const bool used = svt_aom_is_valid_unipred_ref(ctx, PA_ME_GROUP, ref) ||
+            svt_aom_is_valid_unipred_ref(ctx, UNI_3x3_GROUP, ref) ||
+            svt_aom_is_valid_unipred_ref(ctx, BI_3x3_GROUP, ref) ||
+            svt_aom_is_valid_unipred_ref(ctx, NEW_NEAR_GROUP, ref) ||
+            svt_aom_is_valid_unipred_ref(ctx, WARP_GROUP, ref) || svt_aom_is_valid_unipred_ref(ctx, JMVD_GROUP, ref) ||
+            svt_aom_is_valid_unipred_ref(ctx, PRED_ME_GROUP, ref);
+        if (used) {
+            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
+            PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, ref);
+            svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, SVT_8_BIT_MD);
+
+            Mv me_mv                         = ctx->fp_me_mv[ref];
+            ctx->ref_mv                      = ctx->me_ref_mv[ref];
+            ctx->post_subpel_me_mv_cost[ref] = md_subpel_search(
+                SPEL_ME, pcs, ctx, ctx->md_subpel_me_ctrls, ref, &me_mv);
+            ctx->sub_me_mv[ref].as_int = me_mv.as_int;
+            ctx->sb_me_mv[ref].as_int  = me_mv.as_int;
+            clip_mv_on_pic_boundary(ctx->blk_org_x,
+                                    ctx->blk_org_y,
+                                    ctx->blk_geom->bwidth,
+                                    ctx->blk_geom->bheight,
+                                    ref_pic,
+                                    &ctx->sb_me_mv[ref].x,
+                                    &ctx->sb_me_mv[ref].y);
+        }
+        if (ctx->post_subpel_me_mv_cost[ref] < ctx->md_me_dist) {
+            ctx->md_me_dist = ctx->post_subpel_me_mv_cost[ref];
+        }
+    }
+    ctx->ref_mv = ref_mv;
+}
 
 /*
 * Performs an ME search around MVP(s)
@@ -2860,6 +2909,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         // Perform md reference pruning
         if (ctx->ref_pruning_ctrls.enabled) {
             perform_md_reference_pruning(pcs, ctx);
+            // ME sub-pel search for the unpruned references
+            if (ctx->md_subpel_me_ctrls.enabled && ctx->md_subpel_me_ctrls.skip_pruned_refs) {
+                md_subpel_me_unpruned_refs(pcs, ctx);
+            }
         }
         // Perform ME search around the best MVP
         if (ctx->updated_enable_pme) {
