@@ -408,18 +408,7 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     }
     //Configure max needed buffers to process 1+n_extra_mg Mini-Gops in the pipeline. n extra MGs to feed to picMgr on top of current one.
     // Low delay mode has no extra minigops to process.
-    uint32_t n_extra_mg;
-    if (lp <= PARALLEL_LEVEL_3 || is_low_delay) {
-        n_extra_mg = 0;
-    } else if (lp <= PARALLEL_LEVEL_4) {
-        n_extra_mg = 1;
-    } else if (lp <= PARALLEL_LEVEL_5) {
-        n_extra_mg = 2;
-    } else {
-        n_extra_mg = scs->input_resolution <= INPUT_SIZE_4K_RANGE ? 7
-            : scs->input_resolution <= INPUT_SIZE_8K_RANGE        ? 5
-                                                                  : 0;
-    }
+    const uint32_t n_extra_mg = (lp <= PARALLEL_LEVEL_3 || is_low_delay) ? 0 : 1;
 
     max_input  = min_input + (1 + mg_size) * n_extra_mg;
     max_parent = max_input;
@@ -470,19 +459,8 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
 #endif
     } else if (lp <= PARALLEL_LEVEL_2) {
         scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(2, min_child, max_child);
-    } else if (lp <= PARALLEL_LEVEL_3) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(8, min_child, max_child);
-    } else if (lp <= PARALLEL_LEVEL_4) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(12, min_child, max_child);
-    } else if (lp <= PARALLEL_LEVEL_5) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(16, min_child, max_child);
     } else {
-        const uint8_t pcs_processes                    = scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR &&
-                scs->static_config.pass == ENC_SECOND_PASS
-            ? 24
-            : 20;
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(
-            pcs_processes, min_child, max_child);
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(4, min_child, max_child);
     }
 
     if (scs->static_config.avif) {
@@ -619,12 +597,14 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->total_process_init_count += (scs->source_based_operations_process_init_count = 1);
         scs->total_process_init_count += (scs->picture_analysis_process_init_count = clamp(
                                               pa_processes, 1, max_pa_proc));
-        scs->total_process_init_count += (scs->motion_estimation_process_init_count = clamp(25, 1, max_me_proc));
+        scs->total_process_init_count += (scs->motion_estimation_process_init_count = clamp(8, 1, max_me_proc));
         scs->total_process_init_count += (scs->tpl_disp_process_init_count = clamp(6, 1, max_tpl_proc));
         scs->total_process_init_count += (scs->mode_decision_configuration_process_init_count = clamp(
                                               2, 1, max_mdc_proc));
         scs->total_process_init_count += (scs->enc_dec_process_init_count = clamp(
-                                              5, scs->picture_control_set_pool_init_count_child, max_md_proc));
+                                              scs->input_resolution >= INPUT_SIZE_1080p_RANGE ? 6 : 4,
+                                              scs->picture_control_set_pool_init_count_child,
+                                              max_md_proc));
         scs->total_process_init_count += (scs->entropy_coding_process_init_count = clamp(2, 1, max_ec_proc));
         scs->total_process_init_count += (scs->dlf_process_init_count = clamp(2, 1, max_dlf_proc));
         scs->total_process_init_count += (scs->cdef_process_init_count = clamp(6, 1, max_cdef_proc));
@@ -642,7 +622,11 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->total_process_init_count += (scs->mode_decision_configuration_process_init_count = clamp(
                                               3, 1, max_mdc_proc));
         scs->total_process_init_count += (scs->enc_dec_process_init_count = clamp(
-                                              6, scs->picture_control_set_pool_init_count_child, max_md_proc));
+                                              lp <= PARALLEL_LEVEL_4       ? 12
+                                                  : lp <= PARALLEL_LEVEL_5 ? 16
+                                                                           : 20,
+                                              scs->picture_control_set_pool_init_count_child,
+                                              max_md_proc));
         scs->total_process_init_count += (scs->entropy_coding_process_init_count = clamp(4, 1, max_ec_proc));
         scs->total_process_init_count += (scs->dlf_process_init_count = clamp(3, 1, max_dlf_proc));
         scs->total_process_init_count += (scs->cdef_process_init_count = clamp(6, 1, max_cdef_proc));
@@ -660,7 +644,7 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->total_process_init_count += (scs->mode_decision_configuration_process_init_count = clamp(
                                               8, 1, max_mdc_proc));
         scs->total_process_init_count += (scs->enc_dec_process_init_count = clamp(
-                                              8, scs->picture_control_set_pool_init_count_child, max_md_proc));
+                                              20, scs->picture_control_set_pool_init_count_child, max_md_proc));
         scs->total_process_init_count += (scs->entropy_coding_process_init_count = clamp(10, 1, max_ec_proc));
         scs->total_process_init_count += (scs->dlf_process_init_count = clamp(8, 1, max_dlf_proc));
         scs->total_process_init_count += (scs->cdef_process_init_count = clamp(8, 1, max_cdef_proc));
