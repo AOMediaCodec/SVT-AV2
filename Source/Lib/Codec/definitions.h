@@ -147,6 +147,9 @@ typedef struct TipCtrls {
     // Try TIP on every frame with refs on one side only (and >= 2 past refs); 0: only those with a display order hint
     // below INTER_REFS_PER_FRAME
     uint8_t one_sided_all;
+    // MD stage 3 TIP predictions without MV delta copy the TIP frame (enc_inter_prediction.c tip_frame_copy()). Used from
+    // TIP level 4 (M4 and faster), where the copy gives the same streams; at level 3 (M0) it differs on some 720p clips
+    uint8_t md_tip_frame_copy;
 } TipCtrls;
 
 typedef struct ImplicitRefCtrls {

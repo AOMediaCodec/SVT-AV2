@@ -715,6 +715,119 @@ typedef struct InterPuParams {
     bool       bawp_stage;
 } InterPuParams;
 
+// SVT: MD stage 3 TIP-mode predictions without MV delta copy the TIP frame. The TIP frame is built per picture with
+// the inputs such a prediction uses (projected MVs, refinemv, OPFL, filter, weights); a check build over the probe
+// streams (rmv-tip-check) found every one of them equal to the TIP frame at the block position, luma and chroma. The
+// copy is limited to that class: MD stage 3 (optical flow on), TIP mode, mi->mv[0] == 0 and no TIP global motion (MD
+// adds the block MV to the projected MVs, the frame build adds the global motion), the TIP frame filter, no filter
+// search, no refinemv counting, the block (and its chroma) inside the visible frame, and not the encode-pass rebuild,
+// which needs the refined MVs of the prediction for the TMVP list. Nothing after an MDS3 TIP prediction reads the
+// other outputs of the build (xd->mv_refined, refinemv_subinfo, opfl_vxy_bufs: read by the chroma of the same build,
+// copied too, and by the rebuild); xd->svt_opfl_skipped stays 0 (OPFL is on at MDS3), the TIP unit memo is only
+// skipped (its entries stay valid).
+// Build with -DRMV_TIP_FRAME_VERIFY=1 to also predict every copied block and abort on a different sample.
+#ifndef RMV_TIP_FRAME_VERIFY
+#define RMV_TIP_FRAME_VERIFY 0
+#endif
+
+// Plane p of the TIP frame at (x, y), w x h, into the prediction (8-bit or 16-bit samples)
+static void tip_frame_copy_plane(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int p, int x, int y, int w, int h,
+                                 uint8_t* dst, int dst_stride, int hbd_md) {
+    const int stride = tip->strides[p > 0];
+    for (int r = 0; r < h; r++) {
+        if (lbd_tip) {
+            const uint8_t* const s = tip->buffers8[p] + (size_t)(y + r) * stride + x;
+            if (hbd_md) {
+                for (int c = 0; c < w; c++) {
+                    ((uint16_t*)dst)[(size_t)r * dst_stride + c] = s[c];
+                }
+            } else {
+                svt_memcpy(dst + (size_t)r * dst_stride, s, w);
+            }
+        } else {
+            assert(hbd_md);
+            svt_memcpy((uint16_t*)dst + (size_t)r * dst_stride,
+                       tip->buffers[p] + (size_t)(y + r) * stride + x,
+                       w * sizeof(uint16_t));
+        }
+    }
+}
+
+// Copies the TIP frame into the prediction of the candidate when the prediction is of the class above (true), else
+// leaves it to the build (false)
+static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                           MACROBLOCKD* xd, const InterPuParams* pu) {
+    const MB_MODE_INFO* const mi = xd->mi[0];
+    const AV2_COMMON* const   cm = pcs->ppcs->av2_cm;
+    // TIP levels 4+ only (TipCtrls::md_tip_frame_copy)
+    if (!pcs->scs->tip_ctrls.md_tip_frame_copy || !pu->is_tip_pred || pu->plane_from != AVM_PLANE_Y || pu->ifs_runs ||
+        pu->bawp_stage || pu->ibc_pred || ctx->md_stage != MD_STAGE_3 || ctx->mds_skip_opfl || ctx->tmvp_rebuild ||
+        ctx->uv_inter_comp_only || xd->svt_refinemv_cnt || xd->svt_skip_opfl || mi->mv[0].as_int ||
+        cm->tip_global_motion.as_int || mi->interp_fltr != cm->tip_interp_filter || is_interintra_pred(mi) ||
+        !cm->tip_ref.tip_frame) {
+        return false;
+    }
+    const YV12_BUFFER_CONFIG* const tip     = &cm->tip_ref.tip_frame->buf;
+    const int                       lbd_tip = cm->seq_params.bit_depth == AVM_BITS_8;
+    if (lbd_tip ? !tip->buffers8[0] : (!tip->buffers[0] || !ctx->hbd_md)) {
+        return false;
+    }
+    const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
+    const int        bw    = block_size_wide[bsize];
+    const int        bh    = block_size_high[bsize];
+    const int        x     = (int)ctx->blk_org_x;
+    const int        y     = (int)ctx->blk_org_y;
+    if (x + bw > tip->crop_widths[0] || y + bh > tip->crop_heights[0]) {
+        return false;
+    }
+    const int with_chroma = pu->plane_to == AVM_PLANE_V;
+    int       cx = 0, cy = 0, cw = 0, ch = 0;
+    if (with_chroma) {
+        const CHROMA_REF_INFO* const cri = &mi->chroma_ref_info;
+        cx = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> xd->plane[AVM_PLANE_U].subsampling_x;
+        cy = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> xd->plane[AVM_PLANE_U].subsampling_y;
+        cw = xd->plane[AVM_PLANE_U].width;
+        ch = xd->plane[AVM_PLANE_U].height;
+        if (cx + cw > tip->crop_widths[1] || cy + ch > tip->crop_heights[1]) {
+            return false;
+        }
+    }
+    PictureBufferDesc* const pred = cand_bf->pred;
+    tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_Y, x, y, bw, bh, pred->buffer[0], pred->stride[0], ctx->hbd_md);
+    if (with_chroma) {
+        tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_U, cx, cy, cw, ch, pred->buffer[1], pred->stride[1], ctx->hbd_md);
+        tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_V, cx, cy, cw, ch, pred->buffer[2], pred->stride[2], ctx->hbd_md);
+    }
+    return true;
+}
+
+#if RMV_TIP_FRAME_VERIFY
+// Keeps the copied planes of the prediction (save = 1) or compares them with the new build and aborts on a
+// difference (save = 0)
+static void tip_frame_verify(const ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd, const InterPuParams* pu,
+                             int hbd_md, uint8_t* keep, int save) {
+    const int bps = hbd_md ? 2 : 1;
+    size_t    off = 0;
+    for (int p = AVM_PLANE_Y; p <= pu->plane_to; p++) {
+        const int      w   = p ? xd->plane[p].width : block_size_wide[xd->mi[0]->sb_type[PLANE_TYPE_Y]];
+        const int      h   = p ? xd->plane[p].height : block_size_high[xd->mi[0]->sb_type[PLANE_TYPE_Y]];
+        const uint8_t* buf = cand_bf->pred->buffer[p];
+        const int      st  = cand_bf->pred->stride[p];
+        for (int r = 0; r < h; r++) {
+            uint8_t* const       k = keep + off;
+            const uint8_t* const b = buf + (size_t)r * st * bps;
+            if (save) {
+                memcpy(k, b, (size_t)w * bps);
+            } else if (memcmp(k, b, (size_t)w * bps)) {
+                fprintf(stderr, "RMV_TIP_FRAME_VERIFY: TIP frame copy differs from the prediction (plane %d)\n", p);
+                abort();
+            }
+            off += (size_t)w * bps;
+        }
+    }
+}
+#endif
+
 // 8-bit encodes predict at 8 bits, straight into cand_bf->pred (their TX path is 8-bit too), IntraBC from the 8-bit
 // recon. The interpolation filter search runs at 8 bits too. xd holds only the frame sizes the AVM prediction reads, the
 // pixels are read through the 8-bit views: no 16-bit buffer in the 8-bit MD.
@@ -839,8 +952,20 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
         cand_bf->fast_luma_rate += ifs_switchable_rate;
     }
 
-    av2_enc_build_inter_predictor_lbd(
-        pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+    if (!tip_frame_copy(pcs, ctx, cand_bf, xd, pu)) {
+        av2_enc_build_inter_predictor_lbd(
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+    }
+#if RMV_TIP_FRAME_VERIFY
+    else {
+        uint8_t* const keep = (uint8_t*)malloc((size_t)MAX_SB_SQUARE * 3 * sizeof(uint16_t));
+        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 1);
+        av2_enc_build_inter_predictor_lbd(
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 0);
+        free(keep);
+    }
+#endif
 
     if (pu->bawp_stage) {
         for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
@@ -995,8 +1120,20 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         cand_bf->fast_luma_rate += ifs_switchable_rate;
     }
 
-    av2_enc_build_inter_predictor(
-        pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+    if (!tip_frame_copy(pcs, ctx, cand_bf, xd, pu)) {
+        av2_enc_build_inter_predictor(
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+    }
+#if RMV_TIP_FRAME_VERIFY
+    else {
+        uint8_t* const keep = (uint8_t*)malloc((size_t)MAX_SB_SQUARE * 3 * sizeof(uint16_t));
+        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 1);
+        av2_enc_build_inter_predictor(
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
+        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 0);
+        free(keep);
+    }
+#endif
 
     if (pu->bawp_stage) {
         for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {

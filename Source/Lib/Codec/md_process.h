@@ -1019,6 +1019,8 @@ typedef struct ModeDecisionContext {
     bool mds_do_rdoq;
     bool mds_do_tcq;
     bool mds_do_chroma;
+    // The prediction is the encode-pass rebuild of svt_refinemv_rebuild_subblock_mvs() (no TIP frame copy there)
+    bool tmvp_rebuild;
     // TXS signals of the current MD stage: the only set the TX partition search reads
     TxsControls mds_txs_ctrls;
     // Reuse of the TX partition of an earlier MD stage, resolved for the candidate being encoded

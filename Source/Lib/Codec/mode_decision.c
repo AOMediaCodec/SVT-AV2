@@ -4955,7 +4955,9 @@ void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionConte
     ctx->mds_do_chroma         = 0;
     ctx->mds_do_ifs            = 0;
     ctx->mds_skip_opfl         = 0;
+    ctx->tmvp_rebuild          = true;
     svt_aom_inter_pu_prediction_av2(ctx->hbd_md, ctx, pcs, cand_bf);
+    ctx->tmvp_rebuild  = false;
     ctx->mds_do_chroma = saved_do_chroma;
     ctx->mds_do_ifs    = saved_do_ifs;
     ctx->mds_skip_opfl = saved_skip_opfl;
