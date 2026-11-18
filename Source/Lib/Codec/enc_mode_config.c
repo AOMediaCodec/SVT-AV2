@@ -5936,6 +5936,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             depth_refinement_level = 6;
         }
     }
+
     // QP-banding
     if (scs->seq_qp_mod && !(sc_class1 && enc_mode <= ENC_M0) && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 &&
         !rtc_tune && !allintra &&
@@ -6034,7 +6035,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 50;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 0;
-        ctrls->hv_energy_asym_th               = 0;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6073,7 +6074,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 0;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 0;
-        ctrls->hv_energy_asym_th               = 0;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6112,7 +6113,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6151,7 +6152,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6190,7 +6191,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6229,7 +6230,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 100;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 30;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6268,7 +6269,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 50;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 60;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6307,7 +6308,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 50;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 60;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;
@@ -6346,7 +6347,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 50;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 90;
-        ctrls->hv_energy_asym_th               = 200;
+        ctrls->hv_energy_ratio_th              = 0;
         ctrls->hv_gain_th                      = 0;
         ctrls->hv_zero_energy_th               = 0;
         ctrls->hv_flat_th                      = 0;

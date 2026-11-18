@@ -2768,13 +2768,13 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
 }
 
 // For a square INTER block in PD1, return the shapes to skip (1 HORZ, 2 VERT, 3 both) from the NONE winner's luma
-// quadrant energies (hv_energy_asym_th, hv_gain_th, hv_zero_energy_th, hv_flat_th, hv_flat_energy_th)
+// quadrant energies (hv_energy_ratio_th, hv_gain_th, hv_zero_energy_th, hv_flat_th, hv_flat_energy_th)
 static uint8_t get_hv_skip(const ModeDecisionContext* ctx, const PC_TREE* node,
                            const ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                            uint32_t input_origin) {
     const AV2_COMMON* cm   = ctx->pcs->ppcs->av2_cm;
     const int         size = block_size_wide[node->bsize];
-    if (size != block_size_high[node->bsize] || size < 8 || size > 64 ||
+    if (block_size_wide[node->bsize] != block_size_high[node->bsize] || size < 8 || size > 64 ||
         !is_inter_ref_frame(cand_bf->cand->mbmi.ref_frame[0]) || node->mi_col * MI_SIZE + size > cm->width ||
         node->mi_row * MI_SIZE + size > cm->height) {
         return 0;
@@ -2797,31 +2797,31 @@ static uint8_t get_hv_skip(const ModeDecisionContext* ctx, const PC_TREE* node,
                                half,
                                half);
     }
-    const PartitionCtrls* pc = &ctx->part_ctrls;
-    const uint64_t        e  = q[0] + q[1] + q[2] + q[3];
+    const PartitionCtrls* pc   = &ctx->part_ctrls;
+    const uint64_t        sq_e = q[0] + q[1] + q[2] + q[3];
     // area x squared quantizer step, x 64 (QUANT_TABLE_BITS); an energy per pixel of x % of the squared step is
-    // e * 6400 = x * step_area
+    // sq_e * 6400 = x * step_area
     const uint64_t dq        = ctx->av2x->plane[0].dequant_QTX[1];
     const uint64_t step_area = (uint64_t)size * size * dq * dq;
-    if (pc->hv_zero_energy_th && e * 6400 < pc->hv_zero_energy_th * step_area) {
+    if (pc->hv_zero_energy_th && sq_e * 6400 < pc->hv_zero_energy_th * step_area) {
         return 3;
     }
-    // the gain each split separates: top / bottom for HORZ, left / right for VERT
-    const uint64_t top    = q[0] + q[1];
-    const uint64_t bottom = q[2] + q[3];
-    const uint64_t left   = q[0] + q[2];
-    const uint64_t right  = q[1] + q[3];
-    const uint64_t horz   = top > bottom ? top - bottom : bottom - top;
-    const uint64_t vert   = left > right ? left - right : right - left;
-    if (pc->hv_flat_th && pc->hv_flat_energy_th && horz * 100 < e * pc->hv_flat_th && vert * 100 < e * pc->hv_flat_th &&
-        e * 6400 < pc->hv_flat_energy_th * step_area) {
+    // the energy left by each split if its worse half matched the better one, and the gain vs E
+    const uint64_t h_e    = 2 * MIN(q[0] + q[1], q[2] + q[3]);
+    const uint64_t v_e    = 2 * MIN(q[0] + q[2], q[1] + q[3]);
+    const uint64_t h_gain = sq_e - h_e;
+    const uint64_t v_gain = sq_e - v_e;
+    // both H_E and V_E close to E, at a low E
+    if (pc->hv_flat_th && pc->hv_flat_energy_th && h_gain * 100 < sq_e * pc->hv_flat_th &&
+        v_gain * 100 < sq_e * pc->hv_flat_th && sq_e * 6400 < pc->hv_flat_energy_th * step_area) {
         return 3;
     }
-    if (pc->hv_energy_asym_th) {
-        if (horz * 100 > vert * pc->hv_energy_asym_th && horz * 100 >= e * pc->hv_gain_th) {
+    // one split much better than the other and than NONE
+    if (pc->hv_energy_ratio_th) {
+        if (h_e * 100 < v_e * pc->hv_energy_ratio_th && h_gain * 100 >= sq_e * pc->hv_gain_th) {
             return 2;
         }
-        if (vert * 100 > horz * pc->hv_energy_asym_th && vert * 100 >= e * pc->hv_gain_th) {
+        if (v_e * 100 < h_e * pc->hv_energy_ratio_th && v_gain * 100 >= sq_e * pc->hv_gain_th) {
             return 1;
         }
     }
@@ -4766,7 +4766,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         bru_is_sb_active(cm, mi_col, mi_row) && svt_av2_try_none_after_rect(xd, cm, pc_tree->bsize, mi_row, mi_col);
     // PD_PASS_1: the NONE residual skip is read only if NONE goes first and both HORZ and VERT can be searched
     const bool hv_skip_used = ctx->pd_pass == PD_PASS_1 &&
-        (ctx->part_ctrls.hv_energy_asym_th || ctx->part_ctrls.hv_zero_energy_th || ctx->part_ctrls.hv_flat_th) &&
+        (ctx->part_ctrls.hv_energy_ratio_th || ctx->part_ctrls.hv_zero_energy_th || ctx->part_ctrls.hv_flat_th) &&
         !forced_partition && !search_none_after_rect && partition_allowed[PARTITION_HORZ] &&
         partition_allowed[PARTITION_VERT] &&
         (!use_pd0_info || (pd0_partition_allowed[PARTITION_HORZ] && pd0_partition_allowed[PARTITION_VERT]));
