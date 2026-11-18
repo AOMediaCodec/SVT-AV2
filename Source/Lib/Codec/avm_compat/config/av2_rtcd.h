@@ -585,6 +585,20 @@ unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, 
 unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height);
 RTCD_EXTERN unsigned int (*avm_sad_ds_lbd)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width,
                                            int height);
+// The 24 SADs of the refinemv search (every other row) in the order of the neighbors[] list of apply_mv_refinement(),
+// from the top-left corners of the two search windows; the 16-bit ones are not scaled by the bit depth
+void avm_refinemv_sad24_lbd_c(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
+                              uint32_t* sad);
+void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
+                                 uint32_t* sad);
+RTCD_EXTERN void (*avm_refinemv_sad24_lbd)(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
+                                           uint32_t* sad);
+void avm_refinemv_sad24_highbd_c(const uint16_t* ref0, const uint16_t* ref1, int stride, int width, int height,
+                                 uint32_t* sad);
+void avm_refinemv_sad24_highbd_avx2(const uint16_t* ref0, const uint16_t* ref1, int stride, int width, int height,
+                                    uint32_t* sad);
+RTCD_EXTERN void (*avm_refinemv_sad24_highbd)(const uint16_t* ref0, const uint16_t* ref1, int stride, int width,
+                                              int height, uint32_t* sad);
 
 uint64_t    avm_sum_squares_2d_i16_sse2(const int16_t* src, int src_stride, int width, int height);
 uint64_t    avm_sum_squares_2d_i16_avx2(const int16_t* src, int src_stride, int width, int height);
