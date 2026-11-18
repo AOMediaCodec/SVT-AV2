@@ -73,6 +73,85 @@ static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_pre
 // recon_tmp is not populated.
 // recon_tmp and the selected recon pic are both at the encoder bit depth, so this is a plain copy;
 // bytes_per_sample follows hbd_md.
+// A leaf is committed again at each ancestor that keeps the split, mostly into an area that still holds its recon: the
+// recon writer map of the SB (ModeDecisionContext::recon_map_y / recon_map_uv) records which block recon was copied
+// last into each 4x4 unit, and the copy is skipped when the whole area already holds the recon of the block.
+// MEM_RECON_COMMIT_VERIFY=1 compares the skipped areas with the block recon and aborts on any difference.
+#ifndef MEM_RECON_COMMIT_VERIFY
+#define MEM_RECON_COMMIT_VERIFY 0
+#endif
+
+// Reset the recon writer map of the SB to "no unit known", for the recon picture of the current hbd_md
+static void reset_recon_map(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    const int n = pcs->ppcs->av2_cm->mib_size;
+    assert(n >= 2 && n <= MAX_MIB_SIZE && !(n & 1));
+    ctx->recon_map_stride = n;
+    ctx->recon_map_hbd    = ctx->hbd_md;
+    memset(ctx->recon_map_y, 0, sizeof(ctx->recon_map_y[0]) * n * n);
+    memset(ctx->recon_map_uv, 0, sizeof(ctx->recon_map_uv[0]) * (n / 2) * (n / 2));
+}
+
+// Map value of a recon id: its offset from the id of the last invalidation, 0 (not known) for ids given before it, for 0
+// and for offsets that do not fit
+static uint32_t recon_map_value(const ModeDecisionContext* ctx, uint64_t recon_id) {
+    const uint64_t offset = recon_id - ctx->recon_map_base;
+    return recon_id > ctx->recon_map_base && offset < UINT32_MAX ? (uint32_t)offset : 0;
+}
+
+// The units of an n x n unit map overlapped by the area at (x, y) of w x h samples (relative to the SB origin of the
+// plane, 4 samples per unit), clamped to the map. Returns true when the area is made of whole units inside the map.
+static bool recon_map_area(int x, int y, int w, int h, int n, int* x4, int* y4, int* w4, int* h4) {
+    const int x0 = AVMMAX(x, 0) >> 2;
+    const int y0 = AVMMAX(y, 0) >> 2;
+    const int x1 = AVMMIN((x + w + 3) >> 2, n);
+    const int y1 = AVMMIN((y + h + 3) >> 2, n);
+    *x4          = x0;
+    *y4          = y0;
+    *w4          = AVMMAX(x1 - x0, 0);
+    *h4          = AVMMAX(y1 - y0, 0);
+    return !((x | y | w | h) & 3) && x >= 0 && y >= 0 && x + w <= 4 * n && y + h <= 4 * n;
+}
+
+static bool recon_map_holds(const uint32_t* map, int stride, int x4, int y4, int w4, int h4, uint32_t value) {
+    for (int r = 0; r < h4; ++r) {
+        const uint32_t* const row = map + (size_t)(y4 + r) * stride + x4;
+        for (int c = 0; c < w4; ++c) {
+            if (row[c] != value) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static void recon_map_set(uint32_t* map, int stride, int x4, int y4, int w4, int h4, uint32_t value) {
+    for (int r = 0; r < h4; ++r) {
+        uint32_t* const row = map + (size_t)(y4 + r) * stride + x4;
+        for (int c = 0; c < w4; ++c) {
+            row[c] = value;
+        }
+    }
+}
+
+static void copy_recon_rows(uint8_t* dst, int dst_stride, const uint8_t* src, int src_stride, int w, int h,
+                            size_t bps) {
+    for (int r = 0; r < h; ++r) {
+        svt_memcpy(dst + (size_t)r * dst_stride * bps, src + (size_t)r * src_stride * bps, (size_t)w * bps);
+    }
+}
+
+#if MEM_RECON_COMMIT_VERIFY
+static void verify_recon_rows(const uint8_t* dst, int dst_stride, const uint8_t* src, int src_stride, int w, int h,
+                              size_t bps) {
+    for (int r = 0; r < h; ++r) {
+        if (memcmp(dst + (size_t)r * dst_stride * bps, src + (size_t)r * src_stride * bps, (size_t)w * bps)) {
+            fprintf(stderr, "MEM_RECON_COMMIT_VERIFY: skipped recon copy differs\n");
+            abort();
+        }
+    }
+}
+#endif
+
 static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionContext* ctx, int org_x, int org_y,
                                         int bwidth, int bheight, int org_x_uv, int org_y_uv, int bwidth_uv,
                                         int bheight_uv, bool has_luma, bool has_chroma) {
@@ -87,25 +166,44 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
     const PictureBufferDesc* const rt  = ctx->blk_ptr->recon_tmp;
     const size_t                   bps = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
+    // The map describes the recon picture of one bit depth; it is also reset after an invalidation
+    if (ctx->recon_map_hbd != ctx->hbd_md) {
+        reset_recon_map(pcs, ctx);
+    }
+    const uint32_t value = recon_map_value(ctx, ctx->blk_ptr->recon_id);
+    const int      n     = ctx->recon_map_stride;
 
     if (has_luma) {
         uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
-        for (int r = 0; r < bheight; ++r) {
-            svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps,
-                       rt->y_buffer + (size_t)r * rt->y_stride * bps,
-                       (size_t)bwidth * bps);
+        int            x4, y4, w4, h4;
+        const bool     whole = recon_map_area(
+            org_x - (int)ctx->sb_origin_x, org_y - (int)ctx->sb_origin_y, bwidth, bheight, n, &x4, &y4, &w4, &h4);
+        if (whole && value && recon_map_holds(ctx->recon_map_y, n, x4, y4, w4, h4, value)) {
+#if MEM_RECON_COMMIT_VERIFY
+            verify_recon_rows(yp, recon_pic->y_stride, rt->y_buffer, rt->y_stride, bwidth, bheight, bps);
+#endif
+        } else {
+            copy_recon_rows(yp, recon_pic->y_stride, rt->y_buffer, rt->y_stride, bwidth, bheight, bps);
+            // an area of partial units leaves the units it overlaps not known
+            recon_map_set(ctx->recon_map_y, n, x4, y4, w4, h4, whole ? value : 0);
         }
     }
     if (has_chroma) {
         uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
         uint8_t* const vp = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
-        for (int r = 0; r < bheight_uv; ++r) {
-            svt_memcpy(up + (size_t)r * recon_pic->u_stride * bps,
-                       rt->u_buffer + (size_t)r * rt->u_stride * bps,
-                       (size_t)bwidth_uv * bps);
-            svt_memcpy(vp + (size_t)r * recon_pic->v_stride * bps,
-                       rt->v_buffer + (size_t)r * rt->v_stride * bps,
-                       (size_t)bwidth_uv * bps);
+        const int      cx = org_x_uv - (int)(ctx->sb_origin_x >> 1);
+        const int      cy = org_y_uv - (int)(ctx->sb_origin_y >> 1);
+        int            x4, y4, w4, h4;
+        const bool     whole = recon_map_area(cx, cy, bwidth_uv, bheight_uv, n / 2, &x4, &y4, &w4, &h4);
+        if (whole && value && recon_map_holds(ctx->recon_map_uv, n / 2, x4, y4, w4, h4, value)) {
+#if MEM_RECON_COMMIT_VERIFY
+            verify_recon_rows(up, recon_pic->u_stride, rt->u_buffer, rt->u_stride, bwidth_uv, bheight_uv, bps);
+            verify_recon_rows(vp, recon_pic->v_stride, rt->v_buffer, rt->v_stride, bwidth_uv, bheight_uv, bps);
+#endif
+        } else {
+            copy_recon_rows(up, recon_pic->u_stride, rt->u_buffer, rt->u_stride, bwidth_uv, bheight_uv, bps);
+            copy_recon_rows(vp, recon_pic->v_stride, rt->v_buffer, rt->v_stride, bwidth_uv, bheight_uv, bps);
+            recon_map_set(ctx->recon_map_uv, n / 2, x4, y4, w4, h4, whole ? value : 0);
         }
     }
 }
@@ -2775,6 +2873,18 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
     } // END RECON COPIES
 }
 
+// The block's snapshot of the ref_mv_bank and warp_param_bank at its start (svt_aom_update_mi_map() restores it); no
+// copy until the banks change
+static void snapshot_blk_banks(ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
+    svt_aom_bank_release(&blk_ptr->initial_bank);
+    blk_ptr->initial_bank    = svt_aom_bank_snapshot(ctx);
+    blk_ptr->initial_bank_id = ctx->bank_id;
+#if MEM_BANK_SNAPSHOT_VERIFY
+    blk_ptr->initial_ref_mv_bank     = ctx->av2x->e_mbd.ref_mv_bank;
+    blk_ptr->initial_warp_param_bank = ctx->av2x->e_mbd.warp_param_bank;
+#endif
+}
+
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
     const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
@@ -2782,9 +2892,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MACROBLOCKD* const      xd = &x->e_mbd;
 
     //each blk takes a clean snapshot of the ref_mv_bank and warp_param_bank at the start of the block before being updated below
-    ctx->blk_ptr->initial_ref_mv_bank     = xd->ref_mv_bank;
-    ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
-    ctx->blk_ptr->initial_bank_id         = ctx->bank_id;
+    snapshot_blk_banks(ctx, ctx->blk_ptr);
 
     MB_MODE_INFO* mbmi = xd->mi[0];
     mbmi->mode         = NEWMV; //intentially to not triggering second_drl
@@ -2873,12 +2981,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     if (!ctx->shut_fast_rate) {
         if (intra_region_blk) {
             // the MV bank snapshot and mode info of svt2_generate_mvp_table(), without the MV references
-            MACROBLOCKD* const blk_xd        = &ctx->av2x->e_mbd;
-            blk_ptr->initial_ref_mv_bank     = blk_xd->ref_mv_bank;
-            blk_ptr->initial_warp_param_bank = blk_xd->warp_param_bank;
-            blk_ptr->initial_bank_id         = ctx->bank_id;
-            blk_xd->mi[0]->mode              = NEWMV;
-            blk_xd->mi[0]->skip_mode         = 0;
+            MACROBLOCKD* const blk_xd = &ctx->av2x->e_mbd;
+            snapshot_blk_banks(ctx, blk_ptr);
+            blk_xd->mi[0]->mode      = NEWMV;
+            blk_xd->mi[0]->skip_mode = 0;
         } else {
             svt2_generate_mvp_table(ctx, pcs);
         }
@@ -3133,6 +3239,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 #endif
     // The recon neighbor arrays are also read by inter tools: saved even when intra is skipped
     save_recon_to_blk_na(pcs, ctx, cand_bf);
+    // recon_tmp may hold a new recon: it gets a new id (copy_blk_recon_to_recon_pic())
+    blk_ptr->recon_id = ++ctx->recon_id_last;
 }
 
 /*
@@ -3224,6 +3332,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     }
 
     save_recon_to_blk_na(pcs, ctx, cand_bf);
+    // recon_tmp may hold a new recon: it gets a new id (copy_blk_recon_to_recon_pic())
+    blk_ptr->recon_id = ++ctx->recon_id_last;
 }
 
 /*
@@ -3381,6 +3491,8 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
     xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
     xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
+    // The recon picture of the SB was written outside of this MD pass (previous pass, encode pass)
+    svt_aom_invalidate_recon_map(ctx);
     // Local IBC in the current SB requires the MD recon to be final: EncDec bypassed, PD_PASS_1,
     // no fixed partition and MD at the recon bit depth
     {
@@ -4504,8 +4616,8 @@ node. Only partitions that code region_type at the node can be used (thus PARTIT
 static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                                     const bool partition_allowed[ALL_PARTITION_TYPES],
                                     const int partition_rates[ALL_PARTITION_TYPES], uint32_t scratch_na_idx,
-                                    const REF_MV_BANK* ref_mv_bank, const WARP_PARAM_BANK* warp_bank,
-                                    int parent_partition_rate, int max_recursion_depth) {
+                                    BankSave* bank, uint64_t bank_id, int parent_partition_rate,
+                                    int max_recursion_depth) {
     AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
     MACROBLOCKD* const xd     = &ctx->av2x->e_mbd;
     const BLOCK_SIZE   bsize  = pc_tree->bsize;
@@ -4555,12 +4667,12 @@ static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext*
         }
     }
 
-    // Start from the node's entry state
+    // Start from the node's entry state (the banks of id bank_id; already those of xd when the id is the same)
     svt_aom_copy_neighbour_arrays(pcs, ctx, scratch_na_idx, MD_NEIGHBOR_ARRAY_INDEX, pc_tree);
-    xd->ref_mv_bank     = *ref_mv_bank;
-    xd->warp_param_bank = *warp_bank;
-    svt_aom_new_bank_id(ctx);
-    xd->tree_type       = SHARED_PART;
+    if (ctx->bank_id != bank_id) {
+        svt_aom_bank_restore(ctx, bank, bank_id);
+    }
+    xd->tree_type = SHARED_PART;
     av2_mark_block_as_not_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
 
     // Luma tree of the region
@@ -4723,12 +4835,16 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             allowed_part_count = 1;
         }
     }
-    const uint32_t  full_lambda        = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
-    PARTITION_TYPE  best_partition     = PARTITION_INVALID;
-    bool            first_shape_tested = false;
-    REF_MV_BANK     ref_mv_bank_before_shapes = ctx->av2x->e_mbd.ref_mv_bank;
-    WARP_PARAM_BANK warp_bank_before_shapes   = ctx->av2x->e_mbd.warp_param_bank;
-    const uint64_t  bank_id_before_shapes     = ctx->bank_id;
+    const uint32_t full_lambda        = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
+    PARTITION_TYPE best_partition     = PARTITION_INVALID;
+    bool           first_shape_tested = false;
+    // snapshot of the banks of the node entry (no copy until they change), released after its last use below
+    BankSave*      bank_before_shapes    = svt_aom_bank_snapshot(ctx);
+    const uint64_t bank_id_before_shapes = ctx->bank_id;
+#if MEM_BANK_SNAPSHOT_VERIFY
+    const REF_MV_BANK     ref_mv_bank_before_shapes = ctx->av2x->e_mbd.ref_mv_bank;
+    const WARP_PARAM_BANK warp_bank_before_shapes   = ctx->av2x->e_mbd.warp_param_bank;
+#endif
     // Private neighbour-array scratch slot for THIS recursion frame. Must be depth-indexed (not a
     // single shared slot) since children recursed into below (svt_aom_pick_partition) may
     // themselves need to save/restore their own state at a deeper depth - using a shared slot would
@@ -4854,10 +4970,15 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
             if (first_shape_tested && i == 0) {
                 //each shape should start with the same ref_mv_bank and warp_param_bank (the same as the square).
+#if MEM_BANK_SNAPSHOT_VERIFY
+                svt_aom_bank_verify(ctx,
+                                    bank_before_shapes,
+                                    bank_id_before_shapes,
+                                    &ref_mv_bank_before_shapes,
+                                    &warp_bank_before_shapes);
+#endif
                 if (ctx->bank_id != bank_id_before_shapes) {
-                    ctx->av2x->e_mbd.ref_mv_bank     = ref_mv_bank_before_shapes;
-                    ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
-                    ctx->bank_id                     = bank_id_before_shapes;
+                    svt_aom_bank_restore(ctx, bank_before_shapes, bank_id_before_shapes);
                 }
                 // Copy info of SQ block
                 svt_aom_copy_neighbour_arrays( //restore this node's saved scratch snapshot into the live array after done last ns block
@@ -5011,17 +5132,23 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
     // Extended SDP: try the node as an intra region
     if (pc_tree->partition != PARTITION_INVALID) {
+#if MEM_BANK_SNAPSHOT_VERIFY
+        svt_aom_bank_verify(
+            ctx, bank_before_shapes, bank_id_before_shapes, &ref_mv_bank_before_shapes, &warp_bank_before_shapes);
+#endif
         sdp_search_intra_region(pcs,
                                 ctx,
                                 pc_tree,
                                 partition_allowed,
                                 partition_rates_base,
                                 scratch_na_idx,
-                                &ref_mv_bank_before_shapes,
-                                &warp_bank_before_shapes,
+                                bank_before_shapes,
+                                bank_id_before_shapes,
                                 parent_partition_rate,
                                 max_recursion_depth);
     }
+    // The node entry snapshot is not used anymore (dropped before the commits below change the banks)
+    svt_aom_bank_release(&bank_before_shapes);
 
     // Re-commit the neighbour-array/mi_grid state for the final chosen partition's entire
     // subtree. This is required (not just for a PARTITION_NONE leaf at this exact node) because

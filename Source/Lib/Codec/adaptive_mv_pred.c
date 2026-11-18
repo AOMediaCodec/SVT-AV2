@@ -513,10 +513,21 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
         // the banks the block started with; still the ones of xd when nothing changed them since the block's snapshot
+#if MEM_BANK_SNAPSHOT_VERIFY
+        svt_aom_bank_verify(ctx,
+                            blk_ptr->initial_bank,
+                            blk_ptr->initial_bank_id,
+                            &blk_ptr->initial_ref_mv_bank,
+                            &blk_ptr->initial_warp_param_bank);
+#endif
+        svt_aom_bank_before_change(ctx);
         if (ctx->bank_id != blk_ptr->initial_bank_id) {
-            xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
+            // filled: the banks changed since the snapshot
+            const BankSave* const save = blk_ptr->initial_bank;
+            assert(save && save->filled);
+            xd->ref_mv_bank = save->ref_mv_bank;
             if (warp_state) {
-                xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+                xd->warp_param_bank = save->warp_param_bank;
             }
         }
         svt_aom_new_bank_id(ctx);

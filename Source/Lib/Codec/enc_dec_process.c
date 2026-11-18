@@ -1765,6 +1765,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         // make the output depend on it too. A superblock is always encoded by one thread, in order.
                         av2_tx_cache_new_scope(&ed_ctx->md_ctx->av2x->tx_result_cache);
 
+                        svt_aom_bank_before_change(ed_ctx->md_ctx);
                         if (sb_origin_x == 0) { //TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
@@ -1865,6 +1866,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                 pcs, md_ctx, MD_NEIGHBOR_ARRAY_PD_SAVE, MD_NEIGHBOR_ARRAY_INDEX, md_ctx->pc_tree);
 
                             // Restore other SB entry state updated during MD.
+                            svt_aom_bank_before_change(md_ctx);
                             if (md_ctx->sb_origin_x == 0) { //TODO tile start check
                                 av2_zero(md_ctx->av2x->e_mbd.ref_mv_bank);
                                 av2_zero(md_ctx->av2x->e_mbd.warp_param_bank);

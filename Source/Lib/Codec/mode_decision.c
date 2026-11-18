@@ -6765,6 +6765,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             if ((ctx->bypass_encdec || pcs->ppcs->av2_cm->seq_params.enable_cfl_intra ||
                  pcs->ppcs->av2_cm->seq_params.enable_mhccp || svt_av2_md_dlk_rd_recon(pcs, ctx))) {
                 if (ctx->fixed_partition) {
+                    // written directly, not through copy_blk_recon_to_recon_pic()
+                    svt_aom_invalidate_recon_map(ctx);
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
                     rec_luma_offset                     = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;
                     const CHROMA_REF_INFO* cri          = &blk_ptr->mbmi.chroma_ref_info;
