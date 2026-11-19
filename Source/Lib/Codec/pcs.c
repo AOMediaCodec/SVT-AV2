@@ -1303,9 +1303,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
         ? svt_aom_get_enable_me_8x8(
               init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
         : 0;
-    object_ptr->max_number_of_pus_per_sb = object_ptr->enable_me_16x16
-        ? object_ptr->enable_me_8x8 ? ME_BLOCK_COUNT : ME_BLOCK_COUNT_NO_8X8
-        : ME_BLOCK_COUNT_NO_16X16;
+    object_ptr->max_number_of_pus_per_sb = svt_aom_get_me_block_count(object_ptr->enable_me_16x16,
+                                                                      object_ptr->enable_me_8x8);
     SVT_NEW(object_ptr->dg_detector, svt_aom_dg_detector_seg_ctor);
     return return_error;
 }
@@ -1361,12 +1360,10 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
         svt_aom_get_max_allocated_me_refs(init_data_ptr->ref_count_used, &max_cand_to_alloc);
         ResolutionRange resolution;
         svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
-        uint8_t number_of_pus = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode)
-            ? svt_aom_get_enable_me_8x8(
-                  init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
-                ? ME_BLOCK_COUNT
-                : ME_BLOCK_COUNT_NO_8X8
-            : ME_BLOCK_COUNT_NO_16X16;
+        const uint8_t number_of_pus = svt_aom_get_me_block_count(
+            svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode),
+            svt_aom_get_enable_me_8x8(
+                init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp));
 
         SVT_MALLOC_2D(object_ptr->me_results, sb_total_count, number_of_pus * max_cand_to_alloc);
     }

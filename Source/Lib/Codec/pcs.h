@@ -517,6 +517,11 @@ typedef enum MeBlockIdx {
     ME_BLOCK_COUNT_NO_16X16 = ME_BLOCK_32x32_3 + 1 // +1 b/c max count, not an index
 } MeBlockIdx;
 
+// Number of ME blocks per 64x64 for the enabled ME block sizes (8x8 is only used with 16x16)
+static INLINE uint8_t svt_aom_get_me_block_count(bool enable_me_16x16, bool enable_me_8x8) {
+    return !enable_me_16x16 ? ME_BLOCK_COUNT_NO_16X16 : !enable_me_8x8 ? ME_BLOCK_COUNT_NO_8X8 : ME_BLOCK_COUNT;
+}
+
 // MV of an ME candidate without a result (reference not searched or pruned): no ME MV reaches -32768, as the MVs
 // are fullpel and bounded by the search area
 #define ME_CAND_INVALID_MV 0x80008000u
