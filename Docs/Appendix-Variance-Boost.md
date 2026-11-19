@@ -82,7 +82,7 @@ that resolution.
 - Variance Boost runs first in `svt_av2_rc_init_sb_qindex()`; TPL QP
   modulation (with `--aq-mode 2`) is added on top.
 - Variance Boost forces 64x64 superblocks (`set_param_based_on_input()`),
-  instead of the 128x128 or 256x256 superblocks that MR to M3 use otherwise.
+  instead of the 128x128 or 256x256 superblocks that MR to M5 use otherwise.
   It also enables the 8x8 variance computation (`calculate_variance`).
 - It is disabled with CBR (warning). `--aq-mode 1` is rejected in SVT-AV2.
 - `--tune 3` (IQ) and `--tune 4` (MS-SSIM) force Variance Boost on with
@@ -102,7 +102,7 @@ that resolution.
 
 ## 3. Optimization of the algorithm
 
-Variance Boost has no preset levels; it behaves the same at MR and M0 to M3.
+Variance Boost has no preset levels; it behaves the same at MR and M0 to M5.
 
 ## 4. Signaling
 

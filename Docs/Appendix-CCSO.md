@@ -59,23 +59,26 @@ and the filter are frame-level and single-threaded per picture. Several
 pictures can run in parallel. The steps are:
 
 1. **Pre-CDEF luma.** Before the CDEF decision,
-   `enc_ccso.c: svt_aom_ccso_build_ext_rec_y()` copies the deblocked luma from
-   the CDEF 16-bit recon copy into `pcs->ccso_ext_rec_y`, with a
-   `CCSO_PADDING_SIZE` border (`extend_ccso_border()`). This is the classifier
-   input.
-2. CDEF is decided and applied to the 16-bit recon copy (see
-   [CDEF Appendix](Appendix-CDEF.md)).
+   `enc_ccso.c: svt_aom_ccso_build_ext_rec_y()` copies the deblocked luma,
+   with a `CCSO_PADDING_SIZE` border, into the classifier input. 10-bit
+   encodes copy it from the CDEF 16-bit recon copy into `pcs->ccso_ext_rec_y`
+   (`extend_ccso_border()`). 8-bit encodes copy it from the 8-bit recon into
+   `pcs->ccso_ext_rec_y8` (`extend_ccso_border_lbd()`).
+2. CDEF is decided and applied (see [CDEF Appendix](Appendix-CDEF.md)). For
+   8-bit encodes, the CDEF output is written back to the 8-bit recon and the
+   16-bit CDEF copies are freed before CCSO.
 3. `enc_ccso.c: svt_av2_ccso_search_and_frame()`:
-    - copies the post-CDEF recon and the source of each plane into work
-      buffers sized for luma (`pcs->ccso_rec_uv`, `pcs->ccso_org_uv`);
-    - runs `pickccso.c: ccso_search()`;
-    - applies the result with `ccso.c: ccso_frame()` to the 16-bit copy;
-    - writes the copy back to the recon picture.
+    - runs `pickccso.c: ccso_search()`. The search reads the post-CDEF recon
+      and the source in place: the CDEF 16-bit copies for 10-bit encodes, the
+      8-bit recon and source pictures for 8-bit encodes;
+    - applies the result: `ccso.c: ccso_frame()` filters the 16-bit copy,
+      which is then written back to the recon picture (10-bit encodes), and
+      `ccso_frame_lbd()` filters the 8-bit recon in place (8-bit encodes).
 4. The CCSO parameters and unit maps are stored in the CcsoInfo of the current
    frame buffer, so later frames can reuse them. The per-buffer unit maps are
    allocated once (`svt_aom_ccso_alloc_frame_info()`).
 
-**Dependency on CDEF.** CCSO works on the CDEF copies. It runs only when CDEF
+**Dependency on CDEF.** CCSO runs inside the CDEF step. It runs only when CDEF
 is searched for the picture (`seq_header.cdef_level` and `pcs->cdef_level`
 non-zero). When CDEF is off for a picture, CCSO is off too, and later frames
 cannot reuse its parameters. <!-- REVIEW: CCSO is independent of CDEF in the spec; is this coupling intended? -->
@@ -176,7 +179,7 @@ CCSO has no command line token.
 | `ccso_terminate_search_luma_pass_count`   | Picture                      | Ranked search, luma: stop after this many entries without gain (0: search the whole table).                  |
 | `ccso_terminate_search_chroma_pass_count` | Picture                      | Same for the chroma planes.                                                                                  |
 | `ccso_eo_band_mask`                       | Picture                      | Ranked search: bit n set tests `ccso_max_band_log2` = n in edge mode (15: all).                              |
-| `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 4, used by the non-base pictures of M3).                |
+| `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 4, 3 at level 5).                                       |
 | `SHUT_CCSO`                               | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                            |
 
 ## 3. Optimization of the algorithm
@@ -184,8 +187,8 @@ CCSO has no command line token.
 `enc_mode_config.c: svt_aom_set_ccso_ctrls()` turns the level into the signals
 of Table 2. The level comes from `svt_aom_get_ccso_level_default()` (random
 access, and low delay, which is experimental) or
-`svt_aom_get_ccso_level_allintra()` (all intra, experimental). Presets faster
-than M3 are mapped to M3.
+`svt_aom_get_ccso_level_allintra()` (all intra, experimental). Presets above
+M5 are mapped to M5.
 
 ##### Table 2. CCSO levels.
 
@@ -196,6 +199,7 @@ than M3 are mapped to M3.
 | 2         | 1           | 0                                                          | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
 | 3         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
 | 4         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 2                   |
+| 5         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 3                   |
 
 `skip_top_layers` N > 0 turns CCSO off on the top N temporal layers
 (`svt_aom_set_ccso_ctrls()` clears the controls when
@@ -203,21 +207,27 @@ than M3 are mapped to M3.
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           |
-| ---                       | ---    | ---    | ---    | ---    | ---                              |
-| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) |
-| All intra                 | 2      | 2      | 3      | 3      | 3                                |
+| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5** |
+| ---                       | ---    | ---    | ---    | ---    | ---                              | ---                              | ---    |
+| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5      |
+| All intra                 | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off) |
 
 Other rules:
 
 - In all intra, MR is mapped to M0.
-- At M3, level 4 turns CCSO off on the two highest temporal layers.
+- At M3 and M4, level 4 turns CCSO off on the two highest temporal layers.
+  At M5, every picture uses level 5, which turns CCSO off on the three
+  highest temporal layers.
+- In all intra, CCSO is off at M4 and M5, and `enable_ccso` is 0 in the
+  sequence header.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.
 - CCSO is also off on any picture where CDEF is off (section 2), and on a
   picture coded as TIP output without a normal encode (TIP-first, see
   [Appendix-TIP.md](Appendix-TIP.md)).
-- The levels do not depend on the bit depth. All the CCSO work is done on
-  16-bit samples.
+- The levels do not depend on the bit depth. 10-bit encodes run CCSO on
+  16-bit samples, 8-bit encodes on 8-bit samples, with 8-bit versions of the
+  classification and filter kernels (C and AVX2). The 8-bit kernels give the
+  same output as the 16-bit ones (`test/AvmLbdCcsoTest.cc`).
 
 ## 4. Signaling
 
@@ -247,8 +257,8 @@ Other rules:
 | ---                                           | ---                                                                                                                                                                                                                                                                              |
 | `avm_compat/av2/common/ccso.c`                | Ported from libavm `av2/common/ccso.c`.                                                                                                                                                                                                                                          |
 | `avm_compat/av2/encoder/pickccso.c`           | Ported from libavm `av2/encoder/pickccso.c`, with the search refactors up to libavm 9c72cb56a7 and the ranked parameter search of libavm PR #5674. SVT-AV2 kept the nested search of libavm before 32383acba for the other levels, and added the chroma-first plane order with luma bypass, the early termination levels, the `ccso_param_reuse` switch (always on in libavm), the band-only statistics reuse, the band-candidate limit, and persistent search buffers (`CcsoCtx`). |
-| `ASM_AVX2/avm_highbd_ccso_avx2.c`             | Ported from libavm `av2/common/x86/highbd_ccso_avx2.c`.                                                                                                                                                                                                                          |
-| `enc_ccso.c`                                  | SVT-AV2 original (buffers, integration into the CDEF process, recon write-back).                                                                                                                                                                                                 |
+| `ASM_AVX2/avm_highbd_ccso_avx2.c`             | Ported from libavm `av2/common/x86/highbd_ccso_avx2.c`. The 8-bit kernels (and their C versions in `ccso.c` and `pickccso.c`) are new in SVT-AV2.                                                                                                                              |
+| `enc_ccso.c`                                  | SVT-AV2 original (buffers, integration into the CDEF process, 8-bit path, recon write-back).                                                                                                                                                                                     |
 | CCSO levels in `enc_mode_config.c`            | SVT-AV2 original.                                                                                                                                                                                                                                                                |
 
 ## Notes

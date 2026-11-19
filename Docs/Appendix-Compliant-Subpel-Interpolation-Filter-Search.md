@@ -73,7 +73,10 @@ the reconstructed references in `product_coding_loop.c`:
   optionally refines it at full-pel (`md_me_refinement()`), then calls
   `md_subpel_search(SPEL_ME, ...)` when `md_subpel_me_ctrls.enabled` is set.
   The result is the ME candidate MV (`sub_me_mv`), and its error is used for
-  reference pruning and PME (`fp_me_dist`, `post_subpel_me_mv_cost`).
+  reference pruning and PME (`fp_me_dist`, `post_subpel_me_mv_cost`). With
+  `skip_pruned_refs` and MD reference pruning on, `read_refine_me_mvs()` stops
+  at full-pel, and the sub-pel search runs after the pruning, only for the
+  references that are kept (`md_subpel_me_unpruned_refs()`).
 - **PME MVs.** The predictive ME (`pme_search()`) runs a full-pel search
   around the MV predictors, then calls `md_subpel_search(SPEL_PME, ...)`
   with `md_subpel_pme_ctrls`.
@@ -81,9 +84,11 @@ the reconstructed references in `product_coding_loop.c`:
 `md_subpel_search()` points the search at the reference of the block at the
 bit depth of the encode: the 8-bit reference (`svt_aom_get_ref_pic8_buffer()`)
 for 8-bit encodes, the 16-bit reference (`svt_aom_get_ref_pic16b_buffer()`)
-for 10-bit encodes. The 8-bit and 16-bit source views of the block are set at
-the start of the block (`setup_src_planes()`, on `ppcs->enhanced_pic` and
-`pcs->input_frame16bit`). It fills the AVM search parameters with
+for 10-bit encodes. The source views of the block are set at the start of
+the block at the bit depth of MD (`setup_src_planes()`,
+`adaptive_mv_pred.c`): the 8-bit views on `ppcs->enhanced_pic` for 8-bit
+encodes, which have no 16-bit source picture, and `pcs->input_frame16bit`
+for 10-bit encodes. It fills the AVM search parameters with
 `av2_make_default_subpel_ms_params()` (`avm_compat/av2/encoder/mcomp2.c`),
 which also sets the 8-bit kernel table (`var_params.vfp_lbd`,
 `svt_get_avm_vfp_lbd()`), then overrides three of them from the SVT control:
@@ -118,11 +123,14 @@ filter, `USE_4_TAPS` the 4-tap regular filter and `USE_2_TAPS` bilinear.
 `second_level_check_v2_lbd()`, `check_better_lbd()`). So 8-bit encodes run
 the ME and PME sub-pel searches at 8 bits, and 10-bit encodes at 16 bits.
 
-The compound, JMVD and AMVD searches of MD (`motion_search_facade.c`) call
-the 16-bit AVM search with the AVM defaults of
-`av2_make_default_subpel_ms_params()` (8-tap, 1/8-pel stop, 2 iterations per
-step), set up by `svt2_setup_subpel_ms_params()` (`mode_decision.c`), at both
-bit depths. The MVD sign derivation search uses `svt2_setup_subpel_ms_params()`
+The compound, JMVD and AMVD searches of MD (`motion_search_facade.c`) use
+the AVM defaults of `av2_make_default_subpel_ms_params()` (8-tap, 1/8-pel
+stop, 2 iterations per step), set up by `svt2_setup_subpel_ms_params()`
+(`mode_decision.c`). They run at the bit depth of the encode: 8-bit encodes
+call the 8-bit twins (`av2_joint_motion_search_lbd()`,
+`av2_compound_single_motion_search_lbd()`,
+`av2_amvd_single_motion_search_lbd()` and the other `*_lbd()` functions of
+`motion_search_facade.c` and `mcomp2.c`). The MVD sign derivation search uses `svt2_setup_subpel_ms_params()`
 only for its MV limits (`av2_is_subpelmv_in_range()`) and does not run a
 sub-pel search. The warp, IntraBC and TPL searches are described in their own
 appendices.
@@ -189,8 +197,8 @@ by `set_default_interp_filters()` (`md_stage_0()` in
 - The ME and PME sub-pel searches (section 2.1) follow the encode:
   `av2_find_best_sub_pixel_tree_lbd()` on 8-bit buffers for 8-bit encodes,
   `av2_find_best_sub_pixel_tree()` on 16-bit buffers for 10-bit encodes. The
-  other AVM sub-pel searches of MD (compound, JMVD, AMVD) use 16-bit buffers
-  in both cases. See the [bit depth section of the design
+  other AVM motion searches of MD (compound, JMVD, AMVD, warp, TIP `NEWMV`)
+  also run on 8-bit buffers in 8-bit encodes. See the [bit depth section of the design
   document](svt-av2-encoder-design.md#bit-depth).
 
 ### 2.4 Control tokens/flags
@@ -221,15 +229,17 @@ No command line token controls these searches.
 | `subpel_search_type`    | Kernel used for the search predictions: `USE_2_TAPS` (bilinear), `USE_4_TAPS`, `USE_8_TAPS`.                       |
 | `max_precision`         | Finest step (`forced_stop`): `EIGHTH_PEL`, `QUARTER_PEL`, `HALF_PEL`, `FULL_PEL`. Also capped by the frame MV precision. |
 | `subpel_iters_per_step` | 1: only `first_level_check()` per round. 2: also `second_level_check_v2()` when the best MV moved.                 |
+| `skip_pruned_refs`      | ME MVs only: the sub-pel search runs after the MD reference pruning, for the kept references only.                  |
 
-| **ME level** | **subpel_search_type** | **iters_per_step** | **max_precision** |
-| ---          | ---                    | ---                | ---               |
-| 0            | off                    |                    |                   |
-| 1            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      |
-| 2            | `USE_4_TAPS`           | 2                  | `EIGHTH_PEL`      |
-| 3            | `USE_4_TAPS`           | 2                  | `QUARTER_PEL`     |
-| 4            | `USE_4_TAPS`           | 1                  | `QUARTER_PEL`     |
-| 5            | `USE_4_TAPS`           | 1                  | `HALF_PEL`        |
+| **ME level** | **subpel_search_type** | **iters_per_step** | **max_precision** | **skip_pruned_refs** |
+| ---          | ---                    | ---                | ---               | --- |
+| 0            | off                    |                    |                   | |
+| 1            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 0 |
+| 2            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 1 |
+| 3            | `USE_4_TAPS`           | 2                  | `EIGHTH_PEL`      | 1 |
+| 4            | `USE_4_TAPS`           | 2                  | `QUARTER_PEL`     | 1 |
+| 5            | `USE_4_TAPS`           | 1                  | `QUARTER_PEL`     | 1 |
+| 6            | `USE_4_TAPS`           | 1                  | `HALF_PEL`        | 1 |
 
 | **PME level** | **subpel_search_type** | **iters_per_step** | **max_precision** |
 | ---           | ---                    | ---                | ---               |
@@ -256,17 +266,17 @@ survive to the later MD stages.
 ### 3.3 Levels per preset
 
 Default path (random access; low delay uses the same functions and is
-experimental). Presets above M3 are mapped to M3.
+experimental). Presets above M5 are mapped to M5.
 
 ##### Table 5. Levels used by the supported presets.
 
-| **Signal**                            | **MR (-1)** | **M0** | **M1** | **M2** | **M3** | **Set in**                                       |
-| ---                                   | ---         | ---    | ---    | ---    | ---    | ---                                              |
-| ME sub-pel level, PD_PASS_1           | 1           | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
-| ME sub-pel level, PD_PASS_0           | 1           | 1      | 5      | 5      | 5      | `svt_aom_sig_deriv_enc_dec_default()`            |
-| PME sub-pel level                     | 1           | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
-| `interpolation_search_level`          | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| IFS in PD_PASS_0                      | off         | off    | off    | off    | off    | `svt_aom_sig_deriv_enc_dec_default()`            |
+| **Signal**                            | **MR (-1)** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** | **Set in**                                       |
+| ---                                   | ---         | ---    | ---    | ---    | ---    | ---    | ---    | ---                                              |
+| ME sub-pel level, PD_PASS_1           | 1           | 1      | 1      | 1      | 1      | 1      | 2      | `svt_aom_sig_deriv_enc_dec_default()`            |
+| ME sub-pel level, PD_PASS_0           | 1           | 1      | 6      | 6      | 6      | 6      | 0 (off) | `svt_aom_sig_deriv_enc_dec_default()`            |
+| PME sub-pel level                     | 1           | 1      | 1      | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
+| `interpolation_search_level`          | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| IFS in PD_PASS_0                      | off         | off    | off    | off    | off    | off    | off    | `svt_aom_sig_deriv_enc_dec_default()`            |
 
 The PME sub-pel level only matters when PME is enabled (`md_pme_level`, set
 in the same function). All intra: `interpolation_search_level` is 0
@@ -320,7 +330,7 @@ at 4K and above (1080p and above with screen content tools); otherwise it is
 | `avm_compat/av2/encoder/mcomp2.c`: `av2_find_best_sub_pixel_tree_lbd()` and the other `*_lbd()` functions | SVT-AV2 original (8-bit versions of the libavm functions). |
 | `avm_compat/avm_dsp/variance.c`: `avm_upsampled_pred_c()`, `avm_comp_avg_upsampled_pred_c()`, `avm_comp_mask_upsampled_pred()`; `avm_compat/av2/encoder/encoder_utils.c`: `svt_get_avm_vfp_lbd()` | SVT-AV2 original (8-bit versions). |
 | `enc_inter_prediction.c`: `svt_aom_inter_pu_prediction_av2()` | SVT-AV2 original (wires the MD buffers to the libavm prediction and IFS). |
-| `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()` | SVT-AV1, with SVT-AV2 preset levels. |
+| `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()` | SVT-AV1, with SVT-AV2 preset levels. `skip_pruned_refs` and `md_subpel_me_unpruned_refs()` (`product_coding_loop.c`) are SVT-AV2. |
 
 ## Notes
 

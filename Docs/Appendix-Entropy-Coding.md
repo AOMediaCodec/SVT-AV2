@@ -155,7 +155,8 @@ this frame as primary reference.
   Mode decision builds its rate tables from this derived primary reference
   (section 2.5).
 - **Primary reference frame search** (`pri_ref_search`, on for random access
-  and low delay, off for all intra and rtc; `ec_process.c`). For each inter
+  and low delay at MR to M3, off at M4 and M5 and for all intra and rtc;
+  `ec_process.c`). For each inter
   frame that has a primary reference and cross-frame contexts, every tile is
   coded once from the frame context of each candidate reference (without the
   secondary-reference blend, as in libavm). The candidates are the active
@@ -209,6 +210,9 @@ tables derived from CDFs:
   (`svt_av2_fill_lr_rates()`), MV costs (`svt_av2_fill_mv_costs()`), IntraBC
   vector costs (`svt_av2_fill_dv_costs()`) and coefficient costs
   (`svt_av2_fill_coeff_costs()`), all in `avm_compat/av2/encoder/rd.c`.
+  `svt_av2_fill_mv_costs()` skips the rebuild when the MV CDFs and the MV
+  precisions are the same as at its last build. Without per-block MV
+  precision, it builds only the table of the frame precision.
 - **Per-superblock update** (`update_cdf_level` 1). EncDec keeps one CDF set
   per superblock (`pcs->ec_ctx_array`). Each coded block updates it with the
   final decisions (`coding_loop.c: svt_aom_update_stats()` calling the AVM
@@ -257,7 +261,7 @@ No command line option controls entropy coding.
 | cross_frame_context | Frame | Always `CROSS_FRAME_CONTEXT_FORWARD`. |
 | disable_cdf_update | Frame | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2). |
 | primary_ref_frame | Frame | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference. |
-| pri_ref_search | Picture | 1: code the tiles once per candidate primary reference and keep the smallest (random access, low delay). 0: use the derived primary reference (all intra, rtc). |
+| pri_ref_search | Picture | 1: code the tiles once per candidate primary reference and keep the smallest (random access and low delay, MR to M3). 0: use the derived primary reference (M4 and M5, all intra, rtc). |
 | cdf_ctrl.update_se | Picture | Update the mode decision CDFs and the mode/MV cost tables per superblock. |
 | cdf_ctrl.update_coef | Picture | Update the coefficient CDFs and cost tables per superblock. |
 | USE_AV2_COEFF_COST | Build | 1: AVM coefficient cost model in mode decision (default). |
@@ -266,16 +270,21 @@ No command line option controls entropy coding.
 
 ##### Table 3. Levels at the supported presets.
 
-| **Preset** | **enable_avg_cdf (avg_cdf_level)** | **update_cdf_level (RA, LD)** | **update_cdf_level (all intra)** |
-| --- | --- | --- | --- |
-| MR | 1 | 1 | - (mapped to M0) |
-| M0 | 1 | 1 | 1 |
-| M1 | 1 | 0 | 1 |
-| M2 | 1 | 0 | 1 |
-| M3 | 1 | 0 | 1 |
+| **Preset** | **enable_avg_cdf (avg_cdf_level)** | **update_cdf_level (RA, LD)** | **update_cdf_level (all intra)** | **pri_ref_search (RA, LD)** |
+| --- | --- | --- | --- | --- |
+| MR | 1 | 1 | - (mapped to M0) | 1 |
+| M0 | 1 | 1 | 1 | 1 |
+| M1 | 1 | 0 (1 at 4K and above) | 1 | 1 |
+| M2 | 1 | 0 (1 at 4K and above) | 1 | 1 |
+| M3 | 1 | 0 (1 at 4K and above) | 1 | 1 |
+| M4 | 1 | 0 (1 at 4K and above) | 0 | 0 |
+| M5 | 0 | 0 | 0 | 0 |
+
+Presets above M5 are mapped to M5.
 
 `svt_aom_get_avg_cdf_level()` and `svt_aom_get_update_cdf_level_default()` /
-`svt_aom_get_update_cdf_level_allintra()` are in `enc_mode_config.c`. When
+`svt_aom_get_update_cdf_level_allintra()` are in `enc_mode_config.c`.
+`pri_ref_search` is set in `svt_aom_sig_deriv_mode_decision_config_default()`. When
 `enable_avg_cdf` is 1, SVT-AV2 uses `avg_cdf_type` 0, except for single picture
 headers, which require `enable_avg_cdf` = 1 and `avg_cdf_type` = 1.
 `update_cdf_level` 1 sets both `update_se` and `update_coef`; level 0 clears

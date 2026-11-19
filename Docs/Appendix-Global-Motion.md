@@ -224,12 +224,12 @@ All levels use `max_ref_frames` = 2, `params_refinement_steps` = 5 and
 
 ##### Table 5. Global motion level per preset.
 
-| **Preset** | **MR** | **M0** | **M1** | **M2** | **M3** |
-| --- | --- | --- | --- | --- | --- |
-| `gm_level` (all prediction structures) | 3 | 0 | 0 | 0 | 0 |
+| **Preset** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `gm_level` (all prediction structures) | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 `svt_aom_get_gm_core_level()` depends only on the preset, so global motion is
-on only at MR, and only on inter frames without reference scaling. At M0 to M3,
+on only at MR, and only on inter frames without reference scaling. At M0 to M5,
 `enable_global_motion` is 0, and since `global_mv_injection` follows
 `gm_ctrls.enabled`, no `GLOBALMV` or `GLOBAL_GLOBALMV` candidate is evaluated.
 At MR the pre-processor and the corner-based matching are not used (level 3

@@ -84,9 +84,10 @@ entropy coder may later clear `allow_intrabc` when no block uses IntraBC
 (see the [IntraBC appendix](Appendix-Intra-Block-Copy.md)), but it does not
 change `allow_screen_content_tools`. In 8-bit encodes, and in 10-bit encodes
 at MR and M0, the palette level is nonzero in every screen content picture at
-the supported presets. In 10-bit encodes at M1 to M3, `palette_level` is 0
-and the flag follows `allow_intrabc`. The flag is also 1 in the I pictures of
-natural content at MR to M1, where IntraBC is on (see the
+MR to M3. At M4 and M5 (random access and low delay), it is nonzero only in
+the I pictures. In 10-bit encodes at M1 to M5, `palette_level` is 0 and the
+flag follows `allow_intrabc`. The flag is also 1 in the I pictures of
+natural content at MR to M2 (all intra: MR to M1), where IntraBC is on (see the
 [IntraBC appendix](Appendix-Intra-Block-Copy.md)) but palette is not
 searched.
 
@@ -183,14 +184,14 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 
 ##### Table 3. Palette level per supported preset (screen content pictures).
 
-| **Mode** | **MR** | **M0** | **M1** | **M2** | **M3** |
-| --- | --- | --- | --- | --- | --- |
-| Random access / low delay, 8-bit | 1 | 1 | 1 | 1 | 1 |
-| Random access / low delay, 10-bit | 1 | 1 | 0 | 0 | 0 |
-| All intra (experimental), 8-bit | 1 | 1 | 1 | 1 | 1 |
-| All intra (experimental), 10-bit | 1 | 1 | 0 | 0 | 0 |
+| **Mode** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Random access / low delay, 8-bit | 1 | 1 | 1 | 1 | 1 | 2 (I pictures), 0 (other pictures) | 2 (I pictures), 0 (other pictures) |
+| Random access / low delay, 10-bit | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| All intra (experimental), 8-bit | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| All intra (experimental), 10-bit | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
 
-The level is the same for all picture types. Pictures with `sc_class1` = 0
+At MR to M3 the level is the same for all picture types. Pictures with `sc_class1` = 0
 use level 0.
 
 ### Bit depth
@@ -199,7 +200,7 @@ In 10-bit encodes, palette is only searched at MR and M0: the palette level is
 0 above M0 (`svt_aom_sig_deriv_multi_processes_default()` and
 `svt_aom_sig_deriv_multi_processes_allintra()`). At MR and M0, the search runs
 on the 16-bit source (`svt_av2_search_palette_luma_hbd()`) and uses the same
-levels as in 8-bit. At M1 to M3, a 10-bit screen content picture that uses
+levels as in 8-bit. At M1 to M5, a 10-bit screen content picture that uses
 IntraBC still has `allow_screen_content_tools` = 1, so `has_palette_y` = 0 is
 coded for every eligible `DC_PRED` block.
 

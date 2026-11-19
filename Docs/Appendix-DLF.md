@@ -125,8 +125,10 @@ plane and minimizes an RD cost:
 - **Offset search.** `search_filter_offsets()` is a step search in the range
   allowed by `df_par_bits` (`[-4, 3]` with the SVT-AV2 setting of 3 bits). It
   starts at 0 with a step of `DF_SEARCH_STEP_SIZE` (2) and halves the step when
-  the center stays best. Each trial (`try_filter_frame()`) filters the plane,
-  measures the SSE and restores the plane from the untouched copy.
+  the center stays best. With `dlf_ctrls.early_exit_convergence` = 1, the
+  search stops the first time the center stays best, without the step-1
+  refinement. Each trial (`try_filter_frame()`) filters the plane, measures
+  the SSE and restores the plane from the untouched copy.
 - **Rate.** The rate is the number of header bits that `encode_loopfilter()`
   writes for the offsets: a presence flag, plus `df_par_bits` when the offset
   differs from its reference value.
@@ -136,6 +138,12 @@ plane and minimizes an RD cost:
 - **Same delta for both thresholds.** The search always sets `delta_side`
   equal to `delta_q`. The bitstream has a single `DfDeltaQ` per direction and
   plane, and `encode_loopfilter()` asserts that the two are equal.
+- **Fast search** (`dlf_ctrls.fast_search`). Luma searches only the shared
+  offset of both directions, and each chroma plane is searched in one pass.
+- **Pick from q** (`dlf_ctrls.pick_from_q`). There is no search: all offsets
+  are 0. Luma is on when the filter is valid at the frame qindex, and each
+  chroma plane is on when luma is on and the filter is valid at the chroma
+  qindex.
 
 ### Deblocking-aware partition search
 
@@ -147,7 +155,9 @@ At MR to M2, the partition search accounts for deblocking:
   luma deblocking state (both directions on, offsets 0).
 - In PD pass 1, `product_coding_loop.c` lowers the distortion of the
   PARTITION_NONE candidate by the amount that deblocking its top and left
-  edges removes (`partition_search.c: get_dist_offset_by_deblock()`).
+  edges removes (`partition_search.c: get_dist_offset_by_deblock()`). The
+  distortions are measured over the part of the block inside the visible
+  frame.
 - This is skipped for fixed partitions and screen content class 1
   (`dlk_rd_allowed()`).
 
@@ -171,8 +181,8 @@ At MR to M2, the partition search accounts for deblocking:
 
 | **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                          |
 | ---                              | ---                          | ---                                                                                                                                      |
-| --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives the same level at MR-M3. |
-| `dlf_ctrls.enabled`              | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: any non-zero level enables the search and the filter.                           |
+| --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives level 1 (full search) at MR-M5. |
+| `dlf_ctrls`                      | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: `enabled`, `early_exit_convergence`, `fast_search` and `pick_from_q` (section 3). |
 | `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                          |
 | `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                 |
 | `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                        |
@@ -182,28 +192,44 @@ At MR to M2, the partition search accounts for deblocking:
 The DLF level is set per picture by `enc_mode_config.c: get_dlf_level_default()`
 (random access, and low delay, which is experimental),
 `get_dlf_level_allintra()` (all intra, experimental) and `get_dlf_level_rtc()`
-(rtc, not supported). The level only switches DLF on or off: all non-zero
-levels give the same `dlf_ctrls`. The search itself has no speed levels. Presets
-faster than M3 are mapped to M3.
+(rtc, not supported). `svt_aom_set_dlf_controls()` maps the level to the
+search controls. Presets above M5 are mapped to M5.
 
-##### Table 2. DLF levels for the supported presets.
+##### Table 2. DLF levels.
 
-| **Configuration**                                        | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                                                      | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay, `--fast-decode` 0-1 or <= 360p | on (1) | on (1) | on (1) | on (1) | on (1) |
-| Random access / low delay, `--fast-decode` 2 and > 360p   | on (4) | on (4) | on (4) | on (4) | on (4) |
-| All intra, `--fast-decode` 0-1 or <= 360p                 | on (1) | on (1) | on (1) | on (1) | on (1) |
-| All intra, `--fast-decode` 2 and > 360p                   | off    | off    | off    | off    | off    |
-| Deblocking-aware partition search (`md_dlk_rd`)          | on     | on     | on     | off    | off    |
+| **Level** | **Search**                                                       |
+| ---       | ---                                                              |
+| 0         | DLF off                                                          |
+| 1         | Full search                                                      |
+| 2         | Full search, `early_exit_convergence` = 1                        |
+| 3         | Fast search (`fast_search`), `early_exit_convergence` = 1        |
+| 4         | Pick from q (`pick_from_q`), no search                           |
 
-The modulation by the skip area of the references (`dlf_level_modulation()`)
-is not active at MR-M3. DLF does not depend on the temporal layer or the bit
-depth at these presets. The thresholds themselves depend on the bit depth
-through the spec formulas.
+##### Table 3. DLF levels for the supported presets.
+
+| **Configuration**                                 | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ---                                               | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
+| Random access / low delay, temporal layer 0       | 1      | 1      | 1      | 1      | 2      | 2      | 3      |
+| Random access / low delay, middle temporal layers | 1      | 1      | 1      | 1      | 2      | 2      | 4      |
+| Random access / low delay, highest temporal layer | 1      | 1      | 1      | 1      | 4      | 4      | 4      |
+| All intra, `--fast-decode` 0-1 or <= 360p         | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| All intra, `--fast-decode` 2 and > 360p           | off    | off    | off    | off    | off    | off    | off    |
+| Deblocking-aware partition search (`md_dlk_rd`)   | on     | on     | on     | on     | off    | off    | off    |
+
+Other rules:
+
+- In random access and low delay, the level does not depend on
+  `--fast-decode`.
+- In all intra, `get_dlf_level_allintra()` returns a non-zero level, and the
+  caller maps any non-zero level to level 1.
+- The modulation by the skip area of the references (`dlf_level_modulation()`)
+  is not active (`modulation_mode` 0).
+- DLF does not depend on the bit depth. The thresholds themselves depend on
+  the bit depth through the spec formulas.
 
 ## 4. Signaling
 
-##### Table 3. Deblocking syntax written by SVT-AV2.
+##### Table 4. Deblocking syntax written by SVT-AV2.
 
 | **Syntax element**                        | **Level**    | **Value written by SVT-AV2**                                                                                       |
 | ---                                       | ---          | ---                                                                                                                |
@@ -222,14 +248,14 @@ inter-tool flags of the sequence header.
 
 ## 5. Code provenance
 
-##### Table 4. Code provenance.
+##### Table 5. Code provenance.
 
 | **SVT-AV2 file**                                      | **Origin**                                                                                                                                                                                                                                                                                             |
 | ---                                                   | ---                                                                                                                                                                                                                                                                                                    |
 | `avm_compat/av2/common/av2_loopfilter.c`              | Ported from libavm `av2/common/av2_loopfilter.c`. The TIP deblocking functions are commented out.                                                                                                                                                                                                      |
 | `avm_compat/avm_dsp/loopfilter.c`                     | Ported from libavm `avm_dsp/loopfilter.c` (generic asymmetric filters).                                                                                                                                                                                                                                |
 | `ASM_SSE4_1/loopfilter_sse4_1.c`                      | Ported from libavm `avm_dsp/x86/loopfilter_sse4.c`.                                                                                                                                                                                                                                                    |
-| `avm_compat/av2/encoder/picklpf.c`                    | Ported from libavm `av2/encoder/picklpf.c`, with changes. The rate counts the bits that `encode_loopfilter()` writes. Chroma is searched only when luma is on. The chroma validity check includes the chroma AC delta. The `LPF_PICK_MINIMAL_LPF` and `LPF_PICK_FROM_Q` paths and the TIP search are commented out. |
+| `avm_compat/av2/encoder/picklpf.c`                    | Ported from libavm `av2/encoder/picklpf.c`, with changes. The rate counts the bits that `encode_loopfilter()` writes. Chroma is searched only when luma is on. The chroma validity check includes the chroma AC delta. The `LPF_PICK_MINIMAL_LPF` and `LPF_PICK_FROM_Q` paths and the TIP search are commented out. The early exit, the fast search and the pick-from-q path are new in SVT-AV2. |
 | `avm_compat/av2/encoder/partition_search.c: get_dist_offset_by_deblock()` | SVT-AV2 adaptation of the libavm function of the same name (`av2/encoder/partition_search.c`).                                                                                                                                                                               |
 | `deblocking_filter.c`, `dlf_process.c`                | SVT-AV2. The process structure comes from SVT-AV1. The 16-bit shadow buffers and the search/apply glue are new.                                                                                                                                                                                        |
 | DLF levels in `enc_mode_config.c`                     | SVT-AV2 (level structure from SVT-AV1).                                                                                                                                                                                                                                                                |

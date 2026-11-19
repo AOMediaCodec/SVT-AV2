@@ -106,7 +106,8 @@ the same 64-row stripes (offset by 8 rows) as loop restoration. For each unit:
 - `gdf_set_lap_and_cls_unit()` computes the gradients and classes once.
 - For each model candidate `qp_idx` (an offset from the model base
   `gdf_get_qp_idx_base()`, which depends on `base_q_idx` and the frame type),
-  `gdf_inference_unit()` predicts the error.
+  `gdf_inference_unit()` predicts the error. With `prune_qp_cands`, the
+  lowest candidates are skipped (`kGdfQpIdxStart`).
 - The SSE of each GDF block is accumulated without GDF, and with GDF for each
   of the 4 scales (`gdf_pic_scale_idx`) and each candidate `qp_idx`
   (`gdf_rdo_error_unit()`, C and AVX2, SVT-AV2).
@@ -130,17 +131,20 @@ The result is stored in `cm->gdf_info`: `gdf_mode`, `gdf_pic_qp_idx`,
 | **Flag**                      | **Level (Sequence/Picture)** | **Description**                                                                                                                            |
 | ---                           | ---                          | ---                                                                                                                                        |
 | --enable-gdf (`enable_gdf`)   | Sequence                     | -1: preset based (default). 0: off. 1: on at every preset and resolution.                                                                  |
-| `seq_params.enable_gdf`       | Sequence                     | Set by `av2_fill_sequence_header_defaults()` from `svt_aom_get_gdf_level_default()`.                                                       |
+| `seq_params.enable_gdf`       | Sequence                     | Set by `av2_fill_sequence_header_defaults()` from `svt_aom_get_gdf_level_default()` (`svt_aom_get_gdf_level_allintra()` in all intra) and `svt_aom_get_gdf_level_from_config()`. |
 | `gdf_ctrls.enabled`           | Picture                      | Runs the GDF search and filter for the picture.                                                                                            |
-| `gdf_ctrls.prune_qp_cands`    | Picture                      | 0: evaluate the 4 `qp_idx` candidates. 1: evaluate only the 2 highest. 2: only the highest (not used by any level).                        |
+| `gdf_ctrls.prune_qp_cands`    | Picture                      | 0: evaluate the 4 `qp_idx` candidates. 1: evaluate only the 2 highest. 2: only the highest.                                                |
 | `gdf_unit_matches_sb_size`    | Sequence                     | 0.                                                                                                                                          |
 | `SHUT_GDF`                    | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the GDF level to 0.                                                            |
 
 ## 3. Optimization of the algorithm
 
-`enc_mode_config.c: svt_aom_get_gdf_level_default()` sets the GDF level for all
-prediction structures. `svt_aom_set_gdf_ctrls()` turns it into the signals of
-Table 2. Presets faster than M3 are mapped to M3.
+`enc_mode_config.c: svt_aom_get_gdf_level_default()` sets the GDF level for
+random access and low delay (experimental), and
+`svt_aom_get_gdf_level_allintra()` for all intra (experimental).
+`svt_aom_get_gdf_level_from_config()` applies `--enable-gdf` and
+`--fast-decode` on top of it. `svt_aom_set_gdf_ctrls()` turns the level into
+the signals of Table 2. Presets above M5 are mapped to M5.
 
 ##### Table 2. GDF levels.
 
@@ -148,21 +152,24 @@ Table 2. Presets faster than M3 are mapped to M3.
 | ---       | ---         | ---                                         |
 | 0         | 0           | -                                           |
 | 1         | 1           | 1 on temporal layers >= 3, 0 otherwise      |
+| 2         | 1           | 2                                           |
 
 ##### Table 3. GDF level per preset.
 
-| **Configuration**                                                 | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                                                               | ---    | ---    | ---    | ---    | ---    |
-| `--fast-decode` 0, or input <= 360p                               | 1      | 1      | 1      | 1      | 1      |
-| `--fast-decode` 1-2 and input > 360p                              | 0      | 0      | 0      | 0      | 0      |
+| **Configuration**                                                 | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ---                                                               | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
+| Random access / low delay, `--fast-decode` 0, or input <= 360p    | 1      | 1      | 1      | 1      | 2      | 2      | 2      |
+| All intra, `--fast-decode` 0, or input <= 360p                    | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
+| `--fast-decode` 1-2 and input > 360p                              | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 Other rules:
 
 - `--enable-gdf 0/1` overrides the table.
 - With `--tune 5` (VMAF), GDF is off on the highest temporal layer (random
   access path).
-- In all intra (experimental), every picture is on temporal layer 0, so the
-  search always evaluates the 4 `qp_idx` candidates.
+- In all intra (experimental), every picture is on temporal layer 0, so
+  level 1 always evaluates the 4 `qp_idx` candidates. GDF is off in all intra
+  at M5.
 - The level does not depend on the bit depth. The model handles the bit depth
   through `qpIdx` and the sample shifts of the spec.
 

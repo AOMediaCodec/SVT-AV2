@@ -92,8 +92,12 @@ tools is evaluated in `PD_PASS_0` (all levels are forced to 0 there).
 
 ### Inter-inter masked compound (wedge, difference weighted)
 
-`inj_comp_modes()` is called right after a compound-average candidate is
-injected, for the candidate types enabled in `inter_comp_ctrls`:
+`inter_comp_ctrls.search_stage` sets where the masked compound search runs.
+At inter compound level 1 it is MD stage 0: `inj_comp_modes()` searches each
+compound-average candidate right after it is injected. At levels 2 and above
+it is MD stage 1: MD stage 0 only sees the average candidates, and the
+search runs on the survivors (deferred search, below). The search covers the
+candidate types enabled in `inter_comp_ctrls`:
 
 | **Candidate type** | **Control** |
 | --- | --- |
@@ -104,7 +108,7 @@ injected, for the candidate types enabled in `inter_comp_ctrls`:
 | bipred 3x3 | `do_3x3_bi` |
 | `GLOBAL_GLOBALMV` | `do_global` |
 
-`inj_comp_modes()` works as follows:
+The search (`pick_comp_type()`) works as follows:
 
 1. `get_tot_comp_types_bsize()` limits the types to what the block size and
    `enable_masked_compound` allow. Wedge is dropped when the block has no
@@ -135,17 +139,32 @@ injected, for the candidate types enabled in `inter_comp_ctrls`:
    (`determine_compound_mode()`). Only one compound type per MV pair goes to
    the next MD stages.
 
+Deferred search (`refine_comp_type()` in `product_coding_loop.c`,
+`svt_aom_refine_masked_comp_candidate()` in `mode_decision.c`). In MD stage
+1, or in the next active stage when MD stage 1 or 2 is bypassed, each
+surviving compound-average candidate of a searched mode runs
+`pick_comp_type()`. AMVD, skip mode, CWP and warped candidates are skipped.
+The deferred search selects the modes by type: `NEAR_NEARMV`
+(`do_near_near`), `NEW_NEARMV` and `NEAR_NEWMV` (`do_nearest_near_new`),
+`NEW_NEWMV` (`do_me`, `do_pme` or `do_3x3_bi`) and `GLOBAL_GLOBALMV`
+(`do_global`). When a masked type wins, the candidate is predicted again
+(luma only) and costed with the MD stage 0 cost function. The masked type is
+kept only if this cost is below the MD stage 0 cost of the average
+candidate; otherwise the average is restored.
+
 With `use_8bit_search` and an 8-bit encode, the predictions and the mask
-search run at 8 bits (`calc_pred_masked_compound_8bit()`). The two
-single-reference predictions are built by the AV2 prediction
+search run at 8 bits (`calc_pred_masked_compound_8bit()`), for every block
+size. The two single-reference predictions are built by the AV2 prediction
 (`av2_build_inter_predictor_single_buf_y_lbd()`) from the 8-bit reference
-pictures, with the mode information of the candidate (`cand->mbmi`). This does
-not apply to blocks wider than 128. 10-bit encodes use the 16-bit path.
+pictures, with the mode information of the candidate (`cand->mbmi`). 10-bit
+encodes use the 16-bit path.
 
 ### Compound weighted prediction
 
-`av2_inject_cwp_candidates()` runs after each `NEAR_NEARMV` candidate when
+`av2_inject_cwp_candidates()` runs after each `NEAR_NEARMV` candidate and
+each `JOINT_NEWMV` candidate (`av2_inject_jmvd_candidates()`) when
 `cwp_ctrls.enabled` and `enable_cwp` are set and `is_cwp_allowed()` holds.
+`is_cwp_allowed()` also requires `jmvd_scale_mode` = 0.
 `is_cwp_allowed()` fails for a `NEAR_NEARMV` candidate that uses RefineMV.
 `NEAR_NEARMV` infers RefineMV whenever RefineMV is allowed for the block
 (references at equal and opposite distances, block size), so CWP is mostly
@@ -159,8 +178,6 @@ The search works as follows:
    `cwp_idx` rate), and keeps the two best.
 2. One candidate is injected per kept weight, with `cwp_idx` set.
 3. With `first_drl_only`, CWP is only searched for DRL indices (0, 0).
-
-`JOINT_NEWMV` CWP candidates are not injected.
 
 ### Inter-intra
 
@@ -202,7 +219,10 @@ prediction of the other reference:
   This search is skipped with `reuse_single_newmv`.
 - For ME `NEW_NEWMV`, both MVs are searched with `av2_joint_motion_search()`.
 
-The candidate keeps its MVs if the refined ones cannot be signaled.
+The candidate keeps its MVs if the refined ones cannot be signaled. 8-bit
+encodes run these searches at 8 bits, on the 8-bit source and references
+(`av2_compound_single_motion_search_interinter_lbd()`,
+`av2_joint_motion_search_lbd()`).
 
 ### Same-reference compound
 
@@ -237,8 +257,8 @@ The compound tools have no command line token.
 | **Flag** | **Level** | **Values** | **Description** | **Where set** |
 | --- | --- | --- | --- | --- |
 | `enable_masked_compound` | Sequence | 0, 1 | 1 when the inter compound level is nonzero. | `av2_fill_sequence_header_defaults()` |
-| `seq_enabled_motion_modes[INTERINTRA]` | Sequence | 0, 1 | Set when the inter-intra level is nonzero (not in all intra or RTC). | `av2_fill_sequence_header_defaults()` |
-| `enable_cwp` | Sequence | 0, 1 | 1 when the CWP level is nonzero. | `av2_fill_sequence_header_defaults()` |
+| `seq_enabled_motion_modes[INTERINTRA]` | Sequence | 0, 1 | Set when the inter-intra level is nonzero (not in all intra or RTC). Uses the screen content level when `screen_content_mode` is not 0. | `av2_fill_sequence_header_defaults()` |
+| `enable_cwp` | Sequence | 0, 1 | 1 when the CWP level is nonzero. Uses the screen content level when `screen_content_mode` is not 0. | `av2_fill_sequence_header_defaults()` |
 | `enable_imp_msk_bld` | Sequence | 0, 1 | `svt_aom_get_imp_msk_bld_level()`. | `av2_fill_sequence_header_defaults()` |
 | `num_same_ref_compound` | Sequence | 0 | Same-reference compound off. | `av2_fill_sequence_header_defaults()` |
 | `pcs->inter_compound_mode` | Picture | 0-4 | `inter_comp_ctrls` level. | `get_inter_compound_level()` |
@@ -257,14 +277,19 @@ The MD controls are set per partitioning pass in
 | **Signal** | **0** | **1** | **2** | **3** | **4** |
 | --- | --- | --- | --- | --- | --- |
 | tot_comp_types | AVG only | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE |
+| search_stage | - | MD stage 0 | MD stage 1 | MD stage 1 | MD stage 1 |
 | do_near_near, do_me, do_global | 0 | 1 | 1 | 1 | 1 |
 | do_pme | 0 | 1 | 1 | 0 | 0 |
-| do_nearest_near_new, do_3x3_bi | 0 | 1 | 0 | 0 | 0 |
+| do_nearest_near_new, do_3x3_bi | 0 | 1 | 1 | 0 | 0 |
 | skip_on_ref_info | - | 0 | 0 | 1 | 1 |
-| pred0_to_pred1_mult | - | 0 | 1 | 1 | 4 |
+| pred0_to_pred1_mult | - | 0 | 0 | 1 | 4 |
 | max_mv_length | - | 0 (off) | 0 | 0 | 32 |
 | fast_wedge_sign | - | 1 | 1 | 1 | 1 |
 | use_8bit_search | - | 1 | 1 | 1 | 1 |
+
+Level 2 is level 1 with the search moved to MD stage 1. With the deferred
+search, `do_me`, `do_pme` and `do_3x3_bi` all enable the search of every
+`NEW_NEWMV` candidate.
 
 `use_rate` and `do_nearest_nearest` are set but not read.
 
@@ -293,21 +318,29 @@ The MD controls are set per partitioning pass in
 | **Preset** | **Inter compound** | **Inter-intra** | **CWP** | **Compound MV search** | **`enable_imp_msk_bld`** |
 | --- | --- | --- | --- | --- | --- |
 | MR | 1 | 1 | 2 | 1 | 1 |
-| M0 | 1 | 2 | 0 | 2 | 1 |
-| M1 | 1 | 2 | 0 | 2 | 1 |
-| M2 | 1 | 3 | 0 | 0 | 1 |
-| M3 | 0 | 0 | 0 | 0 | 1 |
+| M0 | 1 | 2 | 2 | 2 | 1 |
+| M1 | 1 | 2 | 0 (SC: 2) | 2 | 1 |
+| M2 | 1 | 3 (SC: 2, top layer 3) | 0 (SC: 2) | 0 | 1 |
+| M3 | 2 | 0 (SC: 2, top layer 3) | 0 | 0 | 1 |
+| M4 | 0 | 0 (SC: 3) | 0 | 0 | 1 |
+| M5 | 0 | 0 | 0 | 0 | 1 |
 
-At M3, inter compound level 0 keeps only the average compound candidates:
-`inj_comp_modes()` is not called, so no difference-weighted or wedge
-candidate is built. Inter-intra level 0 injects no inter-intra candidate.
+"SC" is the level of screen content pictures (`sc_class1`) when it differs.
+Presets above M5 are mapped to M5.
 
-The sequence header follows these levels:
+At M3, inter compound level 2 searches the masked types in MD stage 1. At M4
+and M5, inter compound level 0 keeps only the average compound candidates:
+no difference-weighted or wedge candidate is built. Inter-intra level 0
+injects no inter-intra candidate.
 
-- `enable_cwp` = 1 at MR only;
-- `enable_masked_compound` = 1 at MR to M2, 0 at M3;
+The sequence header follows these levels. Its CWP and inter-intra levels use
+the screen content levels whenever `screen_content_mode` is not 0, as with
+the default `--scm 2`:
+
+- `enable_cwp` = 1 at MR to M2 (MR and M0 with `--scm 0`);
+- `enable_masked_compound` = 1 at MR to M3, 0 at M4 and M5;
 - inter-intra (`seq_enabled_motion_modes[INTERINTRA]`) is enabled at MR to
-  M2, and disabled at M3.
+  M4 (MR to M2 with `--scm 0`), and disabled at M5.
 
 The levels do not depend on the bit depth. 8-bit encodes run the masked
 compound, inter-intra and CWP searches at 8 bits.
@@ -316,13 +349,15 @@ The candidate reference pairs are also pruned by the distance-based
 reference pruning (`svt_aom_set_dist_based_ref_pruning_controls()`):
 
 - MR: off.
-- M0 to M3, frames with more than two references: level 2 on the base layer,
+- M0 to M4, frames with more than two references: level 2 on the base layer,
   where `INTER_COMP_GROUP` and `INTER_INTRA_GROUP` keep the references within
   30% of the best distortion. Level 3 on the other layers, where they keep
   only the best reference.
+- M5: level 3 on every layer.
 - At both levels, the two closest references are always kept.
 - Screen content pictures (`sc_class1` = 1) use level 0 at M0 and level 2 at
-  M1, except on the highest temporal layer (level 3).
+  M1, except on the highest temporal layer (level 3). At M2 to M5 they use
+  the levels of the other pictures.
 
 Low delay uses the same levels. All intra uses no inter tools.
 
@@ -331,18 +366,17 @@ Low delay uses the same levels. All intra uses no inter tools.
 Sequence header (5.4.6,
 [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
 
-| **Syntax element** | **MR** | **M0-M2** | **M3** |
-| --- | --- | --- | --- |
-| `seq_enabled_motion_modes[INTERINTRA]` | 1 | 1 | 0 |
-| `enable_masked_compound` | 1 | 1 | 0 |
-| `num_same_ref_compound` (2 bits) | 0 | 0 | 0 |
-| `enable_cwp` | 1 | 0 | 0 |
-| `enable_imp_msk_bld` | 1 | 1 | 1 |
+| **Syntax element** | **MR** | **M0** | **M1-M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- |
+| `seq_enabled_motion_modes[INTERINTRA]` | 1 | 1 | 1 | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 0 |
+| `enable_masked_compound` | 1 | 1 | 1 | 1 | 0 | 0 |
+| `num_same_ref_compound` (2 bits) | 0 | 0 | 0 | 0 | 0 | 0 |
+| `enable_cwp` | 1 | 1 | 1 (0 with `--scm 0`) | 0 | 0 | 0 |
+| `enable_imp_msk_bld` | 1 | 1 | 1 | 1 | 1 | 1 |
 
-At frame level, `frame_enabled_motion_modes` keeps `INTERINTRA` on every
-inter frame when the sequence enables it (MR to M2). When warped motion is
-off for the frame, it is reduced to simple translation plus `INTERINTRA` if
-the sequence enables it (`svt_aom_sig_deriv_mode_decision_config_default()`).
+`seq_frame_motion_modes_present_flag` is 0, so every inter frame uses the
+sequence motion modes, `INTERINTRA` included. A picture with inter-intra
+level 0 only has no inter-intra candidates in MD.
 
 Block level, written by `entropy_coding.c`:
 
@@ -369,10 +403,10 @@ Block level, written by `entropy_coding.c`:
 | `avm_compat/av2/encoder/compound_type.c`: `pick_wedge()`, `pick_interinter_wedge()`, `pick_interinter_seg()`, `pick_interintra_wedge()` | libavm `av2/encoder/compound_type.c` | Modified: SSE in place of model RD; residual-based wedge sign (`fast_wedge_sign`); 8-bit variants. |
 | `compound_type.c: svt_av2_pick_interintra()`, `svt_av2_pick_interintra_lbd()` | SVT-AV2 | Inter-intra mode and wedge search with the skip thresholds. |
 | `avm_compat/av2/encoder/rdopt.c: set_cwp_search_mask()` | libavm `av2/encoder/rdopt.c` | Ported. `set_cwp_search_mask_lbd()` is SVT-AV2. |
-| `avm_compat/av2/encoder/motion_search_facade.c: av2_joint_motion_search()`, `av2_compound_single_motion_search_interinter()` | libavm `av2/encoder/motion_search_facade.c` | Ported. |
+| `avm_compat/av2/encoder/motion_search_facade.c: av2_joint_motion_search()`, `av2_compound_single_motion_search_interinter()` | libavm `av2/encoder/motion_search_facade.c` | Ported. The `_lbd()` 8-bit versions are SVT-AV2. |
 | `enc_inter_prediction.c: svt_av2_wedge_sign_from_residuals_c()`, `svt_av2_wedge_compute_delta_squares_c()`, `svt_av2_wedge_sse_from_residuals` (+ SSE2, AVX2, NEON, SVE) | SVT-AV1 (from libaom) | Wedge search kernels. |
 | `enc_inter_prediction.c: svt_aom_determine_best_compound_type()`, `svt_aom_calc_pred_masked_compound()` | SVT-AV2, structure from SVT-AV1 | Rewritten on the AVM predictions and masks. |
-| `mode_decision.c: inj_comp_modes()`, `determine_compound_mode()`, `av2_inject_cwp_candidates()`, `av2_inject_interintra_candidates()`, `svt2_compound_new_mv_search()` | SVT-AV2, structure from SVT-AV1 | |
+| `mode_decision.c: inj_comp_modes()`, `pick_comp_type()`, `svt_aom_refine_masked_comp_candidate()`, `determine_compound_mode()`, `av2_inject_cwp_candidates()`, `av2_inject_interintra_candidates()`, `svt2_compound_new_mv_search()`; `product_coding_loop.c: refine_comp_type()` | SVT-AV2, structure from SVT-AV1 | |
 | `enc_mode_config.c: set_inter_comp_controls()`, `set_inter_intra_ctrls()` | SVT-AV1 | Adapted to the AV2 compound types. |
 | `enc_mode_config.c: svt_aom_get_cwp_level_*()`, `svt_aom_set_cwp_controls()`, `svt_aom_get_comp_mv_search_level_*()`, `svt_aom_get_imp_msk_bld_level()` | SVT-AV2 | |
 | `entropy_coding.c`, `avm_bitstream.c`, `rd_cost.c` (compound syntax and rates) | libavm `av2/encoder/bitstream.c`, `rdopt.c` | Ported. |
@@ -382,8 +416,10 @@ Block level, written by `entropy_coding.c`:
 - Masked compound replaces the average candidate based on an SSE estimate.
   The average and masked versions of the same MVs are never both fully
   evaluated in the later MD stages.
-- CWP is searched at MR only, and only for `NEAR_NEARMV`.
-- At M3 masked compound and inter-intra are off in the sequence header.
+- CWP is searched at MR and M0, and up to M2 on screen content pictures,
+  for `NEAR_NEARMV` and `JOINT_NEWMV`.
+- At M4 and M5 masked compound is off in the sequence header. Inter-intra is
+  off in the sequence header at M5 (at M3 and M4 too with `--scm 0`).
 - Same-reference compound is off (`num_same_ref_compound` = 0).
 
 ## References

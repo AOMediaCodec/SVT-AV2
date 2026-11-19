@@ -131,8 +131,9 @@ this process (see [CCSO Appendix](Appendix-CCSO.md)).
 
 **Input preparation.** At the end of the DLF process, when CDEF is enabled for
 the picture, `enc_cdef.c: svt_aom_cdef_build_shadows()` builds 16-bit copies of
-the deblocked recon and of the source. All the CDEF and CCSO steps then work on
-these copies.
+the deblocked recon and of the source. All the CDEF steps then work on these
+copies. The CCSO steps of 10-bit encodes also use them; 8-bit encodes run CCSO
+on the 8-bit recon and source (see the CCSO appendix).
 
 **Segments.** The CDEF search is split into segments, one CDEF task each. The
 segment grid is set by `enc_handle.c: set_segments_numbers()`:
@@ -154,13 +155,17 @@ The steps for a picture are:
    stored in shared per-block arrays (`pcs->mse_seg[0]` for luma,
    `pcs->mse_seg[1]` for U+V). The arrays are indexed by the absolute block
    position, so segments can run in any order. Blocks inside a coding block
-   larger than 64x64 are searched once, at the top-left 64x64 position.
+   larger than 64x64 are searched once, at the top-left 64x64 position. When
+   the search level restricts the candidates (`cdef_search_ctrls.cand_mask`,
+   section 3), the strengths outside the mask are not filtered and get a cost
+   that no searched strength can reach (`CDEF_SKIPPED_STRENGTH_MSE`).
 2. **Frame decision.** The thread that completes the last segment (counted
    under `cdef_search_mutex`) runs `enc_cdef.c: svt_av2_cdef_finish()`, which
    calls `pickcdef.c: av2_cdef_finish()`:
     - It gathers the searched blocks. For each number of strength sets from 1
       to 8, `joint_strength_search_dual()` chooses the luma/chroma sets with a
       greedy search followed by a refinement pass (4 x the number of sets).
+      The greedy search only considers the strengths that were searched.
     - For each block, it picks the set with the lowest RD cost. The rate of
       `cdef_index0` / `cdef_index_minus_1` comes from the frame CDFs, which are
       updated block by block as the decoder would, using the same context
@@ -188,14 +193,21 @@ The steps for a picture are:
 searched and filtered, including skipped ones, and the skip test in
 `av2_cdef_search()` (`sb_all_skip()`) never triggers.
 
-**Frame-level shortcuts.** Some frame-level paths exist in the code but are
-not used at any level:
+**Frame-level shortcuts.** `md_config_process.c` can turn CDEF off for a
+picture before the search:
 
-- the QP-based strengths (`use_qp_strength`, `pick_cdef_from_qp()`);
-- reusing the reference strengths (`use_reference_cdef_fs`,
-  `md_config_process.c: update_cdef_filters_on_ref_info()`);
-- the skip-area detector (`use_skip_detector`);
-- the ME-based skip (`me_based_cdef_skip()`, through `cdef_recon_ctrls`).
+- the skip-area detector (`use_skip_detector`, search level 7): CDEF is off
+  when the average skip area of the two nearest references
+  (`pcs->ref_skip_percentage`, set in `rc_process.c`) is above 75%;
+- the ME-based skip (`me_based_cdef_skip()`, through `cdef_recon_ctrls`): CDEF
+  is off on an inter picture when its average ME SAD per 64x64 block is below
+  a threshold that grows with the resolution and the temporal layer. It is
+  used only with `--fast-decode 2` above 360p (`cdef_recon_level` 2).
+
+Two paths exist in the code but are not used at any level: the QP-based
+strengths (`use_qp_strength`, `pick_cdef_from_qp()`) and reusing the reference
+strengths (`use_reference_cdef_fs`,
+`md_config_process.c: update_cdef_filters_on_ref_info()`).
 
 **Tune VQ.** With `--tune 0`, `md_config_process.c` turns CDEF off for frames
 detected as noisy (`is_noise_level`).
@@ -214,7 +226,8 @@ filters.
 | --enable-cdef (`cdef_level`)      | Sequence                     | 0: off. 1: on with preset-based levels (default). Through the API, `cdef_level` 1-3 forces a search level (section 3).                |
 | `scs->seq_header.cdef_level`      | Sequence                     | 1 unless CDEF is disabled. It sets `enable_cdef` in the sequence header.                                                                |
 | `pcs->cdef_level`                 | Picture                      | CDEF search level (section 3). 0 skips the search and signals `cdef_frame_enable` = 0.                                                 |
-| `cdef_search_ctrls`               | Picture                      | Set by `enc_mode_config.c: set_cdef_search_controls()`: `enabled`, `cdef_pick_method`, and the inactive shortcut flags listed above.   |
+| `cdef_search_ctrls`               | Picture                      | Set by `enc_mode_config.c: set_cdef_search_controls()`: `enabled`, `cdef_pick_method`, the candidate reductions `ref_strength_cands`, `sec0_only` and `best_ref_fs` (section 3), `use_skip_detector`, and the inactive flags listed above. `md_config_process.c: set_cdef_cand_masks()` turns them into `cand_mask`. |
+| `cdef_recon_ctrls`                | Picture                      | Set by `set_cdef_recon_controls()`: `zero_filter_strength_lvl`, the threshold level of `me_based_cdef_skip()` (0: off). |
 | `enable_cdef_on_skip_txfm`        | Sequence                     | Set to `CDEF_ON_SKIP_TXFM_ALWAYS_ON` in `av2_fill_sequence_header_defaults()`.                                                          |
 | `SHUT_CDEF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it disables CDEF at the sequence level.                                              |
 
@@ -222,36 +235,59 @@ filters.
 
 The search level sets how many candidate strengths each 64x64 block tests
 (`pickcdef.c: get_cdef_filter_strengths()`). The joint frame decision is the
-same at every level. Secondary strength index 3 means strength 4.
+same at every level, over the searched strengths. Secondary strength index 3
+means strength 4.
 
 ##### Table 2. CDEF search levels.
 
-| **Level** | **`cdef_pick_method`**    | **Primary strengths tested**     | **Secondary strengths tested** | **Candidates per plane** |
-| ---       | ---                       | ---                              | ---                            | ---                      |
-| 0         | -                         | CDEF off                         | -                              | 0                        |
-| 1         | `CDEF_FULL_SEARCH`        | 0-15                             | 0, 1, 2, 4                     | 64                       |
-| 2         | `CDEF_FAST_SEARCH_LVL1`   | 0, 1, 2, 3, 5, 7, 10, 13         | 0, 1, 2, 4                     | 32                       |
-| 3         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 10                       |
+| **Level** | **`cdef_pick_method`**    | **Primary strengths tested**     | **Secondary strengths tested** | **Candidates per plane** | **Candidate reductions** |
+| ---       | ---                       | ---                              | ---                            | ---                      | --- |
+| 0         | -                         | CDEF off                         | -                              | 0                        | - |
+| 1         | `CDEF_FULL_SEARCH`        | 0-15                             | 0, 1, 2, 4                     | 64                       | None |
+| 2         | `CDEF_FAST_SEARCH_LVL1`   | 0, 1, 2, 3, 5, 7, 10, 13         | 0, 1, 2, 4                     | 32                       | None |
+| 3         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 10                       | None |
+| 4         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 10 or fewer              | `ref_strength_cands` |
+| 5         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | `sec0_only`, `best_ref_fs` |
+| 6         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | `ref_strength_cands`, `sec0_only`, `best_ref_fs` |
+| 7         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | Level 6 and `use_skip_detector` |
+
+`md_config_process.c: set_cdef_cand_masks()` applies the candidate reductions
+of `CDEF_FAST_SEARCH_LVL3`:
+
+- `best_ref_fs`: an inter picture of the highest temporal layer tests no
+  filtering and the best strength of each of the two nearest references, the
+  same set for luma and chroma. CDEF is off for the picture when the
+  references picked no filtering.
+- `ref_strength_cands`: the other inter pictures test no filtering and all
+  the strengths picked by the two nearest references, per plane.
+- `ref_strength_cands` and `best_ref_fs` are not used on intra pictures, and
+  not when a reference strength is one that `CDEF_FAST_SEARCH_LVL3` cannot
+  test. With `sec0_only`, such pictures (and the inter pictures below the
+  highest layer at level 5) test only the five strengths with secondary
+  strength 0. Without it they test the 10 strengths.
+- `use_skip_detector`: see the frame-level shortcuts in section 2.
 
 The level is set by `svt_aom_sig_deriv_multi_processes_default()` (random
 access, and low delay, which is experimental) and
 `svt_aom_sig_deriv_multi_processes_allintra()` (all intra, experimental) in
-`enc_mode_config.c`. Presets faster than M3 are mapped to M3.
+`enc_mode_config.c`. Presets above M5 are mapped to M5.
 
 ##### Table 3. CDEF search level per preset.
 
-| **Configuration**                              | **MR** | **M0** | **M1** | **M2** | **M3** |
-| ---                                            | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay, temporal layer 0    | 1      | 2      | 2      | 3      | 3      |
-| Random access / low delay, temporal layers 1-2 | 1      | 2      | 3      | 3      | 3      |
-| Random access / low delay, temporal layer >= 3 | 1      | 3      | 3      | 3      | 3      |
-| All intra                                      | 3      | 3      | 3      | 3      | 3      |
+| **Configuration**                              | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ---                                            | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
+| Random access / low delay, temporal layer 0    | 1      | 2      | 2      | 2      | 6      | 6      | 7      |
+| Random access / low delay, temporal layers 1-2 | 1      | 2      | 5      | 5      | 6      | 6      | 7      |
+| Random access / low delay, temporal layer >= 3 | 1      | 3      | 5      | 5      | 6      | 6      | 7      |
+| All intra                                      | 3      | 3      | 3      | 3      | 3      | 5      | 5      |
 
 Other rules:
 
 - With `--tune 5` (VMAF) and the default `cdef_level`, CDEF is off on the
   highest temporal layer.
 - With `--tune 0` (VQ), CDEF is off on frames detected as noisy.
+- With `--fast-decode 2` above 360p (random access), the ME-based skip is on
+  (`cdef_recon_level` 2).
 - The level does not depend on the bit depth. The damping and the strength
   scaling follow the bit depth as the spec requires.
 
@@ -285,7 +321,7 @@ Other rules:
 | `ASM_NEON/cdef_block_neon.c`                             | Carried over from the SVT-AV1 NEON CDEF code (repository history) and adapted to AV2.                                                                                                                                       |
 | `ASM_SVE/cdef_block_sve.c`                               | New in SVT-AV2.                                                                                                                                                                                                             |
 | `cdef_process.c`, `enc_cdef.c`                           | SVT-AV2. The process and segment structure comes from SVT-AV1. The 16-bit shadow buffers and the search/finish/apply glue are new.                                                                                          |
-| `md_config_process.c` CDEF shortcuts, levels in `enc_mode_config.c` | From SVT-AV1, adapted. The shortcuts are inactive.                                                                                                                                                              |
+| `md_config_process.c` CDEF shortcuts, levels in `enc_mode_config.c` | From SVT-AV1, adapted. The QP-based and reference-based strength paths are inactive. The candidate reductions (`set_cdef_cand_masks()`) are new in SVT-AV2.                                                       |
 
 ## Notes
 

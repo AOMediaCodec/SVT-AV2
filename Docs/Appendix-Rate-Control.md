@@ -164,7 +164,7 @@ structure for VBR is 5 layers.
 
 The first pass (`--pass 1`) is a CRF encode (`set_multi_pass_params()`):
 
-- It runs at an internal preset M9 (the final preset is M3 or lower, so
+- It runs at an internal preset M9 (the final preset is M5 or lower, so
   always M9), with the same prediction structure as the final pass, closed GOP
   and `--rc 0`.
 - Its input q-index is derived from the target bitrate in bits per pixel
@@ -315,7 +315,7 @@ q-index (`recode_loop_test()`). Only mode decision and EncDec run again
 | 1 | Recode key frames, and frames over the maximum frame size. |
 | 2 | Recode key, golden and ARF frames (`ALLOW_RECODE_KFARFGF`). |
 | 3 | Rejected (not supported yet). |
-| 4 (default) | Capped CRF: 2. VBR: 2 at the supported presets (1 above M3). |
+| 4 (default) | Capped CRF: 2. VBR: 2 at MR to M3, 1 at M4 and M5. |
 
 Recode is forced off for CQP/CRF without `--mbr` and for CBR.
 
@@ -361,11 +361,11 @@ are not carried to the next GOP. Overshoot and undershoot are set to 0
 
 RC has no preset levels of its own. The preset-dependent parts are:
 
-| **Item** | **MR** | **M0** | **M1** | **M2** | **M3** |
-| --- | --- | --- | --- | --- | --- |
-| `--recode-loop 4` resolution (VBR) | 2 | 2 | 2 | 2 | 2 |
-| TPL group / dispenser level | 1 / 1 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 |
-| Default hierarchical levels (RA CRF, below 8K) | 5 | 5 | 5 | 5 | 5 |
+| **Item** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `--recode-loop 4` resolution (VBR) | 2 | 2 | 2 | 2 | 2 | 1 | 1 |
+| TPL group / dispenser level | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 1 / 2 | 2 / 3 | 2 / 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) |
+| Default hierarchical levels (RA CRF, below 8K) | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
 
 VBR uses 4 hierarchical levels (5 layers) by default, and the 2-pass first
 pass runs at the internal preset M9.
@@ -400,7 +400,7 @@ pass runs at the internal preset M9.
 - The min-q tables (`rc_tables.c: svt_av2_get_minq_lut()`) come from the
   AVM `ratectrl.c` vendored in `avm_compat/av2/encoder/`.
 - SVT-AV2 changes: the features rejected as not supported yet (`--aq-mode 1`,
-  `--recode-loop 3`, `--rtc`, presets above M3 mapped to M3). The SVT-AV1
+  `--recode-loop 3`, `--rtc`, presets above M5 mapped to M5). The SVT-AV1
   first-pass speed-ups are still in the code but are not reached with the
   supported presets.
 
