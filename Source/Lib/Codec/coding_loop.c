@@ -44,6 +44,15 @@ static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, 
     return SVT_ErrorNone;
 }
 
+// Allocate the final block chunk of the SB if it is not yet (it is kept for the next frames)
+static SvtErrorType alloc_final_blk_chunk(SuperBlock* sb, uint32_t chunk) {
+    assert(chunk < FINAL_BLK_MAX_CHUNKS);
+    if (!sb->final_blk_chunk[chunk]) {
+        SVT_MALLOC_ARRAY(sb->final_blk_chunk[chunk], FINAL_BLK_CHUNK_SIZE);
+    }
+    return SVT_ErrorNone;
+}
+
 /*******************************************
 * Residual Kernel 8-16bit
     Computes the residual data
@@ -725,14 +734,20 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // Copy final symbols and mode info from MD array to SB ptr
     // ENCDEC palette info buffer
-    assert(sb_ptr->final_blk_cnt < pcs->sb_final_blk_arr_stride);
-    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map = NULL;
-    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_tok     = NULL;
+    assert(sb_ptr->final_blk_cnt < FINAL_BLK_MAX_CNT);
+    // The chunk of the block, allocated on first use
+    if (alloc_final_blk_chunk(sb_ptr, sb_ptr->final_blk_cnt >> FINAL_BLK_CHUNK_LOG2) != SVT_ErrorNone) {
+        SVT_ERROR("final block chunk allocation failed\n");
+        assert(0);
+    }
+    EcBlkStruct* const final_blk = svt_aom_final_blk(sb_ptr, sb_ptr->final_blk_cnt);
+    final_blk->color_index_map   = NULL;
+    final_blk->palette_tok       = NULL;
     // (luma palette only: not for an SDP chroma-tree block)
     if (!chroma_tree && av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, blk_geom->bsize)) {
         const int num_pix = blk_geom->bwidth * blk_geom->bheight;
         if (num_pix <= MAX_PALETTE_SQUARE) {
-            EcBlkStruct* ec_blk = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
+            EcBlkStruct* ec_blk = final_blk;
             ec_rtime_alloc_color_index_map(ec_blk, num_pix);
             // avm av2_copy_pmc(): copy the color index map
             if (blk_ptr->color_index_map != NULL) {
@@ -744,8 +759,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         }
     }
     BlkStruct*   src_cu = blk_ptr;
-    EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
-    *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
+    EcBlkStruct* dst_cu = final_blk;
+    *output_blk_ptr     = final_blk;
     svt_aom_move_blk_data(src_cu, dst_cu, cm, mi_row, mi_col, !chroma_tree);
     sb_ptr->final_blk_cnt++;
 

@@ -251,10 +251,18 @@ typedef struct TplSrcStats {
     int64_t         best_intra_cost; // source-neighbour intra search only
 } TplSrcStats;
 
+// Final blocks of a SB, in chunks allocated on first use and kept for the next frames (the encode pass appends the
+// blocks in coding order and the entropy coding keeps pointers to them, so a chunk never moves). Enough chunks for the
+// largest SB: one block per 4x4 of a 256x256 SB, plus one per 8x8 for the SDP chroma-tree blocks of key frames.
+#define FINAL_BLK_CHUNK_LOG2 6
+#define FINAL_BLK_CHUNK_SIZE (1 << FINAL_BLK_CHUNK_LOG2)
+#define FINAL_BLK_MAX_CNT (64 * 64 + ((64 * 64) >> 2))
+#define FINAL_BLK_MAX_CHUNKS (FINAL_BLK_MAX_CNT >> FINAL_BLK_CHUNK_LOG2)
+
 typedef struct SuperBlock {
     Dctor                     dctor;
     struct PictureControlSet* pcs;
-    EcBlkStruct*              final_blk_arr;
+    EcBlkStruct*              final_blk_chunk[FINAL_BLK_MAX_CHUNKS];
     // Final partition trees of the SB, as written to the bitstream: [0] the shared tree, or
     // the luma tree with SDP; [1] the chroma tree (key / intra-only frames with enable_sdp), else NULL.
     // Allocated on the fly, one node at a time, via av2_alloc_ptree_node(); NULL when not in use.
@@ -267,6 +275,11 @@ typedef struct SuperBlock {
     SV1_TileInfo           tile_info;
     uint16_t               final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
+
+// Final block blk_idx of the SB (its chunk is allocated)
+static INLINE EcBlkStruct* svt_aom_final_blk(SuperBlock* sb, uint32_t blk_idx) {
+    return &sb->final_blk_chunk[blk_idx >> FINAL_BLK_CHUNK_LOG2][blk_idx & (FINAL_BLK_CHUNK_SIZE - 1)];
+}
 
 SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint16_t sb_size,
                                               uint16_t sb_origin_x, uint16_t sb_origin_y, uint16_t sb_index,

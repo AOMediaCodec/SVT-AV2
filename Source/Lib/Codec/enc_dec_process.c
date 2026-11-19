@@ -2023,7 +2023,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     for (sb_index = 0; sb_index < pcs->enc_dec_coded_sb_count; ++sb_index) {
                         sb_ptr = pcs->sb_ptr_array[sb_index];
                         for (uint16_t blk_cnt = 0; blk_cnt < sb_ptr->final_blk_cnt; blk_cnt++) {
-                            EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
+                            EcBlkStruct* final_blk_arr = svt_aom_final_blk(sb_ptr, blk_cnt);
                             SVT_FREE(final_blk_arr->color_index_map);
                             final_blk_arr->color_index_map = NULL;
                             SVT_FREE(final_blk_arr->palette_tok);

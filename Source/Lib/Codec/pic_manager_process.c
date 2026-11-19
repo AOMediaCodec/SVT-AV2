@@ -1012,8 +1012,6 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     sb_origin_x = (sb_origin_x == pic_width_in_sb - 1) ? 0 : sb_origin_x + 1;
                 }
             }
-            svt_aom_set_final_blk_arrs(child_pcs, frame_sb_size, child_pcs->sb_total_count);
-
             // Update pcs->mi_stride
             child_pcs->mi_stride = pic_width_in_sb * (frame_sb_size >> MI_SIZE_LOG2);
 
