@@ -463,7 +463,7 @@ the levels each tool uses at MR to M3.
 | Path | Content | Origin |
 |------|---------|--------|
 | `Source/API` | Public headers. `svt_av2_debug_macros.h` holds development switches. | SVT-AV1, renamed |
-| `Source/App` | Sample application `SvtAv2EncApp`: command line, Y4M/YUV input, IVF/OBU output. | SVT-AV1 |
+| `Source/App` | Sample application `svtav2`: command line, Y4M/YUV input, IVF/OBU output. | SVT-AV1 |
 | `Source/Lib/Globals` | API entry points (`enc_handle.c`), configuration defaults and validation (`enc_settings.c`). | SVT-AV1, extended |
 | `Source/Lib/Codec` | Encoder processes, mode decision, rate control, motion estimation, TPL, temporal filtering, reference management, the libavm glue, and the bitstream writer (`avm_bitstream.c`). | SVT-AV1 framework, AV2 code added |
 | `Source/Lib/Codec/avm_compat` | Code ported from libavm `research-v15.0.0`, in libavm's `av2/common`, `av2/encoder` and `avm_dsp` layout: AV2 prediction (including TIP, optical flow, warped motion, DIP), transforms, quantization (TCQ, trellis), CDEF, CCSO, GDF, loop restoration, and encoder searches (interpolation filter, CCSO, restoration, palette). | libavm |

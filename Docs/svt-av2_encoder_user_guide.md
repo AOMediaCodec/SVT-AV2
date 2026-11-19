@@ -2,8 +2,8 @@
 
 # SVT-AV2 Encoder User Guide
 
-This guide explains how to encode with the sample application `SvtAv2EncApp`
-(`SvtAv2EncApp.exe` on Windows), and how to decode and verify its output. The
+This guide explains how to encode with the sample application `svtav2`
+(`svtav2.exe` on Windows), and how to decode and verify its output. The
 [Parameters](Parameters.md) page lists every option, with its range, default and
 configuration file key. To build the encoder, see the [Build Guide](Build-Guide.md).
 
@@ -30,12 +30,12 @@ not supported yet (see [Not supported yet](Parameters.md#not-supported-yet)).
 ## Basic usage
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf
+svtav2 -i input.y4m -b output.ivf
 ```
 
 This encodes the whole input at the default settings: preset M3, random access,
 CRF rate control at q-index 140 (8-bit input). The encoder prints a progress
-line and a summary at the end. Run `SvtAv2EncApp --help` for the list of
+line and a summary at the end. Run `svtav2 --help` for the list of
 options.
 
 ## Input
@@ -70,8 +70,8 @@ Related options:
   FFmpeg can decode:
 
   ```bash
-  ffmpeg -i input.mp4 -pix_fmt yuv420p -f yuv4mpegpipe - | SvtAv2EncApp -i stdin -b output.ivf
-  ffmpeg -i input.mp4 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | SvtAv2EncApp -i stdin -b output.ivf
+  ffmpeg -i input.mp4 -pix_fmt yuv420p -f yuv4mpegpipe - | svtav2 -i stdin -b output.ivf
+  ffmpeg -i input.mp4 -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | svtav2 -i stdin -b output.ivf
   ```
 
   The second command produces a 10-bit encode. Two-pass encoding is not
@@ -115,7 +115,7 @@ values give higher quality. The default q-index is 140 for 8-bit and 188 for
 ### CRF (default)
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --crf 120
+svtav2 -i input.y4m -b output.ivf --crf 120
 ```
 
 `--crf` sets the q-index and selects CRF mode: the encoder adapts the
@@ -125,7 +125,7 @@ default) and the temporal dependency model, for a roughly constant quality.
 ### CQP
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --cqp 120
+svtav2 -i input.y4m -b output.ivf --cqp 120
 ```
 
 `--cqp` sets the q-index and turns adaptive quantization off (`--aq-mode 0`):
@@ -140,7 +140,7 @@ temporal layer.
 ### Capped CRF
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --crf 120 --mbr 2000
+svtav2 -i input.y4m -b output.ivf --crf 120 --mbr 2000
 ```
 
 `--mbr` (kbps) caps the bitrate of a CRF encode. `--mbr-overshoot-pct` sets
@@ -149,7 +149,7 @@ how much the rate may exceed the cap (default 50%).
 ### VBR, one pass
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000
+svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 2000
 ```
 
 `--rc 1` selects VBR and `--tbr` sets the target bitrate in kbps.
@@ -163,14 +163,14 @@ The first pass collects statistics that the second pass uses to distribute
 the bits. In one command:
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000 --passes 2 --stats stats.log
+svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 2000 --passes 2 --stats stats.log
 ```
 
 Or as two commands:
 
 ```bash
-SvtAv2EncApp -i input.y4m --rc 1 --tbr 2000 --pass 1 --stats stats.log
-SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 2000 --pass 2 --stats stats.log
+svtav2 -i input.y4m --rc 1 --tbr 2000 --pass 1 --stats stats.log
+svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 2000 --pass 2 --stats stats.log
 ```
 
 Two-pass encoding needs VBR, random access and closed GOPs (`--irefresh-type 2`,
@@ -231,7 +231,7 @@ Options can also be given:
 Add `--check-config` to validate the options without encoding:
 
 ```bash
-SvtAv2EncApp -i input.y4m --rc 1 --tbr 2000 --passes 2 --check-config
+svtav2 -i input.y4m --rc 1 --tbr 2000 --passes 2 --check-config
 ```
 
 The encoder prints the warnings and errors it would print for the encode, then
@@ -246,7 +246,7 @@ The AV2 reference decoder is `avmdec`, from libavm. SVT-AV2 is checked against
 libavm `research-v15.0.0`. To build it:
 
 ```bash
-git clone --depth 1 --branch research-v15.0.0 https://gitlab.com/AOMediaCodec/avm.git avm
+git clone --depth 1 --branch research-v15.0.0 https://github.com/AOMediaCodec/avm.git avm
 cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
     -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
 cmake --build avm-build --target avmdec
@@ -267,7 +267,7 @@ To verify an encode, compare the encoder reconstruction with the decoder output.
 They must be identical:
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf -o recon.yuv
+svtav2 -i input.y4m -b output.ivf -o recon.yuv
 avm-build/avmdec --rawvideo -o decoded.yuv output.ivf
 cmp recon.yuv decoded.yuv
 ```
@@ -283,25 +283,25 @@ dav2d can also decode SVT-AV2 output, but its AV2 support is experimental.
 CRF at preset M2:
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --preset 2 --crf 120
+svtav2 -i input.y4m -b output.ivf --preset 2 --crf 120
 ```
 
 10-bit raw input, 1920x1080 at 30 fps, preset MR:
 
 ```bash
-SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 --input-depth 10 --preset -1 --crf 160 -b output.ivf
+svtav2 -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 --input-depth 10 --preset -1 --crf 160 -b output.ivf
 ```
 
 Two-pass VBR at 1000 kbps with a key frame every 2 seconds:
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --rc 1 --tbr 1000 --passes 2 --keyint 2s
+svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 1000 --passes 2 --keyint 2s
 ```
 
 Raw OBU output with the reconstruction:
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.obu -o recon.yuv
+svtav2 -i input.y4m -b output.obu -o recon.yuv
 ```
 
 ## Appendix A
@@ -316,7 +316,7 @@ threads of each process at each level.
 
 ### A.2 Color description and HDR metadata
 
-`SvtAv2EncApp --color-help` lists the values of `--color-primaries`,
+`svtav2 --color-help` lists the values of `--color-primaries`,
 `--transfer-characteristics`, `--matrix-coefficients`, `--color-range` and
 `--chroma-sample-position`. These options are accepted but not signaled in the
 bitstream yet: the encoder ignores them with a warning. `--mastering-display`

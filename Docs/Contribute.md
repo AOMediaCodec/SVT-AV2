@@ -29,5 +29,5 @@ right to distribute your changes.
 
 Use the [issue tracker](https://github.com/AOMediaCodec/SVT-AV2/issues). Search
 the existing issues before opening a new one. Include the command line, the
-encoder version (`SvtAv2EncApp --version`), the platform, and, if possible, a
+encoder version (`svtav2 --version`), the platform, and, if possible, a
 short input that shows the problem.

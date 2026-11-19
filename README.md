@@ -2,7 +2,7 @@
 
 SVT-AV2 is an open-source software encoder for AV2, the video coding format of
 the Alliance for Open Media (AOMedia). It consists of the encoder library
-`SvtAv2Enc` and the command-line application `SvtAv2EncApp`.
+and the command-line application, both named `svtav2`.
 
 SVT-AV2 is derived from [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1). The
 encoder architecture, picture analysis, motion estimation and rate control come
@@ -47,7 +47,7 @@ cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release
 cmake --build Build --parallel
 ```
 
-The library and `SvtAv2EncApp` are written to `Bin/Release`. See the
+The library and the application are written to `Bin/Release`. See the
 [Build Guide](Docs/Build-Guide.md) for each platform, the build scripts and the
 build options.
 
@@ -57,20 +57,20 @@ Encode a Y4M file with the default settings (preset M3, CRF at q-index 140 for
 8-bit input):
 
 ```bash
-./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf
+./Bin/Release/svtav2 -i input.y4m -b output.ivf
 ```
 
 Choose the preset and the quality. `--crf` takes a q-index (0-255 for 8-bit
 input); lower values give higher quality and larger files:
 
 ```bash
-./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf --preset 2 --crf 120
+./Bin/Release/svtav2 -i input.y4m -b output.ivf --preset 2 --crf 120
 ```
 
 Raw YUV input needs the frame size, and the bit depth if it is not 8:
 
 ```bash
-./Bin/Release/SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 -b output.ivf
+./Bin/Release/svtav2 -i input.yuv -w 1920 -h 1080 --fps-num 30 --fps-denom 1 -b output.ivf
 ```
 
 To check a configuration without encoding, add `--check-config`. The encoder
@@ -85,7 +85,7 @@ settings and the other common options.
 Build `avmdec`, the AV2 reference decoder, from libavm `research-v15.0.0`:
 
 ```bash
-git clone --depth 1 --branch research-v15.0.0 https://gitlab.com/AOMediaCodec/avm.git avm
+git clone --depth 1 --branch research-v15.0.0 https://github.com/AOMediaCodec/avm.git avm
 cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
     -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
 cmake --build avm-build --target avmdec
@@ -101,7 +101,7 @@ To verify an encode, write the encoder reconstruction with `-o` and compare it
 with the raw output of the decoder. The two files must be identical:
 
 ```bash
-./Bin/Release/SvtAv2EncApp -i input.y4m -b output.ivf -o recon.yuv
+./Bin/Release/svtav2 -i input.y4m -b output.ivf -o recon.yuv
 avm-build/avmdec --rawvideo -o decoded.yuv output.ivf
 cmp recon.yuv decoded.yuv
 ```

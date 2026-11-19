@@ -2,7 +2,7 @@
 
 # SVT-AV2 Parameters
 
-This page lists every option of the sample application `SvtAv2EncApp`, which
+This page lists every option of the sample application `svtav2`, which
 maps one to one onto the library configuration (`SvtAv2EncConfiguration` in
 `Source/API/svt_av2_enc.h`). The defaults, ranges and messages below come from
 the code: `Source/App/app_config.c` (command line), `Source/Lib/Globals/enc_settings.c`
@@ -20,7 +20,7 @@ the code and `test/param_check/param_table.py` in sync.
 ## Usage
 
 ```bash
-SvtAv2EncApp -i input.y4m -b output.ivf --preset 3 --crf 140
+svtav2 -i input.y4m -b output.ivf --preset 3 --crf 140
 ```
 
 Options can be given in three ways:
