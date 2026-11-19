@@ -243,7 +243,7 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                     local_x, local_y, bsize, pcs->enable_me_8x8, pcs->enable_me_16x16);
 
                 MeCandidate* me_cand = &(pcs->pa_me_data->me_results[b64_idx][n_idx * pcs->pa_me_data->max_cand + ref]);
-                if (!me_cand->valid) {
+                if (!svt_aom_me_cand_valid(me_cand)) {
                     continue;
                 }
 

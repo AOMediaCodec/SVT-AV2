@@ -746,7 +746,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
                 assert(pcs->slice_type != I_SLICE);
                 const MeCandidate* me_cand = &me_block_results[ref];
-                if (!me_cand->valid) {
+                if (!svt_aom_me_cand_valid(me_cand)) {
                     continue;
                 }
 
