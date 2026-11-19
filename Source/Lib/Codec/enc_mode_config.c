@@ -1300,29 +1300,9 @@ uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
     return cfl_level;
 }
 
-uint8_t svt_aom_get_cfl_level_allintra(EncMode enc_mode) {
-    uint8_t cfl_level;
-    if (enc_mode <= ENC_M5) {
-        cfl_level = 1;
-    } else {
-        cfl_level = 0;
-    }
-    return cfl_level;
-}
-
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
     uint8_t mhccp_level;
     if (enc_mode <= ENC_M4) {
-        mhccp_level = 1;
-    } else {
-        mhccp_level = 0;
-    }
-    return mhccp_level;
-}
-
-uint8_t svt_aom_get_mhccp_level_allintra(EncMode enc_mode) {
-    uint8_t mhccp_level;
-    if (enc_mode <= ENC_M3) {
         mhccp_level = 1;
     } else {
         mhccp_level = 0;
@@ -3834,20 +3814,6 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     return sdp_level;
 }
 
-uint8_t svt_aom_get_sdp_level_allintra(EncMode enc_mode) {
-    uint8_t sdp_level;
-    if (enc_mode <= ENC_MR) {
-        sdp_level = 2;
-    } else if (enc_mode <= ENC_M1) {
-        sdp_level = 4;
-    } else if (enc_mode <= ENC_M5) {
-        sdp_level = 1;
-    } else {
-        sdp_level = 0;
-    }
-    return sdp_level;
-}
-
 void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
     switch (sdp_level) {
     case 0:
@@ -6000,7 +5966,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             depth_refinement_level = is_not_last_layer ? 1 : 2;
         } else if (enc_mode <= ENC_M2) {
             depth_refinement_level = 2;
-        } else if (enc_mode <= (allintra ? ENC_M3 : ENC_M4)) {
+        } else if (enc_mode <= ENC_M4) {
             depth_refinement_level = 4;
         } else {
             depth_refinement_level = 6;
@@ -6008,7 +5974,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     } else {
         if (enc_mode <= ENC_M1) {
             depth_refinement_level = 3;
-        } else if (enc_mode <= (allintra ? ENC_M3 : ENC_M4)) {
+        } else if (enc_mode <= ENC_M4) {
             if (pcs->ppcs->input_resolution >= INPUT_SIZE_4K_RANGE) {
                 if (pcs->coeff_lvl == HIGH_LVL || pcs->coeff_lvl == NORMAL_LVL) {
                     depth_refinement_level = is_not_last_layer ? 4 : 8;
@@ -6018,13 +5984,13 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             } else {
                 depth_refinement_level = is_not_last_layer ? 4 : 5;
             }
-        } else if (enc_mode <= (allintra ? ENC_M4 : ENC_M5)) {
+        } else if (enc_mode <= ENC_M5) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = is_not_last_layer ? 8 : 9;
             } else {
                 depth_refinement_level = is_not_last_layer ? 5 : 9;
             }
-        } else if (enc_mode <= (allintra ? ENC_M5 : ENC_M6)) {
+        } else if (enc_mode <= ENC_M6) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = 9;
             } else {
@@ -6474,7 +6440,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
                                                 pcs->ppcs->scs->static_config.qp,
                                                 pcs->ppcs->scs->static_config.encoder_bit_depth);
         int offset = MAX(0, (30 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
-        if (pcs->enc_mode >= (pcs->scs->allintra ? ENC_M4 : ENC_M5)) {
+        if (pcs->enc_mode >= ENC_M5) {
             offset = MAX(0, (7 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
         }
         if (ctrls->current_depth_split_cost_th) {
@@ -6921,16 +6887,6 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     uint8_t avg_cdf_level;
     if (enc_mode <= ENC_M5) {
-        avg_cdf_level = 1;
-    } else {
-        avg_cdf_level = 0;
-    }
-    return avg_cdf_level;
-}
-
-uint8_t svt_aom_get_avg_cdf_level_allintra(EncMode enc_mode) {
-    uint8_t avg_cdf_level;
-    if (enc_mode <= ENC_M4) {
         avg_cdf_level = 1;
     } else {
         avg_cdf_level = 0;
@@ -7824,9 +7780,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->interpolation_search_level = 0;
 
     // Set the level for cfl
-    pcs->cfl_level = svt_aom_get_cfl_level_allintra(enc_mode);
+    pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
-    pcs->mhccp_level = svt_aom_get_mhccp_level_allintra(enc_mode);
+    pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
     // Set the level for unipred3x3 injection
     pcs->unipred3x3_injection = 0;

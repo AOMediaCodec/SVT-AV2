@@ -3521,9 +3521,9 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 // Pick the superblock size from the resolution, then clamp it to the frame's shorter side
 static uint32_t select_sb_size(const SequenceControlSet* scs) {
     uint32_t chosen;
-    if (scs->static_config.enc_mode <= (scs->allintra ? ENC_M3 : ENC_M4)) {
+    if (scs->static_config.enc_mode <= ENC_M4) {
         chosen = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 128 : 256;
-    } else if (scs->static_config.enc_mode <= (scs->allintra ? ENC_M5 : ENC_M6)) {
+    } else if (scs->static_config.enc_mode <= ENC_M6) {
         chosen = scs->input_resolution >= INPUT_SIZE_4K_RANGE ? 256 : 128;
     } else {
         chosen = 64;
@@ -3828,9 +3828,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
                        svt_aom_get_refinemv_level(scs->static_config.enc_mode, scs->static_config.fast_decode));
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
-    set_sdp_ctrls(&scs->sdp_ctrls,
-                  scs->allintra ? svt_aom_get_sdp_level_allintra(scs->static_config.enc_mode)
-                                : svt_aom_get_sdp_level(scs->static_config.enc_mode));
+    set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination

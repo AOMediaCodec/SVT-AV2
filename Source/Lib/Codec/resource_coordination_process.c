@@ -578,14 +578,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->force_integer_mv           = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
     p->enable_intra_edge_filter = 1;
-    if (scs->allintra ? svt_aom_get_cfl_level_allintra(scs->static_config.enc_mode)
-                      : svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
+    if (svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
         p->enable_cfl_intra = 1;
     } else {
         p->enable_cfl_intra = 0;
     }
-    if (scs->allintra ? svt_aom_get_mhccp_level_allintra(scs->static_config.enc_mode)
-                      : svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
+    if (svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
         p->enable_mhccp = 1;
     } else {
         p->enable_mhccp = 0;
@@ -703,8 +701,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
 #endif
 
-    p->enable_avg_cdf = scs->allintra ? svt_aom_get_avg_cdf_level_allintra((EncMode)scs->static_config.enc_mode)
-                                      : svt_aom_get_avg_cdf_level((EncMode)scs->static_config.enc_mode);
+    p->enable_avg_cdf = svt_aom_get_avg_cdf_level((EncMode)scs->static_config.enc_mode);
     p->avg_cdf_type   = 0;
     if (p->single_picture_header_flag) {
         p->enable_avg_cdf = 1;
