@@ -345,10 +345,10 @@ The per-transform-block elements are written from `av2_write_sig_txtype()`
 | ---                                                                                                      | ---                                                                                            |
 | `avm_compat/av2/encoder/tx_search.c` (`search_tx_type()`, `get_tx_mask()`, `select_tx_partition_type()`, `choose_tx_size_type_from_rd()`, `search_cctx_type()`, `av2_pick_recursive_tx_size_type_yrd()`) | libavm `av2/encoder/tx_search.c`; speed features read from `TxtControls`/`TxsControls` instead of `cpi->sf`. |
 | Stationarity prune, `tx_part_reuse_level`, `svt_av2_pick_intra_tx_partition()`, early-MDS TXS settings | SVT-AV2 additions in `tx_search.c` and `product_coding_loop.c`.                              |
-| Inter axis search (`move_axis_search_pass1_types_to_front()`, `select_best_bases_mask()`, `build_axis_search_pass2_mask()`) | SVT-AV2 addition in `tx_search.c` (not in libavm research-v15.0.0).                         |
+| Inter axis search (`move_axis_search_pass1_types_to_front()`, `select_best_bases_mask()`, `build_axis_search_pass2_mask()`) | SVT-AV2 addition in `tx_search.c` (not in libavm v1.0.0).                         |
 | SATD early exit (`satd_early_exit_th_intra`, `satd_early_exit_th_inter`, `evaluate_tx_candidate()`)  | SVT-AV2 addition in `tx_search.c`, following the SVT-AV1 TX type search controls of the same names.  |
-| `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after research-v15.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
-| `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm research-v15.0.0).                                             |
+| `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after v1.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
+| `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm v1.0.0).                                             |
 | `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.              |
 | `fwd_txfm_avx2()` (`ASM_AVX2/avm_highbd_fwd_txfm_avx2.c`), `fwd_txfm_avx512()` (`ASM_AVX512/avm_highbd_fwd_txfm_avx512.c`) | AVX2: ported from libavm, aligned with the libavm C forward transform (64-bit products). AVX-512: SVT-AV2 original. Both match `fwd_txfm_c()` (`test/AvmFwdTxfm2dTest.cc`). |
 | `avm_compat/av2/common/secondary_tx.h`, `av2_inv_txfm2d.c`, `idct.c`, `scan.c`                           | libavm `av2/common/` files of the same names.                                                  |
@@ -373,5 +373,5 @@ recommended to review the section of the code implementing this feature.
 
 - AV2 Bitstream and Decoding Process Specification v1.0.0,
   https://av2.aomedia.org/v1.0.0/index.html
-- libavm (AV2 reference software), research-v15.0.0,
+- libavm (AV2 reference software), v1.0.0,
   https://github.com/AOMediaCodec/avm

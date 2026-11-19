@@ -419,7 +419,7 @@ recommended to review the section of the code implementing this feature.
 [1] AV2 Bitstream and Decoding Process Specification, v1.0.0,
 https://av2.aomedia.org/v1.0.0/index.html
 
-[2] AVM, the AV2 reference software (research-v15.0.0),
+[2] AVM, the AV2 reference software (v1.0.0),
 https://github.com/AOMediaCodec/avm
 
 [3] Sarah Parker, Yue Chen, David Barker, Peter de Rivaz, Debargha Mukherjee,

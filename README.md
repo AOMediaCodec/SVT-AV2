@@ -18,7 +18,7 @@ continuously, and more AV2 coding tools and features are being implemented
 (see [AV2 Feature Support](Docs/AV2-Feature-Support.md)). The output, the
 command-line options and the library API can change between commits.
 
-- **Bitstream:** AV2, checked against libavm `research-v15.0.0`, the AV2
+- **Bitstream:** AV2, checked against libavm `v1.0.0`, the AV2
   reference decoder. The decoder must reproduce the encoder reconstruction
   bit-exactly.
 - **Presets:** MR (-1), M0, M1, M2, M3, M4 and M5. The default is M3. Presets
@@ -82,10 +82,10 @@ settings and the other common options.
 
 ## Decode and verify
 
-Build `avmdec`, the AV2 reference decoder, from libavm `research-v15.0.0`:
+Build `avmdec`, the AV2 reference decoder, from libavm `v1.0.0`:
 
 ```bash
-git clone --depth 1 --branch research-v15.0.0 https://github.com/AOMediaCodec/avm.git avm
+git clone --depth 1 --branch v1.0.0 https://github.com/AOMediaCodec/avm.git avm
 cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
     -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
 cmake --build avm-build --target avmdec

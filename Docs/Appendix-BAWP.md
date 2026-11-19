@@ -121,7 +121,7 @@ use it:
    `bawp_gop_usage[0] + bawp_gop_usage[1] <= 1.0`, the frame gets
    `allow_bawp` = 0.
 
-<!-- REVIEW: the usages are fractions in [0, 1], so a threshold of 1.0 on their sum prunes BAWP unless the two lower layers use it on more than half of the eligible area on average. Is the 1.0 threshold intended, or was it meant as 1% (0.01)? The code cites avm should_prune_bawp_by_gop_usage(), which is not in research-v15.0.0. -->
+<!-- REVIEW: the usages are fractions in [0, 1], so a threshold of 1.0 on their sum prunes BAWP unless the two lower layers use it on more than half of the eligible area on average. Is the 1.0 threshold intended, or was it meant as 1% (0.01)? The code cites avm should_prune_bawp_by_gop_usage(), which is not in v1.0.0. -->
 
 ### Control tokens/flags
 
@@ -207,4 +207,4 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 <https://av2.aomedia.org/v1.0.0/index.html>.
 
 [2] libavm (AV2 reference software), <https://github.com/AOMediaCodec/avm>,
-tag research-v15.0.0.
+tag v1.0.0.

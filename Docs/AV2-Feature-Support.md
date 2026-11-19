@@ -8,8 +8,10 @@ need to know what the encoder produces, and what is still missing.
 
 - Reference: [AV2 Bitstream & Decoding Process Specification v1.0.0](https://av2.aomedia.org/v1.0.0/index.html).
   Section numbers below refer to that document.
-- Conformance is checked with libavm `research-v15.0.0`, the AV2 reference
-  decoder, which must reproduce the encoder reconstruction bit-exactly. See
+- Conformance is checked with libavm `v1.0.0`
+  (<https://github.com/AOMediaCodec/avm>), the AV2 reference decoder. v1.0.0 is
+  the first AV2 release; its codec code is the same as `research-v15.0.0`. The
+  decoder must reproduce the encoder reconstruction bit-exactly. See
   [test/param_check](../test/param_check/README.md).
 - Supported presets are **MR (-1), M0, M1, M2, M3, M4 and M5**. Faster presets
   are mapped to M5. Random access is the supported prediction structure; low delay

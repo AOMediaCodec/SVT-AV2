@@ -20,14 +20,14 @@
 ## What can decode SVT-AV2 output?
 
 SVT-AV2 produces AV2 bitstreams, which AV1 decoders cannot decode. Use `avmdec`,
-the AV2 reference decoder from libavm `research-v15.0.0`. dav2d can also decode
+the AV2 reference decoder from libavm `v1.0.0`. dav2d can also decode
 the output, but its AV2 support is experimental. The
 [user guide](svt-av2_encoder_user_guide.md#decoding-and-verifying) shows how to
 build `avmdec` and decode.
 
 ## Is the output conformant?
 
-Conformance is checked against libavm `research-v15.0.0`: the reference decoder
+Conformance is checked against libavm `v1.0.0`: the reference decoder
 must reproduce the encoder reconstruction bit-exactly.
 [test/param_check](../test/param_check/README.md) runs this check for every
 value of every option. Options that produced non-conformant streams are rejected

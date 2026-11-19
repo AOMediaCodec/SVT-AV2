@@ -245,10 +245,10 @@ above 5 mapped to M5.
 ## Decoding and verifying
 
 The AV2 reference decoder is `avmdec`, from libavm. SVT-AV2 is checked against
-libavm `research-v15.0.0`. To build it:
+libavm `v1.0.0`. To build it:
 
 ```bash
-git clone --depth 1 --branch research-v15.0.0 https://github.com/AOMediaCodec/avm.git avm
+git clone --depth 1 --branch v1.0.0 https://github.com/AOMediaCodec/avm.git avm
 cmake -S avm -B avm-build -DCMAKE_BUILD_TYPE=Release -DCONFIG_AV2_ENCODER=0 \
     -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TOOLS=0
 cmake --build avm-build --target avmdec

@@ -350,7 +350,7 @@ most up-to-date settings, review the code implementing this feature.
 [1] AV2 Bitstream and Decoding Process Specification, v1.0.0,
 https://av2.aomedia.org/v1.0.0/index.html
 
-[2] AVM (AV2 reference software), research-v15.0.0,
+[2] AVM (AV2 reference software), v1.0.0,
 https://github.com/AOMediaCodec/avm
 
 [3] Ching-Han Chiang, Jingning Han, Stan Vitvitskyy, Debargha Mukherjee, and

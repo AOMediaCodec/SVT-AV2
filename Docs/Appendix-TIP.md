@@ -417,9 +417,9 @@ blocks.
 | `avm_compat/av2/common/tip.c`: motion field setup, hole fill, smoothing, `enc_decide_tip_mode()`, `enc_check_enable_tip_mode()`, `av2_tip_setup_tip_frame_row()`, `av2_setup_tip_frame()` | libavm `av2/common/tip.c` | Ported. SVT buffers and scratch allocation (`tip_init_xd()`). The scale factors are fixed to identity. |
 | `tip.c: could_tip_mode_be_selected()`, `decide_tip_setting_and_setup_tip_frame()`, `av2_enc_setup_tip_frame()` | libavm `av2/encoder/encodeframe.c` | Ported. The `refs_restricted_status` check and the `tip_mode_count` history rule (frames with only past references and order hint ≥ 7) are commented out; `one_sided_all` (SVT-AV2) accepts these frames instead. |
 | `tip.c: compute_tip_direct_output_mode_RD()`, `allow_tip_direct_output()` | libavm `av2/encoder/encoder.c` | Adapted: the result is stored in `TipDirectOutputRD`. The TIP deblocking search is not ported (not needed: `enable_df_sub_pu` = 0). |
-| `tip.c`: early termination, band ranking (`tip_rank_*()`), `tip_rank_pick_filter()` | SVT-AV2 <!-- REVIEW: the code comment cites avm "hl_sf.tip_direct_output_rank_band_period, tip_search.c", which is not in research-v15.0.0. Is it from a later libavm, or SVT-AV2 original? --> | Speed features of the TIP output search. |
+| `tip.c`: early termination, band ranking (`tip_rank_*()`), `tip_rank_pick_filter()` | SVT-AV2 <!-- REVIEW: the code comment cites avm "hl_sf.tip_direct_output_rank_band_period, tip_search.c", which is not in v1.0.0. Is it from a later libavm, or SVT-AV2 original? --> | Speed features of the TIP output search. |
 | `tip.c: svt_av2_finalize_tip_mode()`, `svt_av2_tip_prepare_output_state()` | libavm `finalize_tip_mode()` (`av2/encoder/encoder.c`) | Rewritten for the SVT pipeline (decision at entropy coding, reconstruction copy). |
-| `tip.c: svt_av2_tip_first_decide()`, `tip_first_update_normal()`, `svt_av2_tip_first_publish()`; `set_tip_first_order()` (`pd_process.c`), the TIP-first wait in `pic_manager_process.c` | Ported from the libavm TIP-first speed feature (`tip_first_max_run`, `av2_tip_first_try()`, `av2_tip_first_finalize()`), which is not in research-v15.0.0 | The per-layer state is published between pictures in decode order so that the output does not depend on threading. |
+| `tip.c: svt_av2_tip_first_decide()`, `tip_first_update_normal()`, `svt_av2_tip_first_publish()`; `set_tip_first_order()` (`pd_process.c`), the TIP-first wait in `pic_manager_process.c` | Ported from the libavm TIP-first speed feature (`tip_first_max_run`, `av2_tip_first_try()`, `av2_tip_first_finalize()`), which is not in v1.0.0 | The per-layer state is published between pictures in decode order so that the output does not depend on threading. |
 | `avm_compat/av2/encoder/rd.c: av2_compute_rd_mult_tip_output()` | SVT-AV2, from libavm `av2_compute_rd_mult()` | Lambda of the TIP output decision. |
 | `avm_compat/av2/encoder/tip_memo.c` | SVT-AV2 | TIP unit memo. Not in libavm. |
 | `enc_inter_prediction.c: tip_frame_copy()`, `tip_frame_shift()`, `tip_frame_clamped_read()`; the MD stage 3 TIP cap in `product_coding_loop.c` | SVT-AV2 | MD TIP frame copies and cap (M4 and M5). Not in libavm. |
@@ -447,4 +447,4 @@ blocks.
 <https://av2.aomedia.org/v1.0.0/index.html>.
 
 [2] libavm (AV2 reference software), <https://github.com/AOMediaCodec/avm>,
-tag research-v15.0.0.
+tag v1.0.0.
