@@ -32,10 +32,10 @@ The algorithm:
 
 `--scm` selects the mode (`screen_content_mode`):
 
-| **--scm** | **Behavior** |
-| --- | --- |
-| 0 | Screen content tools off (`sc_class1` = 0). |
-| 1 | Screen content tools forced on (`sc_class1` = 1). |
+| **--scm**   | **Behavior**                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| 0           | Screen content tools off (`sc_class1` = 0).                                                               |
+| 1           | Screen content tools forced on (`sc_class1` = 1).                                                         |
 | 2 (default) | Anti-aliasing aware detection (`pic_analysis_process.c: svt_aom_is_screen_content_antialiasing_aware()`). |
 
 The decision is made on intra pictures and kept for the following inter
@@ -54,12 +54,12 @@ is kept up to M7. `--tune 3` (IQ) forces `--scm 2`. The detector works on
 `svt_aom_sc_AA_collect_counts()` classifies each 8x8 block from its number of
 distinct luma values (`svt_av2_count_colors_with_threshold()`):
 
-| **Class** | **Distinct values** | **Candidate for** |
-| --- | --- | --- |
-| Single value | 1 | Nothing. |
-| Simple | 2 to 4 | Palette always; IntraBC too when the per-pixel variance is above 50. |
-| Complex | 5 to 40 | Dilated first (below). If the dilated block has at most 8 values and the per-pixel variance of the original block is above 50: palette and IntraBC. Otherwise nothing. |
-| Photo-like | More than 40 | Nothing (counted in `count_photo`). |
+| **Class**    | **Distinct values** | **Candidate for**                                                                                                                                                      |
+| ------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Single value | 1                   | Nothing.                                                                                                                                                               |
+| Simple       | 2 to 4              | Palette always; IntraBC too when the per-pixel variance is above 50.                                                                                                   |
+| Complex      | 5 to 40             | Dilated first (below). If the dilated block has at most 8 values and the per-pixel variance of the original block is above 50: palette and IntraBC. Otherwise nothing. |
+| Photo-like   | More than 40        | Nothing (counted in `count_photo`).                                                                                                                                    |
 
 The thresholds are `simple_color_thresh` (4), `complex_initial_color_thresh`
 (40), `complex_final_color_thresh8` (8) and `var_thresh8` (50). Complex blocks
@@ -191,26 +191,26 @@ partitions (`max_pb_aspect_ratio_log2_m1` = 2,
 
 ##### Table 1. Options and flags.
 
-| **Flag** | **Level** | **Description** |
-| --- | --- | --- |
-| `--scm` | Sequence | 0-2 (`svt_av2_verify_settings()`), default 2. |
-| fast_aa_aware_screen_detection_mode | Sequence | 1: checkerboard fast detection (M3 to M5). |
-| sc_class1 | Picture | Screen content decision, set on intra pictures and inherited by inter pictures. |
-| sc_class2 | Picture | Less strict class, unused. |
+| **Flag**                            | **Level** | **Description**                                                                 |
+| ----------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| `--scm`                             | Sequence  | 0-2 (`svt_av2_verify_settings()`), default 2.                                   |
+| fast_aa_aware_screen_detection_mode | Sequence  | 1: checkerboard fast detection (M3 to M5).                                      |
+| sc_class1                           | Picture   | Screen content decision, set on intra pictures and inherited by inter pictures. |
+| sc_class2                           | Picture   | Less strict class, unused.                                                      |
 
 ## 3. Optimization of the algorithm
 
 ##### Table 2. Screen content settings at the supported presets (random access and low delay, `sc_class1` = 1).
 
-| **Preset** | **Detection** | **Palette level** | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC level, other inter frames** |
-| --- | --- | --- | --- | --- | --- |
-| MR | Full | 1 | 1 | 1 | 1 |
-| M0 | Full | 1 | 2 | 4 | 5 |
-| M1 | Full | 1 | 2 | 4 | Off |
-| M2 | Full | 1 | 2 | 4 | Off |
-| M3 | Fast | 1 | 3 | 5 | Off |
-| M4 | Fast | 2 (intra frames only) | 3 | Off | Off |
-| M5 | Fast | 2 (intra frames only) | 3 | Off | Off |
+| **Preset** | **Detection** | **Palette level**     | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC level, other inter frames** |
+| ---------- | ------------- | --------------------- | ------------------------------- | ------------------------------------------ | ------------------------------------- |
+| MR         | Full          | 1                     | 1                               | 1                                          | 1                                     |
+| M0         | Full          | 1                     | 2                               | 4                                          | 5                                     |
+| M1         | Full          | 1                     | 2                               | 4                                          | Off                                   |
+| M2         | Full          | 1                     | 2                               | 4                                          | Off                                   |
+| M3         | Fast          | 1                     | 3                               | 5                                          | Off                                   |
+| M4         | Fast          | 2 (intra frames only) | 3                               | Off                                        | Off                                   |
+| M5         | Fast          | 2 (intra frames only) | 3                               | Off                                        | Off                                   |
 
 Palette level 1 is the most thorough palette search (all frames). Level 2
 uses every second palette size for the dominant colors. In 10-bit

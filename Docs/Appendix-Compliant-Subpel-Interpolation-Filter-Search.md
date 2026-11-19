@@ -24,13 +24,13 @@ A zero fractional phase is a plain sample copy.
 
 ##### Table 1. AV2 interpolation filters.
 
-| **Value** | **Spec name**   | **SVT-AV2 / AVM name** | **Use**                                                                                              |
-| ---       | ---             | ---                    | ---                                                                                                  |
-| 0         | EIGHTTAP        | `EIGHTTAP_REGULAR`     | Switchable. Default filter.                                                                          |
-| 1         | EIGHTTAP_SMOOTH | `EIGHTTAP_SMOOTH`      | Switchable.                                                                                          |
-| 2         | EIGHTTAP_SHARP  | `MULTITAP_SHARP`       | Switchable. Forced for skip mode, optical flow refinement, refinemv and TIP blocks.                  |
-| 3         | BILINEAR        | `BILINEAR`             | Frame-level value only, not a per-block choice. SVT-AV2 never selects it for inter frames.           |
-| 4         | SWITCHABLE      | `SWITCHABLE`           | Frame-level value: the filter is signaled per block.                                                 |
+| **Value** | **Spec name**   | **SVT-AV2 / AVM name** | **Use**                                                                                    |
+| --------- | --------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| 0         | EIGHTTAP        | `EIGHTTAP_REGULAR`     | Switchable. Default filter.                                                                |
+| 1         | EIGHTTAP_SMOOTH | `EIGHTTAP_SMOOTH`      | Switchable.                                                                                |
+| 2         | EIGHTTAP_SHARP  | `MULTITAP_SHARP`       | Switchable. Forced for skip mode, optical flow refinement, refinemv and TIP blocks.        |
+| 3         | BILINEAR        | `BILINEAR`             | Frame-level value only, not a per-block choice. SVT-AV2 never selects it for inter frames. |
+| 4         | SWITCHABLE      | `SWITCHABLE`           | Frame-level value: the filter is signaled per block.                                       |
 
 The kernels are the same as in AV1. When the block dimension in the filtered
 direction is 4 or less, EIGHTTAP and EIGHTTAP_SHARP use the 4-tap regular
@@ -207,15 +207,15 @@ No command line token controls these searches.
 
 ##### Table 2. Control flags.
 
-| **Flag**                         | **Level (Sequence/Picture/Block)** | **Description**                                                                                             | **Where set**                                                          |
-| ---                              | ---                                | ---                                                                                                         | ---                                                                    |
-| `features.interp_filter`         | Picture                            | Frame-level filter. Always `SWITCHABLE` on inter frames.                                                    | `svt_aom_sig_deriv_mode_decision_config_default()` (and `_rtc()`)      |
-| `interpolation_search_level`     | Picture                            | IFS level: 0 off, 1 to 4 run IFS at MD stage 0 to 3 (Table 4).                                              | `svt_aom_sig_deriv_mode_decision_config_default()`                     |
-| `ifs_ctrls.level`                | Block (MD context)                 | `IFS_OFF`, `IFS_MDS0`..`IFS_MDS3`. Forced to `IFS_OFF` in PD_PASS_0.                                        | `set_interpolation_search_level_ctrls()`                               |
-| `mds_do_ifs`                     | Block (MD stage)                   | 1 when the current MD stage runs IFS.                                                                       | `md_stage_0()`, `md_stage_1()`, `md_stage_2()`, `md_stage_3()`         |
-| `md_subpel_me_ctrls`             | Block (MD context)                 | Sub-pel search of the ME MVs (Table 3).                                                                     | `md_subpel_me_controls()`                                              |
-| `md_subpel_pme_ctrls`            | Block (MD context)                 | Sub-pel search of the PME MVs (Table 3).                                                                    | `md_subpel_pme_controls()`                                             |
-| `interp_fltr`                    | Block                              | Selected filter of the block.                                                                               | `svt_aom_inter_pu_prediction_av2()`, `set_default_interp_filters()`    |
+| **Flag**                     | **Level (Sequence/Picture/Block)** | **Description**                                                      | **Where set**                                                       |
+| ---------------------------- | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `features.interp_filter`     | Picture                            | Frame-level filter. Always `SWITCHABLE` on inter frames.             | `svt_aom_sig_deriv_mode_decision_config_default()` (and `_rtc()`)   |
+| `interpolation_search_level` | Picture                            | IFS level: 0 off, 1 to 4 run IFS at MD stage 0 to 3 (Table 4).       | `svt_aom_sig_deriv_mode_decision_config_default()`                  |
+| `ifs_ctrls.level`            | Block (MD context)                 | `IFS_OFF`, `IFS_MDS0`..`IFS_MDS3`. Forced to `IFS_OFF` in PD_PASS_0. | `set_interpolation_search_level_ctrls()`                            |
+| `mds_do_ifs`                 | Block (MD stage)                   | 1 when the current MD stage runs IFS.                                | `md_stage_0()`, `md_stage_1()`, `md_stage_2()`, `md_stage_3()`      |
+| `md_subpel_me_ctrls`         | Block (MD context)                 | Sub-pel search of the ME MVs (Table 3).                              | `md_subpel_me_controls()`                                           |
+| `md_subpel_pme_ctrls`        | Block (MD context)                 | Sub-pel search of the PME MVs (Table 3).                             | `md_subpel_pme_controls()`                                          |
+| `interp_fltr`                | Block                              | Selected filter of the block.                                        | `svt_aom_inter_pu_prediction_av2()`, `set_default_interp_filters()` |
 
 ## 3. Optimization of the algorithm
 
@@ -223,26 +223,26 @@ No command line token controls these searches.
 
 ##### Table 3. Sub-pel search signals.
 
-| **Signal**              | **Description**                                                                                                    |
-| ---                     | ---                                                                                                                |
-| `enabled`               | 0: no sub-pel refinement. 1: refine.                                                                               |
-| `subpel_search_type`    | Kernel used for the search predictions: `USE_2_TAPS` (bilinear), `USE_4_TAPS`, `USE_8_TAPS`.                       |
+| **Signal**              | **Description**                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`               | 0: no sub-pel refinement. 1: refine.                                                                                     |
+| `subpel_search_type`    | Kernel used for the search predictions: `USE_2_TAPS` (bilinear), `USE_4_TAPS`, `USE_8_TAPS`.                             |
 | `max_precision`         | Finest step (`forced_stop`): `EIGHTH_PEL`, `QUARTER_PEL`, `HALF_PEL`, `FULL_PEL`. Also capped by the frame MV precision. |
-| `subpel_iters_per_step` | 1: only `first_level_check()` per round. 2: also `second_level_check_v2()` when the best MV moved.                 |
-| `skip_pruned_refs`      | ME MVs only: the sub-pel search runs after the MD reference pruning, for the kept references only.                  |
+| `subpel_iters_per_step` | 1: only `first_level_check()` per round. 2: also `second_level_check_v2()` when the best MV moved.                       |
+| `skip_pruned_refs`      | ME MVs only: the sub-pel search runs after the MD reference pruning, for the kept references only.                       |
 
 | **ME level** | **subpel_search_type** | **iters_per_step** | **max_precision** | **skip_pruned_refs** |
-| ---          | ---                    | ---                | ---               | --- |
-| 0            | off                    |                    |                   | |
-| 1            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 0 |
-| 2            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 1 |
-| 3            | `USE_4_TAPS`           | 2                  | `EIGHTH_PEL`      | 1 |
-| 4            | `USE_4_TAPS`           | 2                  | `QUARTER_PEL`     | 1 |
-| 5            | `USE_4_TAPS`           | 1                  | `QUARTER_PEL`     | 1 |
-| 6            | `USE_4_TAPS`           | 1                  | `HALF_PEL`        | 1 |
+| ------------ | ---------------------- | ------------------ | ----------------- | -------------------- |
+| 0            | off                    |                    |                   |                      |
+| 1            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 0                    |
+| 2            | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      | 1                    |
+| 3            | `USE_4_TAPS`           | 2                  | `EIGHTH_PEL`      | 1                    |
+| 4            | `USE_4_TAPS`           | 2                  | `QUARTER_PEL`     | 1                    |
+| 5            | `USE_4_TAPS`           | 1                  | `QUARTER_PEL`     | 1                    |
+| 6            | `USE_4_TAPS`           | 1                  | `HALF_PEL`        | 1                    |
 
 | **PME level** | **subpel_search_type** | **iters_per_step** | **max_precision** |
-| ---           | ---                    | ---                | ---               |
+| ------------- | ---------------------- | ------------------ | ----------------- |
 | 0             | off                    |                    |                   |
 | 1             | `USE_8_TAPS`           | 2                  | `EIGHTH_PEL`      |
 | 2             | `USE_8_TAPS`           | 2                  | `QUARTER_PEL`     |
@@ -253,10 +253,10 @@ No command line token controls these searches.
 ##### Table 4. IFS levels.
 
 | **interpolation_search_level** | **ifs_ctrls.level** | **IFS stage**                                                                     |
-| ---                            | ---                 | ---                                                                               |
+| ------------------------------ | ------------------- | --------------------------------------------------------------------------------- |
 | 0                              | `IFS_OFF`           | No search: default filter only.                                                   |
 | 1                              | `IFS_MDS0`          | MD stage 0                                                                        |
-| 2                              | `IFS_MDS1`          | MD stage 1; MD stage 2 if MD stage 1 is bypassed; MD stage 3 if both are bypassed  |
+| 2                              | `IFS_MDS1`          | MD stage 1; MD stage 2 if MD stage 1 is bypassed; MD stage 3 if both are bypassed |
 | 3                              | `IFS_MDS2`          | MD stage 2; MD stage 3 if MD stage 2 is bypassed                                  |
 | 4                              | `IFS_MDS3`          | MD stage 3                                                                        |
 
@@ -270,13 +270,13 @@ experimental). Presets above M5 are mapped to M5.
 
 ##### Table 5. Levels used by the supported presets.
 
-| **Signal**                            | **MR (-1)** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** | **Set in**                                       |
-| ---                                   | ---         | ---    | ---    | ---    | ---    | ---    | ---    | ---                                              |
-| ME sub-pel level, PD_PASS_1           | 1           | 1      | 1      | 1      | 1      | 1      | 2      | `svt_aom_sig_deriv_enc_dec_default()`            |
-| ME sub-pel level, PD_PASS_0           | 1           | 1      | 6      | 6      | 6      | 6      | 0 (off) | `svt_aom_sig_deriv_enc_dec_default()`            |
-| PME sub-pel level                     | 1           | 1      | 1      | 1      | 1      | 1      | 1      | `svt_aom_sig_deriv_enc_dec_default()`            |
-| `interpolation_search_level`          | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| IFS in PD_PASS_0                      | off         | off    | off    | off    | off    | off    | off    | `svt_aom_sig_deriv_enc_dec_default()`            |
+| **Signal**                   | **MR (-1)** | **M0**   | **M1**   | **M2**   | **M3**   | **M4**   | **M5**   | **Set in**                                         |
+| ---------------------------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------------------------------------------------- |
+| ME sub-pel level, PD_PASS_1  | 1           | 1        | 1        | 1        | 1        | 1        | 2        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| ME sub-pel level, PD_PASS_0  | 1           | 1        | 6        | 6        | 6        | 6        | 0 (off)  | `svt_aom_sig_deriv_enc_dec_default()`              |
+| PME sub-pel level            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| `interpolation_search_level` | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| IFS in PD_PASS_0             | off         | off      | off      | off      | off      | off      | off      | `svt_aom_sig_deriv_enc_dec_default()`              |
 
 The PME sub-pel level only matters when PME is enabled (`md_pme_level`, set
 in the same function). All intra: `interpolation_search_level` is 0
@@ -313,24 +313,24 @@ at 4K and above (1080p and above with screen content tools); otherwise it is
 
 ## 5. Code provenance
 
-| **SVT-AV2 file / function** | **Origin** |
-| --- | --- |
+| **SVT-AV2 file / function**                                                                                                                                                                                | **Origin**                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `avm_compat/av2/encoder/interp_search.c`: `av2_interpolation_filter_search()`, `interpolation_filter_rd()`, `interp_model_rd_eval()`, `find_best_non_dual_interp_filter()`, `calc_interp_skip_pred_flag()` | libavm `av2/encoder/interp_search.c`. `AV2_COMP` replaced by `AV2_COMMON`. Filter-stat reuse and the modelled-RD compound exit are commented out. |
-| `avm_compat/av2/encoder/interp_search.c`: `av2_interpolation_filter_search_lbd()` and the other `*_lbd()` functions | SVT-AV2 original (8-bit versions of the libavm functions). |
-| `avm_compat/av2/encoder/model_rd.h`: `model_rd_for_sb_with_curvfit()` | libavm `av2/encoder/model_rd.h`. `model_rd_for_sb_with_curvfit_lbd()` is SVT-AV2 original. |
-| `avm_compat/av2/common/filter.h`: filter kernels, `av2_get_interp_filter_params_with_block_size()`, `av2_get_filter()` | libavm `av2/common/filter.h`. |
-| `avm_compat/av2/common/reconinter.h`: `set_default_interp_filters()`, `av2_is_interp_needed()` | libavm `av2/common/reconinter.h`. |
-| `avm_compat/av2/common/convolve2.c`: `av2_highbd_convolve_*_sr_c()`, `av2_highbd_convolve_2d_facade()` | libavm `av2/common/convolve.c`. |
-| `avm_compat/av2/common/convolve2.c`: `av2_convolve_2d_facade_lbd()` | SVT-AV2 original. Calls the `svt_av2_convolve_*` kernels (`inter_prediction.c`, `ASM_*`), which come from SVT-AV1. |
-| `avm_compat/av2/encoder/reconinter_enc.c`: `av2_enc_build_inter_predictor()` | libavm `av2/encoder/reconinter_enc.c`. `av2_enc_build_inter_predictor_lbd()` is SVT-AV2 original. |
-| `avm_compat/av2/encoder/mcomp2.c`: `av2_make_default_subpel_ms_params()`, `av2_find_best_sub_pixel_tree()`, `first_level_check()`, `second_level_check_v2()`, `upsampled_pref_error()` | libavm `av2/encoder/mcomp.c`. `AV2_COMP` replaced by `AV2_COMMON`; speed-feature fields are fixed to the libavm defaults. |
-| `avm_compat/avm_dsp/variance.c`: `avm_highbd_upsampled_pred_c()` | libavm `avm_dsp/variance.c`. |
-| `avm_bitstream.c`: `write_frame_interp_filter()`; `entropy_coding.c`: `write_mb_interp_filter()` | libavm `av2/encoder/bitstream.c`. |
-| `product_coding_loop.c`: `md_subpel_search()`, `read_refine_me_mvs()`, `pme_search()` | SVT-AV1 structure, adapted in SVT-AV2 to call the libavm sub-pel search (10-bit encodes) or its 8-bit twin (8-bit encodes). |
-| `avm_compat/av2/encoder/mcomp2.c`: `av2_find_best_sub_pixel_tree_lbd()` and the other `*_lbd()` functions | SVT-AV2 original (8-bit versions of the libavm functions). |
-| `avm_compat/avm_dsp/variance.c`: `avm_upsampled_pred_c()`, `avm_comp_avg_upsampled_pred_c()`, `avm_comp_mask_upsampled_pred()`; `avm_compat/av2/encoder/encoder_utils.c`: `svt_get_avm_vfp_lbd()` | SVT-AV2 original (8-bit versions). |
-| `enc_inter_prediction.c`: `svt_aom_inter_pu_prediction_av2()` | SVT-AV2 original (wires the MD buffers to the libavm prediction and IFS). |
-| `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()` | SVT-AV1, with SVT-AV2 preset levels. `skip_pruned_refs` and `md_subpel_me_unpruned_refs()` (`product_coding_loop.c`) are SVT-AV2. |
+| `avm_compat/av2/encoder/interp_search.c`: `av2_interpolation_filter_search_lbd()` and the other `*_lbd()` functions                                                                                        | SVT-AV2 original (8-bit versions of the libavm functions).                                                                                        |
+| `avm_compat/av2/encoder/model_rd.h`: `model_rd_for_sb_with_curvfit()`                                                                                                                                      | libavm `av2/encoder/model_rd.h`. `model_rd_for_sb_with_curvfit_lbd()` is SVT-AV2 original.                                                        |
+| `avm_compat/av2/common/filter.h`: filter kernels, `av2_get_interp_filter_params_with_block_size()`, `av2_get_filter()`                                                                                     | libavm `av2/common/filter.h`.                                                                                                                     |
+| `avm_compat/av2/common/reconinter.h`: `set_default_interp_filters()`, `av2_is_interp_needed()`                                                                                                             | libavm `av2/common/reconinter.h`.                                                                                                                 |
+| `avm_compat/av2/common/convolve2.c`: `av2_highbd_convolve_*_sr_c()`, `av2_highbd_convolve_2d_facade()`                                                                                                     | libavm `av2/common/convolve.c`.                                                                                                                   |
+| `avm_compat/av2/common/convolve2.c`: `av2_convolve_2d_facade_lbd()`                                                                                                                                        | SVT-AV2 original. Calls the `svt_av2_convolve_*` kernels (`inter_prediction.c`, `ASM_*`), which come from SVT-AV1.                                |
+| `avm_compat/av2/encoder/reconinter_enc.c`: `av2_enc_build_inter_predictor()`                                                                                                                               | libavm `av2/encoder/reconinter_enc.c`. `av2_enc_build_inter_predictor_lbd()` is SVT-AV2 original.                                                 |
+| `avm_compat/av2/encoder/mcomp2.c`: `av2_make_default_subpel_ms_params()`, `av2_find_best_sub_pixel_tree()`, `first_level_check()`, `second_level_check_v2()`, `upsampled_pref_error()`                     | libavm `av2/encoder/mcomp.c`. `AV2_COMP` replaced by `AV2_COMMON`; speed-feature fields are fixed to the libavm defaults.                         |
+| `avm_compat/avm_dsp/variance.c`: `avm_highbd_upsampled_pred_c()`                                                                                                                                           | libavm `avm_dsp/variance.c`.                                                                                                                      |
+| `avm_bitstream.c`: `write_frame_interp_filter()`; `entropy_coding.c`: `write_mb_interp_filter()`                                                                                                           | libavm `av2/encoder/bitstream.c`.                                                                                                                 |
+| `product_coding_loop.c`: `md_subpel_search()`, `read_refine_me_mvs()`, `pme_search()`                                                                                                                      | SVT-AV1 structure, adapted in SVT-AV2 to call the libavm sub-pel search (10-bit encodes) or its 8-bit twin (8-bit encodes).                       |
+| `avm_compat/av2/encoder/mcomp2.c`: `av2_find_best_sub_pixel_tree_lbd()` and the other `*_lbd()` functions                                                                                                  | SVT-AV2 original (8-bit versions of the libavm functions).                                                                                        |
+| `avm_compat/avm_dsp/variance.c`: `avm_upsampled_pred_c()`, `avm_comp_avg_upsampled_pred_c()`, `avm_comp_mask_upsampled_pred()`; `avm_compat/av2/encoder/encoder_utils.c`: `svt_get_avm_vfp_lbd()`          | SVT-AV2 original (8-bit versions).                                                                                                                |
+| `enc_inter_prediction.c`: `svt_aom_inter_pu_prediction_av2()`                                                                                                                                              | SVT-AV2 original (wires the MD buffers to the libavm prediction and IFS).                                                                         |
+| `enc_mode_config.c`: `md_subpel_me_controls()`, `md_subpel_pme_controls()`, `set_interpolation_search_level_ctrls()`                                                                                       | SVT-AV1, with SVT-AV2 preset levels. `skip_pruned_refs` and `md_subpel_me_unpruned_refs()` (`product_coding_loop.c`) are SVT-AV2.                 |
 
 ## Notes
 

@@ -21,14 +21,14 @@ superblocks to keep the quality even.
 
 ### 2.1 Algorithm
 
-| **Step** | **Illustration** |
-| --- | --- |
-| 1. `rc_aq.c: svt_av2_variance_adjust_qp()` loops over the 64x64 superblocks of the frame. | ![orig](./img/vb_rock_sb_orig.png) |
-| 2. Each superblock is split into 64 8x8 blocks. Their variances are computed in Picture Analysis (`ppcs->variance`). | ![grid](./img/vb_rock_sb_grid.png) |
-| 3. A low variance means low contrast. The boost starts below a variance of 256 (curves 0 and 1) or 1024 (curve 2). | ![var](./img/vb_rock_sb_var.png) |
+| **Step**                                                                                                                                                                                                                                                                      | **Illustration**                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 1. `rc_aq.c: svt_av2_variance_adjust_qp()` loops over the 64x64 superblocks of the frame.                                                                                                                                                                                     | ![orig](./img/vb_rock_sb_orig.png)   |
+| 2. Each superblock is split into 64 8x8 blocks. Their variances are computed in Picture Analysis (`ppcs->variance`).                                                                                                                                                          | ![grid](./img/vb_rock_sb_grid.png)   |
+| 3. A low variance means low contrast. The boost starts below a variance of 256 (curves 0 and 1) or 1024 (curve 2).                                                                                                                                                            | ![var](./img/vb_rock_sb_var.png)     |
 | 4. `av1_get_deltaq_sb_variance_boost()` sorts the 64 variances and takes three of them: the last value of the octile set by `--variance-octile`, and the last values of the previous and next octiles. They are averaged with 1:2:1 weights. A variance of 0 is treated as 1. | ![ord](./img/vb_rock_sb_var_ord.png) |
-| 5. The variance gives a q step ratio through the curve selected by `--variance-boost-curve` and the strength set by `--variance-boost-strength` (section 2.2). The ratio is converted to a q-index boost between 0 and 80. | |
-| 6. The boost is subtracted from the superblock q-index. | ![enc](./img/vb_rock_sb_enc.png) |
+| 5. The variance gives a q step ratio through the curve selected by `--variance-boost-curve` and the strength set by `--variance-boost-strength` (section 2.2). The ratio is converted to a q-index boost between 0 and 80.                                                    |                                      |
+| 6. The boost is subtracted from the superblock q-index.                                                                                                                                                                                                                       | ![enc](./img/vb_rock_sb_enc.png)     |
 
 The octile sets how much of the superblock must be low-contrast for a boost:
 with octile 1, the lowest eighth of the 8x8 variances decides (a small
@@ -42,11 +42,11 @@ low-contrast superblocks.
 With `v` the averaged variance and `s` the strength (1 to 4),
 `av1_get_deltaq_sb_variance_boost()` computes the q step ratio:
 
-| **Curve** | **q step ratio** | **Intended use** |
-| --- | --- | --- |
-| 0 (default) | `1.018 ^ (k[s] * (80 - 10 * log2(v)))`, `k` = {0.65, 1.1, 1.6, 2.5} | General purpose. |
-| 1 | `0.25 * s * (8 - log2(v)) + 1` | Low-medium contrast boosting. |
-| 2 | `0.15 * s * (10 - log2(v)) + 1` | Still pictures (tuned for SSIMULACRA2 on CID22). |
+| **Curve**   | **q step ratio**                                                    | **Intended use**                                 |
+| ----------- | ------------------------------------------------------------------- | ------------------------------------------------ |
+| 0 (default) | `1.018 ^ (k[s] * (80 - 10 * log2(v)))`, `k` = {0.65, 1.1, 1.6, 2.5} | General purpose.                                 |
+| 1           | `0.25 * s * (8 - log2(v)) + 1`                                      | Low-medium contrast boosting.                    |
+| 2           | `0.15 * s * (10 - log2(v)) + 1`                                     | Still pictures (tuned for SSIMULACRA2 on CID22). |
 
 The ratio is clipped to [1, 8]. The target q step is the q step of the frame
 q-index divided by the ratio, and the boost is the q-index difference to the
@@ -93,12 +93,12 @@ that resolution.
 
 ##### Table 1. Options (ranges as validated by `svt_av2_verify_settings()`).
 
-| **Option** | **Range** | **Default** | **Description** |
-| --- | --- | --- | --- |
-| `--enable-variance-boost` | 0-1 | 0 | Enable Variance Boost. |
-| `--variance-boost-strength` | 1-4 | 2 | Boost strength. 4 triggers a warning. |
-| `--variance-octile` | 1-8 | 5 | Octile of the sorted 8x8 variances used for the superblock. Unused when Variance Boost is off, but still validated. |
-| `--variance-boost-curve` | 0-2 | 0 | Boost curve: 0 default, 1 low-medium contrast, 2 still picture. |
+| **Option**                  | **Range** | **Default** | **Description**                                                                                                     |
+| --------------------------- | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `--enable-variance-boost`   | 0-1       | 0           | Enable Variance Boost.                                                                                              |
+| `--variance-boost-strength` | 1-4       | 2           | Boost strength. 4 triggers a warning.                                                                               |
+| `--variance-octile`         | 1-8       | 5           | Octile of the sorted 8x8 variances used for the superblock. Unused when Variance Boost is off, but still validated. |
+| `--variance-boost-curve`    | 0-2       | 0           | Boost curve: 0 default, 1 low-medium contrast, 2 still picture.                                                     |
 
 ## 3. Optimization of the algorithm
 

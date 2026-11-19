@@ -11,15 +11,15 @@ the reference.
 SVT-AV2 uses the following naming conventions for symbols in the public
 API (headers in `Source/API/`):
 
-| Category       | Prefix     | Example                        |
-| -------------- | ---------- | ------------------------------ |
-| Macros         | `SVT_`     | `SVT_API`, `SVT_AV2_KEY_PICTURE`, `SVT_CPU_FLAGS_AVX2` |
-| Types          | `Svt`      | `SvtAv2EncConfiguration`, `SvtBufferHeaderType` |
-| Enums          | `Svt`      | `SvtColorFormat`, `SvtBitDepth`, `SvtAv2PictureType` |
-| Enum values    | `SVT_`     | `SVT_YUV420`, `SVT_ErrorNone`, `SVT_AV2_METADATA_TYPE_HDR_CLL` |
-| Error codes    | `SVT_`     | `SVT_ErrorNone`, `SVT_ErrorInsufficientResources` |
-| DLL macros     | `SVT_`     | `SVT_API`, `SVT_DLL`, `SVT_BUILDING_SHARED_LIBS` |
-| API functions  | `svt_`     | `svt_av2_enc_init`, `svt_av2_enc_send_picture` |
+| Category      | Prefix | Example                                                        |
+| ------------- | ------ | -------------------------------------------------------------- |
+| Macros        | `SVT_` | `SVT_API`, `SVT_AV2_KEY_PICTURE`, `SVT_CPU_FLAGS_AVX2`         |
+| Types         | `Svt`  | `SvtAv2EncConfiguration`, `SvtBufferHeaderType`                |
+| Enums         | `Svt`  | `SvtColorFormat`, `SvtBitDepth`, `SvtAv2PictureType`           |
+| Enum values   | `SVT_` | `SVT_YUV420`, `SVT_ErrorNone`, `SVT_AV2_METADATA_TYPE_HDR_CLL` |
+| Error codes   | `SVT_` | `SVT_ErrorNone`, `SVT_ErrorInsufficientResources`              |
+| DLL macros    | `SVT_` | `SVT_API`, `SVT_DLL`, `SVT_BUILDING_SHARED_LIBS`               |
+| API functions | `svt_` | `svt_av2_enc_init`, `svt_av2_enc_send_picture`                 |
 
 ### Internal symbols
 
@@ -38,8 +38,8 @@ Internal symbols are not guaranteed to be stable across releases.
 
 ## File Naming
 
-| Category               | Convention                          | Example                  |
-| ---------------------- | ----------------------------------- | ------------------------ |
-| Public API headers     | `svt_av2_*.h`                       | `svt_av2_enc.h`          |
-| Library name           | `svtav2`                            | `libsvtav2.so`           |
-| Application name       | `svtav2`                            | `svtav2`                 |
+| Category           | Convention    | Example         |
+| ------------------ | ------------- | --------------- |
+| Public API headers | `svt_av2_*.h` | `svt_av2_enc.h` |
+| Library name       | `svtav2`      | `libsvtav2.so`  |
+| Application name   | `svtav2`      | `svtav2`        |

@@ -65,10 +65,10 @@ identity-row flags replace the AV1 wavefront scan, and the palette size range
 Palette is only searched in pictures classified as screen content
 (`sc_class1`). The classification depends on `--scm`:
 
-| **--scm** | **Behavior** |
-| --- | --- |
-| 0 | `sc_class1` = 0 for all pictures. |
-| 1 | `sc_class1` = 1 for all pictures. |
+| **--scm**   | **Behavior**                                                                                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0           | `sc_class1` = 0 for all pictures.                                                                                                                                                                           |
+| 1           | `sc_class1` = 1 for all pictures.                                                                                                                                                                           |
 | 2 (default) | `svt_aom_is_screen_content_antialiasing_aware()` classifies each I picture (see the [anti-aliasing aware screen content detection appendix](Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md)). |
 
 The detection runs in the picture analysis process (in picture decision
@@ -161,35 +161,35 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 
 ##### Table 1. Control tokens and flags for palette prediction.
 
-| **Signal** | **Level / values** | **Description** | **Where set** |
-| --- | --- | --- | --- |
-| `--scm` | Command line, 0 to 2 | Screen content mode (see above). Default 2. | `enc_settings.c`, `enc_handle.c` |
-| `sc_class1` | Picture, 0/1 | Screen content class of the picture. | `pic_analysis_process.c`, `pd_process.c` |
-| `palette_level` | Picture, 0 to 4 | Sets `PaletteCtrls`. 0 when `sc_class1` is 0, and in 10-bit encodes above M0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
-| `allow_screen_content_tools` | Frame, 0/1 | `palette_level != 0` or `allow_intrabc`. | same as above |
-| `md_palette_level` | Block (MD context) | `palette_level`, or 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()` |
-| `force_screen_content_tools` | Sequence, 2 | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
+| **Signal**                   | **Level / values**   | **Description**                                                               | **Where set**                                                                           |
+| ---------------------------- | -------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `--scm`                      | Command line, 0 to 2 | Screen content mode (see above). Default 2.                                   | `enc_settings.c`, `enc_handle.c`                                                        |
+| `sc_class1`                  | Picture, 0/1         | Screen content class of the picture.                                          | `pic_analysis_process.c`, `pd_process.c`                                                |
+| `palette_level`              | Picture, 0 to 4      | Sets `PaletteCtrls`. 0 when `sc_class1` is 0, and in 10-bit encodes above M0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
+| `allow_screen_content_tools` | Frame, 0/1           | `palette_level != 0` or `allow_intrabc`.                                      | same as above                                                                           |
+| `md_palette_level`           | Block (MD context)   | `palette_level`, or 0 in PD pass 0.                                           | `svt_aom_sig_deriv_enc_dec_default()`                                                   |
+| `force_screen_content_tools` | Sequence, 2          | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame.  | `resource_coordination_process.c: av2_fill_sequence_header_defaults()`                  |
 
 ## 3. Optimization of the algorithm
 
 ##### Table 2. Palette levels (`set_palette_level()`).
 
-| **Level** | **dominant_color_step** | **kmean_color_step** | **coarse_sweep** | **Description** |
-| --- | --- | --- | --- | --- |
-| 0 | - | - | - | Off |
-| 1 | 1 | 1 | 0 | All sizes, both searches (up to 14 candidates) |
-| 2 | 2 | 1 | 0 | Every second size for the dominant colors |
-| 3 | 1 | 1 | 1 | Coarse sweep (steps of 3) for both searches |
-| 4 | off | 1 | 1 | K-means only, coarse sweep |
+| **Level** | **dominant_color_step** | **kmean_color_step** | **coarse_sweep** | **Description**                                |
+| --------- | ----------------------- | -------------------- | ---------------- | ---------------------------------------------- |
+| 0         | -                       | -                    | -                | Off                                            |
+| 1         | 1                       | 1                    | 0                | All sizes, both searches (up to 14 candidates) |
+| 2         | 2                       | 1                    | 0                | Every second size for the dominant colors      |
+| 3         | 1                       | 1                    | 1                | Coarse sweep (steps of 3) for both searches    |
+| 4         | off                     | 1                    | 1                | K-means only, coarse sweep                     |
 
 ##### Table 3. Palette level per supported preset (screen content pictures).
 
-| **Mode** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Random access / low delay, 8-bit | 1 | 1 | 1 | 1 | 1 | 2 (I pictures), 0 (other pictures) | 2 (I pictures), 0 (other pictures) |
-| Random access / low delay, 10-bit | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| All intra (experimental), 8-bit | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| All intra (experimental), 10-bit | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| **Mode**                          | **MR** | **M0** | **M1** | **M2** | **M3** | **M4**                             | **M5**                             |
+| --------------------------------- | ------ | ------ | ------ | ------ | ------ | ---------------------------------- | ---------------------------------- |
+| Random access / low delay, 8-bit  | 1      | 1      | 1      | 1      | 1      | 2 (I pictures), 0 (other pictures) | 2 (I pictures), 0 (other pictures) |
+| Random access / low delay, 10-bit | 1      | 1      | 0      | 0      | 0      | 0                                  | 0                                  |
+| All intra (experimental), 8-bit   | 1      | 1      | 1      | 1      | 1      | 1                                  | 1                                  |
+| All intra (experimental), 10-bit  | 1      | 1      | 0      | 0      | 0      | 0                                  | 0                                  |
 
 At MR to M3 the level is the same for all picture types. Pictures with `sc_class1` = 0
 use level 0.
@@ -206,32 +206,32 @@ coded for every eligible `DC_PRED` block.
 
 ## 4. Signaling
 
-| **Syntax element** | **Level** | **Value written by SVT-AV2** |
-| --- | --- | --- |
-| `seq_choose_screen_content_tools` | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax)) | 1 |
-| `seq_choose_integer_mv` | Sequence | 1 |
-| `allow_screen_content_tools` | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0` or `allow_intrabc` |
-| `force_integer_mv` | Frame | 0 when `allow_screen_content_tools` is 1 |
-| `has_palette_y`, `palette_size_y_minus_2`, `use_palette_color_cache_y`, `palette_colors_y`, `palette_num_extra_bits_y`, `palette_delta_y` | Block ([5.20.8.1](https://av2.aomedia.org/v1.0.0/index.html#palette_mode_info_syntax)) | From the selected candidate |
-| `palette_direction`, `identity_row_y`, `color_index_map_y`, `palette_color_idx_y` | Block ([5.20.8.4](https://av2.aomedia.org/v1.0.0/index.html#palette_tokens_syntax)) | From `av2_tokenize_color_map()` |
+| **Syntax element**                                                                                                                        | **Level**                                                                                  | **Value written by SVT-AV2**             |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `seq_choose_screen_content_tools`                                                                                                         | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax))   | 1                                        |
+| `seq_choose_integer_mv`                                                                                                                   | Sequence                                                                                   | 1                                        |
+| `allow_screen_content_tools`                                                                                                              | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0` or `allow_intrabc`  |
+| `force_integer_mv`                                                                                                                        | Frame                                                                                      | 0 when `allow_screen_content_tools` is 1 |
+| `has_palette_y`, `palette_size_y_minus_2`, `use_palette_color_cache_y`, `palette_colors_y`, `palette_num_extra_bits_y`, `palette_delta_y` | Block ([5.20.8.1](https://av2.aomedia.org/v1.0.0/index.html#palette_mode_info_syntax))     | From the selected candidate              |
+| `palette_direction`, `identity_row_y`, `color_index_map_y`, `palette_color_idx_y`                                                         | Block ([5.20.8.4](https://av2.aomedia.org/v1.0.0/index.html#palette_tokens_syntax))        | From `av2_tokenize_color_map()`          |
 
 `allow_screen_content_tools` and `force_integer_mv` are written by
 `write_screen_content_params()` (`avm_bitstream.c`).
 
 ## 5. Code provenance
 
-| **SVT-AV2 file / function** | **Origin** |
-| --- | --- |
-| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `av2_remove_duplicates()`, `av2_index_color_cache()`, `av2_palette_color_cost_y()`, `extend_palette_color_map()`, `optimize_palette_colors()` | libavm `av2/encoder/palette.c` |
+| **SVT-AV2 file / function**                                                                                                                                                                         | **Origin**                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `av2_remove_duplicates()`, `av2_index_color_cache()`, `av2_palette_color_cost_y()`, `extend_palette_color_map()`, `optimize_palette_colors()`  | libavm `av2/encoder/palette.c`                                                                                                                                                                   |
 | `Source/Lib/Codec/avm_compat/av2/encoder/palette.c`: `svt_av2_search_palette_luma()`, `svt_av2_search_palette_luma_hbd()`, `search_palette_luma_cands()`, `count_colors_highbd()`, `palette_rd_y()` | SVT-AV2 original. It replaces libavm's `av2_rd_pick_palette_intra_sby()` (kept commented out) and produces MD candidates instead of running RD inside the search, like SVT-AV1's palette search. |
-| `Source/Lib/Codec/avm_compat/av2/encoder/palette.h`, `k_means_template.h` | libavm `av2/encoder/palette.h`, `k_means_template.h` |
-| `Source/Lib/Codec/avm_compat/av2/encoder/tokenize.c` (`av2_tokenize_color_map()`, `av2_cost_color_map()`) | libavm `av2/encoder/tokenize.c`; SVT-AV2 skips the direction-1 cost when the direction is not allowed |
-| `Source/Lib/Codec/avm_compat/av2/common/pred_common.c` (`av2_get_palette_cache()`), `avm_compat/av2/common/entropymode.c` (`av2_get_palette_color_index_context()`) | libavm `av2/common/pred_common.c`, `av2/common/entropymode.c` |
-| `Source/Lib/Codec/recon_intra.c` (palette branch of `av2_predict_intra_block()`) | libavm `av2/common/reconintra.c`; the 8-bit branch is an SVT-AV2 addition |
-| `Source/Lib/Codec/entropy_coding.c` (`write_palette_mode_info()`, `write_palette_colors_y()`, `pack_map_tokens()`) | SVT-AV1 file; these writers are ported from libavm `av2/encoder/bitstream.c` |
-| `Source/Lib/Codec/rd_cost.c: palette_y_rate()` | SVT-AV2 code after the palette terms of libavm `av2/encoder/intra_mode_search_utils.h: intra_mode_info_cost_y()` |
-| `Source/Lib/Codec/pic_analysis_process.c: svt_av2_count_colors()` | SVT-AV1 color counting, also used by screen content detection |
-| `Source/Lib/Codec/mode_decision.c: inject_palette_candidates()`, `enc_mode_config.c: set_palette_level()` | SVT-AV1 framework adapted to AV2. `dominant_color_step` and `kmean_color_step` come from SVT-AV1; `coarse_sweep` is SVT-AV2. |
+| `Source/Lib/Codec/avm_compat/av2/encoder/palette.h`, `k_means_template.h`                                                                                                                           | libavm `av2/encoder/palette.h`, `k_means_template.h`                                                                                                                                             |
+| `Source/Lib/Codec/avm_compat/av2/encoder/tokenize.c` (`av2_tokenize_color_map()`, `av2_cost_color_map()`)                                                                                           | libavm `av2/encoder/tokenize.c`; SVT-AV2 skips the direction-1 cost when the direction is not allowed                                                                                            |
+| `Source/Lib/Codec/avm_compat/av2/common/pred_common.c` (`av2_get_palette_cache()`), `avm_compat/av2/common/entropymode.c` (`av2_get_palette_color_index_context()`)                                 | libavm `av2/common/pred_common.c`, `av2/common/entropymode.c`                                                                                                                                    |
+| `Source/Lib/Codec/recon_intra.c` (palette branch of `av2_predict_intra_block()`)                                                                                                                    | libavm `av2/common/reconintra.c`; the 8-bit branch is an SVT-AV2 addition                                                                                                                        |
+| `Source/Lib/Codec/entropy_coding.c` (`write_palette_mode_info()`, `write_palette_colors_y()`, `pack_map_tokens()`)                                                                                  | SVT-AV1 file; these writers are ported from libavm `av2/encoder/bitstream.c`                                                                                                                     |
+| `Source/Lib/Codec/rd_cost.c: palette_y_rate()`                                                                                                                                                      | SVT-AV2 code after the palette terms of libavm `av2/encoder/intra_mode_search_utils.h: intra_mode_info_cost_y()`                                                                                 |
+| `Source/Lib/Codec/pic_analysis_process.c: svt_av2_count_colors()`                                                                                                                                   | SVT-AV1 color counting, also used by screen content detection                                                                                                                                    |
+| `Source/Lib/Codec/mode_decision.c: inject_palette_candidates()`, `enc_mode_config.c: set_palette_level()`                                                                                           | SVT-AV1 framework adapted to AV2. `dominant_color_step` and `kmean_color_step` come from SVT-AV1; `coarse_sweep` is SVT-AV2.                                                                     |
 
 ## Notes
 

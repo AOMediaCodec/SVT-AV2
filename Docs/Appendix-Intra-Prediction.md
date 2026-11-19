@@ -127,12 +127,12 @@ Intra prediction runs in mode decision (MD) and in the reconstruction of the
 selected candidates. MD has four stages (MDS0 to MDS3) and processes the
 candidates by class:
 
-| **Class**      | **Candidates**                                   |
-| ---            | ---                                              |
-| `CAND_CLASS_0` | Regular intra candidates, including DIP          |
+| **Class**      | **Candidates**                                               |
+| -------------- | ------------------------------------------------------------ |
+| `CAND_CLASS_0` | Regular intra candidates, including DIP                      |
 | `CAND_CLASS_3` | Palette ([palette appendix](Appendix-Palette-Prediction.md)) |
 | `CAND_CLASS_4` | IntraBC ([IntraBC appendix](Appendix-Intra-Block-Copy.md))   |
-| `CAND_CLASS_5` | MRLS candidates (`mrl_index` > 0)                |
+| `CAND_CLASS_5` | MRLS candidates (`mrl_index` > 0)                            |
 
 - **MDS0**: prediction and a fast cost (prediction distortion plus the
   estimated mode rate).
@@ -286,20 +286,20 @@ There is no command line option for these tools. They are set per preset.
 
 ##### Table 1. Control flags for intra prediction.
 
-| **Signal** | **Level / values** | **Description** | **Where set** |
-| --- | --- | --- | --- |
-| `enable_intra_edge_filter` | Sequence, 1 | Intra edge filter. Always 1. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
-| `enable_mrls` | Sequence, 0/1 | 1 when `svt_aom_get_mrls_level_default()` is nonzero. | `av2_fill_sequence_header_defaults()` |
-| `enable_ibp` | Sequence, 1 | IBP. Always 1. | `av2_fill_sequence_header_defaults()` |
-| `enable_intra_dip` | Sequence, 0/1 | Writes `enable_dip`. 1 when the DIP level of the coding mode is nonzero. | `av2_fill_sequence_header_defaults()` |
-| `intra_level` | Picture, 0 to 4 | Sets `IntraCtrls` (`enable_intra`, `intra_mode_end`, `angular_pred_level`, `tpl_no_intra_ang_off_th`). | `enc_mode_config.c: svt_aom_get_intra_mode_levels_default()`, `set_intra_ctrls()` |
-| `dist_based_ang_intra_level` | Picture, 0/1 | Angle delta pruning thresholds in MDS0. | same as above |
-| `intra_max_size_level` | Picture, 0 to 2 | Largest block dimension with regular intra candidates: 64, 256, 128. | `svt_aom_get_intra_max_size_level()`, `mode_decision.c: svt_aom_get_intra_max_dim()` |
-| `mrls_level` | Picture, 0 to 4 | Sets `MrlCtrls`. | `svt_aom_get_mrls_level_default()`, `svt_aom_set_mrls_controls()` |
-| `dip_level` | Picture, 0/1 | Sets `DipCtrls`. | `svt_aom_get_intra_dip_level_default()`, `svt_aom_set_intra_dip_controls()` |
-| `uv_mode_search_ctrls.enabled` | Block (MD context), 0/1 | Chroma intra mode search in the shared tree. 1 at MR (all intra: MR and M0), 0 in PD pass 0. | `svt_aom_sig_deriv_enc_dec_default()`, `set_uv_mode_search_ctrls()` |
-| `skip_intra` | Picture, 0/1 | 1 skips the intra candidates of the picture. 0 on intra pictures and at MR to M4. At M5, 1 on non-reference inter pictures whose references have at most 50% intra (`ref_intra_percentage`). | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| `ALWAYS_USE_INTRA` | Build, 1 | Forces `skip_intra` to 0 in the rtc path only. | `svt_av2_debug_macros.h`, `svt_aom_sig_deriv_mode_decision_config_rtc()` |
+| **Signal**                     | **Level / values**      | **Description**                                                                                                                                                                              | **Where set**                                                                        |
+| ------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `enable_intra_edge_filter`     | Sequence, 1             | Intra edge filter. Always 1.                                                                                                                                                                 | `resource_coordination_process.c: av2_fill_sequence_header_defaults()`               |
+| `enable_mrls`                  | Sequence, 0/1           | 1 when `svt_aom_get_mrls_level_default()` is nonzero.                                                                                                                                        | `av2_fill_sequence_header_defaults()`                                                |
+| `enable_ibp`                   | Sequence, 1             | IBP. Always 1.                                                                                                                                                                               | `av2_fill_sequence_header_defaults()`                                                |
+| `enable_intra_dip`             | Sequence, 0/1           | Writes `enable_dip`. 1 when the DIP level of the coding mode is nonzero.                                                                                                                     | `av2_fill_sequence_header_defaults()`                                                |
+| `intra_level`                  | Picture, 0 to 4         | Sets `IntraCtrls` (`enable_intra`, `intra_mode_end`, `angular_pred_level`, `tpl_no_intra_ang_off_th`).                                                                                       | `enc_mode_config.c: svt_aom_get_intra_mode_levels_default()`, `set_intra_ctrls()`    |
+| `dist_based_ang_intra_level`   | Picture, 0/1            | Angle delta pruning thresholds in MDS0.                                                                                                                                                      | same as above                                                                        |
+| `intra_max_size_level`         | Picture, 0 to 2         | Largest block dimension with regular intra candidates: 64, 256, 128.                                                                                                                         | `svt_aom_get_intra_max_size_level()`, `mode_decision.c: svt_aom_get_intra_max_dim()` |
+| `mrls_level`                   | Picture, 0 to 4         | Sets `MrlCtrls`.                                                                                                                                                                             | `svt_aom_get_mrls_level_default()`, `svt_aom_set_mrls_controls()`                    |
+| `dip_level`                    | Picture, 0/1            | Sets `DipCtrls`.                                                                                                                                                                             | `svt_aom_get_intra_dip_level_default()`, `svt_aom_set_intra_dip_controls()`          |
+| `uv_mode_search_ctrls.enabled` | Block (MD context), 0/1 | Chroma intra mode search in the shared tree. 1 at MR (all intra: MR and M0), 0 in PD pass 0.                                                                                                 | `svt_aom_sig_deriv_enc_dec_default()`, `set_uv_mode_search_ctrls()`                  |
+| `skip_intra`                   | Picture, 0/1            | 1 skips the intra candidates of the picture. 0 on intra pictures and at MR to M4. At M5, 1 on non-reference inter pictures whose references have at most 50% intra (`ref_intra_percentage`). | `svt_aom_sig_deriv_mode_decision_config_default()`                                   |
+| `ALWAYS_USE_INTRA`             | Build, 1                | Forces `skip_intra` to 0 in the rtc path only.                                                                                                                                               | `svt_av2_debug_macros.h`, `svt_aom_sig_deriv_mode_decision_config_rtc()`             |
 
 In PD pass 0 (the first partitioning pass), MRLS and DIP are off and the
 intra level is `MAX_INTRA_LEVEL - 1` (DC only),
@@ -316,18 +316,18 @@ to M5.
 
 ##### Table 2. Intra levels (`set_intra_ctrls()`).
 
-| **intra_level** | **enable_intra** | **intra_mode_end** | **angular_pred_level** | **tpl_no_intra_ang_off_th** | **Luma joint modes** |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 0 | - | - | - | 0 |
-| 1 | 1 | `PAETH_PRED` | 1 (all deltas) | 0 (off) | 61 |
-| 2 | 1 | `SMOOTH_H_PRED` | 1 (all deltas) | 0 (off) | 60 (no `PAETH_PRED`) |
-| 3 | 1 | `SMOOTH_H_PRED` | 4 (`V_PRED` and `H_PRED`, delta 0) | 30 | 6 (`DC`, the 3 smooth modes, `V_PRED`, `H_PRED`) |
-| 4 | 1 | `DC_PRED` | 1 | 0 (off) | 1 (PD pass 0 only) |
+| **intra_level** | **enable_intra** | **intra_mode_end** | **angular_pred_level**             | **tpl_no_intra_ang_off_th** | **Luma joint modes**                             |
+| --------------- | ---------------- | ------------------ | ---------------------------------- | --------------------------- | ------------------------------------------------ |
+| 0               | 0                | -                  | -                                  | -                           | 0                                                |
+| 1               | 1                | `PAETH_PRED`       | 1 (all deltas)                     | 0 (off)                     | 61                                               |
+| 2               | 1                | `SMOOTH_H_PRED`    | 1 (all deltas)                     | 0 (off)                     | 60 (no `PAETH_PRED`)                             |
+| 3               | 1                | `SMOOTH_H_PRED`    | 4 (`V_PRED` and `H_PRED`, delta 0) | 30                          | 6 (`DC`, the 3 smooth modes, `V_PRED`, `H_PRED`) |
+| 4               | 1                | `DC_PRED`          | 1                                  | 0 (off)                     | 1 (PD pass 0 only)                               |
 
 ##### Table 3. Angle delta pruning (`dist_based_ang_intra_level`).
 
 | **Level** | **skip_angular_delta1/2/3_th (%)** |
-| ---       | ---                                |
+| --------- | ---------------------------------- |
 | 0         | off                                |
 | 1         | 25 / 25 / 25                       |
 
@@ -336,12 +336,12 @@ to M5.
 ##### Table 4. MRLS levels (`svt_aom_set_mrls_controls()`).
 
 | **Level** | **max_mrls_idx** | **allow_multi_line_mrl** | **first_list_modes** | **mds0_prune_th** | **rank_prune** | **skip_if_reg_pruned** | **mode_survived** | **parent_survived** | **mds3_exit_th** |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | off | | | | | | | | |
-| 1 | 4 | 1 | 1 | -1 (off) | 0 | 0 | 0 | 0 | -1 (off) |
-| 2 | 4 | 1 | 1 | -1 (off) | 1 | 0 | 1 | 0 | 10 |
-| 3 | 4 | 1 | 1 | 0 | 1 | 1 | 1 | 1 | 10 |
-| 4 | 4 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 10 |
+| --------- | ---------------- | ------------------------ | -------------------- | ----------------- | -------------- | ---------------------- | ----------------- | ------------------- | ---------------- |
+| 0         | off              |                          |                      |                   |                |                        |                   |                     |                  |
+| 1         | 4                | 1                        | 1                    | -1 (off)          | 0              | 0                      | 0                 | 0                   | -1 (off)         |
+| 2         | 4                | 1                        | 1                    | -1 (off)          | 1              | 0                      | 1                 | 0                   | 10               |
+| 3         | 4                | 1                        | 1                    | 0                 | 1              | 1                      | 1                 | 1                   | 10               |
+| 4         | 4                | 0                        | 0                    | 0                 | 1              | 1                      | 1                 | 1                   | 10               |
 
 `max_mrls_idx` = 4 means `mrl_index` 1 to 3 are searched. At level 2, the
 MRLS candidates of the first-set modes are injected with the regular
@@ -351,7 +351,7 @@ after MDS0.
 ### DIP levels
 
 | **Level** | **enabled** | **max_intra_dip_modes** | **allow_intra_dip_transpose** |
-| ---       | ---         | ---                     | ---                           |
+| --------- | ----------- | ----------------------- | ----------------------------- |
 | 0         | 0           | 0                       | 0                             |
 | 1         | 1           | 6                       | 1                             |
 
@@ -359,29 +359,29 @@ after MDS0.
 
 ##### Table 5. Levels per supported preset (random access / low delay).
 
-| **Signal** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `intra_level` | 1 | 1 (2 on the highest layer) | 1 (2 on the highest layer) | 2 | 2 | 2 (base layer), 3 (other layers) | 2 (base layer), 3 (other layers) |
-| `dist_based_ang_intra_level` | 0 | 0 (1 on the highest layer) | 0 (1 on the highest layer) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) |
-| `skip_intra` | 0 | 0 | 0 | 0 | 0 | 0 | 1 on non-reference pictures whose references have at most 50% intra |
-| chroma mode search (`uv_mode_search_ctrls`) | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `intra_max_size_level` | 0 (< 720p), 1 (>= 720p) | 0 (< 720p), 2 (>= 720p) | same as M0 | same as M0 | 0 | 0 | 0 |
-| `mrls_level` | 2 | 3 | 3 | 3 | 3 | 3 | 4 |
-| `dip_level` | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
-| `enable_mrls` / `enable_ibp` / `enable_dip` | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 0 |
-| `enable_intra_edge_filter` | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| **Signal**                                  | **MR**                  | **M0**                     | **M1**                     | **M2**                           | **M3**                           | **M4**                           | **M5**                                                              |
+| ------------------------------------------- | ----------------------- | -------------------------- | -------------------------- | -------------------------------- | -------------------------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `intra_level`                               | 1                       | 1 (2 on the highest layer) | 1 (2 on the highest layer) | 2                                | 2                                | 2 (base layer), 3 (other layers) | 2 (base layer), 3 (other layers)                                    |
+| `dist_based_ang_intra_level`                | 0                       | 0 (1 on the highest layer) | 0 (1 on the highest layer) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers)                                    |
+| `skip_intra`                                | 0                       | 0                          | 0                          | 0                                | 0                                | 0                                | 1 on non-reference pictures whose references have at most 50% intra |
+| chroma mode search (`uv_mode_search_ctrls`) | 1                       | 0                          | 0                          | 0                                | 0                                | 0                                | 0                                                                   |
+| `intra_max_size_level`                      | 0 (< 720p), 1 (>= 720p) | 0 (< 720p), 2 (>= 720p)    | same as M0                 | same as M0                       | 0                                | 0                                | 0                                                                   |
+| `mrls_level`                                | 2                       | 3                          | 3                          | 3                                | 3                                | 3                                | 4                                                                   |
+| `dip_level`                                 | 1                       | 1                          | 1                          | 1                                | 1                                | 1                                | 0                                                                   |
+| `enable_mrls` / `enable_ibp` / `enable_dip` | 1 / 1 / 1               | 1 / 1 / 1                  | 1 / 1 / 1                  | 1 / 1 / 1                        | 1 / 1 / 1                        | 1 / 1 / 1                        | 1 / 1 / 0                                                           |
+| `enable_intra_edge_filter`                  | 1                       | 1                          | 1                          | 1                                | 1                                | 1                                | 1                                                                   |
 
 ##### Table 6. Levels per supported preset (all intra, experimental).
 
-| **Signal** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `intra_level` | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| `dist_based_ang_intra_level` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `intra_max_size_level` | as in Table 5 | as in Table 5 | as in Table 5 | as in Table 5 | 0 | 0 | 0 |
-| `mrls_level` | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
-| `dip_level` / `enable_dip` | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
-| `enable_mrls` | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| chroma mode search (`uv_mode_search_ctrls`) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| **Signal**                                  | **MR**        | **M0**        | **M1**        | **M2**        | **M3** | **M4** | **M5** |
+| ------------------------------------------- | ------------- | ------------- | ------------- | ------------- | ------ | ------ | ------ |
+| `intra_level`                               | 1             | 1             | 1             | 1             | 1      | 1      | 1      |
+| `dist_based_ang_intra_level`                | 0             | 0             | 0             | 0             | 0      | 0      | 0      |
+| `intra_max_size_level`                      | as in Table 5 | as in Table 5 | as in Table 5 | as in Table 5 | 0      | 0      | 0      |
+| `mrls_level`                                | 3             | 3             | 0             | 0             | 0      | 0      | 0      |
+| `dip_level` / `enable_dip`                  | 1             | 1             | 1             | 1             | 0      | 0      | 0      |
+| `enable_mrls`                               | 1             | 1             | 1             | 1             | 1      | 1      | 1      |
+| chroma mode search (`uv_mode_search_ctrls`) | 1             | 1             | 0             | 0             | 0      | 0      | 0      |
 
 In all intra, `enable_mrls` comes from the default MRLS level, so it is 1 at
 M1 to M5 although MD never tests MRLS there. `mrl_index` is still signaled
@@ -392,16 +392,16 @@ on 8-bit samples (`_lbd` paths), 10-bit encodes on 16-bit samples.
 
 ## 4. Signaling
 
-| **Syntax element** | **Level** | **Value written by SVT-AV2** |
-| --- | --- | --- |
-| `enable_dip` | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M4 (all intra: MR to M2), 0 at M5 |
-| `enable_intra_edge_filter` | Sequence | 1 (all presets and coding modes) |
-| `enable_mrls` | Sequence | 1 at MR to M5 |
-| `enable_ibp` | Sequence | 1 |
-| `y_mode_set`, `y_mode_index`, `y_mode_offset`, `y_second_mode` | Block ([5.20.5.5](https://av2.aomedia.org/v1.0.0/index.html#read_intra_y_mode_syntax)) | Index of the selected joint mode in the block mode list |
-| `mrl_index`, `mrl_sec_index` | Block | Directional luma blocks when `enable_mrls` is 1 |
-| `uv_mode`, `uv_mode_idx` | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax)) | Index of the chroma mode in the chroma mode list |
-| `use_dip`, `dip_transpose`, `dip_mode` | Block ([5.20.7.9](https://av2.aomedia.org/v1.0.0/index.html#dip_mode_info_syntax)) | `DC_PRED` luma blocks that pass the DIP size check |
+| **Syntax element**                                             | **Level**                                                                                  | **Value written by SVT-AV2**                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `enable_dip`                                                   | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M4 (all intra: MR to M2), 0 at M5            |
+| `enable_intra_edge_filter`                                     | Sequence                                                                                   | 1 (all presets and coding modes)                        |
+| `enable_mrls`                                                  | Sequence                                                                                   | 1 at MR to M5                                           |
+| `enable_ibp`                                                   | Sequence                                                                                   | 1                                                       |
+| `y_mode_set`, `y_mode_index`, `y_mode_offset`, `y_second_mode` | Block ([5.20.5.5](https://av2.aomedia.org/v1.0.0/index.html#read_intra_y_mode_syntax))     | Index of the selected joint mode in the block mode list |
+| `mrl_index`, `mrl_sec_index`                                   | Block                                                                                      | Directional luma blocks when `enable_mrls` is 1         |
+| `uv_mode`, `uv_mode_idx`                                       | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax))    | Index of the chroma mode in the chroma mode list        |
+| `use_dip`, `dip_transpose`, `dip_mode`                         | Block ([5.20.7.9](https://av2.aomedia.org/v1.0.0/index.html#dip_mode_info_syntax))         | `DC_PRED` luma blocks that pass the DIP size check      |
 
 The sequence flags are written by `write_sequence_intra_group_tool_flags()`
 (`avm_bitstream.c`) in the order of section 5.4.5. Wide-angle mapping and IBP
@@ -409,20 +409,20 @@ have no syntax.
 
 ## 5. Code provenance
 
-| **SVT-AV2 file** | **Origin** |
-| --- | --- |
-| `Source/Lib/Codec/recon_intra.c`, `recon_intra.h` | Ported from libavm `av2/common/reconintra.c` / `reconintra.h` (prediction, mode lists, wide-angle mapping, MRLS, IBP, edge filter, DIP glue). The 8-bit `_lbd` variants and `av2_predict_intra_block_facade*()` are SVT-AV2 additions. |
-| `Source/Lib/Codec/avm_compat/av2/common/intra_dip.c`, `intra_dip.h`, `intra_matrix.c`, `intra_matrix.h` | libavm `av2/common/intra_dip.*` and `intra_matrix.*` |
-| `Source/Lib/Codec/avm_compat/avm_dsp/intrapred.c`, `intrapred.h`, `intrapred_common.h` | libavm `avm_dsp/intrapred.*` (DC, smooth, Paeth and IBP DC predictors) |
-| `Source/Lib/ASM_AVX2/avm_highbd_intrapred_avx2.c` | Ported from libavm `avm_dsp/x86/intrapred_avx2.c` |
-| `Source/Lib/ASM_AVX2/avm_intra_matrix_avx2.c` | libavm `av2/common/x86/intra_matrix_avx2.c`, rewritten for speed by SVT-AV2 (same output) |
-| `Source/Lib/ASM_AVX512/avm_intra_matrix_avx512.c` | SVT-AV2 original (AVX-512 DIP matrix multiplication) |
-| `Source/Lib/ASM_AVX2/avm_intrapred_avx2.c` | SVT-AV2 original (8-bit smooth / DC / IDIF kernels) |
-| `Source/Lib/Codec/entropy_coding.c` (`write_intra_luma_mode()`, `write_intra_uv_mode()`, `write_mrl_index()`, `write_intra_dip_mode_info()`) | SVT-AV1 file; these writers are ported from libavm `av2/encoder/bitstream.c` |
-| `Source/Lib/Codec/avm_bitstream.c` (`write_sequence_intra_group_tool_flags()`) | Ported from libavm `av2/encoder/bitstream.c` |
-| `Source/Lib/Codec/rd_cost.c` (`intra_y_mode_rate()`, `intra_uv_mode_rate()`, `get_dip_mode_cost()`) | SVT-AV1 file; the AV2 rate functions are SVT-AV2 code written after the libavm mode cost tables (`av2/encoder/rd.c`, ported in `avm_compat/av2/encoder/rd.c`) |
-| `Source/Lib/Codec/mode_decision.c` (`inject_intra_candidates()`, `svt_av2_inject_mrl_candidates()`), `product_coding_loop.c` (MDS0 iterations, MRLS pruning), `enc_intra_prediction.c` | SVT-AV1 MD framework; the AV2 candidate injection and pruning are SVT-AV2 original |
-| `Source/Lib/Codec/enc_mode_config.c` (`IntraCtrls`, `MrlCtrls`, `DipCtrls` levels) | SVT-AV1 framework; `IntraCtrls` and the angle delta pruning come from SVT-AV1 (applied to the AV2 mode list), `MrlCtrls` and `DipCtrls` are SVT-AV2 original |
+| **SVT-AV2 file**                                                                                                                                                                       | **Origin**                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Source/Lib/Codec/recon_intra.c`, `recon_intra.h`                                                                                                                                      | Ported from libavm `av2/common/reconintra.c` / `reconintra.h` (prediction, mode lists, wide-angle mapping, MRLS, IBP, edge filter, DIP glue). The 8-bit `_lbd` variants and `av2_predict_intra_block_facade*()` are SVT-AV2 additions. |
+| `Source/Lib/Codec/avm_compat/av2/common/intra_dip.c`, `intra_dip.h`, `intra_matrix.c`, `intra_matrix.h`                                                                                | libavm `av2/common/intra_dip.*` and `intra_matrix.*`                                                                                                                                                                                   |
+| `Source/Lib/Codec/avm_compat/avm_dsp/intrapred.c`, `intrapred.h`, `intrapred_common.h`                                                                                                 | libavm `avm_dsp/intrapred.*` (DC, smooth, Paeth and IBP DC predictors)                                                                                                                                                                 |
+| `Source/Lib/ASM_AVX2/avm_highbd_intrapred_avx2.c`                                                                                                                                      | Ported from libavm `avm_dsp/x86/intrapred_avx2.c`                                                                                                                                                                                      |
+| `Source/Lib/ASM_AVX2/avm_intra_matrix_avx2.c`                                                                                                                                          | libavm `av2/common/x86/intra_matrix_avx2.c`, rewritten for speed by SVT-AV2 (same output)                                                                                                                                              |
+| `Source/Lib/ASM_AVX512/avm_intra_matrix_avx512.c`                                                                                                                                      | SVT-AV2 original (AVX-512 DIP matrix multiplication)                                                                                                                                                                                   |
+| `Source/Lib/ASM_AVX2/avm_intrapred_avx2.c`                                                                                                                                             | SVT-AV2 original (8-bit smooth / DC / IDIF kernels)                                                                                                                                                                                    |
+| `Source/Lib/Codec/entropy_coding.c` (`write_intra_luma_mode()`, `write_intra_uv_mode()`, `write_mrl_index()`, `write_intra_dip_mode_info()`)                                           | SVT-AV1 file; these writers are ported from libavm `av2/encoder/bitstream.c`                                                                                                                                                           |
+| `Source/Lib/Codec/avm_bitstream.c` (`write_sequence_intra_group_tool_flags()`)                                                                                                         | Ported from libavm `av2/encoder/bitstream.c`                                                                                                                                                                                           |
+| `Source/Lib/Codec/rd_cost.c` (`intra_y_mode_rate()`, `intra_uv_mode_rate()`, `get_dip_mode_cost()`)                                                                                    | SVT-AV1 file; the AV2 rate functions are SVT-AV2 code written after the libavm mode cost tables (`av2/encoder/rd.c`, ported in `avm_compat/av2/encoder/rd.c`)                                                                          |
+| `Source/Lib/Codec/mode_decision.c` (`inject_intra_candidates()`, `svt_av2_inject_mrl_candidates()`), `product_coding_loop.c` (MDS0 iterations, MRLS pruning), `enc_intra_prediction.c` | SVT-AV1 MD framework; the AV2 candidate injection and pruning are SVT-AV2 original                                                                                                                                                     |
+| `Source/Lib/Codec/enc_mode_config.c` (`IntraCtrls`, `MrlCtrls`, `DipCtrls` levels)                                                                                                     | SVT-AV1 framework; `IntraCtrls` and the angle delta pruning come from SVT-AV1 (applied to the AV2 mode list), `MrlCtrls` and `DipCtrls` are SVT-AV2 original                                                                           |
 
 ## Notes
 

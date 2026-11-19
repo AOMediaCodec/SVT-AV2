@@ -128,14 +128,14 @@ The result is stored in `cm->gdf_info`: `gdf_mode`, `gdf_pic_qp_idx`,
 
 ##### Table 1. Control flags for GDF.
 
-| **Flag**                      | **Level (Sequence/Picture)** | **Description**                                                                                                                            |
-| ---                           | ---                          | ---                                                                                                                                        |
-| --enable-gdf (`enable_gdf`)   | Sequence                     | -1: preset based (default). 0: off. 1: on at every preset and resolution.                                                                  |
-| `seq_params.enable_gdf`       | Sequence                     | Set by `av2_fill_sequence_header_defaults()` from `svt_aom_get_gdf_level_default()` (`svt_aom_get_gdf_level_allintra()` in all intra) and `svt_aom_get_gdf_level_from_config()`. |
-| `gdf_ctrls.enabled`           | Picture                      | Runs the GDF search and filter for the picture.                                                                                            |
-| `gdf_ctrls.prune_qp_cands`    | Picture                      | 0: evaluate the 4 `qp_idx` candidates. 1: evaluate only the 2 highest. 2: only the highest.                                                |
-| `gdf_unit_matches_sb_size`    | Sequence                     | 0.                                                                                                                                          |
-| `SHUT_GDF`                    | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the GDF level to 0.                                                            |
+| **Flag**                    | **Level (Sequence/Picture)** | **Description**                                                                                                                                                                  |
+| --------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --enable-gdf (`enable_gdf`) | Sequence                     | -1: preset based (default). 0: off. 1: on at every preset and resolution.                                                                                                        |
+| `seq_params.enable_gdf`     | Sequence                     | Set by `av2_fill_sequence_header_defaults()` from `svt_aom_get_gdf_level_default()` (`svt_aom_get_gdf_level_allintra()` in all intra) and `svt_aom_get_gdf_level_from_config()`. |
+| `gdf_ctrls.enabled`         | Picture                      | Runs the GDF search and filter for the picture.                                                                                                                                  |
+| `gdf_ctrls.prune_qp_cands`  | Picture                      | 0: evaluate the 4 `qp_idx` candidates. 1: evaluate only the 2 highest. 2: only the highest.                                                                                      |
+| `gdf_unit_matches_sb_size`  | Sequence                     | 0.                                                                                                                                                                               |
+| `SHUT_GDF`                  | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the GDF level to 0.                                                                                                 |
 
 ## 3. Optimization of the algorithm
 
@@ -148,19 +148,19 @@ the signals of Table 2. Presets above M5 are mapped to M5.
 
 ##### Table 2. GDF levels.
 
-| **Level** | **enabled** | **prune_qp_cands**                          |
-| ---       | ---         | ---                                         |
-| 0         | 0           | -                                           |
-| 1         | 1           | 1 on temporal layers >= 3, 0 otherwise      |
-| 2         | 1           | 2                                           |
+| **Level** | **enabled** | **prune_qp_cands**                     |
+| --------- | ----------- | -------------------------------------- |
+| 0         | 0           | -                                      |
+| 1         | 1           | 1 on temporal layers >= 3, 0 otherwise |
+| 2         | 1           | 2                                      |
 
 ##### Table 3. GDF level per preset.
 
-| **Configuration**                                                 | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ---                                                               | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
-| Random access / low delay, `--fast-decode` 0, or input <= 360p    | 1      | 1      | 1      | 1      | 2      | 2      | 2      |
-| All intra, `--fast-decode` 0, or input <= 360p                    | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
-| `--fast-decode` 1-2 and input > 360p                              | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
+| **Configuration**                                              | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| -------------------------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| Random access / low delay, `--fast-decode` 0, or input <= 360p | 1      | 1      | 1      | 1      | 2      | 2      | 2      |
+| All intra, `--fast-decode` 0, or input <= 360p                 | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
+| `--fast-decode` 1-2 and input > 360p                           | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 Other rules:
 
@@ -177,15 +177,15 @@ Other rules:
 
 ##### Table 4. GDF syntax written by SVT-AV2.
 
-| **Syntax element**           | **Level**    | **Value written by SVT-AV2**                                                                          |
-| ---                          | ---          | ---                                                                                                   |
-| `enable_gdf`                 | Sequence     | GDF level of the preset (Table 3) is non-zero, or `--enable-gdf 1`                                    |
-| `gdf_unit_matches_sb_size`   | Sequence     | 0, written only with 64x64 superblocks                                                                |
-| `gdf_frame_enable`           | Frame        | `gdf_mode` != 0                                                                                       |
-| `gdf_per_block`              | Frame        | `gdf_mode` == 2, present when there is more than one GDF block                                        |
-| `gdf_pic_qc_idx`             | Frame        | `gdf_pic_qp_idx` chosen by the search (2 bits)                                                        |
-| `gdf_pic_scale_idx`          | Frame        | Scale chosen by the search (2 bits)                                                                   |
-| `use_gdf`                    | Block        | Per GDF block, at the first superblock of the block, when `gdf_per_block` is 1 (`entropy_coding.c: write_gdf()`) |
+| **Syntax element**         | **Level** | **Value written by SVT-AV2**                                                                                     |
+| -------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `enable_gdf`               | Sequence  | GDF level of the preset (Table 3) is non-zero, or `--enable-gdf 1`                                               |
+| `gdf_unit_matches_sb_size` | Sequence  | 0, written only with 64x64 superblocks                                                                           |
+| `gdf_frame_enable`         | Frame     | `gdf_mode` != 0                                                                                                  |
+| `gdf_per_block`            | Frame     | `gdf_mode` == 2, present when there is more than one GDF block                                                   |
+| `gdf_pic_qc_idx`           | Frame     | `gdf_pic_qp_idx` chosen by the search (2 bits)                                                                   |
+| `gdf_pic_scale_idx`        | Frame     | Scale chosen by the search (2 bits)                                                                              |
+| `use_gdf`                  | Block     | Per GDF block, at the first superblock of the block, when `gdf_per_block` is 1 (`entropy_coding.c: write_gdf()`) |
 
 `encode_gdf()` in `avm_bitstream.c` writes the frame syntax.
 
@@ -193,13 +193,13 @@ Other rules:
 
 ##### Table 5. Code provenance.
 
-| **SVT-AV2 file**                          | **Origin**                                                                                                                                                                                                 |
-| ---                                       | ---                                                                                                                                                                                                        |
-| `avm_compat/av2/common/gdf.c`             | Ported from libavm `av2/common/gdf.c`. `gdf_optimizer()` was moved from libavm `av2/encoder/encoder.c` into this file, and SVT-AV2 added the `prune_qp_cands` argument.                                    |
-| `avm_compat/av2/common/gdf_block.c`       | Ported from libavm `av2/common/gdf_block.c`.                                                                                                                                                               |
-| `ASM_AVX2/gdf_block_avx2.c`               | Ported from libavm `av2/common/gdf_block_avx2.c`. `gdf_rdo_error_unit_avx2()` (and its C version in `gdf_block.c`) is SVT-AV2 original.                                                                    |
-| `enc_gdf.c`                               | SVT-AV2 original (shadow buffers, stripe-boundary bridge, prepare/search/apply in the restoration process).                                                                                                |
-| GDF levels in `enc_mode_config.c`         | SVT-AV2 original.                                                                                                                                                                                          |
+| **SVT-AV2 file**                    | **Origin**                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/common/gdf.c`       | Ported from libavm `av2/common/gdf.c`. `gdf_optimizer()` was moved from libavm `av2/encoder/encoder.c` into this file, and SVT-AV2 added the `prune_qp_cands` argument. |
+| `avm_compat/av2/common/gdf_block.c` | Ported from libavm `av2/common/gdf_block.c`.                                                                                                                            |
+| `ASM_AVX2/gdf_block_avx2.c`         | Ported from libavm `av2/common/gdf_block_avx2.c`. `gdf_rdo_error_unit_avx2()` (and its C version in `gdf_block.c`) is SVT-AV2 original.                                 |
+| `enc_gdf.c`                         | SVT-AV2 original (shadow buffers, stripe-boundary bridge, prepare/search/apply in the restoration process).                                                             |
+| GDF levels in `enc_mode_config.c`   | SVT-AV2 original.                                                                                                                                                       |
 
 ## Notes
 

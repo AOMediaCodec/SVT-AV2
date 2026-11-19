@@ -42,10 +42,10 @@ options.
 
 SVT-AV2 encodes 8-bit and 10-bit 4:2:0 video.
 
-| Input | What the encoder needs |
-|-------|------------------------|
-| Y4M file (`.y4m`) | Nothing else: the frame size, frame rate and bit depth are read from the header. |
-| Raw YUV file | `-w` and `-h` (frame size), `--fps-num` and `--fps-denom` (frame rate, default 60 fps), and `--input-depth 10` for 10-bit input. |
+| Input             | What the encoder needs                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Y4M file (`.y4m`) | Nothing else: the frame size, frame rate and bit depth are read from the header.                                                 |
+| Raw YUV file      | `-w` and `-h` (frame size), `--fps-num` and `--fps-denom` (frame rate, default 60 fps), and `--input-depth 10` for 10-bit input. |
 
 Raw YUV files are planar 4:2:0: the Y plane, then the U plane, then the V plane,
 for each frame. 8-bit input uses one byte per sample (`yuv420p`):
@@ -96,14 +96,14 @@ Related options:
 `--preset` trades encoding speed against compression efficiency. Lower presets
 are slower and give smaller files at the same quality.
 
-| Preset | Notes |
-|--------|-------|
-| `-1` (MR) | Research preset, slowest, highest quality. |
-| `0` to `2` | M0 to M2. |
-| `3` | M3, the default. |
-| `4` | M4. |
-| `5` | M5, the fastest supported preset. |
-| `6` and above | Mapped to M5 with a warning. |
+| Preset        | Notes                                      |
+| ------------- | ------------------------------------------ |
+| `-1` (MR)     | Research preset, slowest, highest quality. |
+| `0` to `2`    | M0 to M2.                                  |
+| `3`           | M3, the default.                           |
+| `4`           | M4.                                        |
+| `5`           | M5, the fastest supported preset.          |
+| `6` and above | Mapped to M5 with a warning.               |
 
 With all intra coding, preset MR is mapped to M0. The coding tools used at each
 preset are listed in [AV2 Feature Support](AV2-Feature-Support.md).

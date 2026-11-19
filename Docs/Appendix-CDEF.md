@@ -221,15 +221,15 @@ filters.
 
 ##### Table 1. Control flags for CDEF.
 
-| **Flag**                          | **Level (Sequence/Picture)** | **Description**                                                                                                                         |
-| ---                               | ---                          | ---                                                                                                                                     |
-| --enable-cdef (`cdef_level`)      | Sequence                     | 0: off. 1: on with preset-based levels (default). Through the API, `cdef_level` 1-3 forces a search level (section 3).                |
-| `scs->seq_header.cdef_level`      | Sequence                     | 1 unless CDEF is disabled. It sets `enable_cdef` in the sequence header.                                                                |
-| `pcs->cdef_level`                 | Picture                      | CDEF search level (section 3). 0 skips the search and signals `cdef_frame_enable` = 0.                                                 |
-| `cdef_search_ctrls`               | Picture                      | Set by `enc_mode_config.c: set_cdef_search_controls()`: `enabled`, `cdef_pick_method`, the candidate reductions `ref_strength_cands`, `sec0_only` and `best_ref_fs` (section 3), `use_skip_detector`, and the inactive flags listed above. `md_config_process.c: set_cdef_cand_masks()` turns them into `cand_mask`. |
-| `cdef_recon_ctrls`                | Picture                      | Set by `set_cdef_recon_controls()`: `zero_filter_strength_lvl`, the threshold level of `me_based_cdef_skip()` (0: off). |
-| `enable_cdef_on_skip_txfm`        | Sequence                     | Set to `CDEF_ON_SKIP_TXFM_ALWAYS_ON` in `av2_fill_sequence_header_defaults()`.                                                          |
-| `SHUT_CDEF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it disables CDEF at the sequence level.                                              |
+| **Flag**                     | **Level (Sequence/Picture)** | **Description**                                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --enable-cdef (`cdef_level`) | Sequence                     | 0: off. 1: on with preset-based levels (default). Through the API, `cdef_level` 1-3 forces a search level (section 3).                                                                                                                                                                                               |
+| `scs->seq_header.cdef_level` | Sequence                     | 1 unless CDEF is disabled. It sets `enable_cdef` in the sequence header.                                                                                                                                                                                                                                             |
+| `pcs->cdef_level`            | Picture                      | CDEF search level (section 3). 0 skips the search and signals `cdef_frame_enable` = 0.                                                                                                                                                                                                                               |
+| `cdef_search_ctrls`          | Picture                      | Set by `enc_mode_config.c: set_cdef_search_controls()`: `enabled`, `cdef_pick_method`, the candidate reductions `ref_strength_cands`, `sec0_only` and `best_ref_fs` (section 3), `use_skip_detector`, and the inactive flags listed above. `md_config_process.c: set_cdef_cand_masks()` turns them into `cand_mask`. |
+| `cdef_recon_ctrls`           | Picture                      | Set by `set_cdef_recon_controls()`: `zero_filter_strength_lvl`, the threshold level of `me_based_cdef_skip()` (0: off).                                                                                                                                                                                              |
+| `enable_cdef_on_skip_txfm`   | Sequence                     | Set to `CDEF_ON_SKIP_TXFM_ALWAYS_ON` in `av2_fill_sequence_header_defaults()`.                                                                                                                                                                                                                                       |
+| `SHUT_CDEF`                  | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it disables CDEF at the sequence level.                                                                                                                                                                                                                           |
 
 ## 3. Optimization of the algorithm
 
@@ -240,16 +240,16 @@ means strength 4.
 
 ##### Table 2. CDEF search levels.
 
-| **Level** | **`cdef_pick_method`**    | **Primary strengths tested**     | **Secondary strengths tested** | **Candidates per plane** | **Candidate reductions** |
-| ---       | ---                       | ---                              | ---                            | ---                      | --- |
-| 0         | -                         | CDEF off                         | -                              | 0                        | - |
-| 1         | `CDEF_FULL_SEARCH`        | 0-15                             | 0, 1, 2, 4                     | 64                       | None |
-| 2         | `CDEF_FAST_SEARCH_LVL1`   | 0, 1, 2, 3, 5, 7, 10, 13         | 0, 1, 2, 4                     | 32                       | None |
-| 3         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 10                       | None |
-| 4         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 10 or fewer              | `ref_strength_cands` |
-| 5         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | `sec0_only`, `best_ref_fs` |
-| 6         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | `ref_strength_cands`, `sec0_only`, `best_ref_fs` |
-| 7         | `CDEF_FAST_SEARCH_LVL3`   | 0, 2, 4, 8, 14                   | 0, 2                           | 5 or fewer               | Level 6 and `use_skip_detector` |
+| **Level** | **`cdef_pick_method`**  | **Primary strengths tested** | **Secondary strengths tested** | **Candidates per plane** | **Candidate reductions**                         |
+| --------- | ----------------------- | ---------------------------- | ------------------------------ | ------------------------ | ------------------------------------------------ |
+| 0         | -                       | CDEF off                     | -                              | 0                        | -                                                |
+| 1         | `CDEF_FULL_SEARCH`      | 0-15                         | 0, 1, 2, 4                     | 64                       | None                                             |
+| 2         | `CDEF_FAST_SEARCH_LVL1` | 0, 1, 2, 3, 5, 7, 10, 13     | 0, 1, 2, 4                     | 32                       | None                                             |
+| 3         | `CDEF_FAST_SEARCH_LVL3` | 0, 2, 4, 8, 14               | 0, 2                           | 10                       | None                                             |
+| 4         | `CDEF_FAST_SEARCH_LVL3` | 0, 2, 4, 8, 14               | 0, 2                           | 10 or fewer              | `ref_strength_cands`                             |
+| 5         | `CDEF_FAST_SEARCH_LVL3` | 0, 2, 4, 8, 14               | 0, 2                           | 5 or fewer               | `sec0_only`, `best_ref_fs`                       |
+| 6         | `CDEF_FAST_SEARCH_LVL3` | 0, 2, 4, 8, 14               | 0, 2                           | 5 or fewer               | `ref_strength_cands`, `sec0_only`, `best_ref_fs` |
+| 7         | `CDEF_FAST_SEARCH_LVL3` | 0, 2, 4, 8, 14               | 0, 2                           | 5 or fewer               | Level 6 and `use_skip_detector`                  |
 
 `md_config_process.c: set_cdef_cand_masks()` applies the candidate reductions
 of `CDEF_FAST_SEARCH_LVL3`:
@@ -275,7 +275,7 @@ access, and low delay, which is experimental) and
 ##### Table 3. CDEF search level per preset.
 
 | **Configuration**                              | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ---                                            | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
+| ---------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
 | Random access / low delay, temporal layer 0    | 1      | 2      | 2      | 2      | 6      | 6      | 7      |
 | Random access / low delay, temporal layers 1-2 | 1      | 2      | 5      | 5      | 6      | 6      | 7      |
 | Random access / low delay, temporal layer >= 3 | 1      | 3      | 5      | 5      | 6      | 6      | 7      |
@@ -295,17 +295,17 @@ Other rules:
 
 ##### Table 4. CDEF syntax written by SVT-AV2.
 
-| **Syntax element**                                   | **Level**       | **Value written by SVT-AV2**                                                                                                                                         |
-| ---                                                  | ---             | ---                                                                                                                                                                  |
-| `enable_cdef`                                        | Sequence        | 1 unless CDEF is disabled                                                                                                                                            |
-| `cdef_on_skip_txfm_always_on`                        | Sequence        | 1 (`cdef_on_skip_txfm_disabled` is not present)                                                                                                                      |
-| `cdef_frame_enable`                                  | Frame           | 1 when more than one set is used or the first set is non-zero                                                                                                        |
-| `cdef_damping_minus_3`                               | Frame           | Damping from `base_q_idx` and the bit depth, minus 3                                                                                                                  |
-| `cdef_strengths_minus_1`                             | Frame           | Number of sets chosen (1-8), minus 1                                                                                                                                 |
-| `cdef_on_skip_txfm_frame_enable`                     | Frame           | Not present (inferred 1)                                                                                                                                             |
-| `cdef_y_pri_zero`, `cdef_y_pri_strength`, `cdef_y_sec_strength` | Frame | Per set. SVT stores a set as `pri * 4 + sec_idx`. The zero flag is `index < 4`, and then either the 2-bit secondary index or the 6-bit index is written.            |
-| `cdef_uv_pri_zero`, `cdef_uv_pri_strength`, `cdef_uv_sec_strength` | Frame | Same as luma, for chroma                                                                                                                                  |
-| `cdef_index0`, `cdef_index_minus_1`                  | Block (64x64)   | Written in the first coding block of each 64x64 unit (`entropy_coding.c: write_cdef()`), only when more than one set is used                                      |
+| **Syntax element**                                                 | **Level**     | **Value written by SVT-AV2**                                                                                                                             |
+| ------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enable_cdef`                                                      | Sequence      | 1 unless CDEF is disabled                                                                                                                                |
+| `cdef_on_skip_txfm_always_on`                                      | Sequence      | 1 (`cdef_on_skip_txfm_disabled` is not present)                                                                                                          |
+| `cdef_frame_enable`                                                | Frame         | 1 when more than one set is used or the first set is non-zero                                                                                            |
+| `cdef_damping_minus_3`                                             | Frame         | Damping from `base_q_idx` and the bit depth, minus 3                                                                                                     |
+| `cdef_strengths_minus_1`                                           | Frame         | Number of sets chosen (1-8), minus 1                                                                                                                     |
+| `cdef_on_skip_txfm_frame_enable`                                   | Frame         | Not present (inferred 1)                                                                                                                                 |
+| `cdef_y_pri_zero`, `cdef_y_pri_strength`, `cdef_y_sec_strength`    | Frame         | Per set. SVT stores a set as `pri * 4 + sec_idx`. The zero flag is `index < 4`, and then either the 2-bit secondary index or the 6-bit index is written. |
+| `cdef_uv_pri_zero`, `cdef_uv_pri_strength`, `cdef_uv_sec_strength` | Frame         | Same as luma, for chroma                                                                                                                                 |
+| `cdef_index0`, `cdef_index_minus_1`                                | Block (64x64) | Written in the first coding block of each 64x64 unit (`entropy_coding.c: write_cdef()`), only when more than one set is used                             |
 
 `encode_cdef()` in `avm_bitstream.c` writes the frame syntax.
 
@@ -313,15 +313,15 @@ Other rules:
 
 ##### Table 5. Code provenance.
 
-| **SVT-AV2 file**                                         | **Origin**                                                                                                                                                                                                                  |
-| ---                                                      | ---                                                                                                                                                                                                                         |
-| `avm_compat/av2/common/cdef.c`, `cdef_block.c`           | Ported from libavm `av2/common/cdef.c` and `av2/common/cdef_block.c`.                                                                                                                                                       |
-| `avm_compat/av2/encoder/pickcdef.c`                      | Ported from libavm `av2/encoder/pickcdef.c`. SVT-AV2 split the libavm `av2_cdef_search()` into a per-segment `av2_cdef_search()` (distortion only) and a frame-level `av2_cdef_finish()` (joint decision), and copies the input window once per block and plane instead of once per strength. |
-| `ASM_SSE2`, `ASM_SSSE3`, `ASM_SSE4_1`, `ASM_AVX2` `cdef_block_*.c` | Ported from the libavm x86 CDEF kernels.                                                                                                                                                                         |
-| `ASM_NEON/cdef_block_neon.c`                             | Carried over from the SVT-AV1 NEON CDEF code (repository history) and adapted to AV2.                                                                                                                                       |
-| `ASM_SVE/cdef_block_sve.c`                               | New in SVT-AV2.                                                                                                                                                                                                             |
-| `cdef_process.c`, `enc_cdef.c`                           | SVT-AV2. The process and segment structure comes from SVT-AV1. The 16-bit shadow buffers and the search/finish/apply glue are new.                                                                                          |
-| `md_config_process.c` CDEF shortcuts, levels in `enc_mode_config.c` | From SVT-AV1, adapted. The QP-based and reference-based strength paths are inactive. The candidate reductions (`set_cdef_cand_masks()`) are new in SVT-AV2.                                                       |
+| **SVT-AV2 file**                                                    | **Origin**                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/common/cdef.c`, `cdef_block.c`                      | Ported from libavm `av2/common/cdef.c` and `av2/common/cdef_block.c`.                                                                                                                                                                                                                         |
+| `avm_compat/av2/encoder/pickcdef.c`                                 | Ported from libavm `av2/encoder/pickcdef.c`. SVT-AV2 split the libavm `av2_cdef_search()` into a per-segment `av2_cdef_search()` (distortion only) and a frame-level `av2_cdef_finish()` (joint decision), and copies the input window once per block and plane instead of once per strength. |
+| `ASM_SSE2`, `ASM_SSSE3`, `ASM_SSE4_1`, `ASM_AVX2` `cdef_block_*.c`  | Ported from the libavm x86 CDEF kernels.                                                                                                                                                                                                                                                      |
+| `ASM_NEON/cdef_block_neon.c`                                        | Carried over from the SVT-AV1 NEON CDEF code (repository history) and adapted to AV2.                                                                                                                                                                                                         |
+| `ASM_SVE/cdef_block_sve.c`                                          | New in SVT-AV2.                                                                                                                                                                                                                                                                               |
+| `cdef_process.c`, `enc_cdef.c`                                      | SVT-AV2. The process and segment structure comes from SVT-AV1. The 16-bit shadow buffers and the search/finish/apply glue are new.                                                                                                                                                            |
+| `md_config_process.c` CDEF shortcuts, levels in `enc_mode_config.c` | From SVT-AV1, adapted. The QP-based and reference-based strength paths are inactive. The candidate reductions (`set_cdef_cand_masks()`) are new in SVT-AV2.                                                                                                                                   |
 
 ## Notes
 

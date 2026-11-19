@@ -23,15 +23,15 @@ VERT in each half (or the reverse).
 
 ##### Table 1. AV2 partition types.
 
-| **Partition**          | **Sub-blocks**                                                                                     |
-| ---                    | ---                                                                                                |
-| PARTITION_NONE         | The block is coded as one block.                                                                   |
-| PARTITION_HORZ / VERT  | Two halves.                                                                                        |
-| PARTITION_HORZ_3       | Top quarter, two side-by-side blocks of half height in the middle, bottom quarter (4 sub-blocks).  |
-| PARTITION_VERT_3       | Transposed HORZ_3.                                                                                 |
-| PARTITION_HORZ_4A / 4B | Four horizontal strips with heights 1:2:4:1 (4A) or 1:4:2:1 (4B).                                  |
-| PARTITION_VERT_4A / 4B | Four vertical strips with widths 1:2:4:1 (4A) or 1:4:2:1 (4B).                                     |
-| PARTITION_SPLIT        | Four squares. Allowed only for 128x128 and 256x256 blocks.                                         |
+| **Partition**          | **Sub-blocks**                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| PARTITION_NONE         | The block is coded as one block.                                                                  |
+| PARTITION_HORZ / VERT  | Two halves.                                                                                       |
+| PARTITION_HORZ_3       | Top quarter, two side-by-side blocks of half height in the middle, bottom quarter (4 sub-blocks). |
+| PARTITION_VERT_3       | Transposed HORZ_3.                                                                                |
+| PARTITION_HORZ_4A / 4B | Four horizontal strips with heights 1:2:4:1 (4A) or 1:4:2:1 (4B).                                 |
+| PARTITION_VERT_4A / 4B | Four vertical strips with widths 1:2:4:1 (4A) or 1:4:2:1 (4B).                                    |
+| PARTITION_SPLIT        | Four squares. Allowed only for 128x128 and 256x256 blocks.                                        |
 
 The partition is coded as a short decision tree: `do_split` (NONE or not),
 `do_square_split` (SPLIT, 128x128 and 256x256 only), `rect_type` (horizontal or
@@ -236,23 +236,23 @@ candidates whose cost deviates too much from the best.
 
 ##### Table 2. Candidate classes.
 
-| **Class**    | **Candidates**                                 |
-| ---          | ---                                            |
-| CAND_CLASS_0 | Intra, default reference line                  |
-| CAND_CLASS_1 | Inter without a new MV (NEAR, GLOBAL, TIP...)  |
-| CAND_CLASS_2 | Inter with a new MV (NEWMV modes)              |
-| CAND_CLASS_3 | Palette                                        |
-| CAND_CLASS_4 | IntraBC                                        |
-| CAND_CLASS_5 | Intra with a non-zero MRL index                |
+| **Class**    | **Candidates**                                |
+| ------------ | --------------------------------------------- |
+| CAND_CLASS_0 | Intra, default reference line                 |
+| CAND_CLASS_1 | Inter without a new MV (NEAR, GLOBAL, TIP...) |
+| CAND_CLASS_2 | Inter with a new MV (NEWMV modes)             |
+| CAND_CLASS_3 | Palette                                       |
+| CAND_CLASS_4 | IntraBC                                       |
+| CAND_CLASS_5 | Intra with a non-zero MRL index               |
 
 ##### Table 3. MD stages.
 
-| **Stage** | **Function**                            | **Processing**                                                                                                                                                             |
-| ---       | ---                                     | ---                                                                                                                                                                        |
-| MDS0      | `md_stage_0()`, `fast_loop_core()`      | Luma prediction, luma distortion (variance kernel), fast rate (`svt_av2_fast_rate()`). Candidates are sorted per class by fast cost.                                      |
-| MDS1      | `md_stage_1()`, `av2_full_loop_core()`  | Luma transform, quantization and reconstruction with DCT_DCT and no TX partition; no RDOQ/TCQ, no chroma. Interpolation filter search at `IFS_MDS1`; FSC when `allow_fsc_in_mds1`. |
-| MDS2      | `md_stage_2()`, `av2_full_loop_core()`  | Rough inter TX partition search (multiway partitions restricted). Only inter candidates that need it are re-coded; the others keep their MDS1 cost.                        |
-| MDS3      | `md_stage_3()`, `av2_full_loop_core()`  | Full coding: TX type search with IST, inter and intra TX partition search, RDOQ, TCQ, chroma (CfL, MHCCP, CCTX), FSC. Produces the final coefficients and reconstruction. |
+| **Stage** | **Function**                           | **Processing**                                                                                                                                                                     |
+| --------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MDS0      | `md_stage_0()`, `fast_loop_core()`     | Luma prediction, luma distortion (variance kernel), fast rate (`svt_av2_fast_rate()`). Candidates are sorted per class by fast cost.                                               |
+| MDS1      | `md_stage_1()`, `av2_full_loop_core()` | Luma transform, quantization and reconstruction with DCT_DCT and no TX partition; no RDOQ/TCQ, no chroma. Interpolation filter search at `IFS_MDS1`; FSC when `allow_fsc_in_mds1`. |
+| MDS2      | `md_stage_2()`, `av2_full_loop_core()` | Rough inter TX partition search (multiway partitions restricted). Only inter candidates that need it are re-coded; the others keep their MDS1 cost.                                |
+| MDS3      | `md_stage_3()`, `av2_full_loop_core()` | Full coding: TX type search with IST, inter and intra TX partition search, RDOQ, TCQ, chroma (CfL, MHCCP, CCTX), FSC. Produces the final coefficients and reconstruction.          |
 
 `svt_aom_product_full_mode_decision()` (`mode_decision.c`) picks the candidate
 with the lowest MDS3 cost. The NIC level sets `md_staging_mode`: mode 2 runs
@@ -292,14 +292,14 @@ references.
 
 ##### Table 11. Depth removal levels used at M4 and M5 (`set_depth_removal_level_controls()`).
 
-| **Level** | **Used by**                                                                                       | **Cost th multiplier: 4x4 / below 16x16 / below 32x32 / below 64x64** | **Deviation th 16x16-8x8 / 32x32-16x16** | **qp_scale_factor** |
-| ---       | ---                                                                                               | ---                                                                   | ---                                      | ---                 |
-| 2         | Up to 360p: base layer (M4, M5); all layers, high coefficient level (M4)                          | 64 / 0 / 0 / 0                                                        | 10 / 0                                   | 1                   |
-| 6         | Up to 360p, other layers, coefficient level not high (M4, M5)                                      | 64 / 6 / 6 / 0                                                        | 50 / 25                                  | 1                   |
-| 7         | Up to 360p, other layers, high coefficient level (M5)                                             | 64 / 6 / 6 / 0                                                        | 50 / 25                                  | 2                   |
-| 11        | Above 360p, below the highest layer (M4, M5)                                                      | 64 / 128 / 8 / 8                                                      | 250 / 125                                | 3                   |
-| 14        | Above 360p, highest layer (M4)                                                                    | 64 / 256 / 16 / 16                                                    | 250 / 150                                | 4                   |
-| 15        | Above 360p, highest layer (M5)                                                                    | 64 / 384 / 24 / 24                                                    | 300 / 200                                | 4                   |
+| **Level** | **Used by**                                                              | **Cost th multiplier: 4x4 / below 16x16 / below 32x32 / below 64x64** | **Deviation th 16x16-8x8 / 32x32-16x16** | **qp_scale_factor** |
+| --------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- | ---------------------------------------- | ------------------- |
+| 2         | Up to 360p: base layer (M4, M5); all layers, high coefficient level (M4) | 64 / 0 / 0 / 0                                                        | 10 / 0                                   | 1                   |
+| 6         | Up to 360p, other layers, coefficient level not high (M4, M5)            | 64 / 6 / 6 / 0                                                        | 50 / 25                                  | 1                   |
+| 7         | Up to 360p, other layers, high coefficient level (M5)                    | 64 / 6 / 6 / 0                                                        | 50 / 25                                  | 2                   |
+| 11        | Above 360p, below the highest layer (M4, M5)                             | 64 / 128 / 8 / 8                                                      | 250 / 125                                | 3                   |
+| 14        | Above 360p, highest layer (M4)                                           | 64 / 256 / 16 / 16                                                    | 250 / 150                                | 4                   |
+| 15        | Above 360p, highest layer (M5)                                           | 64 / 384 / 24 / 24                                                    | 300 / 200                                | 4                   |
 
 ### Intra block size limit
 
@@ -315,19 +315,19 @@ preset (`--preset`).
 
 ##### Table 4. Control flags.
 
-| **Flag**                 | **Level (Sequence/Picture/Block)** | **Description**                                                                                     |
-| ---                      | ---                                | ---                                                                                                 |
-| super_block_size         | Sequence                           | 64, 128 or 256 (`select_sb_size()`).                                                                |
-| sdp_ctrls                | Sequence                           | `intra_sdp`, `ext_sdp`, `max_region_size`, `region_follow_tree`, `region_cost_bound`, `region_intra_margin`, `base_layer_only` (`set_sdp_ctrls()`, Table 7). |
-| multi_pass_pd_level      | Picture                            | `MULTI_PASS_PD_OFF`: PD_PASS_1 only. `MULTI_PASS_PD_ON`: PD_PASS_0 then PD_PASS_1.                  |
-| part_ctrls               | Block (per PD pass)                | Partition level controls (`set_partition_ctrls()`).                                                 |
-| depth_refinement_ctrls   | SB                                 | PD_PASS_1 refinement window around PD_PASS_0 (`set_block_based_depth_refinement_controls()`).       |
-| nic_level                | Picture                            | NIC scaling, pruning and staging mode (`svt_aom_set_nic_controls()`).                               |
-| mds0_level               | Picture                            | MDS0 distortion-based pruning (`set_mds0_controls()`).                                              |
-| intra_max_size_level     | Picture                            | Largest intra block in I-slices.                                                                    |
-| md_dlk_rd                | Picture                            | Deblock-aware NONE cost.                                                                            |
-| BYPASS_ENCDEC            | Build                              | `svt_av2_debug_macros.h`, currently 1: the EncDec encode pass is always bypassed.                   |
-| DISALLOW_4X4             | Build                              | `svt_av2_debug_macros.h`, currently 0. When 1, disables 4xN blocks.                                 |
+| **Flag**               | **Level (Sequence/Picture/Block)** | **Description**                                                                                                                                              |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| super_block_size       | Sequence                           | 64, 128 or 256 (`select_sb_size()`).                                                                                                                         |
+| sdp_ctrls              | Sequence                           | `intra_sdp`, `ext_sdp`, `max_region_size`, `region_follow_tree`, `region_cost_bound`, `region_intra_margin`, `base_layer_only` (`set_sdp_ctrls()`, Table 7). |
+| multi_pass_pd_level    | Picture                            | `MULTI_PASS_PD_OFF`: PD_PASS_1 only. `MULTI_PASS_PD_ON`: PD_PASS_0 then PD_PASS_1.                                                                           |
+| part_ctrls             | Block (per PD pass)                | Partition level controls (`set_partition_ctrls()`).                                                                                                          |
+| depth_refinement_ctrls | SB                                 | PD_PASS_1 refinement window around PD_PASS_0 (`set_block_based_depth_refinement_controls()`).                                                                |
+| nic_level              | Picture                            | NIC scaling, pruning and staging mode (`svt_aom_set_nic_controls()`).                                                                                        |
+| mds0_level             | Picture                            | MDS0 distortion-based pruning (`set_mds0_controls()`).                                                                                                       |
+| intra_max_size_level   | Picture                            | Largest intra block in I-slices.                                                                                                                             |
+| md_dlk_rd              | Picture                            | Deblock-aware NONE cost.                                                                                                                                     |
+| BYPASS_ENCDEC          | Build                              | `svt_av2_debug_macros.h`, currently 1: the EncDec encode pass is always bypassed.                                                                            |
+| DISALLOW_4X4           | Build                              | `svt_av2_debug_macros.h`, currently 0. When 1, disables 4xN blocks.                                                                                          |
 
 ## 3. Optimization of the algorithm
 
@@ -347,16 +347,16 @@ sequence header flags (`av2_fill_sequence_header_defaults()`).
 
 ##### Table 5. Partition levels (levels used by MR to M5 and PD_PASS_0).
 
-| **Level** | **Used by**                           | **3-way** | **Uneven 4-way** | **Max PB aspect ratio** | **use_split_only** | **Split cost th current / parent (per mille)** | **H_vs_V_split_rate_th** | **dist / rate exit th** | **Partition / NONE rate th (%), non-TIP / TIP** | **Other prunes**                                                                                           |
-| ---       | ---                                   | ---       | ---              | ---                     | ---                | ---                                            | ---                      | ---                     | ---                                             | ---                                                                                                        |
-| 0         | M4, M5 with q-index ≤ 125             | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 0                        | 2 / 2500                | 200 / 15                                        | Square blocks only (`use_sq_only`): NONE, SPLIT, or HORZ then VERT to reach four squares; no 4x4, 4x8 or 8x4 blocks; skip breakout (TIP NONE only); no reuse of the previous partition |
-| 2         | MR                                    | 1         | 1                | 8                       | 0                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP NONE only) |
-| 3         | M0, up to 240p                        | 1         | 1                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer        |
-| 4         | M0, above 240p                        | 1         | 0                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 3 plus: skip revisit by RD bound                                                                     |
-| 5         | M1 and M2, except the highest temporal layer | 0         | 0                | 4                       | 1                  | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 4 plus: skip breakout also skips SPLIT                                                               |
-| 6         | M1 and M2 highest temporal layer, M3, M4 | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 5                                                                                                 |
-| 7         | -                                     | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 6 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames    |
-| 8         | M5, PD_PASS_0                         | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 6; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra           |
+| **Level** | **Used by**                                  | **3-way** | **Uneven 4-way** | **Max PB aspect ratio** | **use_split_only** | **Split cost th current / parent (per mille)** | **H_vs_V_split_rate_th** | **dist / rate exit th** | **Partition / NONE rate th (%), non-TIP / TIP** | **Other prunes**                                                                                                                                                                       |
+| --------- | -------------------------------------------- | --------- | ---------------- | ----------------------- | ------------------ | ---------------------------------------------- | ------------------------ | ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | M4, M5 with q-index ≤ 125                    | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 0                        | 2 / 2500                | 200 / 15                                        | Square blocks only (`use_sq_only`): NONE, SPLIT, or HORZ then VERT to reach four squares; no 4x4, 4x8 or 8x4 blocks; skip breakout (TIP NONE only); no reuse of the previous partition |
+| 2         | MR                                           | 1         | 1                | 8                       | 0                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP NONE only)                                                                             |
+| 3         | M0, up to 240p                               | 1         | 1                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer                                                                                    |
+| 4         | M0, above 240p                               | 1         | 0                | 8                       | 1                  | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 3 plus: skip revisit by RD bound                                                                                                                                                 |
+| 5         | M1 and M2, except the highest temporal layer | 0         | 0                | 4                       | 1                  | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 4 plus: skip breakout also skips SPLIT                                                                                                                                           |
+| 6         | M1 and M2 highest temporal layer, M3, M4     | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 5                                                                                                                                                                             |
+| 7         | -                                            | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 6 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames                                                                                |
+| 8         | M5, PD_PASS_0                                | 0         | 0                | 4                       | 1                  | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 6; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra                                                                                       |
 
 `enable_4xN_blocks` is 1 at levels 2 to 8 and 0 at level 0. `reuse_mode_cache`
 is on at all these levels. `bslice_4xN_level` restricts the
@@ -381,23 +381,23 @@ PD_PASS_1 (`ext_recur_depth_level` = 0). For all intra, the levels are 1 (MR),
 
 ##### Table 6. Per-preset settings.
 
-| **Setting**                                    | **MR**           | **M0**           | **M1**                     | **M2**                     | **M3**                     | **M4**                     | **M5**                     |
-| ---                                            | ---              | ---              | ---                        | ---                        | ---                        | ---                        | ---                        |
-| SB size, below 720p class                      | 128              | 128              | 128                        | 128                        | 128                        | 128                        | 128                        |
-| SB size, 720p class to below 4K                | 256              | 256              | 256                        | 256                        | 256                        | 128                        | 128                        |
-| SB size, 4K class and above                    | 256              | 256              | 256                        | 256                        | 256                        | 256                        | 256                        |
-| SDP level (Table 7)                            | 2 (intra + ext.) | 4 (intra + ext.) | 4 (intra + ext.)           | 1 (intra)                  | 1 (intra)                  | 1 (intra)                  | 1 (intra)                  |
-| Max intra block in I-slices, < 720p            | 64               | 64               | 64                         | 64                         | 64                         | 64                         | 64                         |
-| Max intra block in I-slices, ≥ 720p            | 256              | 128              | 128                        | 128                        | 64                         | 64                         | 64                         |
-| Multi-Pass PD                                  | Off              | On               | On                         | On                         | On                         | On                         | On                         |
-| Partition level (Table 5)                      | 2                | 3 (up to 240p), 4 | 5 (6 on the highest layer) | 5 (6 on the highest layer) | 6                          | 6 (0 at q-index ≤ 125)     | 8 (0 at q-index ≤ 125)     |
-| Depth refinement level                         | -                | 3                | 4 (5 on the highest layer) | 4 (highest layer: 5; 4K: 8, or 6 for the low coefficient levels) | As M2 | High coefficient level: 8 (9 on the highest layer); others: 5 (9 on the highest layer) | High coefficient level: 9; others: 6 (8 on the highest layer) |
-| Depth refinement level, screen content class 1 | -                | 1 (2 on the highest layer) | 1 (2 on the highest layer) | 2              | 4                          | 6                          | 6                          |
-| Depth refinement level, q-index ≤ 125          | -                | At least 6       | At least 6                 | At least 7                 | At least 7 (9 on the highest layer) | At least 9        | At least 9                 |
-| Depth removal (Table 11)                       | Off              | Off              | Off                        | Off                        | Off                        | On                         | On                         |
-| Deblock-aware NONE cost                        | On               | On               | On                         | On                         | Off                        | Off                        | Off                        |
-| MDS0 level (base layer / other layers)         | 0                | 0                | 0                          | 0 / 2                      | 1 / 2                      | 1 / 2                      | 1 / 2                      |
-| Interpolation filter search stage              | MDS1             | MDS3             | MDS3                       | MDS3                       | MDS3                       | MDS3                       | MDS3                       |
+| **Setting**                                    | **MR**           | **M0**                     | **M1**                     | **M2**                                                           | **M3**                              | **M4**                                                                                 | **M5**                                                        |
+| ---------------------------------------------- | ---------------- | -------------------------- | -------------------------- | ---------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| SB size, below 720p class                      | 128              | 128                        | 128                        | 128                                                              | 128                                 | 128                                                                                    | 128                                                           |
+| SB size, 720p class to below 4K                | 256              | 256                        | 256                        | 256                                                              | 256                                 | 128                                                                                    | 128                                                           |
+| SB size, 4K class and above                    | 256              | 256                        | 256                        | 256                                                              | 256                                 | 256                                                                                    | 256                                                           |
+| SDP level (Table 7)                            | 2 (intra + ext.) | 4 (intra + ext.)           | 4 (intra + ext.)           | 1 (intra)                                                        | 1 (intra)                           | 1 (intra)                                                                              | 1 (intra)                                                     |
+| Max intra block in I-slices, < 720p            | 64               | 64                         | 64                         | 64                                                               | 64                                  | 64                                                                                     | 64                                                            |
+| Max intra block in I-slices, ≥ 720p            | 256              | 128                        | 128                        | 128                                                              | 64                                  | 64                                                                                     | 64                                                            |
+| Multi-Pass PD                                  | Off              | On                         | On                         | On                                                               | On                                  | On                                                                                     | On                                                            |
+| Partition level (Table 5)                      | 2                | 3 (up to 240p), 4          | 5 (6 on the highest layer) | 5 (6 on the highest layer)                                       | 6                                   | 6 (0 at q-index ≤ 125)                                                                 | 8 (0 at q-index ≤ 125)                                        |
+| Depth refinement level                         | -                | 3                          | 4 (5 on the highest layer) | 4 (highest layer: 5; 4K: 8, or 6 for the low coefficient levels) | As M2                               | High coefficient level: 8 (9 on the highest layer); others: 5 (9 on the highest layer) | High coefficient level: 9; others: 6 (8 on the highest layer) |
+| Depth refinement level, screen content class 1 | -                | 1 (2 on the highest layer) | 1 (2 on the highest layer) | 2                                                                | 4                                   | 6                                                                                      | 6                                                             |
+| Depth refinement level, q-index ≤ 125          | -                | At least 6                 | At least 6                 | At least 7                                                       | At least 7 (9 on the highest layer) | At least 9                                                                             | At least 9                                                    |
+| Depth removal (Table 11)                       | Off              | Off                        | Off                        | Off                                                              | Off                                 | On                                                                                     | On                                                            |
+| Deblock-aware NONE cost                        | On               | On                         | On                         | On                                                               | Off                                 | Off                                                                                    | Off                                                           |
+| MDS0 level (base layer / other layers)         | 0                | 0                          | 0                          | 0 / 2                                                            | 1 / 2                               | 1 / 2                                                                                  | 1 / 2                                                         |
+| Interpolation filter search stage              | MDS1             | MDS3                       | MDS3                       | MDS3                                                             | MDS3                                | MDS3                                                                                   | MDS3                                                          |
 
 The q-index row applies when the sequence q-index is 125 or lower (173 at
 10-bit) and QP banding is on (`seq_qp_mod`): `svt_aom_sig_deriv_enc_dec_common()`
@@ -411,7 +411,7 @@ deblocking filter to be on and is off for screen content class 1.
 ##### Table 7. SDP levels (`svt_aom_get_sdp_level()`, `set_sdp_ctrls()`).
 
 | **Level** | **Used by** | **intra_sdp** | **ext_sdp** | **max_region_size** | **region_follow_tree** | **region_cost_bound (%)** | **region_intra_margin (%)** | **base_layer_only** |
-| ---       | ---         | ---           | ---         | ---                 | ---                    | ---                       | ---                         | ---                 |
+| --------- | ----------- | ------------- | ----------- | ------------------- | ---------------------- | ------------------------- | --------------------------- | ------------------- |
 | 0         | -           | 0             | 0           | -                   | -                      | -                         | -                           | -                   |
 | 1         | M2 to M5    | 1             | 0           | -                   | -                      | -                         | -                           | -                   |
 | 2         | MR          | 1             | 1           | 64                  | 1                      | 100                       | 0 (off)                     | 0                   |
@@ -431,7 +431,7 @@ base-layer frames.
 ##### Table 8. Depth refinement levels (`set_block_based_depth_refinement_controls()`).
 
 | **Level** | **Levels up / down** | **Up thresholds (%)** | **Down thresholds (%)** | **QP weight** | **down_rd_density_th** | **trust_skip_min_size** | **ref_min_sq_size_down** | **cost_band_th** |
-| ---       | ---                  | ---                   | ---                     | ---           | ---                    | ---                     | ---                      | ---              |
+| --------- | -------------------- | --------------------- | ----------------------- | ------------- | ---------------------- | ----------------------- | ------------------------ | ---------------- |
 | 0         | 0 / 0                | -                     | -                       | -             | -                      | -                       | -                        | -                |
 | 1         | 3 / 3                | none                  | none                    | No            | off                    | off                     | off                      | off              |
 | 2         | 2 / 3                | none, 125             | none, 100, 50           | Yes           | off                    | off                     | off                      | off              |
@@ -460,7 +460,7 @@ numerator is not 0).
 ##### Table 9. NIC levels.
 
 | **NIC level** | **MDS1 / MDS2 / MDS3 scaling** | **Staging mode** | **Skip MDS1 with 1 candidate** | **MDS1 class prune th (%)** | **Used by (base layer / other layers)** |
-| ---           | ---                            | ---              | ---                            | ---                         | ---                                     |
+| ------------- | ------------------------------ | ---------------- | ------------------------------ | --------------------------- | --------------------------------------- |
 | 3             | 16 / 16 / 16                   | 2                | No                             | Off                         | MR, M0 base                             |
 | 4             | 12 / 12 / 12                   | 2                | No                             | Off                         | M1, M2 base                             |
 | 5             | 10 / 10 / 10                   | 2                | No                             | 300                         | MR, M0 other layers                     |
@@ -483,11 +483,11 @@ of 0.
 
 ##### Table 10. MDS0 levels.
 
-| **Level** | **Used by**                | **Rule** |
-| ---       | ---                        | ---      |
-| 0         | MR to M1, M2 base layer    | No pruning. |
-| 1         | M3 to M5, base layer       | `pruning_method_th` = 100. When the best ME or PME distortion of the block (`md_me_dist`, `md_pme_dist`) is above 100 per pixel, a candidate is pruned when its distortion cost exceeds the best fast cost of its class by more than `per_class_dist_to_cost_th`: 50% for classes 0, 3 and 5, 10% for classes 1 and 2. Otherwise the level 2 rule applies. |
-| 2         | M2 to M5, other layers     | A candidate is pruned when its distortion cost exceeds the best fast cost of the block so far (`dist_to_cost_th` = 0). |
+| **Level** | **Used by**             | **Rule**                                                                                                                                                                                                                                                                                                                                                   |
+| --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | MR to M1, M2 base layer | No pruning.                                                                                                                                                                                                                                                                                                                                                |
+| 1         | M3 to M5, base layer    | `pruning_method_th` = 100. When the best ME or PME distortion of the block (`md_me_dist`, `md_pme_dist`) is above 100 per pixel, a candidate is pruned when its distortion cost exceeds the best fast cost of its class by more than `per_class_dist_to_cost_th`: 50% for classes 0, 3 and 5, 10% for classes 1 and 2. Otherwise the level 2 rule applies. |
+| 2         | M2 to M5, other layers  | A candidate is pruned when its distortion cost exceeds the best fast cost of the block so far (`dist_to_cost_th` = 0).                                                                                                                                                                                                                                     |
 
 <!-- REVIEW: set_mds0_controls() level 1 does not set dist_to_cost_th or per_class_dist_to_cost_th[CAND_CLASS_4]. Both keep the 0 of the zero-allocated MD context (level 2 also sets dist_to_cost_th to 0), so at level 1 the blocks with a low ME/PME distortion are pruned with the level 2 rule, and IntraBC candidates use a 0% class threshold. Is this intended? -->
 
@@ -506,13 +506,13 @@ Sequence header (`av2_fill_sequence_header_defaults()` in
 `resource_coordination_process.c`, written by
 `write_sequence_partition_group_tool_flags()` in `avm_bitstream.c`):
 
-| **Syntax element**                        | **Value written by SVT-AV2**                                                  |
-| ---                                       | ---                                                                           |
-| use_256x256_superblock, use_128x128_superblock | From `super_block_size`.                                                 |
-| enable_sdp                                | 1 (`intra_sdp`) at MR to M5, 0 for monochrome.                                |
-| enable_extended_sdp                       | 1 (`ext_sdp`) at MR, M0 and M1, 0 at M2 to M5; 0 when `enable_sdp` is 0 or with a single picture header. |
-| enable_ext_partitions                     | 1 at MR and M0, 0 at M1 to M5.                                                |
-| enable_uneven_4way_partitions             | 1 at MR and at M0 up to 240p, 0 otherwise.                                    |
+| **Syntax element**                                       | **Value written by SVT-AV2**                                                                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| use_256x256_superblock, use_128x128_superblock           | From `super_block_size`.                                                                                                                                                                    |
+| enable_sdp                                               | 1 (`intra_sdp`) at MR to M5, 0 for monochrome.                                                                                                                                              |
+| enable_extended_sdp                                      | 1 (`ext_sdp`) at MR, M0 and M1, 0 at M2 to M5; 0 when `enable_sdp` is 0 or with a single picture header.                                                                                    |
+| enable_ext_partitions                                    | 1 at MR and M0, 0 at M1 to M5.                                                                                                                                                              |
+| enable_uneven_4way_partitions                            | 1 at MR and at M0 up to 240p, 0 otherwise.                                                                                                                                                  |
 | reduce_pb_aspect_ratio, max_pb_aspect_ratio_log2_minus_1 | 0 (ratio 8) at MR and M0; 1 and 1 (ratio 4) at M1 to M5. In random access and low delay with `--scm` 1 or 2 (the default), 0 (ratio 8) at MR to M3 (`av2_fill_sequence_header_defaults()`). |
 
 Per node, `write_partition()` (`entropy_coding.c`) codes `do_split`,
@@ -522,20 +522,20 @@ and `uneven_4way_partition_type` as needed, and `svt_avm_write_modes_sb()` codes
 
 ## 5. Code provenance
 
-| **Component**                                                                                     | **Origin**                                                                                                                                   |
-| ---                                                                                               | ---                                                                                                                                          |
+| **Component**                                                                                                                                                                | **Origin**                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `svt_av2_pick_partition()`, `is_valid_av2_split_partition()`, `pd0_allowed_partitions()`, `svt_aom_record_pd0_info()`, `sdp_search_intra_region()` (`product_coding_loop.c`) | SVT-AV2 original, including the extended SDP controls (`region_cost_bound`, `region_intra_margin`) and the depth refinement rules (`trust_skip_min_size`, `ref_min_sq_size_*`, `cost_band_th`, `down_rd_density_th`). The PD pass, depth refinement and early-exit concepts come from SVT-AV1. |
-| Mode cache (`reuse_mode_cache`, `filter_by_mode_cache()`, `skip_inter_mode_with_cached_mode()`, `mode_decision.c`) | Port of the libavm `reuse_erp_mode_flag` / `skip_inter_mode_with_cached_mode()` speed feature, adapted to the SVT candidate lists. The libavm value 2 (keep the simple-translation form of the single-reference candidate a cached compound mode builds on) is not ported. |
-| Skip revisit by RD bound (`use_revisit_check()`, `update_prev_rd_bound()`, `product_coding_loop.c`) | Port of the libavm `skip_revisit_by_rd_bound` speed feature (libavm `use_revisit_check()` and `update_prev_rd_bound()`), adapted to the SVT tree. |
-| OPFL skip in the early MD stages (`svt_md_use_opfl()` in `avm_compat/av2/common/reconinter.c`, `mds_skip_opfl`) | SVT-AV2 original, a hook added to the libavm inter prediction. |
-| Extended-partition prunes, `try_none_after_rect()`, `get_ext_partitions_recur_depth()`, deblock-aware NONE cost (`avm_compat/av2/encoder/partition_search.c`) | libavm `av2/encoder/partition_search.c`, with `svt_av2_*` wrappers for the SVT tree. |
-| Allowed/forced partitions (`init_allowed_partitions_for_signaling()`, `av2_get_normative_forced_partition_type()`, `avm_compat/av2/common/av2_common_int.h`) | libavm `av2/common/av2_common_int.h`. |
-| MD stages, candidate classes, NIC scaling and pruning, MDS0 pruning (`product_coding_loop.c`, `mode_decision.c`, `enc_mode_config.c`) | SVT-AV1, adapted to AV2 (MDS2 rough TX partition stage, CAND_CLASS_5 for MRL). |
-| `av2_full_loop_core()` (`tx_loop.c`)                                                              | SVT-AV2 original, calling the libavm coding functions in `avm_compat/av2/encoder/`.                                                          |
-| `svt_aom_init_partition_costs()` (`rd_cost.c`)                                                    | SVT-AV2.                                                                                                                                     |
-| `write_partition()` (`entropy_coding.c`)                                                          | Ported from libavm `av2/encoder/bitstream.c` (`write_partition()`).                                                                          |
-| `svt_avm_write_modes_sb()` (`entropy_coding.c`)                                                   | SVT-AV2, following libavm `write_modes_sb()`.                                                                                                |
-| `write_sequence_partition_group_tool_flags()` (`avm_bitstream.c`)                                 | Ported from libavm `av2/encoder/bitstream.c`.                                                                                                |
+| Mode cache (`reuse_mode_cache`, `filter_by_mode_cache()`, `skip_inter_mode_with_cached_mode()`, `mode_decision.c`)                                                           | Port of the libavm `reuse_erp_mode_flag` / `skip_inter_mode_with_cached_mode()` speed feature, adapted to the SVT candidate lists. The libavm value 2 (keep the simple-translation form of the single-reference candidate a cached compound mode builds on) is not ported.                     |
+| Skip revisit by RD bound (`use_revisit_check()`, `update_prev_rd_bound()`, `product_coding_loop.c`)                                                                          | Port of the libavm `skip_revisit_by_rd_bound` speed feature (libavm `use_revisit_check()` and `update_prev_rd_bound()`), adapted to the SVT tree.                                                                                                                                              |
+| OPFL skip in the early MD stages (`svt_md_use_opfl()` in `avm_compat/av2/common/reconinter.c`, `mds_skip_opfl`)                                                              | SVT-AV2 original, a hook added to the libavm inter prediction.                                                                                                                                                                                                                                 |
+| Extended-partition prunes, `try_none_after_rect()`, `get_ext_partitions_recur_depth()`, deblock-aware NONE cost (`avm_compat/av2/encoder/partition_search.c`)                | libavm `av2/encoder/partition_search.c`, with `svt_av2_*` wrappers for the SVT tree.                                                                                                                                                                                                           |
+| Allowed/forced partitions (`init_allowed_partitions_for_signaling()`, `av2_get_normative_forced_partition_type()`, `avm_compat/av2/common/av2_common_int.h`)                 | libavm `av2/common/av2_common_int.h`.                                                                                                                                                                                                                                                          |
+| MD stages, candidate classes, NIC scaling and pruning, MDS0 pruning (`product_coding_loop.c`, `mode_decision.c`, `enc_mode_config.c`)                                        | SVT-AV1, adapted to AV2 (MDS2 rough TX partition stage, CAND_CLASS_5 for MRL).                                                                                                                                                                                                                 |
+| `av2_full_loop_core()` (`tx_loop.c`)                                                                                                                                         | SVT-AV2 original, calling the libavm coding functions in `avm_compat/av2/encoder/`.                                                                                                                                                                                                            |
+| `svt_aom_init_partition_costs()` (`rd_cost.c`)                                                                                                                               | SVT-AV2.                                                                                                                                                                                                                                                                                       |
+| `write_partition()` (`entropy_coding.c`)                                                                                                                                     | Ported from libavm `av2/encoder/bitstream.c` (`write_partition()`).                                                                                                                                                                                                                            |
+| `svt_avm_write_modes_sb()` (`entropy_coding.c`)                                                                                                                              | SVT-AV2, following libavm `write_modes_sb()`.                                                                                                                                                                                                                                                  |
+| `write_sequence_partition_group_tool_flags()` (`avm_bitstream.c`)                                                                                                            | Ported from libavm `av2/encoder/bitstream.c`.                                                                                                                                                                                                                                                  |
 
 ## Notes
 

@@ -258,15 +258,15 @@ Warped motion has no command line token.
 
 ##### Table 1. Control flags for the local warp tools.
 
-| **Flag**                             | **Level (Sequence/Picture/Block)** | **Description**                                                                                   | **Where set**                                     |
-| ---                                  | ---                                | ---                                                                                               | ---                                               |
-| seq_enabled_motion_modes             | Sequence                           | `SIMPLE_TRANSLATION`, plus `WARP_CAUSAL`, `WARP_DELTA` and `WARP_EXTEND` when the sequence warp level is non-zero (and `INTERINTRA` per its own level) | `av2_fill_sequence_header_defaults()` |
-| enable_six_param_warp_delta          | Sequence                           | 1 when warp is enabled                                                                            | `av2_fill_sequence_header_defaults()`             |
-| seq_frame_motion_modes_present_flag  | Sequence                           | 0: the frames use the sequence motion modes                                                       | `av2_fill_sequence_header_defaults()`             |
-| wm_level                             | Picture                            | Warp search level (section 3); 0 disables the warp search for the frame                           | `svt_aom_sig_deriv_mode_decision_config_default()`|
-| features.enabled_motion_modes        | Picture                            | The sequence modes                                                                                | `svt_aom_sig_deriv_mode_decision_config_default()`|
-| features.allow_warpmv_mode           | Picture                            | 1 when `wm_level` > 0                                                                             | `svt_aom_sig_deriv_mode_decision_config_default()`|
-| wm_ctrls                             | Block (MD context)                 | Search controls (Table 2)                                                                         | `svt_aom_set_wm_controls()`                       |
+| **Flag**                            | **Level (Sequence/Picture/Block)** | **Description**                                                                                                                                        | **Where set**                                      |
+| ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| seq_enabled_motion_modes            | Sequence                           | `SIMPLE_TRANSLATION`, plus `WARP_CAUSAL`, `WARP_DELTA` and `WARP_EXTEND` when the sequence warp level is non-zero (and `INTERINTRA` per its own level) | `av2_fill_sequence_header_defaults()`              |
+| enable_six_param_warp_delta         | Sequence                           | 1 when warp is enabled                                                                                                                                 | `av2_fill_sequence_header_defaults()`              |
+| seq_frame_motion_modes_present_flag | Sequence                           | 0: the frames use the sequence motion modes                                                                                                            | `av2_fill_sequence_header_defaults()`              |
+| wm_level                            | Picture                            | Warp search level (section 3); 0 disables the warp search for the frame                                                                                | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| features.enabled_motion_modes       | Picture                            | The sequence modes                                                                                                                                     | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| features.allow_warpmv_mode          | Picture                            | 1 when `wm_level` > 0                                                                                                                                  | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| wm_ctrls                            | Block (MD context)                 | Search controls (Table 2)                                                                                                                              | `svt_aom_set_wm_controls()`                        |
 
 ## 3. Optimization of the algorithm
 
@@ -274,32 +274,32 @@ Warped motion has no command line token.
 
 ##### Table 2. WmCtrls signals.
 
-| **Signal**                           | **Description**                                                                                                         |
-| ---                                  | ---                                                                                                                     |
-| enabled                              | Inject warp candidates                                                                                                  |
-| warpmv                               | Inject `WARPMV` candidates from the WRL                                                                                 |
-| warp_newmv                           | Inject `WARP_NEWMV` candidates from the ME/PME MVs                                                                      |
-| warp_causal                          | Search `WARP_CAUSAL` for `WARP_NEWMV` and compound `NEW_NEWMV`                                                          |
-| warp_newmv_delta                     | Search `WARP_DELTA` for `WARP_NEWMV`                                                                                    |
-| warp_extend                          | Search `WARP_EXTEND` for `WARP_NEWMV`                                                                                   |
-| refinement_iterations                | Max steps of the warp MV refinement; 0 is no refinement                                                                |
-| warp_search_method                   | Refinement pattern: square (with diagonals) or diamond                                                                  |
-| warpmv_mvd_refs                      | Number of leading WRL entries that also get a `WARPMV` candidate with MVD; 0 disables it                               |
-| warpmv_mvd_fullpel                   | Full-pel search before the refinement of the `WARPMV` with MVD candidates                                               |
-| six_param_warp_delta                 | Build the six-parameter `WARP_DELTA` candidates                                                                         |
-| fast_warp_delta_decoupled_search     | Search the MV and the delta parameters one after the other with a cost early-out (0 at all levels)                     |
-| early_term_warp_delta_refine_th_perc | Early termination threshold of the delta refinement; 0 is off                                                           |
-| refinement_stage                     | MD stage of the warp MV and model refinements: MD stage 0 (at injection) or MD stage 1 (deferred refinement)            |
-| six_param_winner_min_pyr, four_param_winner_min_pyr | From this pyramid level on, the delta search runs after MD stage 0 for the best candidates only; 0: always at injection. Only used when `refinement_stage` is MD stage 0 |
-| max_winner_cands                     | Max number of candidates that get the winner delta search. Only used when `refinement_stage` is MD stage 0               |
-| prune_warp_delta_by_ref_idx          | No `WARP_DELTA` search for references above index 2                                                                     |
-| prune_warp_delta_modes               | 3: `WARPMV` with MVD for the first 2 WRL entries only and not on temporal layer 3 and above; no second `warp_delta_precision` value for WRL entries 2 and 3 or on temporal layer 2 and above. 0: off |
-| refine_early_term                    | Stop the warp MV refinement when an iteration improves the cost by less than 5% (temporal layer 2 and above)           |
+| **Signal**                                          | **Description**                                                                                                                                                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| enabled                                             | Inject warp candidates                                                                                                                                                                               |
+| warpmv                                              | Inject `WARPMV` candidates from the WRL                                                                                                                                                              |
+| warp_newmv                                          | Inject `WARP_NEWMV` candidates from the ME/PME MVs                                                                                                                                                   |
+| warp_causal                                         | Search `WARP_CAUSAL` for `WARP_NEWMV` and compound `NEW_NEWMV`                                                                                                                                       |
+| warp_newmv_delta                                    | Search `WARP_DELTA` for `WARP_NEWMV`                                                                                                                                                                 |
+| warp_extend                                         | Search `WARP_EXTEND` for `WARP_NEWMV`                                                                                                                                                                |
+| refinement_iterations                               | Max steps of the warp MV refinement; 0 is no refinement                                                                                                                                              |
+| warp_search_method                                  | Refinement pattern: square (with diagonals) or diamond                                                                                                                                               |
+| warpmv_mvd_refs                                     | Number of leading WRL entries that also get a `WARPMV` candidate with MVD; 0 disables it                                                                                                             |
+| warpmv_mvd_fullpel                                  | Full-pel search before the refinement of the `WARPMV` with MVD candidates                                                                                                                            |
+| six_param_warp_delta                                | Build the six-parameter `WARP_DELTA` candidates                                                                                                                                                      |
+| fast_warp_delta_decoupled_search                    | Search the MV and the delta parameters one after the other with a cost early-out (0 at all levels)                                                                                                   |
+| early_term_warp_delta_refine_th_perc                | Early termination threshold of the delta refinement; 0 is off                                                                                                                                        |
+| refinement_stage                                    | MD stage of the warp MV and model refinements: MD stage 0 (at injection) or MD stage 1 (deferred refinement)                                                                                         |
+| six_param_winner_min_pyr, four_param_winner_min_pyr | From this pyramid level on, the delta search runs after MD stage 0 for the best candidates only; 0: always at injection. Only used when `refinement_stage` is MD stage 0                             |
+| max_winner_cands                                    | Max number of candidates that get the winner delta search. Only used when `refinement_stage` is MD stage 0                                                                                           |
+| prune_warp_delta_by_ref_idx                         | No `WARP_DELTA` search for references above index 2                                                                                                                                                  |
+| prune_warp_delta_modes                              | 3: `WARPMV` with MVD for the first 2 WRL entries only and not on temporal layer 3 and above; no second `warp_delta_precision` value for WRL entries 2 and 3 or on temporal layer 2 and above. 0: off |
+| refine_early_term                                   | Stop the warp MV refinement when an iteration improves the cost by less than 5% (temporal layer 2 and above)                                                                                         |
 
 ##### Table 3. Warp levels (`svt_aom_set_wm_controls()`).
 
 | **Level** | **warpmv** | **warp_newmv** | **causal** | **delta** | **extend** | **iterations** | **method** | **mvd_refs** | **mvd_fullpel** | **six_param** | **refinement_stage** | **winner_min_pyr (6p/4p)** | **max_winner** | **prune_by_ref_idx** | **prune_delta_modes** | **refine_early_term** |
-| ---       | ---        | ---            | ---        | ---       | ---        | ---            | ---        | ---          | ---             | ---           | ---                  | ---                        | ---            | ---                  | ---                   | ---                   |
+| --------- | ---------- | -------------- | ---------- | --------- | ---------- | -------------- | ---------- | ------------ | --------------- | ------------- | -------------------- | -------------------------- | -------------- | -------------------- | --------------------- | --------------------- |
 | 0         | 0          | 0              | 0          | 0         | 0          | 0              | -          | 0            | 0               | 0             | -                    | 0 / 0                      | 0              | 0                    | 0                     | 0                     |
 | 1         | 1          | 1              | 1          | 1         | 1          | 16             | square     | 4            | 1               | 1             | MD stage 0           | 0 / 0                      | 0              | 0                    | 0                     | 0                     |
 | 2         | 1          | 1              | 1          | 1         | 1          | 16             | square     | 4            | 1               | 1             | MD stage 0           | 1 / 1                      | 2              | 0                    | 3                     | 0                     |
@@ -326,7 +326,7 @@ Screen content pictures (`sc_class1`) use their own levels.
 ##### Table 4. Warp level per preset.
 
 | **Preset** | **Base layer** | **Middle layers** | **Top layer** | **Screen content: base / middle / top** |
-| ---        | ---            | ---               | ---           | ---                                     |
+| ---------- | -------------- | ----------------- | ------------- | --------------------------------------- |
 | MR         | 1              | 1                 | 1             | 1 / 1 / 1                               |
 | M0         | 2              | 3                 | 5             | 2 / 2 / 0                               |
 | M1         | 4              | 5                 | 0             | 2 / 3 / 0                               |
@@ -362,18 +362,18 @@ for the `WARPMV` full-pel search. 10-bit encodes use the 16-bit versions
 
 ##### Table 5. Warp syntax elements and the values SVT-AV2 writes.
 
-| **Syntax element**                        | **Level**  | **Value written by SVT-AV2**                                                                               |
-| ---                                       | ---        | ---                                                                                                        |
-| `seq_enabled_motion_modes[LOCALWARP / DELTAWARP / EXTENDWARP]` | Sequence | 1 at MR to M5 in the default path, 0 in all intra                                       |
-| `seq_frame_motion_modes_present_flag`     | Sequence   | 0 (sent when a motion mode other than simple translation is enabled)                                      |
-| `enable_six_param_warp_delta`             | Sequence   | 1 when warp is enabled                                                                                     |
-| `frame_enabled_motion_modes[...]`         | Frame      | Not sent (`seq_frame_motion_modes_present_flag` is 0): the frame uses the sequence modes                   |
-| `allow_warpmv_mode`                       | Frame      | 1 when `wm_level` > 0 (sent when `DELTAWARP` is enabled for the frame)                                    |
-| `is_warp`, `warp_mv`                      | Block      | Chosen by MD (`WARPMV` / `WARP_NEWMV`)                                                                     |
-| `use_extend_warp`, `use_local_warp`       | Block      | Chosen by MD; `use_local_warp` also for compound `NEW_NEWMV`                                               |
-| `warp_idx`                                | Block      | WRL index (`warp_ref_idx`) for `WARPMV` and `DELTAWARP`                                                    |
-| `warpmv_with_mvd`                         | Block      | Chosen by MD for WRL entries 0 and 1                                                                       |
-| `warp_delta_precision`, `warp_delta_param_low/high/sign` | Block | Delta found by `av2_pick_warp_delta()`                                                   |
+| **Syntax element**                                             | **Level** | **Value written by SVT-AV2**                                                             |
+| -------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `seq_enabled_motion_modes[LOCALWARP / DELTAWARP / EXTENDWARP]` | Sequence  | 1 at MR to M5 in the default path, 0 in all intra                                        |
+| `seq_frame_motion_modes_present_flag`                          | Sequence  | 0 (sent when a motion mode other than simple translation is enabled)                     |
+| `enable_six_param_warp_delta`                                  | Sequence  | 1 when warp is enabled                                                                   |
+| `frame_enabled_motion_modes[...]`                              | Frame     | Not sent (`seq_frame_motion_modes_present_flag` is 0): the frame uses the sequence modes |
+| `allow_warpmv_mode`                                            | Frame     | 1 when `wm_level` > 0 (sent when `DELTAWARP` is enabled for the frame)                   |
+| `is_warp`, `warp_mv`                                           | Block     | Chosen by MD (`WARPMV` / `WARP_NEWMV`)                                                   |
+| `use_extend_warp`, `use_local_warp`                            | Block     | Chosen by MD; `use_local_warp` also for compound `NEW_NEWMV`                             |
+| `warp_idx`                                                     | Block     | WRL index (`warp_ref_idx`) for `WARPMV` and `DELTAWARP`                                  |
+| `warpmv_with_mvd`                                              | Block     | Chosen by MD for WRL entries 0 and 1                                                     |
+| `warp_delta_precision`, `warp_delta_param_low/high/sign`       | Block     | Delta found by `av2_pick_warp_delta()`                                                   |
 
 The block syntax is written by `write_motion_mode()`, `write_warp_ref_idx()`,
 `write_warpmv_with_mvd_flag()` and `write_warp_delta()` in
@@ -384,23 +384,23 @@ written in `avm_bitstream.c`.
 
 ##### Table 6. Code provenance.
 
-| **SVT-AV2 file / function**                                                                                   | **Origin**                                                                 |
-| ---                                                                                                           | ---                                                                        |
-| `avm_compat/av2/common/warp_motion2.c`: `av2_find_projection()`, `av2_extend_warp_model()`, `av2_reduce_warp_model()`, `av2_get_shear_params()`, `av2_warp_plane()`, `av2_highbd_warp_affine_c()`, `av2_ext_highbd_warp_affine_c()` | libavm `av2/common/warped_motion.c` |
-| `avm_compat/av2/common/warp_motion2.c`: `av2_warp_plane_lbd()`, `av2_warp_affine_lbd_c()`, `av2_ext_warp_affine_lbd_c()` | SVT-AV2 original (8-bit versions of the libavm functions)  |
-| `ASM_SSE4_1/avm_highbd_warp_plane_sse4.c`, `ASM_AVX2/avm_highbd_warp_affine_avx2.c`: 16-bit kernels         | libavm `av2/common/x86/highbd_warp_plane_sse4.c`, `highbd_warp_affine_avx2.c` |
-| `ASM_AVX512/avm_highbd_warp_affine_avx512.c`: `av2_highbd_warp_affine_avx512()`                              | SVT-AV2 original                                                           |
-| `ASM_SSE4_1/avm_highbd_warp_plane_sse4.c`: `av2_ext_warp_affine_lbd_sse4_1()`; `ASM_AVX2/av2_warp_affine_lbd_avx2.c`: `av2_warp_affine_lbd_avx2()` | SVT-AV2 original (8-bit versions)          |
-| `avm_compat/av2/common/mvref_common.c`: `av2_findSamples()`, `assign_warpmv()`, `av2_update_warp_param_bank()`, `get_extend_base_pos()`, warp list construction in `av2_find_mv_refs()` | libavm `av2/common/mvref_common.c` |
-| `avm_compat/av2/common/mvref_common.h`: `get_mv_from_wrl()`, `av2_get_neighbor_warp_model()`, `av2_get_warp_base_params()` | libavm `av2/common/mvref_common.h`                         |
-| `avm_compat/av2/encoder/mcomp2.c`: `av2_refine_warped_mv()`, `av2_refine_mv_for_base_param_warp_model()`, `av2_pick_warp_delta()`, `av2_refine_mv_for_warp_extend()` | libavm `av2/encoder/mcomp.c` (with the SVT search-method, iteration and early-termination parameters exposed) |
-| `avm_compat/av2/encoder/mcomp2.c`: the `_lbd()` versions of these searches                                  | SVT-AV2 original (8-bit versions)                                          |
-| `avm_compat/av2/encoder/reconinter_enc.c`: `av2_enc_build_inter_predictor()`; `avm_compat/av2/common/reconinter.c`: `av2_make_inter_predictor()` | libavm `av2/encoder/reconinter_enc.c`, `av2/common/reconinter.c` |
-| `av2_enc_build_inter_predictor_lbd()`, `av2_make_inter_predictor_lbd()`                                      | SVT-AV2 original (8-bit path)                                              |
-| `entropy_coding.c`: `write_motion_mode()`, `write_warp_ref_idx()`, `write_warpmv_with_mvd_flag()`, `write_warp_delta()` | Ported from libavm `av2/encoder/bitstream.c`                    |
-| `mode_decision.c`: `av2_inject_warp_candidates()`, `av2_inject_warp_new_candidates()`, `av2_inject_flex_mv_warp_new_candidates()`, `av2_inj_non_simple_modes()`, `svt2_choose_best_warp_mvref()`, `svt_aom_warp_delta_winner_search()`, `svt_aom_refine_warp_candidate()` | SVT-AV2 original (search flow modeled on libavm `rdopt.c`) |
-| `product_coding_loop.c`: `warp_delta_winner_search()`, `refine_warp_candidate()`                            | SVT-AV2 original (`warp_delta_winner_search()` modeled on libavm `motion_mode_for_winner_cand`) |
-| `enc_mode_config.c`: `svt_aom_get_wm_level_default()`, `svt_aom_set_wm_controls()`                           | SVT-AV1 structure, AV2 levels and signals                                  |
+| **SVT-AV2 file / function**                                                                                                                                                                                                                                               | **Origin**                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/common/warp_motion2.c`: `av2_find_projection()`, `av2_extend_warp_model()`, `av2_reduce_warp_model()`, `av2_get_shear_params()`, `av2_warp_plane()`, `av2_highbd_warp_affine_c()`, `av2_ext_highbd_warp_affine_c()`                                       | libavm `av2/common/warped_motion.c`                                                                           |
+| `avm_compat/av2/common/warp_motion2.c`: `av2_warp_plane_lbd()`, `av2_warp_affine_lbd_c()`, `av2_ext_warp_affine_lbd_c()`                                                                                                                                                  | SVT-AV2 original (8-bit versions of the libavm functions)                                                     |
+| `ASM_SSE4_1/avm_highbd_warp_plane_sse4.c`, `ASM_AVX2/avm_highbd_warp_affine_avx2.c`: 16-bit kernels                                                                                                                                                                       | libavm `av2/common/x86/highbd_warp_plane_sse4.c`, `highbd_warp_affine_avx2.c`                                 |
+| `ASM_AVX512/avm_highbd_warp_affine_avx512.c`: `av2_highbd_warp_affine_avx512()`                                                                                                                                                                                           | SVT-AV2 original                                                                                              |
+| `ASM_SSE4_1/avm_highbd_warp_plane_sse4.c`: `av2_ext_warp_affine_lbd_sse4_1()`; `ASM_AVX2/av2_warp_affine_lbd_avx2.c`: `av2_warp_affine_lbd_avx2()`                                                                                                                        | SVT-AV2 original (8-bit versions)                                                                             |
+| `avm_compat/av2/common/mvref_common.c`: `av2_findSamples()`, `assign_warpmv()`, `av2_update_warp_param_bank()`, `get_extend_base_pos()`, warp list construction in `av2_find_mv_refs()`                                                                                   | libavm `av2/common/mvref_common.c`                                                                            |
+| `avm_compat/av2/common/mvref_common.h`: `get_mv_from_wrl()`, `av2_get_neighbor_warp_model()`, `av2_get_warp_base_params()`                                                                                                                                                | libavm `av2/common/mvref_common.h`                                                                            |
+| `avm_compat/av2/encoder/mcomp2.c`: `av2_refine_warped_mv()`, `av2_refine_mv_for_base_param_warp_model()`, `av2_pick_warp_delta()`, `av2_refine_mv_for_warp_extend()`                                                                                                      | libavm `av2/encoder/mcomp.c` (with the SVT search-method, iteration and early-termination parameters exposed) |
+| `avm_compat/av2/encoder/mcomp2.c`: the `_lbd()` versions of these searches                                                                                                                                                                                                | SVT-AV2 original (8-bit versions)                                                                             |
+| `avm_compat/av2/encoder/reconinter_enc.c`: `av2_enc_build_inter_predictor()`; `avm_compat/av2/common/reconinter.c`: `av2_make_inter_predictor()`                                                                                                                          | libavm `av2/encoder/reconinter_enc.c`, `av2/common/reconinter.c`                                              |
+| `av2_enc_build_inter_predictor_lbd()`, `av2_make_inter_predictor_lbd()`                                                                                                                                                                                                   | SVT-AV2 original (8-bit path)                                                                                 |
+| `entropy_coding.c`: `write_motion_mode()`, `write_warp_ref_idx()`, `write_warpmv_with_mvd_flag()`, `write_warp_delta()`                                                                                                                                                   | Ported from libavm `av2/encoder/bitstream.c`                                                                  |
+| `mode_decision.c`: `av2_inject_warp_candidates()`, `av2_inject_warp_new_candidates()`, `av2_inject_flex_mv_warp_new_candidates()`, `av2_inj_non_simple_modes()`, `svt2_choose_best_warp_mvref()`, `svt_aom_warp_delta_winner_search()`, `svt_aom_refine_warp_candidate()` | SVT-AV2 original (search flow modeled on libavm `rdopt.c`)                                                    |
+| `product_coding_loop.c`: `warp_delta_winner_search()`, `refine_warp_candidate()`                                                                                                                                                                                          | SVT-AV2 original (`warp_delta_winner_search()` modeled on libavm `motion_mode_for_winner_cand`)               |
+| `enc_mode_config.c`: `svt_aom_get_wm_level_default()`, `svt_aom_set_wm_controls()`                                                                                                                                                                                        | SVT-AV1 structure, AV2 levels and signals                                                                     |
 
 The SVT-AV1 warp files (`warped_motion.c`, `enc_warped_motion.c`) are not
 part of the local warp path; global motion estimation still uses
