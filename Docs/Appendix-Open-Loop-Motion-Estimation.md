@@ -127,11 +127,11 @@ relevant functions that are associated with each part of the algorithm.
 
 ### Pre-HME Optimization
 
-| **Signal**          | **Description**                                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| enable              | Enables pre-HME                                                                                                     |
-| prehme_sa_cfg       | Minimum and maximum search areas of the vertical and horizontal search regions                                     |
-| skip_search_line    | If true, skips every other search region line                                                                       |
+| **Signal**       | **Description**                                                                |
+| ---------------- | ------------------------------------------------------------------------------ |
+| enable           | Enables pre-HME                                                                |
+| prehme_sa_cfg    | Minimum and maximum search areas of the vertical and horizontal search regions |
+| skip_search_line | If true, skips every other search region line                                  |
 
 Pre-HME is disabled when HME level 1 is disabled. In the default (random
 access) path, `prehme_level` is 2 for all supported presets (MR to M5).

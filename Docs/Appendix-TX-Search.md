@@ -22,14 +22,14 @@ partition.
 
 ##### Table 1. AV2 transform partition types.
 
-| **Type**                | **Transform blocks**                                                                 |
-| ---                     | ---                                                                                  |
-| TX_PARTITION_NONE       | One transform block.                                                                 |
-| TX_PARTITION_SPLIT      | Four quadrants.                                                                      |
-| TX_PARTITION_HORZ/VERT  | Two halves.                                                                          |
-| TX_PARTITION_HORZ4/VERT4| Four strips of a quarter height (width).                                             |
-| TX_PARTITION_HORZ5      | Two blocks in the top quarter, one block over the middle half, two in the bottom quarter. |
-| TX_PARTITION_VERT5      | Transposed HORZ5.                                                                    |
+| **Type**                 | **Transform blocks**                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| TX_PARTITION_NONE        | One transform block.                                                                      |
+| TX_PARTITION_SPLIT       | Four quadrants.                                                                           |
+| TX_PARTITION_HORZ/VERT   | Two halves.                                                                               |
+| TX_PARTITION_HORZ4/VERT4 | Four strips of a quarter height (width).                                                  |
+| TX_PARTITION_HORZ5       | Two blocks in the top quarter, one block over the middle half, two in the bottom quarter. |
+| TX_PARTITION_VERT5       | Transposed HORZ5.                                                                         |
 
 The partition is coded with `tx_do_partition`, then `tx_partition_type` when
 both a horizontal and a vertical split are possible, or `tx_2or3_partition_type`
@@ -106,11 +106,11 @@ enables a different part of the search ([Appendix-Mode-Decision.md](Appendix-Mod
 
 ##### Table 2. Transform search per MD stage (PD_PASS_1).
 
-| **Stage** | **TX type search**                     | **Inter TX partition**                        | **Intra TX partition** | **Chroma / CCTX** |
-| ---       | ---                                    | ---                                           | ---                    | ---               |
-| MDS1      | DCT_DCT only, no IST                   | NONE                                          | NONE                   | No                |
-| MDS2      | DCT_DCT only, no IST                   | Rough search (fast settings, Table 5)         | NONE                   | No                |
-| MDS3      | Full search with IST                   | Full search (optionally reusing MDS2)         | Full search            | Yes               |
+| **Stage** | **TX type search**   | **Inter TX partition**                | **Intra TX partition** | **Chroma / CCTX** |
+| --------- | -------------------- | ------------------------------------- | ---------------------- | ----------------- |
+| MDS1      | DCT_DCT only, no IST | NONE                                  | NONE                   | No                |
+| MDS2      | DCT_DCT only, no IST | Rough search (fast settings, Table 5) | NONE                   | No                |
+| MDS3      | Full search with IST | Full search (optionally reusing MDS2) | Full search            | Yes               |
 
 In PD_PASS_0 the TX type, TX partition and CCTX searches are off.
 
@@ -211,19 +211,19 @@ internally, without effect).
 
 ##### Table 3. Control flags.
 
-| **Flag**             | **Level (Sequence/Picture/Block)** | **Description**                                                                                         |
-| ---                  | ---                                | ---                                                                                                     |
-| enable_ist, enable_inter_ist | Sequence                   | 1 when `USE_FIXED_PTX_STX` is 1 (current value), else 0.                                                |
-| enable_inter_ddt     | Sequence                           | 1 (always, except single picture header).                                                               |
-| enable_cctx          | Sequence                           | 1 when the CCTX level is not 0 and the input is not monochrome.                                         |
-| enable_chroma_dctonly| Sequence                           | 0: chroma uses the derived transform type.                                                              |
-| reduced_tx_part_set  | Sequence                           | 1 when the sequence TXS level is 0.                                                                     |
-| tx_mode              | Picture                            | `TX_MODE_SELECT` when `txs_level` is not 0, else `TX_MODE_LARGEST`.                                     |
-| reduced_tx_set       | Picture                            | 0.                                                                                                      |
-| txt_level            | Picture                            | TX type search level (`svt_aom_set_txt_controls()`).                                                    |
-| txs_level            | Picture                            | TX partition search level (`set_txs_controls()`).                                                       |
-| cctx_level           | Picture                            | CCTX search level (`svt_aom_set_cctx_controls()`).                                                      |
-| USE_FIXED_PTX_STX    | Build                              | `svt_av2_debug_macros.h`, currently 1: enables IST in the sequence header and the forward IST.          |
+| **Flag**                     | **Level (Sequence/Picture/Block)** | **Description**                                                                                |
+| ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| enable_ist, enable_inter_ist | Sequence                           | 1 when `USE_FIXED_PTX_STX` is 1 (current value), else 0.                                       |
+| enable_inter_ddt             | Sequence                           | 1 (always, except single picture header).                                                      |
+| enable_cctx                  | Sequence                           | 1 when the CCTX level is not 0 and the input is not monochrome.                                |
+| enable_chroma_dctonly        | Sequence                           | 0: chroma uses the derived transform type.                                                     |
+| reduced_tx_part_set          | Sequence                           | 1 when the sequence TXS level is 0.                                                            |
+| tx_mode                      | Picture                            | `TX_MODE_SELECT` when `txs_level` is not 0, else `TX_MODE_LARGEST`.                            |
+| reduced_tx_set               | Picture                            | 0.                                                                                             |
+| txt_level                    | Picture                            | TX type search level (`svt_aom_set_txt_controls()`).                                           |
+| txs_level                    | Picture                            | TX partition search level (`set_txs_controls()`).                                              |
+| cctx_level                   | Picture                            | CCTX search level (`svt_aom_set_cctx_controls()`).                                             |
+| USE_FIXED_PTX_STX            | Build                              | `svt_av2_debug_macros.h`, currently 1: enables IST in the sequence header and the forward IST. |
 
 `svt_av2_debug_macros.h` also defines `USE_SET_IDX`, `USE_KERNEL_IDX`,
 `FTR_PRIMARY_TX_*`, `AV2_PRIMARY_TX_ENABLE_MASK` and `FTR_FORCE_PRIMARY_TX`;
@@ -242,37 +242,37 @@ and 0 at M4 and M5 (`svt_aom_get_cctx_level_allintra()`).
 
 ##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
 
-| **Signal**                         | **Level 1** | **Level 2** | **Level 3** | **Level 5** | **Description**                                                                        |
-| ---                                | ---         | ---         | ---         | ---         | ---                                                                                    |
-| enabled                            | 1           | 1           | 1           | 1           | TX type search in MDS3.                                                                |
-| prune_ist_stx_zero_eob             | 0           | 1           | 1           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.              |
-| skip_tx_search_prev_no_coeff       | 0           | 1           | 1           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.               |
-| prune_tx_rd_eval_sec_tx_sse        | 0           | 1           | 1           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost. |
-| skip_pixel_dist_calc_using_tx_dist | 1           | 1           | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
-| use_tx_result_cache_qidx_th        | 210         | 210         | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).               |
-| intra_idtx_off                     | 1           | 1           | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                  |
-| satd_early_exit_th_intra / _inter (%) | 0 / 0    | 5 / 3       | 5 / 2       | 4 / 1       | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                   |
-| inter_axis_search                  | 0           | 0           | 0           | 0           | Inter luma axis search (step 6 above), off at every level.                             |
-| skip_tx_search                     | 0           | 0           | 0           | 0           | Level 6 only, not used by the supported presets.                                       |
+| **Signal**                            | **Level 1** | **Level 2** | **Level 3** | **Level 5** | **Description**                                                                            |
+| ------------------------------------- | ----------- | ----------- | ----------- | ----------- | ------------------------------------------------------------------------------------------ |
+| enabled                               | 1           | 1           | 1           | 1           | TX type search in MDS3.                                                                    |
+| prune_ist_stx_zero_eob                | 0           | 1           | 1           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.                   |
+| skip_tx_search_prev_no_coeff          | 0           | 1           | 1           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.                   |
+| prune_tx_rd_eval_sec_tx_sse           | 0           | 1           | 1           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost.     |
+| skip_pixel_dist_calc_using_tx_dist    | 1           | 1           | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
+| use_tx_result_cache_qidx_th           | 210         | 210         | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).                    |
+| intra_idtx_off                        | 1           | 1           | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                      |
+| satd_early_exit_th_intra / _inter (%) | 0 / 0       | 5 / 3       | 5 / 2       | 4 / 1       | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                       |
+| inter_axis_search                     | 0           | 0           | 0           | 0           | Inter luma axis search (step 6 above), off at every level.                                 |
+| skip_tx_search                        | 0           | 0           | 0           | 0           | Level 6 only, not used by the supported presets.                                           |
 
 Level 4 is level 5 with an intra SATD threshold of 5 and level 6 adds
 `skip_tx_search`; no supported preset uses them.
 
 ##### Table 5. TX partition search levels (`set_txs_controls()`).
 
-| **Signal**                              | **1** | **2** | **3** | **4** | **5** | **6** | **7** |
-| ---                                     | ---   | ---   | ---   | ---   | ---   | ---   | ---   |
-| Intra TX partition search               | All frames | Base layer | Base layer | Base layer | Base layer | Off | Base layer |
-| intra_restrict_tx_partition_type_search | 0     | 0     | 0     | 0     | 0     | 0     | 3     |
-| intra_prune_tx_part_rd_eval             | 0     | 4     | 2     | 1     | 1     | 0     | 1     |
-| restrict_tx_partition_type_search       | 0     | 0     | 0     | 1     | 2     | 2     | 3     |
-| txb_split_cap                           | 0     | 0     | 0     | 0     | 0     | 1     | 0     |
-| prune_inter_tx_part_rd_eval             | 0     | 0     | 1     | 1     | 1     | 1     | 1     |
-| prune_tx_part_stationarity              | 0     | 0     | 2     | 2     | 2     | 2     | 2     |
-| adaptive_tx_partition_type_search_idx   | 0     | 5     | 5     | 5     | 5     | 5     | 5     |
-| disable_multiway_tx_part_in_rough_mode  | 0     | 1     | 1     | 1     | 1     | 1     | 1     |
-| tx_part_reuse_level                     | 0     | 0     | 1     | 1     | 1     | 2     | 1     |
-| early_mds_inter_level                   | -1    | 3     | 3     | 3     | 3     | 3     | 3     |
+| **Signal**                              | **1**      | **2**      | **3**      | **4**      | **5**      | **6** | **7**      |
+| --------------------------------------- | ---------- | ---------- | ---------- | ---------- | ---------- | ----- | ---------- |
+| Intra TX partition search               | All frames | Base layer | Base layer | Base layer | Base layer | Off   | Base layer |
+| intra_restrict_tx_partition_type_search | 0          | 0          | 0          | 0          | 0          | 0     | 3          |
+| intra_prune_tx_part_rd_eval             | 0          | 4          | 2          | 1          | 1          | 0     | 1          |
+| restrict_tx_partition_type_search       | 0          | 0          | 0          | 1          | 2          | 2     | 3          |
+| txb_split_cap                           | 0          | 0          | 0          | 0          | 0          | 1     | 0          |
+| prune_inter_tx_part_rd_eval             | 0          | 0          | 1          | 1          | 1          | 1     | 1          |
+| prune_tx_part_stationarity              | 0          | 0          | 2          | 2          | 2          | 2     | 2          |
+| adaptive_tx_partition_type_search_idx   | 0          | 5          | 5          | 5          | 5          | 5     | 5          |
+| disable_multiway_tx_part_in_rough_mode  | 0          | 1          | 1          | 1          | 1          | 1     | 1          |
+| tx_part_reuse_level                     | 0          | 0          | 1          | 1          | 1          | 2     | 1          |
+| early_mds_inter_level                   | -1         | 3          | 3          | 3          | 3          | 3     | 3          |
 
 - `restrict_tx_partition_type_search`: skip the 4-way and 5-way types unless the
   matching HORZ/VERT type is the best so far. Level 3 (TXS level 7, inter and
@@ -294,12 +294,12 @@ Level 4 is level 5 with an intra SATD threshold of 5 and level 6 adds
 
 ##### Table 6. Levels per preset.
 
-| **Level**           | **MR** | **M0**                     | **M1**                     | **M2** | **M3** | **M4** | **M5** |
-| ---                 | ---    | ---                        | ---                        | ---    | ---    | ---    | ---    |
-| txt_level           | 1      | 2                          | 3                          | 3      | 5      | 5      | 5      |
-| txs_level           | 1      | 2 (3 on the highest layer) | 2 (base), 3 (other layers) | 5      | 0 (7 for screen content) | 0 (7 for screen content) | 0 |
-| cctx_level          | 1      | 1                          | 1                          | 1      | 1      | 1      | 1 (base layer), 0 (other layers) |
-| IST in sequence     | On     | On                         | On                         | On     | On     | On     | On     |
+| **Level**       | **MR** | **M0**                     | **M1**                     | **M2** | **M3**                   | **M4**                   | **M5**                           |
+| --------------- | ------ | -------------------------- | -------------------------- | ------ | ------------------------ | ------------------------ | -------------------------------- |
+| txt_level       | 1      | 2                          | 3                          | 3      | 5                        | 5                        | 5                                |
+| txs_level       | 1      | 2 (3 on the highest layer) | 2 (base), 3 (other layers) | 5      | 0 (7 for screen content) | 0 (7 for screen content) | 0                                |
+| cctx_level      | 1      | 1                          | 1                          | 1      | 1                        | 1                        | 1 (base layer), 0 (other layers) |
+| IST in sequence | On     | On                         | On                         | On     | On                       | On                       | On                               |
 
 At M3 to M5 `txs_level` is 0 for every frame of natural content: there is no TX
 partition search, `tx_mode` is `TX_MODE_LARGEST` (every block uses its largest
@@ -322,39 +322,39 @@ used when `MACROBLOCKD::bd` is 8); 10-bit encodes run it at 10 bits.
 
 ## 4. Signaling
 
-| **Syntax element**              | **Where**                                  | **Value / writer**                                                                 |
-| ---                             | ---                                        | ---                                                                                |
-| enable_intra_ist, enable_inter_ist | Sequence header                         | 1, 1 (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`) |
-| enable_chroma_dctonly           | Sequence header                            | 0                                                                                  |
-| enable_inter_ddt                | Sequence header                            | 1                                                                                  |
-| reduced_tx_part_set             | Sequence header                            | 1 when the sequence TXS level is 0 (always at M3 to M5; at M0-M2 only with QP banding), else 0 |
-| enable_cctx                     | Sequence header                            | 1 (random access: MR to M5; all intra: MR to M3)                                   |
-| tx_mode_select                  | Frame header                               | 1 when `txs_level` is not 0 (0 at M3 to M5, except screen content pictures at M3 and M4) |
-| reduced_tx_set                  | Frame header                               | 0                                                                                  |
-| tx_do_partition, tx_partition_type, tx_2or3_partition_type | Block           | `write_tx_partition()` (`entropy_coding.c`)                                        |
-| is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                             |
-| sec_tx_type, most_probable_stx_set | Luma transform block                    | `av2_write_sec_tx_type()` (`entropy_coding.c`)                                     |
-| cctx_type                       | U transform block                          | `av2_write_cctx_type()` (`avm_bitstream.c`)                                        |
+| **Syntax element**                                                   | **Where**            | **Value / writer**                                                                             |
+| -------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
+| enable_intra_ist, enable_inter_ist                                   | Sequence header      | 1, 1 (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`)          |
+| enable_chroma_dctonly                                                | Sequence header      | 0                                                                                              |
+| enable_inter_ddt                                                     | Sequence header      | 1                                                                                              |
+| reduced_tx_part_set                                                  | Sequence header      | 1 when the sequence TXS level is 0 (always at M3 to M5; at M0-M2 only with QP banding), else 0 |
+| enable_cctx                                                          | Sequence header      | 1 (random access: MR to M5; all intra: MR to M3)                                               |
+| tx_mode_select                                                       | Frame header         | 1 when `txs_level` is not 0 (0 at M3 to M5, except screen content pictures at M3 and M4)       |
+| reduced_tx_set                                                       | Frame header         | 0                                                                                              |
+| tx_do_partition, tx_partition_type, tx_2or3_partition_type           | Block                | `write_tx_partition()` (`entropy_coding.c`)                                                    |
+| is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                                                      |
+| sec_tx_type, most_probable_stx_set                                   | Luma transform block | `av2_write_sec_tx_type()` (`entropy_coding.c`)                                                 |
+| cctx_type                                                            | U transform block    | `av2_write_cctx_type()` (`avm_bitstream.c`)                                                    |
 
 The per-transform-block elements are written from `av2_write_sig_txtype()`
 (`avm_compat/av2/encoder/encodetxb.c`).
 
 ## 5. Code provenance
 
-| **SVT-AV2 code**                                                                                         | **Origin**                                                                                     |
-| ---                                                                                                      | ---                                                                                            |
-| `avm_compat/av2/encoder/tx_search.c` (`search_tx_type()`, `get_tx_mask()`, `select_tx_partition_type()`, `choose_tx_size_type_from_rd()`, `search_cctx_type()`, `av2_pick_recursive_tx_size_type_yrd()`) | libavm `av2/encoder/tx_search.c`; speed features read from `TxtControls`/`TxsControls` instead of `cpi->sf`. |
-| Stationarity prune, `tx_part_reuse_level`, `svt_av2_pick_intra_tx_partition()`, early-MDS TXS settings | SVT-AV2 additions in `tx_search.c` and `product_coding_loop.c`.                              |
-| Inter axis search (`move_axis_search_pass1_types_to_front()`, `select_best_bases_mask()`, `build_axis_search_pass2_mask()`) | SVT-AV2 addition in `tx_search.c` (not in libavm v1.0.0).                         |
-| SATD early exit (`satd_early_exit_th_intra`, `satd_early_exit_th_inter`, `evaluate_tx_candidate()`)  | SVT-AV2 addition in `tx_search.c`, following the SVT-AV1 TX type search controls of the same names.  |
-| `prune_ist_stx_zero_eob`                                                                                 | Ported from libavm after v1.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. --> |
-| `avm_compat/av2/encoder/tx_cache.c`                                                                      | SVT-AV2 original (not in libavm v1.0.0).                                             |
-| `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.              |
-| `fwd_txfm_avx2()` (`ASM_AVX2/avm_highbd_fwd_txfm_avx2.c`), `fwd_txfm_avx512()` (`ASM_AVX512/avm_highbd_fwd_txfm_avx512.c`) | AVX2: ported from libavm, aligned with the libavm C forward transform (64-bit products). AVX-512: SVT-AV2 original. Both match `fwd_txfm_c()` (`test/AvmFwdTxfm2dTest.cc`). |
-| `avm_compat/av2/common/secondary_tx.h`, `av2_inv_txfm2d.c`, `idct.c`, `scan.c`                           | libavm `av2/common/` files of the same names.                                                  |
-| `av2_full_loop_core()`, `av2_encode_intra_planes()` (`tx_loop.c`)                                        | SVT-AV2 original.                                                                              |
-| Level tables (`enc_mode_config.c`)                                                                       | SVT-AV2.                                                                                       |
-| `av2_write_tx_type()`, `av2_write_cctx_type()` (`avm_bitstream.c`), `write_tx_partition()`, `av2_write_sec_tx_type()` (`entropy_coding.c`) | Ported from libavm `av2/encoder/bitstream.c`.                          |
+| **SVT-AV2 code**                                                                                                                                                                                         | **Origin**                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/encoder/tx_search.c` (`search_tx_type()`, `get_tx_mask()`, `select_tx_partition_type()`, `choose_tx_size_type_from_rd()`, `search_cctx_type()`, `av2_pick_recursive_tx_size_type_yrd()`) | libavm `av2/encoder/tx_search.c`; speed features read from `TxtControls`/`TxsControls` instead of `cpi->sf`.                                                                |
+| Stationarity prune, `tx_part_reuse_level`, `svt_av2_pick_intra_tx_partition()`, early-MDS TXS settings                                                                                                   | SVT-AV2 additions in `tx_search.c` and `product_coding_loop.c`.                                                                                                             |
+| Inter axis search (`move_axis_search_pass1_types_to_front()`, `select_best_bases_mask()`, `build_axis_search_pass2_mask()`)                                                                              | SVT-AV2 addition in `tx_search.c` (not in libavm v1.0.0).                                                                                                                   |
+| SATD early exit (`satd_early_exit_th_intra`, `satd_early_exit_th_inter`, `evaluate_tx_candidate()`)                                                                                                      | SVT-AV2 addition in `tx_search.c`, following the SVT-AV1 TX type search controls of the same names.                                                                         |
+| `prune_ist_stx_zero_eob`                                                                                                                                                                                 | Ported from libavm after v1.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit for the IST zero-EOB prune. -->                                            |
+| `avm_compat/av2/encoder/tx_cache.c`                                                                                                                                                                      | SVT-AV2 original (not in libavm v1.0.0).                                                                                                                                    |
+| `avm_compat/av2/encoder/encodemb.c`, `hybrid_fwd_txfm.c`, `av2_fwd_txfm2d.c`                                                                                                                             | libavm `av2/encoder/` files of the same names, with SVT MD hooks in `encodemb.c`.                                                                                           |
+| `fwd_txfm_avx2()` (`ASM_AVX2/avm_highbd_fwd_txfm_avx2.c`), `fwd_txfm_avx512()` (`ASM_AVX512/avm_highbd_fwd_txfm_avx512.c`)                                                                               | AVX2: ported from libavm, aligned with the libavm C forward transform (64-bit products). AVX-512: SVT-AV2 original. Both match `fwd_txfm_c()` (`test/AvmFwdTxfm2dTest.cc`). |
+| `avm_compat/av2/common/secondary_tx.h`, `av2_inv_txfm2d.c`, `idct.c`, `scan.c`                                                                                                                           | libavm `av2/common/` files of the same names.                                                                                                                               |
+| `av2_full_loop_core()`, `av2_encode_intra_planes()` (`tx_loop.c`)                                                                                                                                        | SVT-AV2 original.                                                                                                                                                           |
+| Level tables (`enc_mode_config.c`)                                                                                                                                                                       | SVT-AV2.                                                                                                                                                                    |
+| `av2_write_tx_type()`, `av2_write_cctx_type()` (`avm_bitstream.c`), `write_tx_partition()`, `av2_write_sec_tx_type()` (`entropy_coding.c`)                                                               | Ported from libavm `av2/encoder/bitstream.c`.                                                                                                                               |
 
 The SVT-AV1 TX search (TX type groups, partial frequency transforms, residual
 subsampling) is not used by the AV2 path. Its code (`full_loop.c`) and the

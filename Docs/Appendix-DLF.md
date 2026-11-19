@@ -179,13 +179,13 @@ At MR to M2, the partition search accounts for deblocking:
 
 ##### Table 1. Control flags for the deblocking filter.
 
-| **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                          |
-| ---                              | ---                          | ---                                                                                                                                      |
+| **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                                      |
+| -------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives level 1 (full search) at MR-M5. |
-| `dlf_ctrls`                      | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: `enabled`, `early_exit_convergence`, `fast_search` and `pick_from_q` (section 3). |
-| `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                          |
-| `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                 |
-| `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                        |
+| `dlf_ctrls`                      | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: `enabled`, `early_exit_convergence`, `fast_search` and `pick_from_q` (section 3).            |
+| `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                                       |
+| `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                              |
+| `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                                     |
 
 ## 3. Optimization of the algorithm
 
@@ -197,18 +197,18 @@ search controls. Presets above M5 are mapped to M5.
 
 ##### Table 2. DLF levels.
 
-| **Level** | **Search**                                                       |
-| ---       | ---                                                              |
-| 0         | DLF off                                                          |
-| 1         | Full search                                                      |
-| 2         | Full search, `early_exit_convergence` = 1                        |
-| 3         | Fast search (`fast_search`), `early_exit_convergence` = 1        |
-| 4         | Pick from q (`pick_from_q`), no search                           |
+| **Level** | **Search**                                                |
+| --------- | --------------------------------------------------------- |
+| 0         | DLF off                                                   |
+| 1         | Full search                                               |
+| 2         | Full search, `early_exit_convergence` = 1                 |
+| 3         | Fast search (`fast_search`), `early_exit_convergence` = 1 |
+| 4         | Pick from q (`pick_from_q`), no search                    |
 
 ##### Table 3. DLF levels for the supported presets.
 
 | **Configuration**                                 | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ---                                               | ---    | ---    | ---    | ---    | ---    | ---    | ---    |
+| ------------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
 | Random access / low delay, temporal layer 0       | 1      | 1      | 1      | 1      | 2      | 2      | 3      |
 | Random access / low delay, middle temporal layers | 1      | 1      | 1      | 1      | 2      | 2      | 4      |
 | Random access / low delay, highest temporal layer | 1      | 1      | 1      | 1      | 4      | 4      | 4      |
@@ -231,16 +231,16 @@ Other rules:
 
 ##### Table 4. Deblocking syntax written by SVT-AV2.
 
-| **Syntax element**                        | **Level**    | **Value written by SVT-AV2**                                                                                       |
-| ---                                       | ---          | ---                                                                                                                |
-| `disable_loopfilters_across_tiles`        | Sequence     | 0                                                                                                                  |
-| `enable_df_sub_pu`                        | Sequence     | 0                                                                                                                  |
-| `df_par_bits_minus_2`                     | Sequence     | 1                                                                                                                  |
-| `allow_df_sub_pu`                         | Frame        | Not present (`enable_df_sub_pu` = 0)                                                                               |
-| `apply_deblocking_filter[0]`, `[1]`       | Frame        | Luma vertical / horizontal on/off from the search                                                                  |
-| `apply_deblocking_filter[2]`, `[3]`       | Frame        | U / V on/off, present when luma is on in one direction                                                             |
-| `df_delta_q_present[i]`, `df_delta_q[i]`  | Frame        | Present for each enabled `i`. Luma horizontal is coded against luma vertical, the others against 0. Written as `delta + 4`. |
-| `apply_deblocking_filter_tip`             | Frame        | Not present                                                                                                        |
+| **Syntax element**                       | **Level** | **Value written by SVT-AV2**                                                                                                |
+| ---------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `disable_loopfilters_across_tiles`       | Sequence  | 0                                                                                                                           |
+| `enable_df_sub_pu`                       | Sequence  | 0                                                                                                                           |
+| `df_par_bits_minus_2`                    | Sequence  | 1                                                                                                                           |
+| `allow_df_sub_pu`                        | Frame     | Not present (`enable_df_sub_pu` = 0)                                                                                        |
+| `apply_deblocking_filter[0]`, `[1]`      | Frame     | Luma vertical / horizontal on/off from the search                                                                           |
+| `apply_deblocking_filter[2]`, `[3]`      | Frame     | U / V on/off, present when luma is on in one direction                                                                      |
+| `df_delta_q_present[i]`, `df_delta_q[i]` | Frame     | Present for each enabled `i`. Luma horizontal is coded against luma vertical, the others against 0. Written as `delta + 4`. |
+| `apply_deblocking_filter_tip`            | Frame     | Not present                                                                                                                 |
 
 `encode_loopfilter()` in `avm_bitstream.c` writes the frame syntax. The sequence
 syntax is written by `write_sequence_filter_group_tool_flags()` and the
@@ -250,15 +250,15 @@ inter-tool flags of the sequence header.
 
 ##### Table 5. Code provenance.
 
-| **SVT-AV2 file**                                      | **Origin**                                                                                                                                                                                                                                                                                             |
-| ---                                                   | ---                                                                                                                                                                                                                                                                                                    |
-| `avm_compat/av2/common/av2_loopfilter.c`              | Ported from libavm `av2/common/av2_loopfilter.c`. The TIP deblocking functions are commented out.                                                                                                                                                                                                      |
-| `avm_compat/avm_dsp/loopfilter.c`                     | Ported from libavm `avm_dsp/loopfilter.c` (generic asymmetric filters).                                                                                                                                                                                                                                |
-| `ASM_SSE4_1/loopfilter_sse4_1.c`                      | Ported from libavm `avm_dsp/x86/loopfilter_sse4.c`.                                                                                                                                                                                                                                                    |
-| `avm_compat/av2/encoder/picklpf.c`                    | Ported from libavm `av2/encoder/picklpf.c`, with changes. The rate counts the bits that `encode_loopfilter()` writes. Chroma is searched only when luma is on. The chroma validity check includes the chroma AC delta. The `LPF_PICK_MINIMAL_LPF` and `LPF_PICK_FROM_Q` paths and the TIP search are commented out. The early exit, the fast search and the pick-from-q path are new in SVT-AV2. |
-| `avm_compat/av2/encoder/partition_search.c: get_dist_offset_by_deblock()` | SVT-AV2 adaptation of the libavm function of the same name (`av2/encoder/partition_search.c`).                                                                                                                                                                               |
-| `deblocking_filter.c`, `dlf_process.c`                | SVT-AV2. The process structure comes from SVT-AV1. The 16-bit shadow buffers and the search/apply glue are new.                                                                                                                                                                                        |
-| DLF levels in `enc_mode_config.c`                     | SVT-AV2 (level structure from SVT-AV1).                                                                                                                                                                                                                                                                |
+| **SVT-AV2 file**                                                          | **Origin**                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `avm_compat/av2/common/av2_loopfilter.c`                                  | Ported from libavm `av2/common/av2_loopfilter.c`. The TIP deblocking functions are commented out.                                                                                                                                                                                                                                                                                                |
+| `avm_compat/avm_dsp/loopfilter.c`                                         | Ported from libavm `avm_dsp/loopfilter.c` (generic asymmetric filters).                                                                                                                                                                                                                                                                                                                          |
+| `ASM_SSE4_1/loopfilter_sse4_1.c`                                          | Ported from libavm `avm_dsp/x86/loopfilter_sse4.c`.                                                                                                                                                                                                                                                                                                                                              |
+| `avm_compat/av2/encoder/picklpf.c`                                        | Ported from libavm `av2/encoder/picklpf.c`, with changes. The rate counts the bits that `encode_loopfilter()` writes. Chroma is searched only when luma is on. The chroma validity check includes the chroma AC delta. The `LPF_PICK_MINIMAL_LPF` and `LPF_PICK_FROM_Q` paths and the TIP search are commented out. The early exit, the fast search and the pick-from-q path are new in SVT-AV2. |
+| `avm_compat/av2/encoder/partition_search.c: get_dist_offset_by_deblock()` | SVT-AV2 adaptation of the libavm function of the same name (`av2/encoder/partition_search.c`).                                                                                                                                                                                                                                                                                                   |
+| `deblocking_filter.c`, `dlf_process.c`                                    | SVT-AV2. The process structure comes from SVT-AV1. The 16-bit shadow buffers and the search/apply glue are new.                                                                                                                                                                                                                                                                                  |
+| DLF levels in `enc_mode_config.c`                                         | SVT-AV2 (level structure from SVT-AV1).                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Notes
 

@@ -58,11 +58,11 @@ BAWP is evaluated as separate MD candidates. For each eligible base
 candidate, `av2_inject_bawp_candidates()` (`mode_decision.c`) adds the
 following copies with `bawp_flag[0]` set:
 
-| **`bawp_flag[0]`** | **Meaning** | **Injected for** |
-| --- | --- | --- |
-| 1 | Implicit BAWP | Every eligible candidate |
-| 2 | Explicit BAWP, `explicit_bawp_scale` = 0 (alpha below 256) | `NEARMV`, `NEWMV` |
-| 3 | Explicit BAWP, `explicit_bawp_scale` = 1 (alpha above 256) | `NEARMV`, `NEWMV` |
+| **`bawp_flag[0]`** | **Meaning**                                                | **Injected for**         |
+| ------------------ | ---------------------------------------------------------- | ------------------------ |
+| 1                  | Implicit BAWP                                              | Every eligible candidate |
+| 2                  | Explicit BAWP, `explicit_bawp_scale` = 0 (alpha below 256) | `NEARMV`, `NEWMV`        |
+| 3                  | Explicit BAWP, `explicit_bawp_scale` = 1 (alpha above 256) | `NEARMV`, `NEWMV`        |
 
 Eligibility is checked with `av2_allow_bawp()` and
 `av2_allow_explicit_bawp()`. The base candidates are:
@@ -129,33 +129,33 @@ BAWP has no command line token.
 
 ##### Table 1. Control flags for BAWP.
 
-| **Flag** | **Level** | **Values** | **Description** | **Where set** |
-| --- | --- | --- | --- | --- |
-| `enable_bawp` (sequence) | Sequence | 0, 1 | 1 when the BAWP level is nonzero. | `av2_fill_sequence_header_defaults()` |
-| `features.enable_bawp` (`allow_bawp`) | Frame | 0, 1 | Copy of the sequence flag, cleared by the GOP-level pruning. | `av2_fill_common_from_svt2()`, `md_config_process.c` |
-| `pcs->bawp_level` | Picture | 0-2 | BAWP level. | `svt_aom_sig_deriv_mode_decision_config_default()` via `svt_aom_get_bawp_level_default()` |
-| `pcs->prune_bawp_by_gop_usage` | Picture | 0, 1 | GOP-level pruning. | `set_bawp_pic_controls()` |
-| `bawp_ctrls.enabled` | MD | 0, 1 | Inject BAWP candidates. Off in `PD_PASS_0`. | `set_bawp_controls()` |
-| `bawp_ctrls.uv_search` | MD | 0, 1 | Search `use_bawp_chroma`. | `set_bawp_controls()` |
-| `bawp_flag[0]`, `bawp_flag[1]` | Block | 0-3, 0-1 | Luma BAWP type and chroma BAWP. | MD |
+| **Flag**                              | **Level** | **Values** | **Description**                                              | **Where set**                                                                             |
+| ------------------------------------- | --------- | ---------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `enable_bawp` (sequence)              | Sequence  | 0, 1       | 1 when the BAWP level is nonzero.                            | `av2_fill_sequence_header_defaults()`                                                     |
+| `features.enable_bawp` (`allow_bawp`) | Frame     | 0, 1       | Copy of the sequence flag, cleared by the GOP-level pruning. | `av2_fill_common_from_svt2()`, `md_config_process.c`                                      |
+| `pcs->bawp_level`                     | Picture   | 0-2        | BAWP level.                                                  | `svt_aom_sig_deriv_mode_decision_config_default()` via `svt_aom_get_bawp_level_default()` |
+| `pcs->prune_bawp_by_gop_usage`        | Picture   | 0, 1       | GOP-level pruning.                                           | `set_bawp_pic_controls()`                                                                 |
+| `bawp_ctrls.enabled`                  | MD        | 0, 1       | Inject BAWP candidates. Off in `PD_PASS_0`.                  | `set_bawp_controls()`                                                                     |
+| `bawp_ctrls.uv_search`                | MD        | 0, 1       | Search `use_bawp_chroma`.                                    | `set_bawp_controls()`                                                                     |
+| `bawp_flag[0]`, `bawp_flag[1]`        | Block     | 0-3, 0-1   | Luma BAWP type and chroma BAWP.                              | MD                                                                                        |
 
 ## 3. Optimization of the algorithm
 
 ##### Table 2. BAWP levels.
 
 | **Level** | **enabled** | **uv_search** | **prune_bawp_by_gop_usage** |
-| --- | --- | --- | --- |
-| 0 | 0 | 0 | 0 |
-| 1 | 1 | 1 | 0 |
-| 2 | 1 | 1 | 1 |
+| --------- | ----------- | ------------- | --------------------------- |
+| 0         | 0           | 0             | 0                           |
+| 1         | 1           | 1             | 0                           |
+| 2         | 1           | 1             | 1                           |
 
 ##### Table 3. BAWP level per supported preset (random access).
 
 | **Preset** | **BAWP level** | **Sequence `enable_bawp`** |
-| --- | --- | --- |
-| MR | 1 | 1 |
-| M0, M1, M2 | 2 | 1 |
-| M3, M4, M5 | 0 | 0 |
+| ---------- | -------------- | -------------------------- |
+| MR         | 1              | 1                          |
+| M0, M1, M2 | 2              | 1                          |
+| M3, M4, M5 | 0              | 0                          |
 
 The level does not depend on the bit depth or the resolution. 8-bit encodes
 predict BAWP candidates at 8 bits (`stage_bawp_window_lbd()` and the
@@ -186,15 +186,15 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 
 ##### Table 4. Code provenance.
 
-| **SVT-AV2 file / function** | **Origin** | **Notes** |
-| --- | --- | --- |
-| `avm_compat/av2/common/reconinter.c` (`derive_bawp_parameters()`, `av2_build_one_bawp_inter_predictor()`, `av2_make_bawp_block()`), `reconinter.h` (`av2_allow_bawp()`, `av2_allow_explicit_bawp()`) | libavm `av2/common/reconinter.c`, `reconinter.h` | Ported. The `_lbd()` 8-bit versions are SVT-AV2. The scaled-reference check in `av2_allow_bawp()` is commented out (TODO in the code). |
-| `entropy_coding.c` (BAWP symbols), `rd_cost.c` (BAWP rates), `avm_bitstream.c` (`enable_bawp`, `allow_bawp`) | libavm `av2/encoder/bitstream.c` | Ported. |
-| `mode_decision.c: av2_inject_bawp_candidates()` | SVT-AV2 | |
-| `enc_inter_prediction.c: stage_bawp_window()`, `stage_bawp_window_lbd()` | SVT-AV2 | Template staging from the MD neighbor arrays. |
-| `tx_loop.c: search_bawp_chroma()`, `bawp_uv_block_rd()` | SVT-AV2 | Chroma BAWP decision. |
-| `md_config_process.c: should_prune_bawp_by_gop_usage()`, usage accounting in `coding_loop.c` and `rest_process.c` | SVT-AV2, after an AVM speed feature (see the REVIEW note in section 2) | GOP state carried in the reference objects. |
-| `enc_mode_config.c: svt_aom_get_bawp_level_*()`, `set_bawp_controls()`, `set_bawp_pic_controls()` | SVT-AV2 | |
+| **SVT-AV2 file / function**                                                                                                                                                                          | **Origin**                                                             | **Notes**                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/common/reconinter.c` (`derive_bawp_parameters()`, `av2_build_one_bawp_inter_predictor()`, `av2_make_bawp_block()`), `reconinter.h` (`av2_allow_bawp()`, `av2_allow_explicit_bawp()`) | libavm `av2/common/reconinter.c`, `reconinter.h`                       | Ported. The `_lbd()` 8-bit versions are SVT-AV2. The scaled-reference check in `av2_allow_bawp()` is commented out (TODO in the code). |
+| `entropy_coding.c` (BAWP symbols), `rd_cost.c` (BAWP rates), `avm_bitstream.c` (`enable_bawp`, `allow_bawp`)                                                                                         | libavm `av2/encoder/bitstream.c`                                       | Ported.                                                                                                                                |
+| `mode_decision.c: av2_inject_bawp_candidates()`                                                                                                                                                      | SVT-AV2                                                                |                                                                                                                                        |
+| `enc_inter_prediction.c: stage_bawp_window()`, `stage_bawp_window_lbd()`                                                                                                                             | SVT-AV2                                                                | Template staging from the MD neighbor arrays.                                                                                          |
+| `tx_loop.c: search_bawp_chroma()`, `bawp_uv_block_rd()`                                                                                                                                              | SVT-AV2                                                                | Chroma BAWP decision.                                                                                                                  |
+| `md_config_process.c: should_prune_bawp_by_gop_usage()`, usage accounting in `coding_loop.c` and `rest_process.c`                                                                                    | SVT-AV2, after an AVM speed feature (see the REVIEW note in section 2) | GOP state carried in the reference objects.                                                                                            |
+| `enc_mode_config.c: svt_aom_get_bawp_level_*()`, `set_bawp_controls()`, `set_bawp_pic_controls()`                                                                                                    | SVT-AV2                                                                |                                                                                                                                        |
 
 ## Notes
 

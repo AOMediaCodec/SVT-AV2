@@ -96,11 +96,11 @@ For a 32-frame mini-GOP with first picture `start`, middle picture `mid` and
 last picture `end` in the pre-assignment buffer, `eval_sub_mini_gop()` runs
 three searches:
 
-| **Search** | **Represents** |
-| --- | --- |
-| (end, start) | The 6-layer mini-GOP (`top`). |
-| (mid, start) | The first 5-layer sub-mini-GOP (`sub0`). |
-| (end, mid) | The second 5-layer sub-mini-GOP (`sub1`). |
+| **Search**   | **Represents**                            |
+| ------------ | ----------------------------------------- |
+| (end, start) | The 6-layer mini-GOP (`top`).             |
+| (mid, start) | The first 5-layer sub-mini-GOP (`sub0`).  |
+| (end, mid)   | The second 5-layer sub-mini-GOP (`sub1`). |
 
 ### 2.3 Prediction structure selection
 
@@ -145,11 +145,11 @@ supported presets; VBR defaults to 5 layers.
 
 ##### Table 1. Control options and flags.
 
-| **Flag** | **Level** | **Description** |
-| --- | --- | --- |
-| `--enable-dg` | Sequence | 0-1, default 1. Enables DG when the conditions of section 2.4 allow it. |
-| `scs->enable_dg` | Sequence | Effective DG switch. |
-| `mini_gop_activity_array` | Picture Decision | Selected mini-GOP partition of the pre-assignment buffer. |
+| **Flag**                  | **Level**        | **Description**                                                         |
+| ------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `--enable-dg`             | Sequence         | 0-1, default 1. Enables DG when the conditions of section 2.4 allow it. |
+| `scs->enable_dg`          | Sequence         | Effective DG switch.                                                    |
+| `mini_gop_activity_array` | Picture Decision | Selected mini-GOP partition of the pre-assignment buffer.               |
 
 ## 3. Optimization of the algorithm
 

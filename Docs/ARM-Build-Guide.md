@@ -80,13 +80,13 @@ cmake --build Build-android --parallel
 Each extension can be turned off at configure time. They are all `ON` by
 default, and turned off automatically when the compiler does not support them.
 
-| Option | Extension |
-|--------|-----------|
-| `ENABLE_NEON` | Armv8-A Neon |
+| Option                | Extension              |
+| --------------------- | ---------------------- |
+| `ENABLE_NEON`         | Armv8-A Neon           |
 | `ENABLE_NEON_DOTPROD` | Armv8.2-A Neon DotProd |
-| `ENABLE_NEON_I8MM` | Armv8.2-A Neon I8MM |
-| `ENABLE_SVE` | Armv8.2-A SVE |
-| `ENABLE_SVE2` | Armv9-A SVE2 |
+| `ENABLE_NEON_I8MM`    | Armv8.2-A Neon I8MM    |
+| `ENABLE_SVE`          | Armv8.2-A SVE          |
+| `ENABLE_SVE2`         | Armv9-A SVE2           |
 
 `-DCOMPILE_C_ONLY=ON` builds without any SIMD code.
 

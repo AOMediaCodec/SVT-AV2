@@ -13,15 +13,15 @@ from packetization with the actual size of each coded frame.
 
 ##### Table 1. Rate control modes in SVT-AV2.
 
-| **Mode** | **Options** | **Prediction structure** | **Status** |
-| --- | --- | --- | --- |
-| CQP | `--rc 0 --aq-mode 0`, or `--cqp <q>` | RA, LD, AI | Supported in RA. |
-| CRF | `--rc 0` (default `--aq-mode 2`), or `--crf <q>` | RA (in LD and AI, TPL is off and CRF behaves as CQP) | Supported in RA. Default mode. |
-| Capped CRF | CRF with `--mbr` | RA | Supported. |
-| VBR, 1 pass | `--rc 1 --tbr`, `--passes 1` | RA only | Supported. |
-| VBR, 2 passes | `--rc 1 --tbr`, `--passes 2` (or `--pass 1` then `--pass 2`) | RA only | Supported. |
-| CBR | `--rc 2 --tbr` | LD only | Low delay is experimental. |
-| GOP-constrained VBR | VBR with `--gop-constraint-rc 1` | RA | Work in progress (warning). |
+| **Mode**            | **Options**                                                  | **Prediction structure**                             | **Status**                     |
+| ------------------- | ------------------------------------------------------------ | ---------------------------------------------------- | ------------------------------ |
+| CQP                 | `--rc 0 --aq-mode 0`, or `--cqp <q>`                         | RA, LD, AI                                           | Supported in RA.               |
+| CRF                 | `--rc 0` (default `--aq-mode 2`), or `--crf <q>`             | RA (in LD and AI, TPL is off and CRF behaves as CQP) | Supported in RA. Default mode. |
+| Capped CRF          | CRF with `--mbr`                                             | RA                                                   | Supported.                     |
+| VBR, 1 pass         | `--rc 1 --tbr`, `--passes 1`                                 | RA only                                              | Supported.                     |
+| VBR, 2 passes       | `--rc 1 --tbr`, `--passes 2` (or `--pass 1` then `--pass 2`) | RA only                                              | Supported.                     |
+| CBR                 | `--rc 2 --tbr`                                               | LD only                                              | Low delay is experimental.     |
+| GOP-constrained VBR | VBR with `--gop-constraint-rc 1`                             | RA                                                   | Work in progress (warning).    |
 
 Low delay and all intra are experimental in SVT-AV2; random access is the
 supported prediction structure.
@@ -67,22 +67,22 @@ set both (`enc_settings.c: str_to_rc_mode()`, `svt_av2_enc_parse_parameter()`).
 
 `svt_av2_verify_settings()` enforces:
 
-| **Constraint** | **Result** |
-| --- | --- |
-| `--rc` outside 0-2 | Rejected. |
-| CBR with random access or all intra | Rejected ("use VBR"). |
-| VBR with low delay | Rejected ("use CBR"). |
-| `--aq-mode 0` with `--rc 1` or `2` | Rejected. |
-| `--aq-mode 1` | Rejected (not supported yet). |
-| `--tbr` with `--rc 0` | Rejected. `--tbr 0` with `--rc 1/2` rejected. |
-| `--mbr` with `--rc 1/2` | Rejected (capped CRF only). |
-| Multi-pass with CRF, CBR or low delay | Rejected. Multi-pass requires `--irefresh-type 2` (closed GOP). |
-| VBR with `--keyint` -1 or < 0 | Rejected. |
-| `--gop-constraint-rc 1` without VBR or with `--keyint` < 119 | Rejected. |
-| `--force-key-frames` with VBR | Rejected. |
-| `--recode-loop 3` | Rejected (not supported yet). |
-| `--startup-mg-size`, `--startup-qp-offset` with VBR/CBR | Rejected (CRF/CQP only). |
-| `--tune` 2, 3, 4, 5 with `--rc 1/2` | Rejected (CRF only). |
+| **Constraint**                                               | **Result**                                                      |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `--rc` outside 0-2                                           | Rejected.                                                       |
+| CBR with random access or all intra                          | Rejected ("use VBR").                                           |
+| VBR with low delay                                           | Rejected ("use CBR").                                           |
+| `--aq-mode 0` with `--rc 1` or `2`                           | Rejected.                                                       |
+| `--aq-mode 1`                                                | Rejected (not supported yet).                                   |
+| `--tbr` with `--rc 0`                                        | Rejected. `--tbr 0` with `--rc 1/2` rejected.                   |
+| `--mbr` with `--rc 1/2`                                      | Rejected (capped CRF only).                                     |
+| Multi-pass with CRF, CBR or low delay                        | Rejected. Multi-pass requires `--irefresh-type 2` (closed GOP). |
+| VBR with `--keyint` -1 or < 0                                | Rejected.                                                       |
+| `--gop-constraint-rc 1` without VBR or with `--keyint` < 119 | Rejected.                                                       |
+| `--force-key-frames` with VBR                                | Rejected.                                                       |
+| `--recode-loop 3`                                            | Rejected (not supported yet).                                   |
+| `--startup-mg-size`, `--startup-qp-offset` with VBR/CBR      | Rejected (CRF/CQP only).                                        |
+| `--tune` 2, 3, 4, 5 with `--rc 1/2`                          | Rejected (CRF only).                                            |
 
 In addition, `copy_api_from_app()` sets `--mbr` to 0 (with a warning) when
 TPL cannot run (`--aq-mode 0`, all intra, low delay).
@@ -309,13 +309,13 @@ q-index (`recode_loop_test()`). Only mode decision and EncDec run again
 
 `set_multi_pass_params()` maps `--recode-loop`:
 
-| **Value** | **Behavior** |
-| --- | --- |
-| 0 | No recode. |
-| 1 | Recode key frames, and frames over the maximum frame size. |
-| 2 | Recode key, golden and ARF frames (`ALLOW_RECODE_KFARFGF`). |
-| 3 | Rejected (not supported yet). |
-| 4 (default) | Capped CRF: 2. VBR: 2 at MR to M3, 1 at M4 and M5. |
+| **Value**   | **Behavior**                                                |
+| ----------- | ----------------------------------------------------------- |
+| 0           | No recode.                                                  |
+| 1           | Recode key frames, and frames over the maximum frame size.  |
+| 2           | Recode key, golden and ARF frames (`ALLOW_RECODE_KFARFGF`). |
+| 3           | Rejected (not supported yet).                               |
+| 4 (default) | Capped CRF: 2. VBR: 2 at MR to M3, 1 at M4 and M5.          |
 
 Recode is forced off for CQP/CRF without `--mbr` and for CBR.
 
@@ -332,40 +332,40 @@ are not carried to the next GOP. Overshoot and undershoot are set to 0
 
 ##### Table 2. Rate control options (ranges as validated by `svt_av2_verify_settings()`).
 
-| **Option** | **Range** | **Default** | **Description** |
-| --- | --- | --- | --- |
-| `--rc` | 0-2 (or `cqp`, `crf`, `vbr`, `cbr`) | 0 | RC mode. |
-| `--crf`, `--cqp` | q-index range | - | Set the q-index and the mode (CRF: `--aq-mode 2`, CQP: `--aq-mode 0`). |
-| `-q`, `--qp` | 8-bit 0-255, 10-bit -48-255 | 140 | Input q-index (CRF/CQP value). Ignored with VBR. |
-| `--aq-mode` | 0, 2 (1 rejected) | 2 | 0: off (CQP), 2: TPL-based. |
-| `--tbr` | 1-100000 kbps | 2000 | Target bitrate (VBR, CBR). |
-| `--mbr` | 0-100000 kbps | 0 | Maximum bitrate (capped CRF). |
-| `--max-qp`, `--min-qp` | q-index range, min <= max | 255, auto | Q-index bounds. |
-| `--passes` / `--pass` | 1-2 / 0-2 | 1 / 0 | Two passes: VBR only. |
-| `--undershoot-pct`, `--overshoot-pct` | 0-100 | VBR 50 / 25, CBR 25 / 25 | Allowed deviation from the target. |
-| `--mbr-overshoot-pct` | 0-100 | 50 | Allowed overshoot of `--mbr` (capped CRF). |
-| `--minsection-pct`, `--maxsection-pct` | 0-100, 0-10000 | 0, 2000 | GOP bitrate bounds (VBR). |
-| `--max-intra-bitrate-pct`, `--max-inter-bitrate-pct` | - | 300, 0 | Frame size caps (percent of the average frame size, 0: off). |
-| `--buf-sz`, `--buf-initial-sz`, `--buf-optimal-sz` | 20-10000 ms | 1000, 600, 600 | CBR buffer. Initial and optimal levels are forced below the buffer size. |
-| `--recode-loop` | 0-4 (3 rejected) | 4 | Recode policy (section 2.9). |
-| `--gop-constraint-rc` | 0-1 | 0 | GOP-constrained VBR. |
-| `--lookahead` | -1, 0-120 | -1 (auto) | Lookahead; adjusted to the TPL and RC needs (`update_look_ahead()`). |
-| `--use-fixed-qindex-offsets` | 0-2 | 0 | Fixed per-layer q-index offsets. |
-| `--qindex-offsets`, `--key-frame-qindex-offset` | -64-63 | 0 | Per-layer and key frame offsets, only with `--use-fixed-qindex-offsets`. |
-| `--chroma-qindex-offsets`, `--key-frame-chroma-qindex-offset` | 0 | 0 | Rejected (not supported yet). |
-| `--luminance-qp-bias` | 0-100 | 0 | Dark frame q-index bias. |
-| `--qp-scale-compress-strength` | 0-3 | 0 | Compresses the TPL QPS (section 2.7 of the TPL appendix). |
-| `--startup-mg-size`, `--startup-qp-offset` | 0, 2, 3, 4 / -63-63 | 0 | First GOP settings (CRF/CQP). |
+| **Option**                                                    | **Range**                           | **Default**              | **Description**                                                          |
+| ------------------------------------------------------------- | ----------------------------------- | ------------------------ | ------------------------------------------------------------------------ |
+| `--rc`                                                        | 0-2 (or `cqp`, `crf`, `vbr`, `cbr`) | 0                        | RC mode.                                                                 |
+| `--crf`, `--cqp`                                              | q-index range                       | -                        | Set the q-index and the mode (CRF: `--aq-mode 2`, CQP: `--aq-mode 0`).   |
+| `-q`, `--qp`                                                  | 8-bit 0-255, 10-bit -48-255         | 140                      | Input q-index (CRF/CQP value). Ignored with VBR.                         |
+| `--aq-mode`                                                   | 0, 2 (1 rejected)                   | 2                        | 0: off (CQP), 2: TPL-based.                                              |
+| `--tbr`                                                       | 1-100000 kbps                       | 2000                     | Target bitrate (VBR, CBR).                                               |
+| `--mbr`                                                       | 0-100000 kbps                       | 0                        | Maximum bitrate (capped CRF).                                            |
+| `--max-qp`, `--min-qp`                                        | q-index range, min <= max           | 255, auto                | Q-index bounds.                                                          |
+| `--passes` / `--pass`                                         | 1-2 / 0-2                           | 1 / 0                    | Two passes: VBR only.                                                    |
+| `--undershoot-pct`, `--overshoot-pct`                         | 0-100                               | VBR 50 / 25, CBR 25 / 25 | Allowed deviation from the target.                                       |
+| `--mbr-overshoot-pct`                                         | 0-100                               | 50                       | Allowed overshoot of `--mbr` (capped CRF).                               |
+| `--minsection-pct`, `--maxsection-pct`                        | 0-100, 0-10000                      | 0, 2000                  | GOP bitrate bounds (VBR).                                                |
+| `--max-intra-bitrate-pct`, `--max-inter-bitrate-pct`          | -                                   | 300, 0                   | Frame size caps (percent of the average frame size, 0: off).             |
+| `--buf-sz`, `--buf-initial-sz`, `--buf-optimal-sz`            | 20-10000 ms                         | 1000, 600, 600           | CBR buffer. Initial and optimal levels are forced below the buffer size. |
+| `--recode-loop`                                               | 0-4 (3 rejected)                    | 4                        | Recode policy (section 2.9).                                             |
+| `--gop-constraint-rc`                                         | 0-1                                 | 0                        | GOP-constrained VBR.                                                     |
+| `--lookahead`                                                 | -1, 0-120                           | -1 (auto)                | Lookahead; adjusted to the TPL and RC needs (`update_look_ahead()`).     |
+| `--use-fixed-qindex-offsets`                                  | 0-2                                 | 0                        | Fixed per-layer q-index offsets.                                         |
+| `--qindex-offsets`, `--key-frame-qindex-offset`               | -64-63                              | 0                        | Per-layer and key frame offsets, only with `--use-fixed-qindex-offsets`. |
+| `--chroma-qindex-offsets`, `--key-frame-chroma-qindex-offset` | 0                                   | 0                        | Rejected (not supported yet).                                            |
+| `--luminance-qp-bias`                                         | 0-100                               | 0                        | Dark frame q-index bias.                                                 |
+| `--qp-scale-compress-strength`                                | 0-3                                 | 0                        | Compresses the TPL QPS (section 2.7 of the TPL appendix).                |
+| `--startup-mg-size`, `--startup-qp-offset`                    | 0, 2, 3, 4 / -63-63                 | 0                        | First GOP settings (CRF/CQP).                                            |
 
 ## 3. Optimization of the algorithm
 
 RC has no preset levels of its own. The preset-dependent parts are:
 
-| **Item** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `--recode-loop 4` resolution (VBR) | 2 | 2 | 2 | 2 | 2 | 1 | 1 |
-| TPL group / dispenser level | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 1 / 2 | 2 / 3 | 2 / 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) |
-| Default hierarchical levels (RA CRF, below 8K) | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| **Item**                                       | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5**                                              |
+| ---------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | --------------------------------------------------- |
+| `--recode-loop 4` resolution (VBR)             | 2      | 2      | 2      | 2      | 2      | 1      | 1                                                   |
+| TPL group / dispenser level                    | 1 / 1  | 1 / 2  | 1 / 2  | 1 / 2  | 1 / 2  | 2 / 3  | 2 / 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) |
+| Default hierarchical levels (RA CRF, below 8K) | 5      | 5      | 5      | 5      | 5      | 5      | 5                                                   |
 
 VBR uses 4 hierarchical levels (5 layers) by default, and the 2-pass first
 pass runs at the internal preset M9.

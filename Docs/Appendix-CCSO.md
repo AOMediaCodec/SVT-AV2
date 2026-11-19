@@ -166,7 +166,7 @@ CCSO has no command line token.
 ##### Table 1. Control flags for CCSO.
 
 | **Flag**                                  | **Level (Sequence/Picture)** | **Description**                                                                                              |
-| ---                                       | ---                          | ---                                                                                                          |
+| ----------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `enable_ccso`                             | Sequence                     | 1 when the CCSO level of the preset is non-zero (`av2_fill_sequence_header_defaults()`).                     |
 | `ccso_unit_matches_sb_size`               | Sequence                     | 0: the unit size follows the tile alignment. With the single-tile layout of SVT-AV2, units are 256x256 luma. |
 | `ccso_ctrls.enabled`                      | Picture                      | Runs the CCSO search and filter for the picture.                                                             |
@@ -193,7 +193,7 @@ M5 are mapped to M5.
 ##### Table 2. CCSO levels.
 
 | **Level** | **enabled** | **ranked_search (luma / chroma pass count, eo_band_mask)** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** | **skip_top_layers** |
-| ---       | ---         | ---                                                        | ---                   | ---             | ---             | ---                      | ---                     | ---                 |
+| --------- | ----------- | ---------------------------------------------------------- | --------------------- | --------------- | --------------- | ------------------------ | ----------------------- | ------------------- |
 | 0         | 0           | -                                                          | -                     | -               | -               | -                        | -                       | -                   |
 | 1         | 1           | 1 (8 / 16, 9: `ccso_max_band_log2` 0 and 3)                | 0                     | 0               | 1               | 1                        | 0                       | 0                   |
 | 2         | 1           | 0                                                          | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
@@ -207,9 +207,9 @@ M5 are mapped to M5.
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5** |
-| ---                       | ---    | ---    | ---    | ---    | ---                              | ---                              | ---    |
-| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5      |
+| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
+| ------------------------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
+| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5       |
 | All intra                 | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off) |
 
 Other rules:
@@ -233,19 +233,19 @@ Other rules:
 
 ##### Table 4. CCSO syntax written by SVT-AV2.
 
-| **Syntax element**                       | **Level**    | **Value written by SVT-AV2**                                                                                       |
-| ---                                      | ---          | ---                                                                                                                |
-| `enable_ccso`                            | Sequence     | 1 at the presets in Table 3 where the level is non-zero                                                            |
-| `ccso_unit_matches_sb_size`              | Sequence     | 0                                                                                                                  |
-| `ccso_frame_flag`                        | Frame        | 1 when at least one plane uses CCSO                                                                                |
-| `ccso_planes[plane]`                     | Frame        | Per-plane decision of the search                                                                                   |
-| `reuse_ccso`, `sb_reuse_ccso`            | Frame        | Inter frames only, from the search                                                                                 |
-| `ccso_ref_idx`                           | Frame        | Reference index when one of the reuse flags is set (present when more than one reference is available)            |
-| `ccso_bo_only`, `ccso_scale_idx`         | Frame        | Chosen mode and scale, when the parameters are not reused                                                          |
-| `ccso_quant_idx`, `ccso_ext_filter`, `ccso_edge_clf` | Frame | Edge mode only. `ccso_edge_clf` is present when the quantizer step is non-zero.                                |
-| `ccso_max_band_log2`                     | Frame        | 3 bits in band-only mode, 2 bits in edge mode                                                                      |
-| `ccso_offset_idx`                        | Frame        | One truncated-unary index per (band, class0, class1)                                                               |
-| `ccso_blk`                               | Block        | Per plane and CCSO unit, when `sb_reuse_ccso` is 0 (`entropy_coding.c: write_ccso()`)                             |
+| **Syntax element**                                   | **Level** | **Value written by SVT-AV2**                                                                           |
+| ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `enable_ccso`                                        | Sequence  | 1 at the presets in Table 3 where the level is non-zero                                                |
+| `ccso_unit_matches_sb_size`                          | Sequence  | 0                                                                                                      |
+| `ccso_frame_flag`                                    | Frame     | 1 when at least one plane uses CCSO                                                                    |
+| `ccso_planes[plane]`                                 | Frame     | Per-plane decision of the search                                                                       |
+| `reuse_ccso`, `sb_reuse_ccso`                        | Frame     | Inter frames only, from the search                                                                     |
+| `ccso_ref_idx`                                       | Frame     | Reference index when one of the reuse flags is set (present when more than one reference is available) |
+| `ccso_bo_only`, `ccso_scale_idx`                     | Frame     | Chosen mode and scale, when the parameters are not reused                                              |
+| `ccso_quant_idx`, `ccso_ext_filter`, `ccso_edge_clf` | Frame     | Edge mode only. `ccso_edge_clf` is present when the quantizer step is non-zero.                        |
+| `ccso_max_band_log2`                                 | Frame     | 3 bits in band-only mode, 2 bits in edge mode                                                          |
+| `ccso_offset_idx`                                    | Frame     | One truncated-unary index per (band, class0, class1)                                                   |
+| `ccso_blk`                                           | Block     | Per plane and CCSO unit, when `sb_reuse_ccso` is 0 (`entropy_coding.c: write_ccso()`)                  |
 
 `encode_ccso()` in `avm_bitstream.c` writes the frame syntax.
 
@@ -253,13 +253,13 @@ Other rules:
 
 ##### Table 5. Code provenance.
 
-| **SVT-AV2 file**                              | **Origin**                                                                                                                                                                                                                                                                       |
-| ---                                           | ---                                                                                                                                                                                                                                                                              |
-| `avm_compat/av2/common/ccso.c`                | Ported from libavm `av2/common/ccso.c`.                                                                                                                                                                                                                                          |
-| `avm_compat/av2/encoder/pickccso.c`           | Ported from libavm `av2/encoder/pickccso.c`, with the search refactors up to libavm 9c72cb56a7 and the ranked parameter search of libavm PR #5674. SVT-AV2 kept the nested search of libavm before 32383acba for the other levels, and added the chroma-first plane order with luma bypass, the early termination levels, the `ccso_param_reuse` switch (always on in libavm), the band-only statistics reuse, the band-candidate limit, and persistent search buffers (`CcsoCtx`). |
-| `ASM_AVX2/avm_highbd_ccso_avx2.c`             | Ported from libavm `av2/common/x86/highbd_ccso_avx2.c`. The 8-bit kernels (and their C versions in `ccso.c` and `pickccso.c`) are new in SVT-AV2.                                                                                                                              |
-| `enc_ccso.c`                                  | SVT-AV2 original (buffers, integration into the CDEF process, 8-bit path, recon write-back).                                                                                                                                                                                     |
-| CCSO levels in `enc_mode_config.c`            | SVT-AV2 original.                                                                                                                                                                                                                                                                |
+| **SVT-AV2 file**                    | **Origin**                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avm_compat/av2/common/ccso.c`      | Ported from libavm `av2/common/ccso.c`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `avm_compat/av2/encoder/pickccso.c` | Ported from libavm `av2/encoder/pickccso.c`, with the search refactors up to libavm 9c72cb56a7 and the ranked parameter search of libavm PR #5674. SVT-AV2 kept the nested search of libavm before 32383acba for the other levels, and added the chroma-first plane order with luma bypass, the early termination levels, the `ccso_param_reuse` switch (always on in libavm), the band-only statistics reuse, the band-candidate limit, and persistent search buffers (`CcsoCtx`). |
+| `ASM_AVX2/avm_highbd_ccso_avx2.c`   | Ported from libavm `av2/common/x86/highbd_ccso_avx2.c`. The 8-bit kernels (and their C versions in `ccso.c` and `pickccso.c`) are new in SVT-AV2.                                                                                                                                                                                                                                                                                                                                   |
+| `enc_ccso.c`                        | SVT-AV2 original (buffers, integration into the CDEF process, 8-bit path, recon write-back).                                                                                                                                                                                                                                                                                                                                                                                        |
+| CCSO levels in `enc_mode_config.c`  | SVT-AV2 original.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Notes
 

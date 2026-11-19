@@ -51,11 +51,11 @@ backward pass, a block with a large collected degradation (`mc_dep_dist`,
 `enc_handle.c: get_tpl()` sets `scs->tpl`. TPL is enabled only when all of the
 following hold:
 
-| **Condition** | **TPL off when** |
-| --- | --- |
-| Prediction structure | All intra, or low delay. |
+| **Condition**         | **TPL off when**                                       |
+| --------------------- | ------------------------------------------------------ |
+| Prediction structure  | All intra, or low delay.                               |
 | Adaptive quantization | `--aq-mode 0` (CQP: `--rc 0 --aq-mode 0`, or `--cqp`). |
-| Reference scaling | `resize_mode` other than 0 (rejected in SVT-AV2). |
+| Reference scaling     | `resize_mode` other than 0 (rejected in SVT-AV2).      |
 
 In practice, TPL runs in random access with CRF (`--crf`, or `--rc 0` with the
 default `--aq-mode 2`) and with VBR. CBR requires low delay, so CBR never uses
@@ -65,18 +65,18 @@ TPL. `--aq-mode 1` is rejected.
 
 ##### Table 1. Main TPL functions.
 
-| **Process** | **Function** | **Purpose** |
-| --- | --- | --- |
-| Initial Rate Control | `initial_rc_process.c: svt_aom_set_tpl_group()` | Set the TPL group controls (`tpl_ctrls`) and the r0 adjustment factor. |
-| Initial Rate Control | `initial_rc_process.c: store_extended_group()`, `validate_pic_for_tpl()` | Build the TPL group and mark the pictures that TPL processes. |
-| Initial Rate Control | `initial_rc_process.c: set_tpl_params()` | Set the dispenser controls of each picture of the group. |
-| Source Based Operations | `src_ops_process.c: tpl_mc_flow()` | Run the dispenser on the group, then the synthesizer. Runs for base layer pictures. |
-| TPL Dispenser | `src_ops_process.c: tpl_mc_flow_dispenser()`, `tpl_mc_flow_dispenser_sb_generic()` | Code the 64x64 blocks of one picture and store the statistics. |
-| Source Based Operations | `src_ops_process.c: tpl_mc_flow_synthesizer()` | Propagate the statistics of one picture into its references (`tpl_model_update()`). |
-| Rate Control | `src_ops_process.c: svt_aom_generate_r0beta()` | Compute `r0`, `beta` and the lambda scaling factors (called from `rc_process.c: rc_init_frame_stats()`). |
-| Rate Control | `rc_crf_cqp.c: crf_qindex_calc()` | CRF picture q-index from `r0`. |
-| Rate Control | `rc_vbr_cbr.c: process_tpl_stats_frame_kf_gfu_boost()`, `rc_pick_q_and_bounds()` | VBR boosts and picture q-index from `r0`. |
-| Rate Control | `rc_aq.c: svt_aom_sb_qp_derivation_tpl_la()`, `sb_setup_lambda()` | SB q-index from `beta`, block lambda from the scaling factors. |
+| **Process**             | **Function**                                                                       | **Purpose**                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Initial Rate Control    | `initial_rc_process.c: svt_aom_set_tpl_group()`                                    | Set the TPL group controls (`tpl_ctrls`) and the r0 adjustment factor.                                   |
+| Initial Rate Control    | `initial_rc_process.c: store_extended_group()`, `validate_pic_for_tpl()`           | Build the TPL group and mark the pictures that TPL processes.                                            |
+| Initial Rate Control    | `initial_rc_process.c: set_tpl_params()`                                           | Set the dispenser controls of each picture of the group.                                                 |
+| Source Based Operations | `src_ops_process.c: tpl_mc_flow()`                                                 | Run the dispenser on the group, then the synthesizer. Runs for base layer pictures.                      |
+| TPL Dispenser           | `src_ops_process.c: tpl_mc_flow_dispenser()`, `tpl_mc_flow_dispenser_sb_generic()` | Code the 64x64 blocks of one picture and store the statistics.                                           |
+| Source Based Operations | `src_ops_process.c: tpl_mc_flow_synthesizer()`                                     | Propagate the statistics of one picture into its references (`tpl_model_update()`).                      |
+| Rate Control            | `src_ops_process.c: svt_aom_generate_r0beta()`                                     | Compute `r0`, `beta` and the lambda scaling factors (called from `rc_process.c: rc_init_frame_stats()`). |
+| Rate Control            | `rc_crf_cqp.c: crf_qindex_calc()`                                                  | CRF picture q-index from `r0`.                                                                           |
+| Rate Control            | `rc_vbr_cbr.c: process_tpl_stats_frame_kf_gfu_boost()`, `rc_pick_q_and_bounds()`   | VBR boosts and picture q-index from `r0`.                                                                |
+| Rate Control            | `rc_aq.c: svt_aom_sb_qp_derivation_tpl_la()`, `sb_setup_lambda()`                  | SB q-index from `beta`, block lambda from the scaling factors.                                           |
 
 ### 2.3 TPL group and r0 generation flags
 
@@ -260,34 +260,34 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 
 ##### Table 2. TPL control signals.
 
-| **Signal** | **Level** | **Description** |
-| --- | --- | --- |
-| scs->tpl | Sequence | TPL on/off (`get_tpl()`). |
-| enable | Picture | TPL on for the picture (group level > 0). |
-| reduced_tpl_group | Picture | -1: use all pictures of the group; n: use only temporal layers <= n. |
-| r0_adjust_factor | Picture | Factor that compensates `r0` for missing pictures or lookahead. |
-| synth_blk_size | Picture | Synthesizer grid: 16 or 32 (32 only at group level 4 for >= 720p). |
-| compute_rate | Picture | Estimate the coefficient rate in the dispenser. |
-| disable_intra_pred_nref | Picture | Skip intra in non-reference pictures. |
-| intra_mode_end | Picture | Last intra mode tested (`DC_PRED` or `PAETH_PRED`). |
-| intra_use_recon_neighbours | Picture | Intra search with TPL reconstruction neighbors instead of source neighbors. |
-| use_sad_in_src_search | Picture | SAD instead of SATD in the source search. |
-| dispenser_search_level | Picture | Dispenser block size: 0: 16x16, 1: 32x32, 2: 64x64. |
-| subpel_depth | Picture | Sub-pel precision: `FULL_PEL`, `HALF_PEL`, `QUARTER_PEL` or `EIGHTH_PEL`. |
-| subpel_search_type | Picture | Sub-pel filter taps (`USE_2_TAPS`, `USE_4_TAPS`). |
-| max_mv_starts | Picture | Maximum number of sub-pel search start points: the ME vector, then the above and left TPL vectors (3 at levels 0 to 5, 1 at level 6). |
+| **Signal**                 | **Level** | **Description**                                                                                                                       |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| scs->tpl                   | Sequence  | TPL on/off (`get_tpl()`).                                                                                                             |
+| enable                     | Picture   | TPL on for the picture (group level > 0).                                                                                             |
+| reduced_tpl_group          | Picture   | -1: use all pictures of the group; n: use only temporal layers <= n.                                                                  |
+| r0_adjust_factor           | Picture   | Factor that compensates `r0` for missing pictures or lookahead.                                                                       |
+| synth_blk_size             | Picture   | Synthesizer grid: 16 or 32 (32 only at group level 4 for >= 720p).                                                                    |
+| compute_rate               | Picture   | Estimate the coefficient rate in the dispenser.                                                                                       |
+| disable_intra_pred_nref    | Picture   | Skip intra in non-reference pictures.                                                                                                 |
+| intra_mode_end             | Picture   | Last intra mode tested (`DC_PRED` or `PAETH_PRED`).                                                                                   |
+| intra_use_recon_neighbours | Picture   | Intra search with TPL reconstruction neighbors instead of source neighbors.                                                           |
+| use_sad_in_src_search      | Picture   | SAD instead of SATD in the source search.                                                                                             |
+| dispenser_search_level     | Picture   | Dispenser block size: 0: 16x16, 1: 32x32, 2: 64x64.                                                                                   |
+| subpel_depth               | Picture   | Sub-pel precision: `FULL_PEL`, `HALF_PEL`, `QUARTER_PEL` or `EIGHTH_PEL`.                                                             |
+| subpel_search_type         | Picture   | Sub-pel filter taps (`USE_2_TAPS`, `USE_4_TAPS`).                                                                                     |
+| max_mv_starts              | Picture   | Maximum number of sub-pel search start points: the ME vector, then the above and left TPL vectors (3 at levels 0 to 5, 1 at level 6). |
 
 ##### Table 3. TPL levels for the supported presets.
 
-| **Preset** | **Group level** | **reduced_tpl_group** | **synth_blk_size** | **Dispenser level** | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps** |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| MR | 1 | -1 | 16 | 1 | 1 | PAETH_PRED | 1 | 1/8 pel, 4 taps |
-| M0 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
-| M1 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
-| M2 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
-| M3 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
-| M4 | 2 | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16 | 3 | 0 | DC_PRED | 0 | 1/4 pel, 2 taps |
-| M5 | 2 | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16 | 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) | 0 | DC_PRED | 0 | base: 1/4 pel; layers 1 to 3: 1/2 pel; layers 4 and 5: full pel; 2 taps |
+| **Preset** | **Group level** | **reduced_tpl_group**                                     | **synth_blk_size** | **Dispenser level**                             | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps**                                                 |
+| ---------- | --------------- | --------------------------------------------------------- | ------------------ | ----------------------------------------------- | ---------------- | ------------------ | ------------------------------ | ----------------------------------------------------------------------- |
+| MR         | 1               | -1                                                        | 16                 | 1                                               | 1                | PAETH_PRED         | 1                              | 1/8 pel, 4 taps                                                         |
+| M0         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
+| M1         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
+| M2         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
+| M3         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
+| M4         | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                                               | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps                                                         |
+| M5         | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) | 0                | DC_PRED            | 0                              | base: 1/4 pel; layers 1 to 3: 1/2 pel; layers 4 and 5: full pel; 2 taps |
 
 The group level depends only on the preset (`svt_aom_get_tpl_group_level()`).
 The dispenser level depends on the preset and, at M5, on the temporal layer of
@@ -356,13 +356,13 @@ structure.
 
 ##### Table 4. Statistics stored per block after the dispenser.
 
-| **Variable** | **Intra block** | **Inter block** |
-| --- | --- | --- |
-| srcrf_dist | Same as recrf_dist | From the source-based coding |
-| recrf_dist | From the reconstruction-based coding | max(recrf_dist, srcrf_dist) |
-| srcrf_rate | Same as recrf_rate | From the source-based coding |
-| recrf_rate | From the reconstruction-based coding | max(recrf_rate, srcrf_rate) |
-| mv, ref_frame_index | - | Best motion vector and reference |
+| **Variable**        | **Intra block**                      | **Inter block**                  |
+| ------------------- | ------------------------------------ | -------------------------------- |
+| srcrf_dist          | Same as recrf_dist                   | From the source-based coding     |
+| recrf_dist          | From the reconstruction-based coding | max(recrf_dist, srcrf_dist)      |
+| srcrf_rate          | Same as recrf_rate                   | From the source-based coding     |
+| recrf_rate          | From the reconstruction-based coding | max(recrf_rate, srcrf_rate)      |
+| mv, ref_frame_index | -                                    | Best motion vector and reference |
 
 ## Appendix C: Example of synthesizer operations
 
@@ -378,10 +378,10 @@ order. Block (i, j) is block j of picture i.
 ![tpl_fig5](./img/tpl_fig5.png)
 
 | **Picture** | **References** |
-| --- | --- |
-| 7 | 6 and 8 |
-| 5 | 6 |
-| 6 | 8 |
+| ----------- | -------------- |
+| 7           | 6 and 8        |
+| 5           | 6              |
+| 6           | 8              |
 
 - Picture 7: assume block (7, 0) predicts from picture 8 and its prediction
   block (the blue block) overlaps blocks (8, 0), (8, 1), (8, 4) and (8, 5).
@@ -408,10 +408,10 @@ Before QPS, `r0` is adjusted for the pictures that TPL did not see:
 
 ##### Table 5. Division factors (`rc_process.c`).
 
-| **hierarchical_levels** | **0** | **1** | **2** | **3** | **4** | **5** |
-| --- | --- | --- | --- | --- | --- | --- |
-| svt_av2_tpl_hl_islice_div_factor | 1 | 2 | 2 | 1 | 1 | 0.7 |
-| svt_av2_tpl_hl_base_frame_div_factor | 1 | 3 | 3 | 2 | 1 | 1 |
+| **hierarchical_levels**              | **0** | **1** | **2** | **3** | **4** | **5** |
+| ------------------------------------ | ----- | ----- | ----- | ----- | ----- | ----- |
+| svt_av2_tpl_hl_islice_div_factor     | 1     | 2     | 2     | 1     | 1     | 0.7   |
+| svt_av2_tpl_hl_base_frame_div_factor | 1     | 3     | 3     | 2     | 1     | 1     |
 
 `r0_adjust_factor` (`svt_aom_set_tpl_group()`):
 

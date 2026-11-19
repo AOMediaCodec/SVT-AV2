@@ -214,47 +214,47 @@ turns OPFL off above 360p.
 
 ##### Table 1. Control flags.
 
-| **Flag** | **Level** | **Values** | **Description** | **Where set** |
-| --- | --- | --- | --- | --- |
-| `opfl_ctrls.refine` (`OpflCtrls`) | Sequence | 0, 1, 2 | `REFINE_NONE`, `REFINE_SWITCHABLE`, `REFINE_ALL` (Table 2). | `enc_handle.c` via `set_opfl_ctrls()` / `svt_aom_get_opfl_level()` (`enc_mode_config.c`) |
-| `opfl_ctrls.md_start_stage` | Sequence (encoder only) | `MD_STAGE_0` to `MD_STAGE_3` | First MD stage whose predictions use OPFL (Table 2). | `set_opfl_ctrls()` |
-| `refinemv_ctrls.enabled` (`RefinemvCtrls`) | Sequence | 0, 1 | RefineMV on/off. | `enc_handle.c` via `set_refinemv_ctrls()` / `svt_aom_get_refinemv_level()` |
-| `refinemv_ctrls.srch_bias`, `refinemv_ctrls.exit_bias` | Sequence (encoder only) | % | MD cost bias against the decoder work of RefineMV (Table 3). | `set_refinemv_ctrls()` |
-| `enable_opfl_refine` | Sequence | 0-3 | Equal to `opfl_ctrls.refine`. `REFINE_AUTO` (3) is not used. | `av2_fill_sequence_header_defaults()` |
-| `enable_refinemv` | Sequence | 0, 1 | Equal to `refinemv_ctrls.enabled`. | `av2_fill_sequence_header_defaults()` |
-| `enable_tip_refinemv` | Sequence | 0, 1 | `(enable_refinemv \|\| enable_opfl_refine) && tip_ctrls.tip_refinemv`. | `av2_fill_sequence_header_defaults()` |
-| `opfl_refine_type` | Frame | 0-2 | Equal to `enable_opfl_refine` on every frame. | `av2_fill_common_from_svt2()` (`resource_coordination_process.c`) |
-| `amvd_ctrls.inj_opfl`, `amvd_ctrls.inj_near_new_opfl` | MD | 0, 1 | Inject OPFL variants of AMVD candidates. | `set_amvd_controls()` |
+| **Flag**                                               | **Level**               | **Values**                   | **Description**                                                        | **Where set**                                                                            |
+| ------------------------------------------------------ | ----------------------- | ---------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `opfl_ctrls.refine` (`OpflCtrls`)                      | Sequence                | 0, 1, 2                      | `REFINE_NONE`, `REFINE_SWITCHABLE`, `REFINE_ALL` (Table 2).            | `enc_handle.c` via `set_opfl_ctrls()` / `svt_aom_get_opfl_level()` (`enc_mode_config.c`) |
+| `opfl_ctrls.md_start_stage`                            | Sequence (encoder only) | `MD_STAGE_0` to `MD_STAGE_3` | First MD stage whose predictions use OPFL (Table 2).                   | `set_opfl_ctrls()`                                                                       |
+| `refinemv_ctrls.enabled` (`RefinemvCtrls`)             | Sequence                | 0, 1                         | RefineMV on/off.                                                       | `enc_handle.c` via `set_refinemv_ctrls()` / `svt_aom_get_refinemv_level()`               |
+| `refinemv_ctrls.srch_bias`, `refinemv_ctrls.exit_bias` | Sequence (encoder only) | %                            | MD cost bias against the decoder work of RefineMV (Table 3).           | `set_refinemv_ctrls()`                                                                   |
+| `enable_opfl_refine`                                   | Sequence                | 0-3                          | Equal to `opfl_ctrls.refine`. `REFINE_AUTO` (3) is not used.           | `av2_fill_sequence_header_defaults()`                                                    |
+| `enable_refinemv`                                      | Sequence                | 0, 1                         | Equal to `refinemv_ctrls.enabled`.                                     | `av2_fill_sequence_header_defaults()`                                                    |
+| `enable_tip_refinemv`                                  | Sequence                | 0, 1                         | `(enable_refinemv \|\| enable_opfl_refine) && tip_ctrls.tip_refinemv`. | `av2_fill_sequence_header_defaults()`                                                    |
+| `opfl_refine_type`                                     | Frame                   | 0-2                          | Equal to `enable_opfl_refine` on every frame.                          | `av2_fill_common_from_svt2()` (`resource_coordination_process.c`)                        |
+| `amvd_ctrls.inj_opfl`, `amvd_ctrls.inj_near_new_opfl`  | MD                      | 0, 1                         | Inject OPFL variants of AMVD candidates.                               | `set_amvd_controls()`                                                                    |
 
 ## 3. Optimization of the algorithm
 
 ##### Table 2. OPFL levels (`svt_aom_get_opfl_level()`).
 
-| **Level** | **refine** | **md_start_stage** | **MD behavior** |
-| --- | --- | --- | --- |
-| 0 | `REFINE_NONE` | `MD_STAGE_0` | No OPFL. |
-| 1 | `REFINE_SWITCHABLE` | `MD_STAGE_0` | OPFL candidates injected as described in section 2. |
-| 2 | `REFINE_ALL` | `MD_STAGE_0` | No OPFL candidates; every eligible compound-average block uses OPFL. |
-| 3 | `REFINE_ALL` | `MD_STAGE_1` | As level 2, but MD stage 0 predicts without OPFL. |
-| 4 | `REFINE_ALL` | `MD_STAGE_2` | As level 2, but MD stages 0 and 1 predict without OPFL. |
-| 5 | `REFINE_ALL` | `MD_STAGE_3` | As level 2, but only MD stage 3 predicts with OPFL. |
+| **Level** | **refine**          | **md_start_stage** | **MD behavior**                                                      |
+| --------- | ------------------- | ------------------ | -------------------------------------------------------------------- |
+| 0         | `REFINE_NONE`       | `MD_STAGE_0`       | No OPFL.                                                             |
+| 1         | `REFINE_SWITCHABLE` | `MD_STAGE_0`       | OPFL candidates injected as described in section 2.                  |
+| 2         | `REFINE_ALL`        | `MD_STAGE_0`       | No OPFL candidates; every eligible compound-average block uses OPFL. |
+| 3         | `REFINE_ALL`        | `MD_STAGE_1`       | As level 2, but MD stage 0 predicts without OPFL.                    |
+| 4         | `REFINE_ALL`        | `MD_STAGE_2`       | As level 2, but MD stages 0 and 1 predict without OPFL.              |
+| 5         | `REFINE_ALL`        | `MD_STAGE_3`       | As level 2, but only MD stage 3 predicts with OPFL.                  |
 
 ##### Table 3. RefineMV levels (`svt_aom_get_refinemv_level()`).
 
 | **Level** | **enabled** | **srch_bias** | **exit_bias** |
-| --- | --- | --- | --- |
-| 0 | 0 | 0 | 0 |
-| 1 | 1 | 0 | 0 |
-| 2 | 1 | 5 | 2 |
+| --------- | ----------- | ------------- | ------------- |
+| 0         | 0           | 0             | 0             |
+| 1         | 1           | 0             | 0             |
+| 2         | 1           | 5             | 2             |
 
 ##### Table 4. Settings per supported preset (random access).
 
-| **Preset** | **OPFL level** | **RefineMV level** | **AMVD OPFL injection** |
-| --- | --- | --- | --- |
-| MR | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
-| M0-M2 | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off |
-| M3, M4 | 3 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off (no OPFL candidates under `REFINE_ALL`) |
-| M5 | 4 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off (no OPFL candidates under `REFINE_ALL`) |
+| **Preset** | **OPFL level**                            | **RefineMV level** | **AMVD OPFL injection**                                |
+| ---------- | ----------------------------------------- | ------------------ | ------------------------------------------------------ |
+| MR         | 1 (0 with `--fast-decode` 1/2 above 360p) | 1                  | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
+| M0-M2      | 1 (0 with `--fast-decode` 1/2 above 360p) | 1                  | AMVD off                                               |
+| M3, M4     | 3 (0 with `--fast-decode` 1/2 above 360p) | 1                  | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
+| M5         | 4 (0 with `--fast-decode` 1/2 above 360p) | 1                  | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
 
 OPFL levels 2 and 5 and RefineMV level 2 are not used by any preset. RefineMV
 level 2 adds a bias against decoder work to the MD cost: the cost of a
@@ -277,11 +277,11 @@ pruning is off. At M0 to M2 the levels used (2 and 3) keep all references for
 Sequence header (5.4.6,
 [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
 
-| **Syntax element** | **SVT-AV2 value** |
-| --- | --- |
+| **Syntax element**            | **SVT-AV2 value**                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `enable_opfl_refine` (2 bits) | 1 (`REFINE_SWITCHABLE`) at MR to M2, 2 (`REFINE_ALL`) at M3 to M5; 0 with `--fast-decode` above 360p |
-| `enable_refinemv` | 1 |
-| `enable_tip_refinemv` | 1 (present when `enable_tip` = 1) |
+| `enable_refinemv`             | 1                                                                                                    |
+| `enable_tip_refinemv`         | 1 (present when `enable_tip` = 1)                                                                    |
 
 Frame header: `frame_opfl_refine_type()` writes no bits, because
 `enable_opfl_refine` is never `REFINE_AUTO` (`write_frame_opfl_refine_type()`
@@ -304,16 +304,16 @@ Block level (5.20.7.6,
 
 ##### Table 5. Code provenance.
 
-| **SVT-AV2 file / function** | **Origin** | **Notes** |
-| --- | --- | --- |
-| `avm_compat/av2/common/reconinter.c`, `reconinter.h` (OPFL, RefineMV, `get_default_refinemv_flag()`, `switchable_refinemv_flag()`, `enable_refined_mvs_in_tmvp()`) | libavm `av2/common/reconinter.c`, `reconinter.h` | Ported. The `*_lbd()` 8-bit path is SVT-AV2. |
-| `avm_compat/av2/common/av2_common_int.h` (`opfl_allowed_cur_refs_bsize()`, `opfl_allowed_cur_pred_mode()`) | libavm `av2/common/av2_common_int.h` | Ported. The scaled-reference checks are commented out in the port (marked TODO). |
-| `ASM_SSE4_1/avm_optflow_refine_sse4.c`, `ASM_AVX2/avm_affine_optflow_refine_avx2.c`, `ASM_AVX2/avm_reconinter_avx2.c` | libavm `av2/common/x86/optflow_refine_sse4.c`, `affine_optflow_refine_avx2.c`, `reconinter_avx2.c` | Ported. |
-| `ASM_AVX512/avm_affine_optflow_refine_avx512.c`, `av2_copy_pred_array_lbd_avx2()`, `avm_sad_ds_lbd_avx2()` | SVT-AV2 | New kernels. Tested by `test/AvmOptflowRefineTest.cc`, `test/AvmRefinemvPadMcBorderTest.cc` and `test/AvmHbdSadTest.cc`. |
-| `avm_compat/av2/common/mvref_common.c: av2_copy_frame_refined_mvs()` | libavm `av2/common/mvref_common.c` | Ported. |
-| `mode_decision.c: av2_inject_optflow_candidates()`, OPFL injection in the NEAR, NEW-NEAR and AMVD injectors, `svt_refinemv_rebuild_subblock_mvs()` | SVT-AV2 | Follows the libavm mode list (`reuse_comp_mv_for_opfl`). |
-| `rd_cost.c` (`use_optflow` and `use_refinemv` rates), `entropy_coding.c`, `avm_bitstream.c` | libavm `av2/encoder/bitstream.c`, `rdopt.c` | Ported. |
-| `enc_mode_config.c: svt_aom_get_opfl_level()`, `set_opfl_ctrls()`, `svt_aom_get_refinemv_level()`, `set_refinemv_ctrls()` | SVT-AV2 | |
+| **SVT-AV2 file / function**                                                                                                                                        | **Origin**                                                                                         | **Notes**                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `avm_compat/av2/common/reconinter.c`, `reconinter.h` (OPFL, RefineMV, `get_default_refinemv_flag()`, `switchable_refinemv_flag()`, `enable_refined_mvs_in_tmvp()`) | libavm `av2/common/reconinter.c`, `reconinter.h`                                                   | Ported. The `*_lbd()` 8-bit path is SVT-AV2.                                                                             |
+| `avm_compat/av2/common/av2_common_int.h` (`opfl_allowed_cur_refs_bsize()`, `opfl_allowed_cur_pred_mode()`)                                                         | libavm `av2/common/av2_common_int.h`                                                               | Ported. The scaled-reference checks are commented out in the port (marked TODO).                                         |
+| `ASM_SSE4_1/avm_optflow_refine_sse4.c`, `ASM_AVX2/avm_affine_optflow_refine_avx2.c`, `ASM_AVX2/avm_reconinter_avx2.c`                                              | libavm `av2/common/x86/optflow_refine_sse4.c`, `affine_optflow_refine_avx2.c`, `reconinter_avx2.c` | Ported.                                                                                                                  |
+| `ASM_AVX512/avm_affine_optflow_refine_avx512.c`, `av2_copy_pred_array_lbd_avx2()`, `avm_sad_ds_lbd_avx2()`                                                         | SVT-AV2                                                                                            | New kernels. Tested by `test/AvmOptflowRefineTest.cc`, `test/AvmRefinemvPadMcBorderTest.cc` and `test/AvmHbdSadTest.cc`. |
+| `avm_compat/av2/common/mvref_common.c: av2_copy_frame_refined_mvs()`                                                                                               | libavm `av2/common/mvref_common.c`                                                                 | Ported.                                                                                                                  |
+| `mode_decision.c: av2_inject_optflow_candidates()`, OPFL injection in the NEAR, NEW-NEAR and AMVD injectors, `svt_refinemv_rebuild_subblock_mvs()`                 | SVT-AV2                                                                                            | Follows the libavm mode list (`reuse_comp_mv_for_opfl`).                                                                 |
+| `rd_cost.c` (`use_optflow` and `use_refinemv` rates), `entropy_coding.c`, `avm_bitstream.c`                                                                        | libavm `av2/encoder/bitstream.c`, `rdopt.c`                                                        | Ported.                                                                                                                  |
+| `enc_mode_config.c: svt_aom_get_opfl_level()`, `set_opfl_ctrls()`, `svt_aom_get_refinemv_level()`, `set_refinemv_ctrls()`                                          | SVT-AV2                                                                                            |                                                                                                                          |
 
 ## Notes
 

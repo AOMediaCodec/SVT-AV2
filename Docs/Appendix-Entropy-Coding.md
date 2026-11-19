@@ -87,14 +87,14 @@ assembles the OBUs of each frame and the temporal units
 
 ##### Table 1. OBUs emitted by SVT-AV2.
 
-| **OBU** | **When** | **Function** |
-| --- | --- | --- |
-| `OBU_TEMPORAL_DELIMITER` | Before every frame (one temporal unit per frame, `USE_IMPLICIT_OUTPUT`). | `svt_avm_encode_td()` |
-| `OBU_SEQUENCE_HEADER` | Before every key frame. | `svt_avm_encode_sps()` |
-| `OBU_CLOSED_LOOP_KEY` | Key frames (frame header and tile data). | `svt_avm_write_frame_obu()` |
-| `OBU_REGULAR_TILE_GROUP` | Inter frames (frame header and tile data). | `svt_avm_write_frame_obu()` |
-| `OBU_REGULAR_TIP` / `OBU_LEADING_TIP` | Frames coded as a TIP output frame (`TIP_FRAME_AS_OUTPUT`): frame header only, no tile data. | `svt_avm_write_frame_obu()` |
-| Metadata OBU | Never. Metadata attached to input pictures through the API is dropped with a warning. | `entropy_coding.c: svt_aom_write_metadata_av1()` |
+| **OBU**                               | **When**                                                                                     | **Function**                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `OBU_TEMPORAL_DELIMITER`              | Before every frame (one temporal unit per frame, `USE_IMPLICIT_OUTPUT`).                     | `svt_avm_encode_td()`                            |
+| `OBU_SEQUENCE_HEADER`                 | Before every key frame.                                                                      | `svt_avm_encode_sps()`                           |
+| `OBU_CLOSED_LOOP_KEY`                 | Key frames (frame header and tile data).                                                     | `svt_avm_write_frame_obu()`                      |
+| `OBU_REGULAR_TILE_GROUP`              | Inter frames (frame header and tile data).                                                   | `svt_avm_write_frame_obu()`                      |
+| `OBU_REGULAR_TIP` / `OBU_LEADING_TIP` | Frames coded as a TIP output frame (`TIP_FRAME_AS_OUTPUT`): frame header only, no tile data. | `svt_avm_write_frame_obu()`                      |
+| Metadata OBU                          | Never. Metadata attached to input pictures through the API is dropped with a warning.        | `entropy_coding.c: svt_aom_write_metadata_av1()` |
 
 Notes:
 
@@ -185,11 +185,11 @@ this frame as primary reference.
 of a transform block (`get_txb_ctx()`: `txb_skip_ctx`, `dc_sign_ctx`) and
 calls the AVM writers in `avm_compat/av2/encoder/encodetxb.c`:
 
-| **Function** | **Codes** |
-| --- | --- |
-| `av2_write_sig_txtype()` | `all_zero`, EOB or BOB (`code_eob()`), transform type (`av2_write_tx_type()`), `cctx_type`. |
-| `av2_write_coeffs_txb()` | Secondary transform type, base levels and base range with TCQ-state and low-frequency contexts, parity hiding, signs, high range (`write_high_range()`, `write_adaptive_hr()`). |
-| `av2_write_coeffs_txb_skip()` | FSC blocks (luma IDTX with `fsc_mode`, and inter/IntraBC luma IDTX when FSC is enabled). |
+| **Function**                  | **Codes**                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `av2_write_sig_txtype()`      | `all_zero`, EOB or BOB (`code_eob()`), transform type (`av2_write_tx_type()`), `cctx_type`.                                                                                     |
+| `av2_write_coeffs_txb()`      | Secondary transform type, base levels and base range with TCQ-state and low-frequency contexts, parity hiding, signs, high range (`write_high_range()`, `write_adaptive_hr()`). |
+| `av2_write_coeffs_txb_skip()` | FSC blocks (luma IDTX with `fsc_mode`, and inter/IntraBC luma IDTX when FSC is enabled).                                                                                        |
 
 After the block, the cumulative level (`av2_get_txb_entropy_context()`) is
 written into the above/left entropy contexts for the next blocks.
@@ -254,31 +254,31 @@ No command line option controls entropy coding.
 
 ##### Table 2. Control flags.
 
-| **Flag** | **Level** | **Description** |
-| --- | --- | --- |
-| enable_avg_cdf | Sequence | CDF averaging on/off (`svt_aom_get_avg_cdf_level()`). |
-| avg_cdf_type | Sequence | 0: blend primary and secondary reference CDFs. 1: average the tile CDFs (used only with `single_picture_header_flag`). |
-| cross_frame_context | Frame | Always `CROSS_FRAME_CONTEXT_FORWARD`. |
-| disable_cdf_update | Frame | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2). |
-| primary_ref_frame | Frame | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference. |
-| pri_ref_search | Picture | 1: code the tiles once per candidate primary reference and keep the smallest (random access and low delay, MR to M3). 0: use the derived primary reference (M4 and M5, all intra, rtc). |
-| cdf_ctrl.update_se | Picture | Update the mode decision CDFs and the mode/MV cost tables per superblock. |
-| cdf_ctrl.update_coef | Picture | Update the coefficient CDFs and cost tables per superblock. |
-| USE_AV2_COEFF_COST | Build | 1: AVM coefficient cost model in mode decision (default). |
+| **Flag**             | **Level** | **Description**                                                                                                                                                                         |
+| -------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| enable_avg_cdf       | Sequence  | CDF averaging on/off (`svt_aom_get_avg_cdf_level()`).                                                                                                                                   |
+| avg_cdf_type         | Sequence  | 0: blend primary and secondary reference CDFs. 1: average the tile CDFs (used only with `single_picture_header_flag`).                                                                  |
+| cross_frame_context  | Frame     | Always `CROSS_FRAME_CONTEXT_FORWARD`.                                                                                                                                                   |
+| disable_cdf_update   | Frame     | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2).                                                                                              |
+| primary_ref_frame    | Frame     | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference.                                         |
+| pri_ref_search       | Picture   | 1: code the tiles once per candidate primary reference and keep the smallest (random access and low delay, MR to M3). 0: use the derived primary reference (M4 and M5, all intra, rtc). |
+| cdf_ctrl.update_se   | Picture   | Update the mode decision CDFs and the mode/MV cost tables per superblock.                                                                                                               |
+| cdf_ctrl.update_coef | Picture   | Update the coefficient CDFs and cost tables per superblock.                                                                                                                             |
+| USE_AV2_COEFF_COST   | Build     | 1: AVM coefficient cost model in mode decision (default).                                                                                                                               |
 
 ## 3. Optimization of the algorithm
 
 ##### Table 3. Levels at the supported presets.
 
 | **Preset** | **enable_avg_cdf (avg_cdf_level)** | **update_cdf_level (RA, LD)** | **update_cdf_level (all intra)** | **pri_ref_search (RA, LD)** |
-| --- | --- | --- | --- | --- |
-| MR | 1 | 1 | - (mapped to M0) | 1 |
-| M0 | 1 | 1 | 1 | 1 |
-| M1 | 1 | 0 (1 at 4K and above) | 1 | 1 |
-| M2 | 1 | 0 (1 at 4K and above) | 1 | 1 |
-| M3 | 1 | 0 (1 at 4K and above) | 1 | 1 |
-| M4 | 1 | 0 (1 at 4K and above) | 0 | 0 |
-| M5 | 0 | 0 | 0 | 0 |
+| ---------- | ---------------------------------- | ----------------------------- | -------------------------------- | --------------------------- |
+| MR         | 1                                  | 1                             | - (mapped to M0)                 | 1                           |
+| M0         | 1                                  | 1                             | 1                                | 1                           |
+| M1         | 1                                  | 0 (1 at 4K and above)         | 1                                | 1                           |
+| M2         | 1                                  | 0 (1 at 4K and above)         | 1                                | 1                           |
+| M3         | 1                                  | 0 (1 at 4K and above)         | 1                                | 1                           |
+| M4         | 1                                  | 0 (1 at 4K and above)         | 0                                | 0                           |
+| M5         | 0                                  | 0                             | 0                                | 0                           |
 
 Presets above M5 are mapped to M5.
 

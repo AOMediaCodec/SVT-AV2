@@ -51,38 +51,38 @@ the encoder uses.
 
 ## 2. Terminology
 
-| Term | Meaning |
-|------|---------|
+| Term            | Meaning                                                                                                                                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Superblock (SB) | The largest coding block: 256x256, 128x128 or 64x64 in AV2. SVT-AV2 uses 128x128 below 720p and 256x256 from 720p at presets MR to M3, and 128x128 below 4K and 256x256 from 4K at M4 and M5, reduced to fit the shorter frame side (`select_sb_size()` in `enc_handle.c`). |
-| B64 | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size. |
-| Mini-GOP | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures. |
-| Temporal layer | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer. |
-| Segment | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5). |
-| SCS | Sequence control set: sequence-wide state and the validated configuration. |
-| PPCS | Picture parent control set: per-picture state for the pre-analysis part of the pipeline. |
-| PCS | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding). |
-| MD | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms. |
-| PD pass | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1). |
-| MDS0 to MDS3 | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages. |
-| TPL | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer. |
-| TF | Temporal filtering of the source of ALT-REF (base layer) and key pictures. |
-| `lp` | Level of parallelism, `--lp` (section 5). |
+| B64             | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size.                                                                                                                                                                  |
+| Mini-GOP        | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures.                                                                                                                                                                   |
+| Temporal layer  | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer.                                                                                                                                                                                 |
+| Segment         | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5).                                                                                                                                                          |
+| SCS             | Sequence control set: sequence-wide state and the validated configuration.                                                                                                                                                                                                  |
+| PPCS            | Picture parent control set: per-picture state for the pre-analysis part of the pipeline.                                                                                                                                                                                    |
+| PCS             | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding).                                                                                                                                                               |
+| MD              | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms.                                                                                                                                                                           |
+| PD pass         | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1).                                                                                                                                          |
+| MDS0 to MDS3    | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages.                                                                                                                                |
+| TPL             | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer.                                                                                                                                                        |
+| TF              | Temporal filtering of the source of ALT-REF (base layer) and key pictures.                                                                                                                                                                                                  |
+| `lp`            | Level of parallelism, `--lp` (section 5).                                                                                                                                                                                                                                   |
 
 ## 3. Library API and configuration flow
 
 The public API is in `Source/API/svt_av2_enc.h`. A client calls:
 
-| Call | What it does (`Source/Lib/Globals/enc_handle.c`) |
-|------|-----------------------------------------------|
-| `svt_av2_enc_init_handle()` | Allocates the encoder handle and fills the configuration with defaults (`svt_av2_set_default_params()` in `enc_settings.c`). |
-| `svt_av2_enc_set_parameter()` | Copies the client configuration into the sequence control set (`copy_api_from_app()`), validates it (`svt_av2_verify_settings()` in `enc_settings.c`), derives the sequence-level settings (`set_param_based_on_input()`), and sizes the buffer pools (`load_default_buffer_configuration_settings()`). An invalid or unsupported configuration is rejected here with `SVT_ErrorBadParameter`. |
-| `svt_av2_enc_init()` | Allocates the object pools and FIFOs, creates the process contexts and starts the threads. |
-| `svt_av2_enc_stream_header()` | Returns the sequence header OBU. |
-| `svt_av2_enc_send_picture()` | Copies an input picture into an input buffer (8-bit samples, or 10-bit samples split into 8 most significant and 2 least significant bits) and posts it to the pipeline. A buffer with the end-of-stream flag ends the stream. |
-| `svt_av2_enc_get_packet()` | Returns the next output packet (blocking at the end of the stream and in low delay). |
-| `svt_av2_enc_release_out_buffer()` | Returns a packet buffer to the pool. |
-| `svt_av2_get_recon()` | Returns a reconstructed picture when `recon_enabled` is set (`--recon` in the app). |
-| `svt_av2_enc_deinit()`, `svt_av2_enc_deinit_handle()` | Drain the pipeline, stop the threads and free everything. |
+| Call                                                  | What it does (`Source/Lib/Globals/enc_handle.c`)                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `svt_av2_enc_init_handle()`                           | Allocates the encoder handle and fills the configuration with defaults (`svt_av2_set_default_params()` in `enc_settings.c`).                                                                                                                                                                                                                                                                   |
+| `svt_av2_enc_set_parameter()`                         | Copies the client configuration into the sequence control set (`copy_api_from_app()`), validates it (`svt_av2_verify_settings()` in `enc_settings.c`), derives the sequence-level settings (`set_param_based_on_input()`), and sizes the buffer pools (`load_default_buffer_configuration_settings()`). An invalid or unsupported configuration is rejected here with `SVT_ErrorBadParameter`. |
+| `svt_av2_enc_init()`                                  | Allocates the object pools and FIFOs, creates the process contexts and starts the threads.                                                                                                                                                                                                                                                                                                     |
+| `svt_av2_enc_stream_header()`                         | Returns the sequence header OBU.                                                                                                                                                                                                                                                                                                                                                               |
+| `svt_av2_enc_send_picture()`                          | Copies an input picture into an input buffer (8-bit samples, or 10-bit samples split into 8 most significant and 2 least significant bits) and posts it to the pipeline. A buffer with the end-of-stream flag ends the stream.                                                                                                                                                                 |
+| `svt_av2_enc_get_packet()`                            | Returns the next output packet (blocking at the end of the stream and in low delay).                                                                                                                                                                                                                                                                                                           |
+| `svt_av2_enc_release_out_buffer()`                    | Returns a packet buffer to the pool.                                                                                                                                                                                                                                                                                                                                                           |
+| `svt_av2_get_recon()`                                 | Returns a reconstructed picture when `recon_enabled` is set (`--recon` in the app).                                                                                                                                                                                                                                                                                                            |
+| `svt_av2_enc_deinit()`, `svt_av2_enc_deinit_handle()` | Drain the pipeline, stop the threads and free everything.                                                                                                                                                                                                                                                                                                                                      |
 
 Parameters can also be set by name with `svt_av2_enc_parse_parameter()`, which
 is what the sample application (`Source/App`) and `--svtav2-params` use. The
@@ -129,24 +129,24 @@ flowchart TD
     EC -. reference release .-> PM
 ```
 
-| Process | Kernel / file | Threads | Role |
-|---------|---------------|---------|------|
-| Resource coordination | `svt_aom_resource_coordination_kernel()`, `resource_coordination_process.c` | 1 | Takes input pictures, allocates the PPCS, applies configuration changes, and fills the AV2 sequence header (`av2_fill_sequence_header_defaults()`). |
-| Picture analysis | `svt_aom_picture_analysis_kernel()`, `pic_analysis_process.c` | N | Pads the source, builds the 1/4 and 1/16 downsampled pictures, computes statistics (variance, histograms) and detects screen content. |
-| Picture decision | `svt_aom_picture_decision_kernel()`, `pd_process.c` | 1 | Reorders pictures into mini-GOPs, decides frame types, temporal layers and reference lists, and runs temporal filtering of the base layer and key pictures. |
-| Motion estimation | `svt_aom_motion_estimation_kernel()`, `me_process.c` | N (segments) | Hierarchical and integer open-loop motion estimation on B64s; global motion estimation. |
-| Initial rate control | `svt_aom_initial_rate_control_kernel()`, `initial_rc_process.c` | 1 | Gathers the motion estimation statistics in lookahead order. |
-| Source-based operations | `svt_aom_source_based_operations_kernel()`, `src_ops_process.c` | N | Per-picture source statistics and TPL setup. |
-| TPL dispenser | `svt_aom_tpl_disp_kernel()`, `src_ops_process.c` | N (segments) | Runs the TPL model on 64x64 units in a wavefront. |
-| Picture manager | `svt_aom_picture_manager_kernel()`, `pic_manager_process.c` | 1 | Keeps the decoded picture buffer, starts a picture once its references are available, and releases references. |
-| Rate control | `svt_aom_rate_control_kernel()`, `rc_process.c` | 1 | Picks the picture q-index (CRF/CQP, VBR, CBR) and updates the model with the actual size from packetization. |
-| Mode decision configuration | `svt_aom_mode_decision_configuration_kernel()`, `md_config_process.c` | N | Picture-level setup for MD: superblock q-indexes, CDF and rate tables, TIP frame build, picture-level tool decisions. |
-| Mode decision / EncDec | `svt_aom_mode_decision_kernel()`, `enc_dec_process.c`, `md_process.c`, `product_coding_loop.c` | N (segments) | Partition and mode search, transform and quantization, reconstruction, in superblock waves. |
-| Deblocking filter | `svt_aom_dlf_kernel()`, `dlf_process.c` | N | Deblocking filter level search and filtering. |
-| CDEF | `svt_aom_cdef_kernel()`, `cdef_process.c` | N (segments) | CDEF search and filtering, then the CCSO search. |
-| Restoration | `svt_aom_rest_kernel()`, `rest_process.c` | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost at MR. |
-| Entropy coding | `svt_aom_entropy_coding_kernel()`, `ec_process.c` | N (tiles) | Writes the tile data with the AV2 entropy coder, searches the primary reference frame (MR to M3), and decides TIP output (with the TIP output cost search at M0-M5). |
-| Packetization | `svt_aom_packetization_kernel()`, `packetization_process.c` | 1 | Writes the frame headers and OBUs, restores display order, and outputs packets. |
+| Process                     | Kernel / file                                                                                  | Threads      | Role                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resource coordination       | `svt_aom_resource_coordination_kernel()`, `resource_coordination_process.c`                    | 1            | Takes input pictures, allocates the PPCS, applies configuration changes, and fills the AV2 sequence header (`av2_fill_sequence_header_defaults()`).                  |
+| Picture analysis            | `svt_aom_picture_analysis_kernel()`, `pic_analysis_process.c`                                  | N            | Pads the source, builds the 1/4 and 1/16 downsampled pictures, computes statistics (variance, histograms) and detects screen content.                                |
+| Picture decision            | `svt_aom_picture_decision_kernel()`, `pd_process.c`                                            | 1            | Reorders pictures into mini-GOPs, decides frame types, temporal layers and reference lists, and runs temporal filtering of the base layer and key pictures.          |
+| Motion estimation           | `svt_aom_motion_estimation_kernel()`, `me_process.c`                                           | N (segments) | Hierarchical and integer open-loop motion estimation on B64s; global motion estimation.                                                                              |
+| Initial rate control        | `svt_aom_initial_rate_control_kernel()`, `initial_rc_process.c`                                | 1            | Gathers the motion estimation statistics in lookahead order.                                                                                                         |
+| Source-based operations     | `svt_aom_source_based_operations_kernel()`, `src_ops_process.c`                                | N            | Per-picture source statistics and TPL setup.                                                                                                                         |
+| TPL dispenser               | `svt_aom_tpl_disp_kernel()`, `src_ops_process.c`                                               | N (segments) | Runs the TPL model on 64x64 units in a wavefront.                                                                                                                    |
+| Picture manager             | `svt_aom_picture_manager_kernel()`, `pic_manager_process.c`                                    | 1            | Keeps the decoded picture buffer, starts a picture once its references are available, and releases references.                                                       |
+| Rate control                | `svt_aom_rate_control_kernel()`, `rc_process.c`                                                | 1            | Picks the picture q-index (CRF/CQP, VBR, CBR) and updates the model with the actual size from packetization.                                                         |
+| Mode decision configuration | `svt_aom_mode_decision_configuration_kernel()`, `md_config_process.c`                          | N            | Picture-level setup for MD: superblock q-indexes, CDF and rate tables, TIP frame build, picture-level tool decisions.                                                |
+| Mode decision / EncDec      | `svt_aom_mode_decision_kernel()`, `enc_dec_process.c`, `md_process.c`, `product_coding_loop.c` | N (segments) | Partition and mode search, transform and quantization, reconstruction, in superblock waves.                                                                          |
+| Deblocking filter           | `svt_aom_dlf_kernel()`, `dlf_process.c`                                                        | N            | Deblocking filter level search and filtering.                                                                                                                        |
+| CDEF                        | `svt_aom_cdef_kernel()`, `cdef_process.c`                                                      | N (segments) | CDEF search and filtering, then the CCSO search.                                                                                                                     |
+| Restoration                 | `svt_aom_rest_kernel()`, `rest_process.c`                                                      | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost at MR.                                                                              |
+| Entropy coding              | `svt_aom_entropy_coding_kernel()`, `ec_process.c`                                              | N (tiles)    | Writes the tile data with the AV2 entropy coder, searches the primary reference frame (MR to M3), and decides TIP output (with the TIP output cost search at M0-M5). |
+| Packetization               | `svt_aom_packetization_kernel()`, `packetization_process.c`                                    | 1            | Writes the frame headers and OBUs, restores display order, and outputs packets.                                                                                      |
 
 The thread and buffer counts are set in
 `load_default_buffer_configuration_settings()` (`enc_handle.c`). The processes
@@ -176,17 +176,17 @@ process. 0 picks a level from the number of cores: 1 core gives 1, 2 cores give
 2, up to 5 cores give 3, up to 11 give 4, up to 23 give 5, and more give 6
 (`get_default_level_of_parallelism()`). The level is not a thread count.
 
-| Process | lp 1 | lp 2 | lp 3 | lp 4-5, or lp 6 up to 1080p | lp 6 above 1080p |
-|---------|------|------|------|---------------------------|------------------|
-| Picture analysis | 1 | 1 | 1 | 4 | 16 |
-| Motion estimation | 1 | 20 | 8 | 25 | 25 |
-| TPL dispenser | 1 | 6 | 6 | 6 | 12 |
-| Mode decision configuration | 1 | 1 | 2 | 3 | 8 |
-| Mode decision / EncDec | 1 | 3 | 4 (6 from 1080p) | 12 (lp 4), 16 (lp 5), 20 (lp 6) | 20 |
-| Deblocking | 1 | 1 | 2 | 3 | 8 |
-| CDEF | 1 | 6 | 6 | 6 | 8 |
-| Restoration | 1 | 1 | 2 | 4 | 10 |
-| Entropy coding | 1 | 1 | 2 | 4 | 10 |
+| Process                     | lp 1 | lp 2 | lp 3             | lp 4-5, or lp 6 up to 1080p     | lp 6 above 1080p |
+| --------------------------- | ---- | ---- | ---------------- | ------------------------------- | ---------------- |
+| Picture analysis            | 1    | 1    | 1                | 4                               | 16               |
+| Motion estimation           | 1    | 20   | 8                | 25                              | 25               |
+| TPL dispenser               | 1    | 6    | 6                | 6                               | 12               |
+| Mode decision configuration | 1    | 1    | 2                | 3                               | 8                |
+| Mode decision / EncDec      | 1    | 3    | 4 (6 from 1080p) | 12 (lp 4), 16 (lp 5), 20 (lp 6) | 20               |
+| Deblocking                  | 1    | 1    | 2                | 3                               | 8                |
+| CDEF                        | 1    | 6    | 6                | 6                               | 8                |
+| Restoration                 | 1    | 1    | 2                | 4                               | 10               |
+| Entropy coding              | 1    | 1    | 2                | 4                               | 10               |
 
 Each count is also capped by the amount of work available (segments and pictures
 in flight). The six single-instance processes (resource coordination, picture
@@ -230,24 +230,24 @@ its pool when the last one releases it.
 
 ### Main objects
 
-| Object | Defined in | Lifetime and content |
-|--------|-----------|----------------------|
-| `SequenceControlSet` | `sequence_control_set.h` | One per encoder instance: the validated configuration (`static_config`), the AV2 sequence header, the sequence-level tool controls and the pool sizes. |
-| `PictureParentControlSet` (PPCS) | `pcs.h` | One per input picture, from resource coordination to the end of coding: frame type, temporal layer, reference lists, motion estimation results, TPL statistics, picture-level tool levels, and the libavm `AV2_COMMON` state of the picture. |
-| `PictureControlSet` (PCS) | `pcs.h` | Allocated by the picture manager when a picture starts coding: per-superblock state, neighbor arrays for MD, CDEF/CCSO/restoration state, entropy coder contexts. |
-| `PictureBufferDesc` | `pic_buffer_desc.h` | A picture buffer: plane pointers, strides, borders. Used for input pictures, references and reconstructions. |
-| `ReferenceObject` | `reference_object.h` | A reconstructed reference picture (`reference_picture`, at the input bit depth), for 10-bit encodes its 16-bit copy (`reference_picture16b`), the motion field and the libavm reference buffer used for MV projection and TIP. |
-| Results objects (`*_results.c`) | | Small messages that carry a picture (and a segment index) from one process to the next. |
+| Object                           | Defined in               | Lifetime and content                                                                                                                                                                                                                         |
+| -------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SequenceControlSet`             | `sequence_control_set.h` | One per encoder instance: the validated configuration (`static_config`), the AV2 sequence header, the sequence-level tool controls and the pool sizes.                                                                                       |
+| `PictureParentControlSet` (PPCS) | `pcs.h`                  | One per input picture, from resource coordination to the end of coding: frame type, temporal layer, reference lists, motion estimation results, TPL statistics, picture-level tool levels, and the libavm `AV2_COMMON` state of the picture. |
+| `PictureControlSet` (PCS)        | `pcs.h`                  | Allocated by the picture manager when a picture starts coding: per-superblock state, neighbor arrays for MD, CDEF/CCSO/restoration state, entropy coder contexts.                                                                            |
+| `PictureBufferDesc`              | `pic_buffer_desc.h`      | A picture buffer: plane pointers, strides, borders. Used for input pictures, references and reconstructions.                                                                                                                                 |
+| `ReferenceObject`                | `reference_object.h`     | A reconstructed reference picture (`reference_picture`, at the input bit depth), for 10-bit encodes its 16-bit copy (`reference_picture16b`), the motion field and the libavm reference buffer used for MV projection and TIP.               |
+| Results objects (`*_results.c`)  |                          | Small messages that carry a picture (and a segment index) from one process to the next.                                                                                                                                                      |
 
 ## 7. Prediction structure and reference management
 
 ### Prediction structures
 
-| Structure | `--pred-struct` | Status |
-|-----------|-----------------|--------|
-| Random access: hierarchical mini-GOPs with forward and backward references | 2 (default) | Supported |
-| Low delay: hierarchical layers, references in the past only | 1 | Experimental |
-| All intra: every picture is a key frame | 0, or `--keyint 1`, or `--avif 1` | Experimental |
+| Structure                                                                  | `--pred-struct`                   | Status       |
+| -------------------------------------------------------------------------- | --------------------------------- | ------------ |
+| Random access: hierarchical mini-GOPs with forward and backward references | 2 (default)                       | Supported    |
+| Low delay: hierarchical layers, references in the past only                | 1                                 | Experimental |
+| All intra: every picture is a key frame                                    | 0, or `--keyint 1`, or `--avif 1` | Experimental |
 
 `--hierarchical-levels` (0 to 5) sets the depth of the hierarchy; a mini-GOP has
 `2^levels` pictures. The default for random access is 5 levels (6 temporal
@@ -363,21 +363,21 @@ input and 1 for 10-bit input (`enable_hbd_mode_decision`,
 is no 8-bit mode decision of 10-bit input. These parts of MD follow the bit
 depth:
 
-| MD part | 8-bit input (`hbd_md` = 0) | 10-bit input (`hbd_md` = 1) |
-|---------|----------------------------|-----------------------------|
-| Candidate prediction and reconstruction (`cand_bf->pred`, `cand_bf->recon`) | 8-bit | 16-bit |
-| Intra prediction, CfL and MHCCP | `intra_prediction_lbd()`, the `_lbd` AVM functions | `intra_prediction_hbd()`, the AVM functions |
-| Inter prediction, including OPFL, RefineMV, warp, BAWP, TIP and IntraBC | `inter_pu_prediction_lbd()`, `av2_enc_build_inter_predictor_lbd()`, from the 8-bit references (`svt_aom_get_ref_pic8_buffer()`), the 8-bit TIP frame (`svt_aom_get_tip_ref_pic8_buffer()`) and, for IntraBC, the 8-bit reconstruction | `inter_pu_prediction_hbd()`, `av2_enc_build_inter_predictor()`, from the 16-bit references, TIP frame and reconstruction |
-| Interpolation filter search | `av2_interpolation_filter_search_lbd()` | `av2_interpolation_filter_search()` |
-| ME and PME sub-pel searches (`md_subpel_search()`) | `av2_find_best_sub_pixel_tree_lbd()` | `av2_find_best_sub_pixel_tree()` |
-| AVM motion searches: compound (NEW_NEWMV joint search, NEW_NEARMV and NEAR_NEWMV), JMVD, AMVD, WARPMV MVD and warp searches | 8-bit twins of the AVM searches, on the 8-bit source and references | AVM searches, on `input_frame16bit` and the 16-bit references |
-| IntraBC hash and block vector searches | 8-bit twins, on the 8-bit source and reconstruction | 16-bit |
-| TIP frame, TIP NEWMV search and TIP output frame cost | 8-bit TIP frame and SSE on the 8-bit pictures | 16-bit |
-| MVD sign derivation search | 8-bit prediction and model RD | 16-bit prediction and model RD |
-| Inter-intra and CWP searches | 8-bit | 16-bit |
-| Masked compound search | 8-bit (`use_8bit_search`) | 16-bit |
-| Transform, quantization and distortion | 8-bit (`xd->bd` = 8) | 16-bit |
-| Palette | Searched (I pictures only at M4 and M5), `svt_av2_search_palette_luma()` | Searched at MR and M0 only, `svt_av2_search_palette_luma_hbd()` |
+| MD part                                                                                                                     | 8-bit input (`hbd_md` = 0)                                                                                                                                                                                                            | 10-bit input (`hbd_md` = 1)                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Candidate prediction and reconstruction (`cand_bf->pred`, `cand_bf->recon`)                                                 | 8-bit                                                                                                                                                                                                                                 | 16-bit                                                                                                                   |
+| Intra prediction, CfL and MHCCP                                                                                             | `intra_prediction_lbd()`, the `_lbd` AVM functions                                                                                                                                                                                    | `intra_prediction_hbd()`, the AVM functions                                                                              |
+| Inter prediction, including OPFL, RefineMV, warp, BAWP, TIP and IntraBC                                                     | `inter_pu_prediction_lbd()`, `av2_enc_build_inter_predictor_lbd()`, from the 8-bit references (`svt_aom_get_ref_pic8_buffer()`), the 8-bit TIP frame (`svt_aom_get_tip_ref_pic8_buffer()`) and, for IntraBC, the 8-bit reconstruction | `inter_pu_prediction_hbd()`, `av2_enc_build_inter_predictor()`, from the 16-bit references, TIP frame and reconstruction |
+| Interpolation filter search                                                                                                 | `av2_interpolation_filter_search_lbd()`                                                                                                                                                                                               | `av2_interpolation_filter_search()`                                                                                      |
+| ME and PME sub-pel searches (`md_subpel_search()`)                                                                          | `av2_find_best_sub_pixel_tree_lbd()`                                                                                                                                                                                                  | `av2_find_best_sub_pixel_tree()`                                                                                         |
+| AVM motion searches: compound (NEW_NEWMV joint search, NEW_NEARMV and NEAR_NEWMV), JMVD, AMVD, WARPMV MVD and warp searches | 8-bit twins of the AVM searches, on the 8-bit source and references                                                                                                                                                                   | AVM searches, on `input_frame16bit` and the 16-bit references                                                            |
+| IntraBC hash and block vector searches                                                                                      | 8-bit twins, on the 8-bit source and reconstruction                                                                                                                                                                                   | 16-bit                                                                                                                   |
+| TIP frame, TIP NEWMV search and TIP output frame cost                                                                       | 8-bit TIP frame and SSE on the 8-bit pictures                                                                                                                                                                                         | 16-bit                                                                                                                   |
+| MVD sign derivation search                                                                                                  | 8-bit prediction and model RD                                                                                                                                                                                                         | 16-bit prediction and model RD                                                                                           |
+| Inter-intra and CWP searches                                                                                                | 8-bit                                                                                                                                                                                                                                 | 16-bit                                                                                                                   |
+| Masked compound search                                                                                                      | 8-bit (`use_8bit_search`)                                                                                                                                                                                                             | 16-bit                                                                                                                   |
+| Transform, quantization and distortion                                                                                      | 8-bit (`xd->bd` = 8)                                                                                                                                                                                                                  | 16-bit                                                                                                                   |
+| Palette                                                                                                                     | Searched (I pictures only at M4 and M5), `svt_av2_search_palette_luma()`                                                                                                                                                              | Searched at MR and M0 only, `svt_av2_search_palette_luma_hbd()`                                                          |
 
 The AVM motion searches that MD sets up with `svt2_setup_subpel_ms_params()`
 (`mode_decision.c`) read the 8-bit source (`enhanced_pic`) and references
@@ -468,15 +468,15 @@ are still in the code but are not used, because these presets are mapped to M5.
 
 ## 10. Source code organization and provenance
 
-| Path | Content | Origin |
-|------|---------|--------|
-| `Source/API` | Public headers. `svt_av2_debug_macros.h` holds development switches. | SVT-AV1, renamed |
-| `Source/App` | Sample application `svtav2`: command line, Y4M/YUV input, IVF/OBU output. | SVT-AV1 |
-| `Source/Lib/Globals` | API entry points (`enc_handle.c`), configuration defaults and validation (`enc_settings.c`). | SVT-AV1, extended |
-| `Source/Lib/Codec` | Encoder processes, mode decision, rate control, motion estimation, TPL, temporal filtering, reference management, the libavm glue, and the bitstream writer (`avm_bitstream.c`). | SVT-AV1 framework, AV2 code added |
-| `Source/Lib/Codec/avm_compat` | Code ported from libavm `v1.0.0`, in libavm's `av2/common`, `av2/encoder` and `avm_dsp` layout: AV2 prediction (including TIP, optical flow, warped motion, DIP), transforms, quantization (TCQ, trellis), CDEF, CCSO, GDF, loop restoration, and encoder searches (interpolation filter, CCSO, restoration, palette). | libavm |
-| `Source/Lib/C_DEFAULT`, `Source/Lib/ASM_*` | C reference kernels and SIMD kernels (SSE2 to AVX-512, Neon, SVE, SVE2), selected at run time (`common_dsp_rtcd.c`, `aom_dsp_rtcd.c`). | SVT-AV1 and libavm, plus new AV2 kernels |
-| `test` | Unit tests (`SvtAv2UnitTests`), API tests (`SvtAv2ApiTests`), end-to-end tests, and the parameter checks (`test/param_check`). | SVT-AV1, extended |
+| Path                                       | Content                                                                                                                                                                                                                                                                                                                | Origin                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `Source/API`                               | Public headers. `svt_av2_debug_macros.h` holds development switches.                                                                                                                                                                                                                                                   | SVT-AV1, renamed                         |
+| `Source/App`                               | Sample application `svtav2`: command line, Y4M/YUV input, IVF/OBU output.                                                                                                                                                                                                                                              | SVT-AV1                                  |
+| `Source/Lib/Globals`                       | API entry points (`enc_handle.c`), configuration defaults and validation (`enc_settings.c`).                                                                                                                                                                                                                           | SVT-AV1, extended                        |
+| `Source/Lib/Codec`                         | Encoder processes, mode decision, rate control, motion estimation, TPL, temporal filtering, reference management, the libavm glue, and the bitstream writer (`avm_bitstream.c`).                                                                                                                                       | SVT-AV1 framework, AV2 code added        |
+| `Source/Lib/Codec/avm_compat`              | Code ported from libavm `v1.0.0`, in libavm's `av2/common`, `av2/encoder` and `avm_dsp` layout: AV2 prediction (including TIP, optical flow, warped motion, DIP), transforms, quantization (TCQ, trellis), CDEF, CCSO, GDF, loop restoration, and encoder searches (interpolation filter, CCSO, restoration, palette). | libavm                                   |
+| `Source/Lib/C_DEFAULT`, `Source/Lib/ASM_*` | C reference kernels and SIMD kernels (SSE2 to AVX-512, Neon, SVE, SVE2), selected at run time (`common_dsp_rtcd.c`, `aom_dsp_rtcd.c`).                                                                                                                                                                                 | SVT-AV1 and libavm, plus new AV2 kernels |
+| `test`                                     | Unit tests (`SvtAv2UnitTests`), API tests (`SvtAv2ApiTests`), end-to-end tests, and the parameter checks (`test/param_check`).                                                                                                                                                                                         | SVT-AV1, extended                        |
 
 The appendices include a code provenance section for each tool.
 

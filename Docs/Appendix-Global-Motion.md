@@ -90,16 +90,16 @@ The model of each reference is estimated in two steps:
 
 ##### Table 1. Main global motion functions.
 
-| **Process** | **Function** | **Purpose** |
-| --- | --- | --- |
-| Picture decision | `svt_aom_set_gm_controls()` (`enc_mode_config.c`) | Sets the GM controls from `svt_aom_derive_gm_level()`. |
-| Motion estimation (TF task) | `svt_aom_gm_pre_processor()` (`global_me.c`) | Optional pre-processing pass that detects GM activity on the base layer (`pp_enabled`). |
-| Motion estimation | `perform_gm_detection()` (`motion_estimation.c`) | Per 64x64 block, flags blocks whose ME MVs are uniform enough for GM (`rc_me_allow_gm`). |
-| Motion estimation | `svt_aom_global_motion_estimation()` (`global_me.c`) | Runs the GM search for the frame once ME is done for all 64x64 blocks. |
-| Motion estimation | `compute_global_motion()` (`global_me.c`) | Per reference: correspondences, RANSAC, refinement and model selection. |
-| Picture manager | `apply_implicit_ref_order()` (`pic_manager_process.c`) | Permutes the models together with the references when the references are reordered to the decoder ranking. |
-| Mode decision | `av2_inject_global_candidates()` (`mode_decision.c`) | Injects `GLOBALMV` and `GLOBAL_GLOBALMV` candidates. |
-| Entropy coding | `write_global_motion()` (`avm_bitstream.c`) | Writes the frame-level GM syntax. |
+| **Process**                 | **Function**                                           | **Purpose**                                                                                                |
+| --------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Picture decision            | `svt_aom_set_gm_controls()` (`enc_mode_config.c`)      | Sets the GM controls from `svt_aom_derive_gm_level()`.                                                     |
+| Motion estimation (TF task) | `svt_aom_gm_pre_processor()` (`global_me.c`)           | Optional pre-processing pass that detects GM activity on the base layer (`pp_enabled`).                    |
+| Motion estimation           | `perform_gm_detection()` (`motion_estimation.c`)       | Per 64x64 block, flags blocks whose ME MVs are uniform enough for GM (`rc_me_allow_gm`).                   |
+| Motion estimation           | `svt_aom_global_motion_estimation()` (`global_me.c`)   | Runs the GM search for the frame once ME is done for all 64x64 blocks.                                     |
+| Motion estimation           | `compute_global_motion()` (`global_me.c`)              | Per reference: correspondences, RANSAC, refinement and model selection.                                    |
+| Picture manager             | `apply_implicit_ref_order()` (`pic_manager_process.c`) | Permutes the models together with the references when the references are reordered to the decoder ranking. |
+| Mode decision               | `av2_inject_global_candidates()` (`mode_decision.c`)   | Injects `GLOBALMV` and `GLOBAL_GLOBALMV` candidates.                                                       |
+| Entropy coding              | `write_global_motion()` (`avm_bitstream.c`)            | Writes the frame-level GM syntax.                                                                          |
 
 ### Global motion estimation
 
@@ -178,12 +178,12 @@ Global motion has no command line token.
 
 ##### Table 2. Control flags for global motion.
 
-| **Flag** | **Level** | **Description** | **Where set** |
-| --- | --- | --- | --- |
-| `enable_global_motion` | Sequence | 1 when `svt_aom_get_gm_core_level()` is nonzero (MR only). | `av2_fill_sequence_header_defaults()` (`resource_coordination_process.c`) |
-| `gm_level` | Picture | 0 for I slices, when `enable_global_motion` is 0, or when reference scaling (`resize_mode` other than `RESIZE_NONE`) is on; `svt_aom_get_gm_core_level()` otherwise. | `svt_aom_derive_gm_level()` (`enc_mode_config.c`) |
-| `gm_ctrls` | Picture | Search controls derived from `gm_level` (Table 3). | `svt_aom_set_gm_controls()` |
-| `global_mv_injection` | Block (MD pass) | Injection of `GLOBALMV` / `GLOBAL_GLOBALMV` candidates. | `svt_aom_sig_deriv_enc_dec_default()` |
+| **Flag**               | **Level**       | **Description**                                                                                                                                                      | **Where set**                                                             |
+| ---------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `enable_global_motion` | Sequence        | 1 when `svt_aom_get_gm_core_level()` is nonzero (MR only).                                                                                                           | `av2_fill_sequence_header_defaults()` (`resource_coordination_process.c`) |
+| `gm_level`             | Picture         | 0 for I slices, when `enable_global_motion` is 0, or when reference scaling (`resize_mode` other than `RESIZE_NONE`) is on; `svt_aom_get_gm_core_level()` otherwise. | `svt_aom_derive_gm_level()` (`enc_mode_config.c`)                         |
+| `gm_ctrls`             | Picture         | Search controls derived from `gm_level` (Table 3).                                                                                                                   | `svt_aom_set_gm_controls()`                                               |
+| `global_mv_injection`  | Block (MD pass) | Injection of `GLOBALMV` / `GLOBAL_GLOBALMV` candidates.                                                                                                              | `svt_aom_sig_deriv_enc_dec_default()`                                     |
 
 ## 3. Optimization of the algorithm
 
@@ -194,39 +194,39 @@ start of `svt_aom_sig_deriv_multi_processes_default()` and
 
 ##### Table 3. Global motion search signals.
 
-| **Signal** | **Description** |
-| --- | --- |
-| `enabled` | Enables the GM search and the injection of GM candidates. |
-| `max_ref_frames` | Maximum number of references searched (first references in the list). |
-| `search_start_model`, `search_end_model` | Range of models searched (`ROTZOOM`, `AFFINE`). `TRANSLATION` is not allowed. |
-| `bypass_based_on_me` | Skips the search when the ME MVs do not show uniform motion (see section 2). |
-| `params_refinement_steps` | Number of refinement iterations. |
-| `downsample_level` | `GM_FULL`, `GM_DOWN` (1/2 per dimension), `GM_DOWN16` (1/4 per dimension), or adaptive (`GM_ADAPT_0`, `GM_ADAPT_1`) based on the ME distortion. |
-| `corners` | Fraction of the detected corners used (1: 1/4 to 4: all). Corner method only. |
-| `chess_rfn` | Evaluates the refinement error on half of the blocks. |
-| `match_sz` | Window size for the cross-correlation (odd). Corner method only. |
-| `pp_enabled` | Enables the pre-processor pass (forced to 0 with MV-based correspondences). |
-| `rfn_early_exit` | Early exit from the refinement. |
-| `correspondence_method` | `CORNERS` or MV-based (`MV_8x8` ... `MV_64x64`). |
+| **Signal**                               | **Description**                                                                                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                                | Enables the GM search and the injection of GM candidates.                                                                                       |
+| `max_ref_frames`                         | Maximum number of references searched (first references in the list).                                                                           |
+| `search_start_model`, `search_end_model` | Range of models searched (`ROTZOOM`, `AFFINE`). `TRANSLATION` is not allowed.                                                                   |
+| `bypass_based_on_me`                     | Skips the search when the ME MVs do not show uniform motion (see section 2).                                                                    |
+| `params_refinement_steps`                | Number of refinement iterations.                                                                                                                |
+| `downsample_level`                       | `GM_FULL`, `GM_DOWN` (1/2 per dimension), `GM_DOWN16` (1/4 per dimension), or adaptive (`GM_ADAPT_0`, `GM_ADAPT_1`) based on the ME distortion. |
+| `corners`                                | Fraction of the detected corners used (1: 1/4 to 4: all). Corner method only.                                                                   |
+| `chess_rfn`                              | Evaluates the refinement error on half of the blocks.                                                                                           |
+| `match_sz`                               | Window size for the cross-correlation (odd). Corner method only.                                                                                |
+| `pp_enabled`                             | Enables the pre-processor pass (forced to 0 with MV-based correspondences).                                                                     |
+| `rfn_early_exit`                         | Early exit from the refinement.                                                                                                                 |
+| `correspondence_method`                  | `CORNERS` or MV-based (`MV_8x8` ... `MV_64x64`).                                                                                                |
 
 ##### Table 4. Global motion levels.
 
-| **Level** | **Models** | **Bypass on ME** | **Correspondences** | **corners / match_sz** | **chess_rfn** | **pp_enabled** | **rfn_early_exit** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | GM off | | | | | | |
-| 1 | ROTZOOM, AFFINE | 0 | CORNERS | 4 / 13 | 0 | 0 | 0 |
-| 2 | ROTZOOM | 0 | CORNERS | 2 / 7 | 0 | 1 | 0 |
-| 3 | ROTZOOM | 1 | MV_8x8 (up to 480p), MV_16x16 (up to 1080p), MV_32x32 (above) | not used | 1 | 0 | 1 |
-| 4 | Same as level 3 | | | | | | |
+| **Level** | **Models**      | **Bypass on ME** | **Correspondences**                                           | **corners / match_sz** | **chess_rfn** | **pp_enabled** | **rfn_early_exit** |
+| --------- | --------------- | ---------------- | ------------------------------------------------------------- | ---------------------- | ------------- | -------------- | ------------------ |
+| 0         | GM off          |                  |                                                               |                        |               |                |                    |
+| 1         | ROTZOOM, AFFINE | 0                | CORNERS                                                       | 4 / 13                 | 0             | 0              | 0                  |
+| 2         | ROTZOOM         | 0                | CORNERS                                                       | 2 / 7                  | 0             | 1              | 0                  |
+| 3         | ROTZOOM         | 1                | MV_8x8 (up to 480p), MV_16x16 (up to 1080p), MV_32x32 (above) | not used               | 1             | 0              | 1                  |
+| 4         | Same as level 3 |                  |                                                               |                        |               |                |                    |
 
 All levels use `max_ref_frames` = 2, `params_refinement_steps` = 5 and
 `GM_FULL`.
 
 ##### Table 5. Global motion level per preset.
 
-| **Preset** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `gm_level` (all prediction structures) | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Preset**                             | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| -------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| `gm_level` (all prediction structures) | 3      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 `svt_aom_get_gm_core_level()` depends only on the preset, so global motion is
 on only at MR, and only on inter frames without reference scaling. At M0 to M5,
@@ -260,19 +260,19 @@ There is no difference between 8-bit and 10-bit encoding.
 
 ##### Table 6. Code provenance.
 
-| **SVT-AV2 file / function** | **Origin** | **Notes** |
-| --- | --- | --- |
-| `global_me.c` (`svt_aom_global_motion_estimation()`, `compute_global_motion()`, `svt_aom_gm_pre_processor()`) | SVT-AV1 | Adapted for AV2: `TRANSLATION` models rejected, parameter cost computed with the AVM sub-exponential coder (`avm_count_signed_primitive_refsubexpfin()`), MV-based correspondences indexed per AV2 reference. The libavm counterpart is `av2/encoder/global_motion_facade.c`. |
-| `global_motion.c` (`svt_av2_refine_integerized_param()`, `svt_av2_is_enough_erroradvantage()`, `gm_compute_correspondence()`) | SVT-AV1 (from libaom) | libavm counterpart: `av2/encoder/global_motion.c`. SVT keeps three error-advantage threshold sets and the chess-pattern refinement. |
-| `corner_detect.c`, `corner_match.c` (+ SIMD in `ASM_SSE4_1`, `ASM_AVX2`, `ASM_NEON`, `ASM_NEON_DOTPROD`, `ASM_SVE`) | SVT-AV1 (from libaom) | libavm counterparts: `avm_dsp/flow_estimation/corner_detect.c`, `corner_match.c`. SVT adds the configurable `match_sz`. |
-| `ransac.c` (`svt_aom_ransac()`) | libaom / libavm | Same code as libavm `avm_dsp/flow_estimation/ransac.c` (`avm_ransac()`) up to includes and naming. |
-| `third_party/fastfeat` | libaom | FAST-9 corner detector. |
-| `enc_warped_motion.c` (`svt_av2_warp_error()`), `warped_motion.c` | SVT-AV1 (from libaom) | SAD-based warp error used by the search. |
-| `motion_estimation.c: perform_gm_detection()`, `enc_mode_config.c: svt_aom_set_gm_controls()` | SVT-AV1 | GM level and ME-based bypass. |
-| `mode_decision.c: av2_inject_global_candidates()` | SVT-AV2 | Candidate injection on the AV2 mode set. |
-| `avm_bitstream.c: write_global_motion()`, `write_global_motion_params()` | libavm | From `av2/encoder/bitstream.c`. |
-| `avm_compat/av2/common/reconinter.c`, `blockd.h: is_global_mv_block()` | libavm | Global warp prediction. |
-| `pic_manager_process.c: apply_implicit_ref_order()` | SVT-AV2 | Reorders the models with the references. |
+| **SVT-AV2 file / function**                                                                                                   | **Origin**            | **Notes**                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `global_me.c` (`svt_aom_global_motion_estimation()`, `compute_global_motion()`, `svt_aom_gm_pre_processor()`)                 | SVT-AV1               | Adapted for AV2: `TRANSLATION` models rejected, parameter cost computed with the AVM sub-exponential coder (`avm_count_signed_primitive_refsubexpfin()`), MV-based correspondences indexed per AV2 reference. The libavm counterpart is `av2/encoder/global_motion_facade.c`. |
+| `global_motion.c` (`svt_av2_refine_integerized_param()`, `svt_av2_is_enough_erroradvantage()`, `gm_compute_correspondence()`) | SVT-AV1 (from libaom) | libavm counterpart: `av2/encoder/global_motion.c`. SVT keeps three error-advantage threshold sets and the chess-pattern refinement.                                                                                                                                           |
+| `corner_detect.c`, `corner_match.c` (+ SIMD in `ASM_SSE4_1`, `ASM_AVX2`, `ASM_NEON`, `ASM_NEON_DOTPROD`, `ASM_SVE`)           | SVT-AV1 (from libaom) | libavm counterparts: `avm_dsp/flow_estimation/corner_detect.c`, `corner_match.c`. SVT adds the configurable `match_sz`.                                                                                                                                                       |
+| `ransac.c` (`svt_aom_ransac()`)                                                                                               | libaom / libavm       | Same code as libavm `avm_dsp/flow_estimation/ransac.c` (`avm_ransac()`) up to includes and naming.                                                                                                                                                                            |
+| `third_party/fastfeat`                                                                                                        | libaom                | FAST-9 corner detector.                                                                                                                                                                                                                                                       |
+| `enc_warped_motion.c` (`svt_av2_warp_error()`), `warped_motion.c`                                                             | SVT-AV1 (from libaom) | SAD-based warp error used by the search.                                                                                                                                                                                                                                      |
+| `motion_estimation.c: perform_gm_detection()`, `enc_mode_config.c: svt_aom_set_gm_controls()`                                 | SVT-AV1               | GM level and ME-based bypass.                                                                                                                                                                                                                                                 |
+| `mode_decision.c: av2_inject_global_candidates()`                                                                             | SVT-AV2               | Candidate injection on the AV2 mode set.                                                                                                                                                                                                                                      |
+| `avm_bitstream.c: write_global_motion()`, `write_global_motion_params()`                                                      | libavm                | From `av2/encoder/bitstream.c`.                                                                                                                                                                                                                                               |
+| `avm_compat/av2/common/reconinter.c`, `blockd.h: is_global_mv_block()`                                                        | libavm                | Global warp prediction.                                                                                                                                                                                                                                                       |
+| `pic_manager_process.c: apply_implicit_ref_order()`                                                                           | SVT-AV2               | Reorders the models with the references.                                                                                                                                                                                                                                      |
 
 The libavm base-model selection (`pick_base_gm_params()` in
 `av2/encoder/global_motion_facade.c`) is not ported.

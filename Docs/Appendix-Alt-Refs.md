@@ -40,13 +40,13 @@ filtered picture.
 
 ### Where temporal filtering runs
 
-| **Step** | **Process** | **Function** |
-| --- | --- | --- |
-| Sequence-level TF level and per-type parameters | API / setup | `enc_handle.c: derive_tf_params()`, `tf_controls()`, `tf_ld_controls()` |
-| Per-picture parameter selection (key frame, base, L1, off) | Picture Decision | `pd_process.c: copy_tf_params()` |
-| Noise estimation and number of filtering pictures | Picture Decision | `pd_process.c: derive_tf_window_params()`, `ref_pics_modulation()` |
-| Dispatch of 64x64-block segments to the ME threads | Picture Decision | `pd_process.c: mctf_frame()` |
-| Filtering of one segment | Motion Estimation | `temporal_filtering.c: svt_av2_init_temporal_filtering()`, `produce_temporally_filtered_pic()` |
+| **Step**                                                   | **Process**       | **Function**                                                                                   |
+| ---------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
+| Sequence-level TF level and per-type parameters            | API / setup       | `enc_handle.c: derive_tf_params()`, `tf_controls()`, `tf_ld_controls()`                        |
+| Per-picture parameter selection (key frame, base, L1, off) | Picture Decision  | `pd_process.c: copy_tf_params()`                                                               |
+| Noise estimation and number of filtering pictures          | Picture Decision  | `pd_process.c: derive_tf_window_params()`, `ref_pics_modulation()`                             |
+| Dispatch of 64x64-block segments to the ME threads         | Picture Decision  | `pd_process.c: mctf_frame()`                                                                   |
+| Filtering of one segment                                   | Motion Estimation | `temporal_filtering.c: svt_av2_init_temporal_filtering()`, `produce_temporally_filtered_pic()` |
 
 ### Picture selection
 
@@ -208,34 +208,34 @@ luma noise level. The low-delay path also has a zero-motion variant
 
 ##### Table 1. Command line options.
 
-| **Option** | **Range (validated)** | **Default** | **Description** |
-| --- | --- | --- | --- |
-| `--enable-tf` | 0-2 (`svt_av2_verify_settings()`) | 1 | 0: off, 1: on with fixed strength, 2: on with adaptive strength. Forced to 0 for all intra. |
-| `--enable-kf-tf` | 0-1 | 1 | Filter key frames. Has no effect when `--enable-tf 0`. |
-| `--tf-strength` | 0-4 (`svt_av2_verify_settings()`) | auto (`TF_STRENGTH_AUTO`): 1 at q-index 135 or lower (8-bit scale), else 3 | Fixed strength used by `--enable-tf 1`. 4 is the strongest. The app help still says "default is 3". |
-| `--enable-overlays` | 0 | 0 | 1 is rejected (not supported yet). |
+| **Option**          | **Range (validated)**             | **Default**                                                                | **Description**                                                                                     |
+| ------------------- | --------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `--enable-tf`       | 0-2 (`svt_av2_verify_settings()`) | 1                                                                          | 0: off, 1: on with fixed strength, 2: on with adaptive strength. Forced to 0 for all intra.         |
+| `--enable-kf-tf`    | 0-1                               | 1                                                                          | Filter key frames. Has no effect when `--enable-tf 0`.                                              |
+| `--tf-strength`     | 0-4 (`svt_av2_verify_settings()`) | auto (`TF_STRENGTH_AUTO`): 1 at q-index 135 or lower (8-bit scale), else 3 | Fixed strength used by `--enable-tf 1`. 4 is the strongest. The app help still says "default is 3". |
+| `--enable-overlays` | 0                                 | 0                                                                          | 1 is rejected (not supported yet).                                                                  |
 
 ##### Table 2. Main TF control signals (`TfControls`, `definitions.h`).
 
-| **Signal** | **Description** |
-| --- | --- |
-| enabled | Filter the picture (0: off, 1: on). |
-| chroma_lvl | 0: luma only, 1: all planes, 2: chroma depending on the chroma noise level. |
-| num_past_pics, num_future_pics | Default number of past/future pictures. |
-| modulate_pics | Mode used to adjust the number of pictures (0: off). |
-| max_num_past_pics, max_num_future_pics | Maximum number of past/future pictures after adjustment. |
-| use_intra_for_noise_est | Reuse the key frame noise level instead of estimating it for each picture. |
-| hme_me_level | HME levels used by the TF motion search. |
-| max_precision | Last sub-pel refinement step (`SUBPEL_FORCE_STOP`: 1/8, 1/4, 1/2 pel or full pel). |
-| use_8bit_subpel | Sub-pel search on the 8-bit MSBs for 10-bit input. |
-| use_2tap | Bilinear filter in the 64x64 and 32x32 sub-pel searches. |
-| avoid_2d_qpel | Set by `tf_controls()`, but no longer read. |
-| pred_error_32x32_th | 32x32 prediction error under which the 16x16 sub-pel search is skipped. |
-| enable_8x8_pred | Also test 8x8 blocks. |
-| me_exit_th, use_pred_64x64_only_th | Early exits of the motion search. |
-| ref_frame_factor | Use every n-th neighboring picture. |
-| qp_opt | Scale the number of pictures with the q-index. |
-| use_zz_based_filter | Zero-motion filtering (low delay path only). |
+| **Signal**                             | **Description**                                                                    |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| enabled                                | Filter the picture (0: off, 1: on).                                                |
+| chroma_lvl                             | 0: luma only, 1: all planes, 2: chroma depending on the chroma noise level.        |
+| num_past_pics, num_future_pics         | Default number of past/future pictures.                                            |
+| modulate_pics                          | Mode used to adjust the number of pictures (0: off).                               |
+| max_num_past_pics, max_num_future_pics | Maximum number of past/future pictures after adjustment.                           |
+| use_intra_for_noise_est                | Reuse the key frame noise level instead of estimating it for each picture.         |
+| hme_me_level                           | HME levels used by the TF motion search.                                           |
+| max_precision                          | Last sub-pel refinement step (`SUBPEL_FORCE_STOP`: 1/8, 1/4, 1/2 pel or full pel). |
+| use_8bit_subpel                        | Sub-pel search on the 8-bit MSBs for 10-bit input.                                 |
+| use_2tap                               | Bilinear filter in the 64x64 and 32x32 sub-pel searches.                           |
+| avoid_2d_qpel                          | Set by `tf_controls()`, but no longer read.                                        |
+| pred_error_32x32_th                    | 32x32 prediction error under which the 16x16 sub-pel search is skipped.            |
+| enable_8x8_pred                        | Also test 8x8 blocks.                                                              |
+| me_exit_th, use_pred_64x64_only_th     | Early exits of the motion search.                                                  |
+| ref_frame_factor                       | Use every n-th neighboring picture.                                                |
+| qp_opt                                 | Scale the number of pictures with the q-index.                                     |
+| use_zz_based_filter                    | Zero-motion filtering (low delay path only).                                       |
 
 ## 3. Optimization of the algorithm
 
@@ -244,32 +244,32 @@ luma noise level. The low-delay path also has a zero-motion variant
 
 ##### Table 3. TF level per configuration.
 
-| **Configuration** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Random access | 1 | 1 | 1 | 1 | 1 | 2 | 5 |
-| Low delay (experimental) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| All intra (experimental) | off | off | off | off | off | off | off |
+| **Configuration**        | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ------------------------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| Random access            | 1      | 1      | 1      | 1      | 1      | 2      | 5      |
+| Low delay (experimental) | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
+| All intra (experimental) | off    | off    | off    | off    | off    | off    | off    |
 
 The first pass of a two-pass VBR encode runs at an internal preset (M9, see
 `set_multi_pass_params()`) and therefore uses TF level 9.
 
 ##### Table 4. TF level 1 parameters.
 
-| **Signal** | **Key frame** | **Base** | **L1** |
-| --- | --- | --- | --- |
-| num_past_pics / num_future_pics | 0 / 24 | 1 / 1 | 1 / 1 |
-| modulate_pics | 1 | 1 | 1 |
-| max pictures per side | mini-GOP size (future only) | min(mini-GOP size, 7) | min(mini-GOP size / 2, 1), 2 for 6 layers |
-| hme_me_level | 1 | 1 | 1 |
-| max_precision | `EIGHTH_PEL` | `EIGHTH_PEL` | `EIGHTH_PEL` |
-| chroma_lvl | 1 | 1 | 1 |
-| pred_error_32x32_th | 0 | 0 | 0 |
-| enable_8x8_pred | 1 | 1 | 1 |
-| use_8bit_subpel | 1 | 1 | 1 |
-| use_2tap, avoid_2d_qpel | 0 | 0 | 0 |
-| early exits (me_exit_th, use_pred_64x64_only_th) | 0 | 0 | 0 |
-| ref_frame_factor | 1 | 1 | 1 |
-| qp_opt | 0 | 0 | 0 |
+| **Signal**                                       | **Key frame**               | **Base**              | **L1**                                    |
+| ------------------------------------------------ | --------------------------- | --------------------- | ----------------------------------------- |
+| num_past_pics / num_future_pics                  | 0 / 24                      | 1 / 1                 | 1 / 1                                     |
+| modulate_pics                                    | 1                           | 1                     | 1                                         |
+| max pictures per side                            | mini-GOP size (future only) | min(mini-GOP size, 7) | min(mini-GOP size / 2, 1), 2 for 6 layers |
+| hme_me_level                                     | 1                           | 1                     | 1                                         |
+| max_precision                                    | `EIGHTH_PEL`                | `EIGHTH_PEL`          | `EIGHTH_PEL`                              |
+| chroma_lvl                                       | 1                           | 1                     | 1                                         |
+| pred_error_32x32_th                              | 0                           | 0                     | 0                                         |
+| enable_8x8_pred                                  | 1                           | 1                     | 1                                         |
+| use_8bit_subpel                                  | 1                           | 1                     | 1                                         |
+| use_2tap, avoid_2d_qpel                          | 0                           | 0                     | 0                                         |
+| early exits (me_exit_th, use_pred_64x64_only_th) | 0                           | 0                     | 0                                         |
+| ref_frame_factor                                 | 1                           | 1                     | 1                                         |
+| qp_opt                                           | 0                           | 0                     | 0                                         |
 
 At level 1, base pictures use 1 + 5 pictures per side, or 1 + 6
 (`TF_MAX_EXTENSION`) when the key frame filtering ratio is high, capped by the
@@ -278,15 +278,15 @@ maximum.
 Levels 2 (M4) and 5 (M5) keep the number of pictures, the maximums and
 `chroma_lvl` of level 1, and change these signals (`tf_controls()`):
 
-| **Signal** | **Level 2 (M4)** | **Level 5 (M5)** |
-| --- | --- | --- |
-| modulate_pics (key / base / L1) | 1 / 2 / 1 | 1 / 3 / 2 |
-| pred_error_32x32_th | 8 * 32 * 32 | 20 * 32 * 32 |
-| hme_me_level | 1 | 2 |
-| max_precision | `EIGHTH_PEL` | `QUARTER_PEL` |
-| enable_8x8_pred | 1 | 0 |
-| use_2tap | 0 | 1 |
-| qp_opt | 0 | 1 |
+| **Signal**                      | **Level 2 (M4)** | **Level 5 (M5)** |
+| ------------------------------- | ---------------- | ---------------- |
+| modulate_pics (key / base / L1) | 1 / 2 / 1        | 1 / 3 / 2        |
+| pred_error_32x32_th             | 8 * 32 * 32      | 20 * 32 * 32     |
+| hme_me_level                    | 1                | 2                |
+| max_precision                   | `EIGHTH_PEL`     | `QUARTER_PEL`    |
+| enable_8x8_pred                 | 1                | 0                |
+| use_2tap                        | 0                | 1                |
+| qp_opt                          | 0                | 1                |
 
 ## 4. Signaling
 

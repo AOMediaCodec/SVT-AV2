@@ -10,11 +10,11 @@ AV2 predicts chroma from the reconstructed luma of the same block in three
 ways. They share the chroma mode `UV_CFL_PRED` and are selected by
 `cfl_index`:
 
-| **cfl_index**       | **Prediction** |
-| ---                 | ---            |
-| `CFL_EXPLICIT`      | CfL with signaled scaling factors (as in AV1) |
+| **cfl_index**       | **Prediction**                                       |
+| ------------------- | ---------------------------------------------------- |
+| `CFL_EXPLICIT`      | CfL with signaled scaling factors (as in AV1)        |
 | `CFL_DERIVED_ALPHA` | CfL with a scaling factor derived from the neighbors |
-| `CFL_MULTI`         | MHCCP |
+| `CFL_MULTI`         | MHCCP                                                |
 
 ### Luma downsampling
 
@@ -23,12 +23,12 @@ filters selected for the whole sequence by `cfl_ds_filter_index`
 (`Cfl_Filters_420`,
 [section 7.13.5](https://av2.aomedia.org/v1.0.0/index.html#predict_chroma_from_luma_process)):
 
-| **cfl_ds_filter_index** | **Filter** |
-| --- | --- |
-| 0 | 2x2 average of the co-located samples |
-| 1 | 6-tap [1 2 1; 1 2 1] |
-| 2 | 5-tap cross centered on the co-located sample (1, 1, 4, 1, 1) |
-| 3 | Same as 0 |
+| **cfl_ds_filter_index** | **Filter**                                                    |
+| ----------------------- | ------------------------------------------------------------- |
+| 0                       | 2x2 average of the co-located samples                         |
+| 1                       | 6-tap [1 2 1; 1 2 1]                                          |
+| 2                       | 5-tap cross centered on the co-located sample (1, 1, 4, 1, 1) |
+| 3                       | Same as 0                                                     |
 
 The specification also uses this index for the luma downsampling of the
 loop restoration filtering process.
@@ -188,14 +188,14 @@ There is no command line option for CfL or MHCCP.
 
 ##### Table 1. Control flags for CfL and MHCCP.
 
-| **Signal** | **Level / values** | **Description** | **Where set** |
-| --- | --- | --- | --- |
-| `enable_cfl_intra` | Sequence, 0/1 | 1 when `svt_aom_get_cfl_level_default()` is nonzero. | `resource_coordination_process.c: av2_fill_sequence_header_defaults()` |
-| `enable_mhccp` | Sequence, 0/1 | 1 when `svt_aom_get_mhccp_level_default()` is nonzero (8-bit and 10-bit). | `av2_fill_sequence_header_defaults()` |
-| `cfl_ds_filter_index` | Sequence, 0 to 2 | Luma downsampling filter, chosen once per sequence. | `av2_set_downsample_filter_options()` |
-| `SELECT_CFL_DS_FILTER` | Build, 0 to 3 | 0 to 2 force a filter, 3 (default) selects it automatically. | `resource_coordination_process.c` |
-| `cfl_level` | Picture, 0 to 5 | Sets `CflCtrls` (`enabled`, `cplx_th`). | `enc_mode_config.c: svt_aom_get_cfl_level_default()`, `set_cfl_ctrls()` |
-| `mhccp_level` | Picture, 0/1 | Sets `MhccpCtrls.enabled`. | `svt_aom_get_mhccp_level_default()`, `set_mhccp_ctrls()` |
+| **Signal**             | **Level / values** | **Description**                                                           | **Where set**                                                           |
+| ---------------------- | ------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `enable_cfl_intra`     | Sequence, 0/1      | 1 when `svt_aom_get_cfl_level_default()` is nonzero.                      | `resource_coordination_process.c: av2_fill_sequence_header_defaults()`  |
+| `enable_mhccp`         | Sequence, 0/1      | 1 when `svt_aom_get_mhccp_level_default()` is nonzero (8-bit and 10-bit). | `av2_fill_sequence_header_defaults()`                                   |
+| `cfl_ds_filter_index`  | Sequence, 0 to 2   | Luma downsampling filter, chosen once per sequence.                       | `av2_set_downsample_filter_options()`                                   |
+| `SELECT_CFL_DS_FILTER` | Build, 0 to 3      | 0 to 2 force a filter, 3 (default) selects it automatically.              | `resource_coordination_process.c`                                       |
+| `cfl_level`            | Picture, 0 to 5    | Sets `CflCtrls` (`enabled`, `cplx_th`).                                   | `enc_mode_config.c: svt_aom_get_cfl_level_default()`, `set_cfl_ctrls()` |
+| `mhccp_level`          | Picture, 0/1       | Sets `MhccpCtrls.enabled`.                                                | `svt_aom_get_mhccp_level_default()`, `set_mhccp_ctrls()`                |
 
 In PD pass 0 (the first partitioning pass), `cfl_level` and `mhccp_level` are
 0 (`svt_aom_sig_deriv_enc_dec_default()`).
@@ -204,25 +204,25 @@ In PD pass 0 (the first partitioning pass), `cfl_level` and `mhccp_level` are
 
 ##### Table 2. CfL levels (`set_cfl_ctrls()`).
 
-| **cfl_level** | **enabled** | **cplx_th** |
-| --- | --- | --- |
-| 0 | 0 | - |
-| 1 | 1 | 0 (no complexity check) |
-| 2 | 1 | 0 |
-| 3 | 1 | 5 |
-| 4 | 1 | 10 |
-| 5 | 1 | 55 |
+| **cfl_level** | **enabled** | **cplx_th**             |
+| ------------- | ----------- | ----------------------- |
+| 0             | 0           | -                       |
+| 1             | 1           | 0 (no complexity check) |
+| 2             | 1           | 0                       |
+| 3             | 1           | 5                       |
+| 4             | 1           | 10                      |
+| 5             | 1           | 55                      |
 
 MHCCP has two levels: 0 (off) and 1 (all 3 directions evaluated).
 
 ##### Table 3. Levels per supported preset.
 
-| **Signal** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `cfl_level` | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| `mhccp_level` | 1 | 1 | 1 | 1 | 1 | 0 | 0 |
-| `enable_cfl_intra` | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| `enable_mhccp` | 1 | 1 | 1 | 1 | 1 | 0 | 0 |
+| **Signal**         | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ------------------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| `cfl_level`        | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| `mhccp_level`      | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
+| `enable_cfl_intra` | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| `enable_mhccp`     | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
 
 Random access, low delay and all intra (experimental) all use the default
 level functions for CfL and MHCCP, for 8-bit and 10-bit input.
@@ -232,16 +232,16 @@ transform RD). 10-bit encodes run it on 16-bit samples.
 
 ## 4. Signaling
 
-| **Syntax element** | **Level** | **Value written by SVT-AV2** |
-| --- | --- | --- |
-| `enable_cfl_intra` | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M5 |
-| `cfl_ds_filter_index` | Sequence (2 bits, not for monochrome) | Result of `av2_set_downsample_filter_options()` |
-| `enable_mhccp` | Sequence | 1 at MR to M3, 0 at M4 and M5 |
-| `is_cfl` | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax)) | When CfL or MHCCP is allowed for the block |
-| `cfl_mhccp` | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax)) | When both CfL and MHCCP are allowed |
-| `cfl_index` | Block | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |
-| `cfl_mh_dir` | Block | MHCCP direction (0 to 2) |
-| `cfl_alpha_signs`, `cfl_alpha_u`, `cfl_alpha_v` | Block | Explicit CfL only |
+| **Syntax element**                              | **Level**                                                                                  | **Value written by SVT-AV2**                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `enable_cfl_intra`                              | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M5                                                |
+| `cfl_ds_filter_index`                           | Sequence (2 bits, not for monochrome)                                                      | Result of `av2_set_downsample_filter_options()`              |
+| `enable_mhccp`                                  | Sequence                                                                                   | 1 at MR to M3, 0 at M4 and M5                                |
+| `is_cfl`                                        | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax))    | When CfL or MHCCP is allowed for the block                   |
+| `cfl_mhccp`                                     | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax))      | When both CfL and MHCCP are allowed                          |
+| `cfl_index`                                     | Block                                                                                      | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |
+| `cfl_mh_dir`                                    | Block                                                                                      | MHCCP direction (0 to 2)                                     |
+| `cfl_alpha_signs`, `cfl_alpha_u`, `cfl_alpha_v` | Block                                                                                      | Explicit CfL only                                            |
 
 The block syntax is written by `write_intra_uv_mode()`,
 `write_cfl_mhccp_switch()`, `write_cfl_index()`, `write_mh_dir()` and
@@ -250,17 +250,17 @@ The block syntax is written by `write_intra_uv_mode()`,
 
 ## 5. Code provenance
 
-| **SVT-AV2 file / function** | **Origin** |
-| --- | --- |
-| `Source/Lib/Codec/avm_compat/av2/common/cfl.c`, `cfl.h`, `cfl_simd.h` | Ported from libavm `av2/common/cfl.c`, `cfl.h`, `x86/cfl_simd.h`. The 8-bit (`_lbd`) functions and the neighbor staging changes are SVT-AV2 additions. Unused libavm code is kept commented out. |
-| `Source/Lib/Codec/recon_intra.c` (`mhccp_implicit_fetch_neighbor_luma()`, `av2_mhccp_implicit_fetch_neighbor_*()`, CfL DC subsampled predictor) | Ported from libavm `av2/common/reconintra.c`; `_lbd` versions and the edge repetition in `mhccp_implicit_fetch_neighbor_luma*()` are SVT-AV2 additions |
-| `Source/Lib/ASM_AVX2/cfl_avx2.c` | High bit depth CfL and MHCCP kernels ported from libavm `av2/common/x86/cfl_avx2.c`; the 8-bit kernels are SVT-AV2 additions |
-| `Source/Lib/Codec/tx_loop.c: av2_cfl_rd_pick_alpha()` | SVT-AV2 code that follows libavm `av2/encoder/intra_mode_search.c: cfl_rd_pick_alpha()` (same search order and early termination) |
-| `Source/Lib/Codec/tx_loop.c: av2_cfl_prediction()`, `svt_av2_sdp_chroma_search()` | SVT-AV2 original. libavm evaluates CfL, derived CfL and the 3 MHCCP directions as extra entries of the chroma mode loop in `av2_rd_pick_intra_sbuv_mode()`. |
-| `Source/Lib/Codec/resource_coordination_process.c: av2_set_downsample_filter_options()` and helpers | Ported from libavm `av2/encoder/encoder.c` (same names). Called once per sequence instead of per key frame. |
-| `Source/Lib/Codec/rd_cost.c: intra_uv_mode_rate()` | SVT-AV2 code after libavm `get_uv_mode_cost()` and the CfL rate terms of `av2_rd_pick_intra_sbuv_mode()` |
-| `Source/Lib/Codec/entropy_coding.c` CfL writers | Ported from libavm `av2/encoder/bitstream.c` |
-| `Source/Lib/Codec/enc_mode_config.c` (`set_cfl_ctrls()`, `set_mhccp_ctrls()`) | `CflCtrls` comes from SVT-AV1; `MhccpCtrls` is SVT-AV2 original |
+| **SVT-AV2 file / function**                                                                                                                     | **Origin**                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Source/Lib/Codec/avm_compat/av2/common/cfl.c`, `cfl.h`, `cfl_simd.h`                                                                           | Ported from libavm `av2/common/cfl.c`, `cfl.h`, `x86/cfl_simd.h`. The 8-bit (`_lbd`) functions and the neighbor staging changes are SVT-AV2 additions. Unused libavm code is kept commented out. |
+| `Source/Lib/Codec/recon_intra.c` (`mhccp_implicit_fetch_neighbor_luma()`, `av2_mhccp_implicit_fetch_neighbor_*()`, CfL DC subsampled predictor) | Ported from libavm `av2/common/reconintra.c`; `_lbd` versions and the edge repetition in `mhccp_implicit_fetch_neighbor_luma*()` are SVT-AV2 additions                                           |
+| `Source/Lib/ASM_AVX2/cfl_avx2.c`                                                                                                                | High bit depth CfL and MHCCP kernels ported from libavm `av2/common/x86/cfl_avx2.c`; the 8-bit kernels are SVT-AV2 additions                                                                     |
+| `Source/Lib/Codec/tx_loop.c: av2_cfl_rd_pick_alpha()`                                                                                           | SVT-AV2 code that follows libavm `av2/encoder/intra_mode_search.c: cfl_rd_pick_alpha()` (same search order and early termination)                                                                |
+| `Source/Lib/Codec/tx_loop.c: av2_cfl_prediction()`, `svt_av2_sdp_chroma_search()`                                                               | SVT-AV2 original. libavm evaluates CfL, derived CfL and the 3 MHCCP directions as extra entries of the chroma mode loop in `av2_rd_pick_intra_sbuv_mode()`.                                      |
+| `Source/Lib/Codec/resource_coordination_process.c: av2_set_downsample_filter_options()` and helpers                                             | Ported from libavm `av2/encoder/encoder.c` (same names). Called once per sequence instead of per key frame.                                                                                      |
+| `Source/Lib/Codec/rd_cost.c: intra_uv_mode_rate()`                                                                                              | SVT-AV2 code after libavm `get_uv_mode_cost()` and the CfL rate terms of `av2_rd_pick_intra_sbuv_mode()`                                                                                         |
+| `Source/Lib/Codec/entropy_coding.c` CfL writers                                                                                                 | Ported from libavm `av2/encoder/bitstream.c`                                                                                                                                                     |
+| `Source/Lib/Codec/enc_mode_config.c` (`set_cfl_ctrls()`, `set_mhccp_ctrls()`)                                                                   | `CflCtrls` comes from SVT-AV1; `MhccpCtrls` is SVT-AV2 original                                                                                                                                  |
 
 ## Notes
 

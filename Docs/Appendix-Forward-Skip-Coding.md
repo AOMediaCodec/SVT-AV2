@@ -90,13 +90,13 @@ on at every preset.
 
 ##### Table 1. Control flags for the FSC feature.
 
-| **Flag**                       | **Level (Sequence/Picture/Block)** | **Description**                                                                                                         |
-| ---                            | ---                                | ---                                                                                                                     |
-| enable_idtx_intra              | Sequence                           | Allows `fsc_mode` (IDTX-only intra luma). Set to 1 when the FSC level is nonzero.                                       |
-| enable_fsc                     | Sequence                           | Enables the FSC residual coder. Set to 1 when `enable_idtx_intra` is 1.                                                 |
-| fsc_level                      | Picture                            | FSC search level: 0 is off, 1 and 2 set the MD stages where FSC is evaluated (section 3).                              |
-| fsc_mode                       | Block                              | Signaled per intra block. 1: the block uses IDTX for luma and the FSC residual coder.                                   |
-| SHUT_FSC                       | Build                              | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the FSC level to 0.                                        |
+| **Flag**          | **Level (Sequence/Picture/Block)** | **Description**                                                                           |
+| ----------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| enable_idtx_intra | Sequence                           | Allows `fsc_mode` (IDTX-only intra luma). Set to 1 when the FSC level is nonzero.         |
+| enable_fsc        | Sequence                           | Enables the FSC residual coder. Set to 1 when `enable_idtx_intra` is 1.                   |
+| fsc_level         | Picture                            | FSC search level: 0 is off, 1 and 2 set the MD stages where FSC is evaluated (section 3). |
+| fsc_mode          | Block                              | Signaled per intra block. 1: the block uses IDTX for luma and the FSC residual coder.     |
+| SHUT_FSC          | Build                              | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the FSC level to 0.          |
 
 ## 3. Optimization of the algorithm
 
@@ -107,17 +107,17 @@ The FSC level is set per preset by `svt_aom_get_fsc_level_default()`,
 ##### Table 2. Optimization signals associated with the FSC feature.
 
 | **Signal**        | **Description**                                                                                          |
-| ---               | ---                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
 | enabled           | 0: FSC is not evaluated. 1: FSC is evaluated in MD stage 3 for the regular and palette intra candidates. |
 | allow_fsc_in_mds1 | 1: FSC is also evaluated in MD stage 1 (ranking only; the final decision is made in MD stage 3).         |
 
 ##### Table 3. FSC levels and presets.
 
-| **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                 |
-| ---       | ---         | ---                   | ---                         |
+| **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                                   |
+| --------- | ----------- | --------------------- | --------------------------------------------- |
 | 0         | 0           | 0                     | M5 (RA, LD); every preset with `SHUT_FSC` = 1 |
-| 1         | 1           | 1                     | MR to M4 (RA, LD); MR to M5 (AI) |
-| 2         | 1           | 0                     |                             |
+| 1         | 1           | 1                     | MR to M4 (RA, LD); MR to M5 (AI)              |
+| 2         | 1           | 0                     |                                               |
 
 Level 1 gains more than level 2 because more candidates that benefit from FSC
 survive the pruning between MD stage 1 and MD stage 3. It costs one more luma
@@ -155,7 +155,7 @@ header.
 ##### Table 4. FSC level 1 vs master at the same preset (RA).
 
 | **Content**     | **Preset** | **PSNR YUV** | **SSIM Y** | **VMAF** | **Speed dev** |
-| ---             | ---        | ---          | ---        | ---      | ---           |
+| --------------- | ---------- | ------------ | ---------- | -------- | ------------- |
 | Natural (A3-A5) | M0         | -0.18%       | -0.44%     | +0.44%   | +0.32%        |
 | Natural (A3-A5) | M3         | -0.32%       | -0.45%     | +0.40%   | -1.02%        |
 | Screen (B2)     | M0         | -3.13%       | -2.51%     | -0.76%   | -0.95%        |
