@@ -260,9 +260,7 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
         cm->global_motion[i]                          = gm[i];
     }
 
-    const uint32_t pu_count = !ppcs->enable_me_16x16 ? ME_BLOCK_COUNT_NO_16X16
-        : !ppcs->enable_me_8x8                       ? ME_BLOCK_COUNT_NO_8X8
-                                                     : ME_BLOCK_COUNT;
+    const uint32_t pu_count = svt_aom_get_me_block_count(ppcs->enable_me_16x16, ppcs->enable_me_8x8);
     for (uint32_t b64 = 0; b64 < ppcs->b64_total_count; b64++) {
         for (uint32_t pu = 0; pu < pu_count; pu++) {
             MeCandidate* cands = &me->me_results[b64][pu * me->max_cand];
