@@ -2058,6 +2058,14 @@ static INLINE void set_mds_txs_ctrls(PictureControlSet* pcs, ModeDecisionContext
         }
     }
 
+    // No inter TXS search for the blocks with a large aspect ratio
+    const uint8_t ar_th = ctx->mds_txs_ctrls.aspect_ratio_th;
+    if (ar_th &&
+        (ctx->blk_geom->bwidth >= ctx->blk_geom->bheight * ar_th ||
+         ctx->blk_geom->bheight >= ctx->blk_geom->bwidth * ar_th)) {
+        ctx->mds_txs_ctrls.enabled = 0;
+    }
+
     // The early MD stages run with the fast settings
     if (ctx->md_stage < MD_STAGE_3) {
         apply_fast_txs_settings(ctx);

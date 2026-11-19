@@ -5303,6 +5303,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 0;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
         txs_ctrls->tx_part_reuse_level                    = 0;
         txs_ctrls->early_mds_inter_level                  = -1;
@@ -5325,6 +5326,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 0;
         txs_ctrls->early_mds_inter_level                  = 3;
@@ -5347,6 +5349,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 1;
         txs_ctrls->early_mds_inter_level                  = 3;
@@ -5369,6 +5372,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 1;
         txs_ctrls->early_mds_inter_level                  = 3;
@@ -5391,6 +5395,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 1;
         txs_ctrls->early_mds_inter_level                  = 3;
@@ -5413,6 +5418,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 2;
         txs_ctrls->early_mds_inter_level                  = 3;
@@ -5435,6 +5441,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->tx_part_reuse_level                    = 1;
         txs_ctrls->early_mds_inter_level                  = 3;

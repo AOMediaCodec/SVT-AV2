@@ -639,6 +639,9 @@ typedef struct TxsControls {
     uint8_t model_based_prune_tx_search_level;
     // If true, skip the TXS search for blocks of 16x16 and smaller in inter frames
     uint8_t use_largest_tx_size_for_small_bsize;
+    // Skip the inter TXS search for blocks whose long side is at least N times the short side.
+    // 0: off, N: 2, 4 or 8 (1 would shut inter TXS for every block)
+    uint8_t aspect_ratio_th;
     // Test fewer TX partitions in rough mode. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t disable_multiway_tx_part_in_rough_mode;
