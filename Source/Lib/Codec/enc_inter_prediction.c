@@ -815,6 +815,31 @@ static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, 
     }
 }
 
+// The largest block side of the MD stage 0 TIP frame shift near a frame edge (the local copy is on the stack)
+#define TIP_EDGE_MAX 128
+
+// Luma of the TIP frame at (x0, y0), w x h, at coordinates clamped to the visible frame, into dst (dst_stride samples
+// per row, 16-bit samples when hbd_dst, else 8-bit)
+static void tip_frame_clamped_read(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int x0, int y0, int w, int h, void* dst,
+                                   int dst_stride, int hbd_dst) {
+    const int stride = tip->strides[0];
+    const int cw     = tip->crop_widths[0];
+    const int ch     = tip->crop_heights[0];
+    for (int r = 0; r < h; r++) {
+        const size_t row = (size_t)AVMMIN(AVMMAX(y0 + r, 0), ch - 1) * stride;
+        for (int c = 0; c < w; c++) {
+            const int    xx = AVMMIN(AVMMAX(x0 + c, 0), cw - 1);
+            const int    v  = lbd_tip ? tip->buffers8[0][row + xx] : tip->buffers[0][row + xx];
+            const size_t o  = (size_t)r * dst_stride + c;
+            if (hbd_dst) {
+                ((uint16_t*)dst)[o] = (uint16_t)v;
+            } else {
+                ((uint8_t*)dst)[o] = (uint8_t)v;
+            }
+        }
+    }
+}
+
 // Copies the TIP frame into the prediction of the candidate when the prediction is of the class above (true), else
 // leaves it to the build (false). MD stage 3 (TipCtrls::md_tip_frame_copy): the samples of the build. MD stage 0
 // (TipCtrls::md0_tip_frame_copy): luma only; the build there skips optical flow, the TIP frame has it. Without MV delta
@@ -824,7 +849,8 @@ static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, 
 // a copy. A TIP prediction adds its MV
 // delta (mi->mv[0], 1/8 pel) to the projected MVs of both references, so where the projected motion is smooth it is the
 // TIP frame shifted by the delta: MD stage 0 level 2 takes that shifted TIP frame (a copy at whole-pel deltas, else
-// the TIP frame filter, with the filter support inside the visible TIP frame).
+// the TIP frame filter). Near a frame edge MD stage 0 reads the TIP frame at coordinates clamped to the visible frame
+// (flagged approximate, also without delta); MD stage 3 copies only blocks inside the visible frame.
 static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            MACROBLOCKD* xd, const InterPuParams* pu) {
     const MB_MODE_INFO* const mi  = xd->mi[0];
@@ -862,8 +888,45 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     const int  by      = sub_y ? SUBPEL_TAPS / 2 - 1 : 0;
     const bool outside = x - bx < 0 || y - by < 0 || x + bw + (sub_x ? SUBPEL_TAPS / 2 : 0) > tip->crop_widths[0] ||
         y + bh + (sub_y ? SUBPEL_TAPS / 2 : 0) > tip->crop_heights[0];
-    if (outside || (mi->mv[0].as_int && tc->md0_tip_frame_copy < 2)) {
+    // Near a frame edge only the MD stage 0 approximation, and the shift with the filter only up to 128x128 blocks
+    if ((outside && (!md0 || (!whole && (bw > TIP_EDGE_MAX || bh > TIP_EDGE_MAX)))) ||
+        (mi->mv[0].as_int && tc->md0_tip_frame_copy < 2)) {
         return false;
+    }
+    if (outside) {
+        // MD stage 0 near a frame edge: the TIP frame read at coordinates clamped to the visible frame (its border
+        // repeated, as in the padded references)
+        PictureBufferDesc* const pred = cand_bf->pred;
+        if (whole) {
+            tip_frame_clamped_read(tip, lbd_tip, x, y, bw, bh, pred->buffer[0], pred->stride[0], ctx->hbd_md);
+        } else {
+            DECLARE_ALIGNED(32, uint16_t, edge_buf[(TIP_EDGE_MAX + SUBPEL_TAPS) * (TIP_EDGE_MAX + SUBPEL_TAPS) + 64]);
+            const int ew = bx + bw + (sub_x ? SUBPEL_TAPS / 2 : 0);
+            const int eh = by + bh + (sub_y ? SUBPEL_TAPS / 2 : 0);
+            tip_frame_clamped_read(tip, lbd_tip, x - bx, y - by, ew, eh, edge_buf, ew, !lbd_tip);
+            // A local picture whose origin is the shifted block
+            YV12_BUFFER_CONFIG edge = *tip;
+            if (lbd_tip) {
+                edge.buffers8[0] = (uint8_t*)edge_buf + by * ew + bx;
+            } else {
+                edge.buffers[0] = edge_buf + by * ew + bx;
+            }
+            edge.strides[0] = ew;
+            tip_frame_shift(&edge,
+                            lbd_tip,
+                            cm->seq_params.bit_depth,
+                            cm->tip_interp_filter,
+                            0,
+                            0,
+                            sub_x,
+                            sub_y,
+                            bw,
+                            bh,
+                            pred,
+                            ctx->hbd_md);
+        }
+        ctx->tip_md0_approx = true;
+        return true;
     }
     if (!whole) {
         tip_frame_shift(tip,
