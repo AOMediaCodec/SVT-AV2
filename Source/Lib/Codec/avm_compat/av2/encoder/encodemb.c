@@ -912,7 +912,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     l = &args->tl[blk_row];
 
 
-    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_txs_ctrls.enabled) {
+    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_txs_ctrls.inter_enabled) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist                                              = 0;
@@ -1439,7 +1439,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
-    if (md_ctx->mds_txs_ctrls.enabled && plane == 0) {
+    if (md_ctx->mds_txs_ctrls.inter_enabled && plane == 0) {
         assert(cm->features.tx_mode == TX_MODE_SELECT);
         RD_STATS rd_stats_txs;
         int64_t  ref_best_rd = INT64_MAX; // no RD budget cutoff during encode

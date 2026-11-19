@@ -5283,11 +5283,11 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
 
     switch (txs_level) {
     case 0:
-        txs_ctrls->enabled = 0;
+        txs_ctrls->inter_enabled = 0;
         intra_level        = 0;
         break;
     case 1:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 1;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5310,7 +5310,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = -1;
         break;
     case 2:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5333,7 +5333,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 3:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5356,7 +5356,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 4:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5379,7 +5379,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 5:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5402,7 +5402,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 6:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 0;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5425,7 +5425,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 7:
-        txs_ctrls->enabled = 1;
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 3;

@@ -605,8 +605,9 @@ typedef struct TcqCtrls {
 
 // Transform partition search
 typedef struct TxsControls {
-    uint8_t enabled;
-    // Search the TX partition of intra luma blocks too (the inter search is driven by `enabled`)
+    // Search the TX partition of inter luma blocks
+    uint8_t inter_enabled;
+    // Search the TX partition of intra luma blocks
     uint8_t intra_enabled;
     // Skip testing the 4-way/5-way TX partitions unless the matching HORZ/VERT partition is the best so far.
     // 0 is off, higher is more aggressive (3: test NONE and SPLIT only)
