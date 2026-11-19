@@ -601,10 +601,10 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             "encoding modes.\n");
         return_error = SVT_ErrorBadParameter;
     }
-    // Block the use of M4 or lower for resolutions higher than 4K, unless allintra coding is used (due to memory constraints)
+    // Block the use of M5 or lower for resolutions higher than 4K, unless allintra coding is used (due to memory constraints)
     if (!scs->allintra && (uint64_t)(scs->max_input_luma_width * scs->max_input_luma_height) > INPUT_SIZE_4K_TH &&
-        config->enc_mode <= ENC_M4) {
-        SVT_ERROR("8k+ resolution support is limited to M5 and faster presets.\n");
+        config->enc_mode <= ENC_M5) {
+        SVT_ERROR("8k+ resolution support is limited to M6 and faster presets.\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->pass > 0 && scs->static_config.enable_overlays) {

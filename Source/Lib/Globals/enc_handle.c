@@ -3149,9 +3149,9 @@ static void derive_tf_params(SequenceControlSet* scs) {
     }
     if (do_tf == 0) {
         tf_level = 0;
-    } else if (enc_mode <= ENC_M3) {
-        tf_level = 1;
     } else if (enc_mode <= ENC_M4) {
+        tf_level = 1;
+    } else if (enc_mode <= ENC_M5) {
         tf_level = 2;
     } else if (enc_mode <= ENC_M7) {
         tf_level = 5;
@@ -3343,7 +3343,7 @@ void set_multi_pass_params(SequenceControlSet* scs) {
     case ENC_FIRST_PASS: {
         scs->first_pass_downsample = config->enc_mode > ENC_M8;
         scs->final_pass_preset     = config->enc_mode;
-        if (scs->final_pass_preset <= ENC_M6) {
+        if (scs->final_pass_preset <= ENC_M7) {
             scs->static_config.enc_mode = ENC_M9;
         } else {
             scs->static_config.enc_mode = MAX_ENC_PRESET;
@@ -3379,7 +3379,7 @@ void set_multi_pass_params(SequenceControlSet* scs) {
     if (scs->lap_rc) {
         scs->static_config.intra_refresh_type = SVT_AV2_KF_REFRESH;
     }
-    if (scs->static_config.pass == ENC_FIRST_PASS && scs->final_pass_preset > ENC_M6) {
+    if (scs->static_config.pass == ENC_FIRST_PASS && scs->final_pass_preset > ENC_M7) {
         scs->rc_stat_gen_pass_mode = 1;
     } else {
         scs->rc_stat_gen_pass_mode = 0;
@@ -3395,7 +3395,7 @@ void set_multi_pass_params(SequenceControlSet* scs) {
         if (!scs->static_config.rate_control_mode && scs->static_config.max_bit_rate) {
             scs->static_config.recode_loop = ALLOW_RECODE_KFARFGF;
         } else {
-            scs->static_config.recode_loop = scs->static_config.enc_mode <= ENC_M3 ? ALLOW_RECODE_KFARFGF
+            scs->static_config.recode_loop = scs->static_config.enc_mode <= ENC_M4 ? ALLOW_RECODE_KFARFGF
                                                                                    : ALLOW_RECODE_KFMAXBW;
         }
     }
@@ -3521,9 +3521,9 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 // Pick the superblock size from the resolution, then clamp it to the frame's shorter side
 static uint32_t select_sb_size(const SequenceControlSet* scs) {
     uint32_t chosen;
-    if (scs->static_config.enc_mode <= ENC_M3) {
+    if (scs->static_config.enc_mode <= (scs->allintra ? ENC_M3 : ENC_M4)) {
         chosen = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 128 : 256;
-    } else if (scs->static_config.enc_mode <= ENC_M5) {
+    } else if (scs->static_config.enc_mode <= (scs->allintra ? ENC_M5 : ENC_M6)) {
         chosen = scs->input_resolution >= INPUT_SIZE_4K_RANGE ? 256 : 128;
     } else {
         chosen = 64;
@@ -3796,7 +3796,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     } else {
         if (scs->static_config.enc_mode <= ENC_MR) {
             mrp_level = 1;
-        } else if (scs->static_config.enc_mode <= ENC_M4) {
+        } else if (scs->static_config.enc_mode <= ENC_M5) {
             mrp_level = 2;
         } else if (scs->static_config.enc_mode <= ENC_M8) {
             mrp_level = 6;
@@ -3828,7 +3828,9 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
                        svt_aom_get_refinemv_level(scs->static_config.enc_mode, scs->static_config.fast_decode));
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
-    set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
+    set_sdp_ctrls(&scs->sdp_ctrls,
+                  scs->allintra ? svt_aom_get_sdp_level_allintra(scs->static_config.enc_mode)
+                                : svt_aom_get_sdp_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
