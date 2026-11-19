@@ -1880,8 +1880,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         struct macroblockd_plane* const pd_y        = &x->e_mbd.plane[AVM_PLANE_Y];
         uint16_t* const                 cand_dst    = pd_y->dst.buf;
         const int                       cand_stride = pd_y->dst.stride;
-        uint16_t* const                 win_org     = md_ctx->intra_win_luma +
-            (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
+        // (8-bit encodes have no 16-bit window)
+        uint16_t* const win_org = md_ctx->intra_win_luma
+            ? md_ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X
+            : NULL;
         // The TX path of 8-bit encodes codes in the 8-bit views, with the 8-bit window
         uint8_t* const cand_dst8    = pd_y->dst.buf8;
         const int      cand_stride8 = pd_y->dst.stride8;
@@ -1928,9 +1930,9 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
         }
 
-        uint16_t* const win_dst = has_tx_part(xd) ? win_org : NULL;
-        if (win_dst) {
-            pd_y->dst.buf     = win_dst;
+        const bool use_win = has_tx_part(xd);
+        if (use_win) {
+            pd_y->dst.buf     = win_org;
             pd_y->dst.stride  = (int)md_ctx->intra_win_stride;
             pd_y->dst.buf8    = win_org8;
             pd_y->dst.stride8 = (int)md_ctx->intra_win_stride;
@@ -1984,7 +1986,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             }
         }
         // Put the reconstruction back to the pd->dst cand buffer.
-        if (win_dst) {
+        if (use_win) {
             for (int r = 0; r < block_size_high[plane_bsize]; ++r) {
                 if (xd->bd == AVM_BITS_8) {
                     memcpy(&cand_dst8[(size_t)r * cand_stride8],
@@ -1992,7 +1994,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                            (size_t)block_size_wide[plane_bsize]);
                 } else {
                     memcpy(&cand_dst[(size_t)r * cand_stride],
-                           &win_dst[(size_t)r * md_ctx->intra_win_stride],
+                           &win_org[(size_t)r * md_ctx->intra_win_stride],
                            (size_t)block_size_wide[plane_bsize] * sizeof(uint16_t));
                 }
             }
