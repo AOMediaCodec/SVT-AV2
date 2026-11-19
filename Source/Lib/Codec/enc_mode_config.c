@@ -273,7 +273,7 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
     } else if (enc_mode <= ENC_M1) {
         me_ctx->me_sa.sa_min = is_base ? (SearchArea){84, 84} : (SearchArea){24, 24};
         me_ctx->me_sa.sa_max = is_base ? (SearchArea){224, 224} : (SearchArea){88, 88};
-    } else if (enc_mode <= ENC_M5) {
+    } else if (enc_mode <= ENC_M4) {
         me_ctx->me_sa.sa_min = (SearchArea){24, 24};
         me_ctx->me_sa.sa_max = (SearchArea){88, 88};
     } else if (enc_mode <= ENC_M5) {
