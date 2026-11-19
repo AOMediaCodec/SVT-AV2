@@ -753,11 +753,76 @@ static void tip_frame_copy_plane(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int
     }
 }
 
+// The rows of a strip of the 8-bit shift widened to a 16-bit MD prediction
+#define TIP_MD0_STRIP_ROWS 16
+
+// Luma of the TIP frame at (x, y) + (sub_x, sub_y) / 16, bw x bh, through the kernels of filter, into the prediction
+static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, InterpFilter filter, int x, int y,
+                            int sub_x, int sub_y, int bw, int bh, PictureBufferDesc* pred, int hbd_md) {
+    const InterpFilterParams* filters[2] = {av2_get_interp_filter_params_with_block_size(filter, bw),
+                                            av2_get_interp_filter_params_with_block_size(filter, bh)};
+    ConvolveParams            conv       = get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 0, bd);
+    const int                 stride     = tip->strides[0];
+    if (!lbd_tip) {
+        av2_highbd_convolve_2d_facade(tip->buffers[0] + (size_t)y * stride + x,
+                                      stride,
+                                      (uint16_t*)pred->buffer[0],
+                                      pred->stride[0],
+                                      bw,
+                                      bh,
+                                      filters,
+                                      sub_x,
+                                      SUBPEL_SHIFTS,
+                                      sub_y,
+                                      SUBPEL_SHIFTS,
+                                      0,
+                                      &conv,
+                                      bd,
+                                      0);
+    } else if (!hbd_md) {
+        av2_convolve_2d_facade_lbd(tip->buffers8[0] + (size_t)y * stride + x,
+                                   stride,
+                                   pred->buffer[0],
+                                   pred->stride[0],
+                                   bw,
+                                   bh,
+                                   filters,
+                                   sub_x,
+                                   sub_y,
+                                   &conv);
+    } else {
+        // 16-bit MD of an 8-bit encode: the 8-bit kernels by strips of rows, widened
+        uint8_t strip[TIP_MD0_STRIP_ROWS * MAX_SB_SIZE];
+        for (int r = 0; r < bh; r += TIP_MD0_STRIP_ROWS) {
+            const int rows = AVMMIN(TIP_MD0_STRIP_ROWS, bh - r);
+            av2_convolve_2d_facade_lbd(tip->buffers8[0] + (size_t)(y + r) * stride + x,
+                                       stride,
+                                       strip,
+                                       bw,
+                                       bw,
+                                       rows,
+                                       filters,
+                                       sub_x,
+                                       sub_y,
+                                       &conv);
+            for (int i = 0; i < rows; i++) {
+                uint16_t* const dst = (uint16_t*)pred->buffer[0] + (size_t)(r + i) * pred->stride[0];
+                for (int c = 0; c < bw; c++) {
+                    dst[c] = strip[i * bw + c];
+                }
+            }
+        }
+    }
+}
+
 // Copies the TIP frame into the prediction of the candidate when the prediction is of the class above (true), else
 // leaves it to the build (false). MD stage 3 (TipCtrls::md_tip_frame_copy): the samples of the build. MD stage 0
 // (TipCtrls::md0_tip_frame_copy): luma only; the build there skips optical flow, the TIP frame has it, so the luma is
 // flagged approximate (ctx->tip_md0_approx, cand_bf->pred_without_opfl) and the first stage with optical flow (MDS2 at
-// M5) predicts the block again. The TIP unit memo is not used, so it never holds a copy.
+// M5) predicts the block again. The TIP unit memo is not used, so it never holds a copy. A TIP prediction adds its MV
+// delta (mi->mv[0], 1/8 pel) to the projected MVs of both references, so where the projected motion is smooth it is the
+// TIP frame shifted by the delta: MD stage 0 level 2 takes that shifted TIP frame (a copy at whole-pel deltas, else
+// the TIP frame filter, with the filter support inside the visible TIP frame).
 static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            MACROBLOCKD* xd, const InterPuParams* pu) {
     const MB_MODE_INFO* const mi  = xd->mi[0];
@@ -766,13 +831,13 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     const bool                md0 = ctx->md_stage == MD_STAGE_0;
     // MD stage 3: TIP levels 4+, MD stage 0: TIP levels 5+
     if (md0 ? !tc->md0_tip_frame_copy || pu->plane_to != AVM_PLANE_Y
-            : !tc->md_tip_frame_copy || ctx->md_stage != MD_STAGE_3 || ctx->mds_skip_opfl || xd->svt_skip_opfl) {
+            : !tc->md_tip_frame_copy || ctx->md_stage != MD_STAGE_3 || ctx->mds_skip_opfl || xd->svt_skip_opfl ||
+                mi->mv[0].as_int) {
         return false;
     }
     if (!pu->is_tip_pred || pu->plane_from != AVM_PLANE_Y || pu->ifs_runs || pu->bawp_stage || pu->ibc_pred ||
-        ctx->tmvp_rebuild || ctx->uv_inter_comp_only || xd->svt_refinemv_cnt || mi->mv[0].as_int ||
-        cm->tip_global_motion.as_int || mi->interp_fltr != cm->tip_interp_filter || is_interintra_pred(mi) ||
-        !cm->tip_ref.tip_frame) {
+        ctx->tmvp_rebuild || ctx->uv_inter_comp_only || xd->svt_refinemv_cnt || cm->tip_global_motion.as_int ||
+        mi->interp_fltr != cm->tip_interp_filter || is_interintra_pred(mi) || !cm->tip_ref.tip_frame) {
         return false;
     }
     const YV12_BUFFER_CONFIG* const tip     = &cm->tip_ref.tip_frame->buf;
@@ -783,10 +848,36 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
     const int        bw    = block_size_wide[bsize];
     const int        bh    = block_size_high[bsize];
-    const int        x     = (int)ctx->blk_org_x;
-    const int        y     = (int)ctx->blk_org_y;
-    if (x + bw > tip->crop_widths[0] || y + bh > tip->crop_heights[0]) {
+    // The (shifted) block: whole-pel position and 1/16-pel fraction (the unit of the kernels) of the origin + delta
+    const MV   mv    = mi->mv[0].as_mv;
+    const int  sub_x = (2 * mv.col) & SUBPEL_MASK;
+    const int  sub_y = (2 * mv.row) & SUBPEL_MASK;
+    const int  x     = (int)ctx->blk_org_x + (2 * mv.col - sub_x) / SUBPEL_SHIFTS;
+    const int  y     = (int)ctx->blk_org_y + (2 * mv.row - sub_y) / SUBPEL_SHIFTS;
+    const bool whole = !sub_x && !sub_y;
+    // The filter support of a fractional direction: SUBPEL_TAPS / 2 - 1 samples before, SUBPEL_TAPS / 2 after
+    const int  bx      = sub_x ? SUBPEL_TAPS / 2 - 1 : 0;
+    const int  by      = sub_y ? SUBPEL_TAPS / 2 - 1 : 0;
+    const bool outside = x - bx < 0 || y - by < 0 || x + bw + (sub_x ? SUBPEL_TAPS / 2 : 0) > tip->crop_widths[0] ||
+        y + bh + (sub_y ? SUBPEL_TAPS / 2 : 0) > tip->crop_heights[0];
+    if (outside || (mi->mv[0].as_int && tc->md0_tip_frame_copy < 2)) {
         return false;
+    }
+    if (!whole) {
+        tip_frame_shift(tip,
+                        lbd_tip,
+                        cm->seq_params.bit_depth,
+                        cm->tip_interp_filter,
+                        x,
+                        y,
+                        sub_x,
+                        sub_y,
+                        bw,
+                        bh,
+                        cand_bf->pred,
+                        ctx->hbd_md);
+        ctx->tip_md0_approx = true;
+        return true;
     }
     const int with_chroma = pu->plane_to == AVM_PLANE_V;
     int       cx = 0, cy = 0, cw = 0, ch = 0;
