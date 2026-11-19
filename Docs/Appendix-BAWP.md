@@ -206,5 +206,5 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 [1] AV2 Bitstream and Decoding Process Specification v1.0.0,
 <https://av2.aomedia.org/v1.0.0/index.html>.
 
-[2] libavm (AV2 reference software), <https://gitlab.com/AOMediaCodec/avm>,
+[2] libavm (AV2 reference software), <https://github.com/AOMediaCodec/avm>,
 tag research-v15.0.0.

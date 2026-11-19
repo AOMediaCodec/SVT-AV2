@@ -295,4 +295,4 @@ recommended to review the section of the code implementing this feature.
 - AV2 Bitstream and Decoding Process Specification v1.0.0,
   https://av2.aomedia.org/v1.0.0/index.html
 - libavm (AV2 reference software), research-v15.0.0,
-  https://gitlab.com/AOMediaCodec/avm
+  https://github.com/AOMediaCodec/avm

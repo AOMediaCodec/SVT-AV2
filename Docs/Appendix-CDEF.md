@@ -303,4 +303,4 @@ Directional Enhancement Filter (CDEF), 2017.
 
 - AV2 Bitstream & Decoding Process Specification v1.0.0, sections 5.18.7.10,
   5.20.10.1 and 7.18. https://av2.aomedia.org/v1.0.0/index.html
-- libavm (AV2 reference software). https://gitlab.com/AOMediaCodec/avm
+- libavm (AV2 reference software). https://github.com/AOMediaCodec/avm

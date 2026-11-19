@@ -597,4 +597,4 @@ recommended to review the section of the code implementing this feature.
 https://av2.aomedia.org/v1.0.0/index.html
 
 [2] AVM, the AV2 reference software (research-v15.0.0),
-https://gitlab.com/AOMediaCodec/avm
+https://github.com/AOMediaCodec/avm

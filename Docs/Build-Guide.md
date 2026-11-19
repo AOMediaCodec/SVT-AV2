@@ -26,13 +26,13 @@ cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release
 cmake --build Build --parallel
 ```
 
-The library and `SvtAv2EncApp` are written to `Bin/Release` (`Bin/Debug` for a
+The library and the application are written to `Bin/Release` (`Bin/Debug` for a
 Debug build) in the source tree. Set `CMAKE_OUTPUT_DIRECTORY` to write them
 elsewhere. With a multi-configuration generator such as Visual Studio, add
 `--config Release` to the build command.
 
 To install the application, the library, the headers (in `include/svt-av2`), the
-pkg-config file `SvtAv2Enc.pc` and the CMake package `SVT-AV2`:
+pkg-config file `svtav2.pc` and the CMake package `SVT-AV2`:
 
 ```bash
 cmake --install Build
@@ -48,8 +48,8 @@ Pass options to the configure step as `-D<option>=<value>`.
 | Option | Default | Description |
 |--------|---------|-------------|
 | `CMAKE_BUILD_TYPE` | `Release` | `Release`, `Debug` or `RelWithDebInfo` (single-configuration generators). |
-| `BUILD_SHARED_LIBS` | `ON` | Build `SvtAv2Enc` as a shared library. `OFF` builds a static library. |
-| `BUILD_APPS` | `ON` | Build `SvtAv2EncApp`. |
+| `BUILD_SHARED_LIBS` | `ON` | Build the `svtav2` library as a shared library. `OFF` builds a static library. |
+| `BUILD_APPS` | `ON` | Build the `svtav2` application (CMake target `svtav2app`). |
 | `BUILD_TESTING` | `OFF` | Build the unit tests: `SvtAv2UnitTests`, `SvtAv2ApiTests` and `SvtAv2SingleThreadTests`. |
 | `SVT_AV2_LTO` | `ON` with GCC 9+ or LLVM Clang 12+, `OFF` otherwise (including Apple Clang and MSVC) | Enable link-time optimization when the compiler supports it. |
 | `NATIVE` | `OFF` | Build with `-march=native` (not available with MSVC). The binaries then only run on CPUs like the build machine. |
@@ -146,13 +146,13 @@ example the MSYS2 UCRT64 environment) also works, with the
 [CMake commands](#build-with-cmake) and the Ninja or MinGW Makefiles generator.
 
 The binaries are written to `Bin\Release`. With the default shared build, keep
-`SvtAv2Enc.dll` in the same directory as `SvtAv2EncApp.exe`.
+`svtav2.dll` in the same directory as `svtav2.exe`.
 
 ## Check the build
 
 ```bash
-./Bin/Release/SvtAv2EncApp --version
-./Bin/Release/SvtAv2EncApp --help
+./Bin/Release/svtav2 --version
+./Bin/Release/svtav2 --help
 ```
 
 The [user guide](svt-av2_encoder_user_guide.md) explains how to encode, and how

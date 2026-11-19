@@ -290,7 +290,7 @@ recommended to review the section of the code implementing this feature.
 [1] AV2 Bitstream and Decoding Process Specification v1.0.0,
 <https://av2.aomedia.org/v1.0.0/index.html>.
 
-[2] libavm (AV2 reference software), <https://gitlab.com/AOMediaCodec/avm>.
+[2] libavm (AV2 reference software), <https://github.com/AOMediaCodec/avm>.
 
 [3] Sarah Parker, Yue Chen, David Barker, Peter de Rivaz, Debargha
 Mukherjee, "Global and Locally Adaptive Warped Motion Compensation in Video

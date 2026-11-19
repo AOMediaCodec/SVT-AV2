@@ -93,7 +93,7 @@ and 10-bit input a 10-bit stream. There is no option to change it. To encode an
 8-bit source at 10 bits, convert it first, for example with FFmpeg:
 
 ```bash
-ffmpeg -i input.y4m -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | SvtAv2EncApp -i stdin -b output.ivf
+ffmpeg -i input.y4m -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | svtav2 -i stdin -b output.ivf
 ```
 
 10-bit coding can reduce banding, at a higher encoding and decoding cost.
@@ -138,7 +138,7 @@ Upstream FFmpeg does not support SVT-AV2 yet. `ffmpeg_plugin/` has a patch
 series for FFmpeg n9.0 that adds a `libsvtav2` encoder (and AV2 in the IVF
 muxer and demuxer); CI builds it together with `libsvtav1`. See
 [its README](../ffmpeg_plugin/README.md). Without the patches, FFmpeg can still
-decode a source and pipe it to `SvtAv2EncApp` (see
+decode a source and pipe it to `svtav2` (see
 [Input](svt-av2_encoder_user_guide.md#input)). GStreamer, HandBrake and
 libavif do not support SVT-AV2.
 

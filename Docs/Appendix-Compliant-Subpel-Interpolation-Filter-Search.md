@@ -341,7 +341,7 @@ most up-to-date settings, review the code implementing this feature.
 https://av2.aomedia.org/v1.0.0/index.html
 
 [2] AVM (AV2 reference software), research-v15.0.0,
-https://gitlab.com/AOMediaCodec/avm
+https://github.com/AOMediaCodec/avm
 
 [3] Ching-Han Chiang, Jingning Han, Stan Vitvitskyy, Debargha Mukherjee, and
 Yaowu Xu, "Adaptive interpolation filter scheme in AV1," International
