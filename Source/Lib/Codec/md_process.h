@@ -1019,7 +1019,7 @@ typedef struct ModeDecisionContext {
     bool mds_do_rdoq;
     bool mds_do_tcq;
     bool mds_do_chroma;
-    // The luma of the current prediction is the MD stage 0 TIP frame copy (enc_inter_prediction.c tip_frame_copy())
+    // The luma of the current prediction is an MD stage 0 TIP frame copy
     bool tip_md0_approx;
     // The prediction is the encode-pass rebuild of svt_refinemv_rebuild_subblock_mvs() (no TIP frame copy there)
     bool tmvp_rebuild;
@@ -1198,9 +1198,7 @@ typedef struct ModeDecisionContext {
     int     is_mi_coded_stride;
     // Local IBC may reference the coded blocks of the current SB
     uint8_t ibc_cur_sb;
-    // Recon writer map of the SB (copy_blk_recon_to_recon_pic()): per 4x4 luma unit (recon_map_y) and per 4x4 chroma
-    // unit (recon_map_uv), the recon id of the block recon copied there last, as an offset from recon_map_base (0: not
-    // known). recon_map_stride units per row of luma, half as many for chroma.
+    // Recon writer map of the SB: per 4x4 unit, the recon id of the block recon copied there last (0: not known)
     uint32_t recon_map_y[MAX_MIB_SQUARE];
     uint32_t recon_map_uv[MAX_MIB_SQUARE / 4];
     int      recon_map_stride;
@@ -1211,7 +1209,6 @@ typedef struct ModeDecisionContext {
     uint64_t recon_map_base;
 
     PictureControlSet* pcs;
-
 
     struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
@@ -1226,22 +1223,11 @@ static inline void svt_aom_new_bank_id(ModeDecisionContext* ctx) {
     ctx->bank_id = ++ctx->bank_id_last;
 }
 
-// Snapshot of the current content of the ref_mv_bank / warp_param_bank of the MD xd (id ctx->bank_id): a reference to
-// the save of that content, copied only when the banks are about to change. Every snapshot is released with
-// svt_aom_bank_release().
 BankSave* svt_aom_bank_snapshot(ModeDecisionContext* ctx);
-// Drop the snapshot *save (if any) and clear it; the save is reused once no snapshot refers to it
-void svt_aom_bank_release(BankSave** save);
-// To be called before any change of the ref_mv_bank / warp_param_bank of the MD xd: the save of the current content, if
-// any snapshot refers to it, gets its copy
-void svt_aom_bank_before_change(ModeDecisionContext* ctx);
+void      svt_aom_bank_release(BankSave** save);
+void      svt_aom_bank_before_change(ModeDecisionContext* ctx);
 // Set the two banks of the MD xd to the content of the snapshot save of id bank_id
 void svt_aom_bank_restore(ModeDecisionContext* ctx, BankSave* save, uint64_t bank_id);
-#if MEM_BANK_SNAPSHOT_VERIFY
-// Abort when the content the snapshot (save, bank_id) stands for differs from its full copy
-void svt_aom_bank_verify(const ModeDecisionContext* ctx, const BankSave* save, uint64_t bank_id,
-                         const REF_MV_BANK* ref_mv_bank, const WARP_PARAM_BANK* warp_param_bank);
-#endif
 
 // Aim the destination of plane at the candidate prediction in the 10-bit MD: the 16-bit cand_bf->pred, no 8-bit view
 static INLINE void aim_xd_dst16_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionCandidateBuffer* cand_bf, int plane) {
@@ -1260,8 +1246,6 @@ static INLINE void aim_xd_dst8_to_cand_pred(MACROBLOCKD* xd, const ModeDecisionC
     xd->plane[plane].dst.stride  = 0;
 }
 
-// The recon picture of the SB was written by something else than copy_blk_recon_to_recon_pic(): its recon writer map is
-// reset before its next use, and the block recons of the ids given so far are not known in it
 static inline void svt_aom_invalidate_recon_map(ModeDecisionContext* ctx) {
     ctx->recon_map_hbd  = UINT8_MAX;
     ctx->recon_map_base = ctx->recon_id_last;

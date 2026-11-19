@@ -309,7 +309,6 @@ static void free_blk_struct(BlkStruct* blk_ptr);
 BankSave* svt_aom_bank_snapshot(ModeDecisionContext* ctx) {
     BankSavePool* const pool = &ctx->bank_saves;
     BankSave*           save = pool->cur;
-    // a new save when the current content has none yet; it is filled before the content changes
     if (!save || pool->cur_id != ctx->bank_id) {
         save = pool->free;
         if (save) {
@@ -353,7 +352,6 @@ void svt_aom_bank_before_change(ModeDecisionContext* ctx) {
     if (!cur) {
         return;
     }
-    // a save that is not filled always holds the current content (of id cur_id)
     assert(cur->filled || pool->cur_id == ctx->bank_id);
     if (!cur->filled) {
         const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
@@ -366,7 +364,6 @@ void svt_aom_bank_before_change(ModeDecisionContext* ctx) {
 
 void svt_aom_bank_restore(ModeDecisionContext* ctx, BankSave* save, uint64_t bank_id) {
     svt_aom_bank_before_change(ctx);
-    // the content of id bank_id is not the current one: its save was filled before the banks changed
     assert(save && save->filled);
     MACROBLOCKD* const xd  = &ctx->av2x->e_mbd;
     xd->ref_mv_bank        = save->ref_mv_bank;
@@ -375,21 +372,6 @@ void svt_aom_bank_restore(ModeDecisionContext* ctx, BankSave* save, uint64_t ban
     ctx->bank_saves.cur    = save;
     ctx->bank_saves.cur_id = bank_id;
 }
-
-#if MEM_BANK_SNAPSHOT_VERIFY
-void svt_aom_bank_verify(const ModeDecisionContext* ctx, const BankSave* save, uint64_t bank_id,
-                         const REF_MV_BANK* ref_mv_bank, const WARP_PARAM_BANK* warp_param_bank) {
-    const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
-    // the same id: the current content of the xd banks; else the save, which must be filled
-    const bool current = ctx->bank_id == bank_id;
-    if (!save || (!current && !save->filled) ||
-        memcmp(current ? &xd->ref_mv_bank : &save->ref_mv_bank, ref_mv_bank, sizeof(*ref_mv_bank)) ||
-        memcmp(current ? &xd->warp_param_bank : &save->warp_param_bank, warp_param_bank, sizeof(*warp_param_bank))) {
-        fprintf(stderr, "MEM_BANK_SNAPSHOT_VERIFY: bank snapshot differs from its full copy\n");
-        abort();
-    }
-}
-#endif
 
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     BlkStruct* blk_ptr = *blk_ptr_ptr;

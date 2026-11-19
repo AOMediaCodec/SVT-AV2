@@ -734,8 +734,6 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         pcs->max_me_clpx               = 0;
         pcs->avg_me_clpx               = 0;
 
-        // The mode info of the previous picture in mi_alloc is read before being overwritten only at M0 and M1 (random
-        // access); the all-intra and RTC paths keep the clear
         enc_setup_mi(&pcs->ppcs->av2_cm->mi_params, scs->allintra || scs->static_config.rtc || pcs->enc_mode <= ENC_M1);
         av2_setup_skip_mode_allowed(pcs->ppcs->av2_cm);
         //CHKN note: avm also shut skip mode for one sided references

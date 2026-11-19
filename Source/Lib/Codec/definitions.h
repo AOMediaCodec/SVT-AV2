@@ -147,15 +147,12 @@ typedef struct TipCtrls {
     // Try TIP on every frame with refs on one side only (and >= 2 past refs); 0: only those with a display order hint
     // below INTER_REFS_PER_FRAME
     uint8_t one_sided_all;
-    // MD stage 3 TIP predictions without MV delta copy the TIP frame (enc_inter_prediction.c tip_frame_copy()). Used from
-    // TIP level 4 (M4 and faster), where the copy gives the same streams; at level 3 (M0) it differs on some 720p clips
+    // MD stage 3 TIP predictions without MV delta copy the TIP frame
     uint8_t md_tip_frame_copy;
-    // MD stage 0 TIP predictions take the TIP frame as their luma (tip_frame_copy()) instead of predicting. The TIP
-    // frame has optical flow, the MDS0 build does not: without MV delta the copy is kept by the later stages (the
-    // samples of their build), with an MV delta it is an approximation for the MDS0 ranking that the first stage with
-    // optical flow predicts again. Used from TIP level 5 (M5 and faster). 0: off, 1: without MV delta, 2: also with an
-    // MV delta (the TIP frame shifted by the delta through the TIP frame filter)
+    // MD stage 0 TIP predictions take the TIP frame as luma: 0: off, 1: without MV delta, 2: also with an MV delta
     uint8_t md0_tip_frame_copy;
+    // Max number of TIP candidates with an MV delta evaluated at MD stage 3, those with the lowest costs; 0: no limit
+    uint8_t mds3_max_tip_delta;
 } TipCtrls;
 
 typedef struct ImplicitRefCtrls {

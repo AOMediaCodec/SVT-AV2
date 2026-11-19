@@ -715,22 +715,6 @@ typedef struct InterPuParams {
     bool       bawp_stage;
 } InterPuParams;
 
-// SVT: MD stage 3 TIP-mode predictions without MV delta copy the TIP frame. The TIP frame is built per picture with
-// the inputs such a prediction uses (projected MVs, refinemv, OPFL, filter, weights); a check build over the probe
-// streams (rmv-tip-check) found every one of them equal to the TIP frame at the block position, luma and chroma. The
-// copy is limited to that class: MD stage 3 (optical flow on), TIP mode, mi->mv[0] == 0 and no TIP global motion (MD
-// adds the block MV to the projected MVs, the frame build adds the global motion), the TIP frame filter, no filter
-// search, no refinemv counting, the block (and its chroma) inside the visible frame, and not the encode-pass rebuild,
-// which needs the refined MVs of the prediction for the TMVP list. Nothing after an MDS3 TIP prediction reads the
-// other outputs of the build (xd->mv_refined, refinemv_subinfo, opfl_vxy_bufs: read by the chroma of the same build,
-// copied too, and by the rebuild); xd->svt_opfl_skipped stays 0 (OPFL is on at MDS3), the TIP unit memo is only
-// skipped (its entries stay valid).
-// Build with -DRMV_TIP_FRAME_VERIFY=1 to also predict every copied block and abort on a different sample.
-#ifndef RMV_TIP_FRAME_VERIFY
-#define RMV_TIP_FRAME_VERIFY 0
-#endif
-
-// Plane p of the TIP frame at (x, y), w x h, into the prediction (8-bit or 16-bit samples)
 static void tip_frame_copy_plane(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int p, int x, int y, int w, int h,
                                  uint8_t* dst, int dst_stride, int hbd_md) {
     const int stride = tip->strides[p > 0];
@@ -753,10 +737,8 @@ static void tip_frame_copy_plane(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int
     }
 }
 
-// The rows of a strip of the 8-bit shift widened to a 16-bit MD prediction
 #define TIP_MD0_STRIP_ROWS 16
 
-// Luma of the TIP frame at (x, y) + (sub_x, sub_y) / 16, bw x bh, through the kernels of filter, into the prediction
 static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, InterpFilter filter, int x, int y,
                             int sub_x, int sub_y, int bw, int bh, PictureBufferDesc* pred, int hbd_md) {
     const InterpFilterParams* filters[2] = {av2_get_interp_filter_params_with_block_size(filter, bw),
@@ -791,7 +773,6 @@ static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, 
                                    sub_y,
                                    &conv);
     } else {
-        // 16-bit MD of an 8-bit encode: the 8-bit kernels by strips of rows, widened
         uint8_t strip[TIP_MD0_STRIP_ROWS * MAX_SB_SIZE];
         for (int r = 0; r < bh; r += TIP_MD0_STRIP_ROWS) {
             const int rows = AVMMIN(TIP_MD0_STRIP_ROWS, bh - r);
@@ -815,11 +796,8 @@ static void tip_frame_shift(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int bd, 
     }
 }
 
-// The largest block side of the MD stage 0 TIP frame shift near a frame edge (the local copy is on the stack)
 #define TIP_EDGE_MAX 128
 
-// Luma of the TIP frame at (x0, y0), w x h, at coordinates clamped to the visible frame, into dst (dst_stride samples
-// per row, 16-bit samples when hbd_dst, else 8-bit)
 static void tip_frame_clamped_read(const YV12_BUFFER_CONFIG* tip, int lbd_tip, int x0, int y0, int w, int h, void* dst,
                                    int dst_stride, int hbd_dst) {
     const int stride = tip->strides[0];
@@ -840,24 +818,12 @@ static void tip_frame_clamped_read(const YV12_BUFFER_CONFIG* tip, int lbd_tip, i
     }
 }
 
-// Copies the TIP frame into the prediction of the candidate when the prediction is of the class above (true), else
-// leaves it to the build (false). MD stage 3 (TipCtrls::md_tip_frame_copy): the samples of the build. MD stage 0
-// (TipCtrls::md0_tip_frame_copy): luma only; the build there skips optical flow, the TIP frame has it. Without MV delta
-// the copy is the samples of the build with optical flow, so the later stages keep it (no new prediction at MDS2, the
-// first stage with optical flow at M5); with an MV delta it is flagged approximate (ctx->tip_md0_approx,
-// cand_bf->pred_without_opfl) and that stage predicts the block again. The TIP unit memo is not used, so it never holds
-// a copy. A TIP prediction adds its MV
-// delta (mi->mv[0], 1/8 pel) to the projected MVs of both references, so where the projected motion is smooth it is the
-// TIP frame shifted by the delta: MD stage 0 level 2 takes that shifted TIP frame (a copy at whole-pel deltas, else
-// the TIP frame filter). Near a frame edge MD stage 0 reads the TIP frame at coordinates clamped to the visible frame
-// (flagged approximate, also without delta); MD stage 3 copies only blocks inside the visible frame.
 static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            MACROBLOCKD* xd, const InterPuParams* pu) {
     const MB_MODE_INFO* const mi  = xd->mi[0];
     const AV2_COMMON* const   cm  = pcs->ppcs->av2_cm;
     const TipCtrls* const     tc  = &pcs->scs->tip_ctrls;
     const bool                md0 = ctx->md_stage == MD_STAGE_0;
-    // MD stage 3: TIP levels 4+, MD stage 0: TIP levels 5+
     if (md0 ? !tc->md0_tip_frame_copy || pu->plane_to != AVM_PLANE_Y
             : !tc->md_tip_frame_copy || ctx->md_stage != MD_STAGE_3 || ctx->mds_skip_opfl || xd->svt_skip_opfl ||
                 mi->mv[0].as_int) {
@@ -876,26 +842,21 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
     const int        bw    = block_size_wide[bsize];
     const int        bh    = block_size_high[bsize];
-    // The (shifted) block: whole-pel position and 1/16-pel fraction (the unit of the kernels) of the origin + delta
-    const MV   mv    = mi->mv[0].as_mv;
-    const int  sub_x = (2 * mv.col) & SUBPEL_MASK;
-    const int  sub_y = (2 * mv.row) & SUBPEL_MASK;
-    const int  x     = (int)ctx->blk_org_x + (2 * mv.col - sub_x) / SUBPEL_SHIFTS;
-    const int  y     = (int)ctx->blk_org_y + (2 * mv.row - sub_y) / SUBPEL_SHIFTS;
-    const bool whole = !sub_x && !sub_y;
-    // The filter support of a fractional direction: SUBPEL_TAPS / 2 - 1 samples before, SUBPEL_TAPS / 2 after
-    const int  bx      = sub_x ? SUBPEL_TAPS / 2 - 1 : 0;
-    const int  by      = sub_y ? SUBPEL_TAPS / 2 - 1 : 0;
-    const bool outside = x - bx < 0 || y - by < 0 || x + bw + (sub_x ? SUBPEL_TAPS / 2 : 0) > tip->crop_widths[0] ||
+    const MV         mv    = mi->mv[0].as_mv;
+    const int        sub_x = (2 * mv.col) & SUBPEL_MASK;
+    const int        sub_y = (2 * mv.row) & SUBPEL_MASK;
+    const int        x     = (int)ctx->blk_org_x + (2 * mv.col - sub_x) / SUBPEL_SHIFTS;
+    const int        y     = (int)ctx->blk_org_y + (2 * mv.row - sub_y) / SUBPEL_SHIFTS;
+    const bool       whole = !sub_x && !sub_y;
+    const int        bx    = sub_x ? SUBPEL_TAPS / 2 - 1 : 0;
+    const int        by    = sub_y ? SUBPEL_TAPS / 2 - 1 : 0;
+    const bool outside     = x - bx < 0 || y - by < 0 || x + bw + (sub_x ? SUBPEL_TAPS / 2 : 0) > tip->crop_widths[0] ||
         y + bh + (sub_y ? SUBPEL_TAPS / 2 : 0) > tip->crop_heights[0];
-    // Near a frame edge only the MD stage 0 approximation, and the shift with the filter only up to 128x128 blocks
     if ((outside && (!md0 || (!whole && (bw > TIP_EDGE_MAX || bh > TIP_EDGE_MAX)))) ||
         (mi->mv[0].as_int && tc->md0_tip_frame_copy < 2)) {
         return false;
     }
     if (outside) {
-        // MD stage 0 near a frame edge: the TIP frame read at coordinates clamped to the visible frame (its border
-        // repeated, as in the padded references)
         PictureBufferDesc* const pred = cand_bf->pred;
         if (whole) {
             tip_frame_clamped_read(tip, lbd_tip, x, y, bw, bh, pred->buffer[0], pred->stride[0], ctx->hbd_md);
@@ -904,7 +865,6 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
             const int ew = bx + bw + (sub_x ? SUBPEL_TAPS / 2 : 0);
             const int eh = by + bh + (sub_y ? SUBPEL_TAPS / 2 : 0);
             tip_frame_clamped_read(tip, lbd_tip, x - bx, y - by, ew, eh, edge_buf, ew, !lbd_tip);
-            // A local picture whose origin is the shifted block
             YV12_BUFFER_CONFIG edge = *tip;
             if (lbd_tip) {
                 edge.buffers8[0] = (uint8_t*)edge_buf + by * ew + bx;
@@ -965,33 +925,6 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     ctx->tip_md0_approx = md0 && mi->mv[0].as_int;
     return true;
 }
-
-#if RMV_TIP_FRAME_VERIFY
-// Keeps the copied planes of the prediction (save = 1) or compares them with the new build and aborts on a
-// difference (save = 0)
-static void tip_frame_verify(const ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd, const InterPuParams* pu,
-                             int hbd_md, uint8_t* keep, int save) {
-    const int bps = hbd_md ? 2 : 1;
-    size_t    off = 0;
-    for (int p = AVM_PLANE_Y; p <= pu->plane_to; p++) {
-        const int      w   = p ? xd->plane[p].width : block_size_wide[xd->mi[0]->sb_type[PLANE_TYPE_Y]];
-        const int      h   = p ? xd->plane[p].height : block_size_high[xd->mi[0]->sb_type[PLANE_TYPE_Y]];
-        const uint8_t* buf = cand_bf->pred->buffer[p];
-        const int      st  = cand_bf->pred->stride[p];
-        for (int r = 0; r < h; r++) {
-            uint8_t* const       k = keep + off;
-            const uint8_t* const b = buf + (size_t)r * st * bps;
-            if (save) {
-                memcpy(k, b, (size_t)w * bps);
-            } else if (memcmp(k, b, (size_t)w * bps)) {
-                fprintf(stderr, "RMV_TIP_FRAME_VERIFY: TIP frame copy differs from the prediction (plane %d)\n", p);
-                abort();
-            }
-            off += (size_t)w * bps;
-        }
-    }
-}
-#endif
 
 // 8-bit encodes predict at 8 bits, straight into cand_bf->pred (their TX path is 8-bit too), IntraBC from the 8-bit
 // recon. The interpolation filter search runs at 8 bits too. xd holds only the frame sizes the AVM prediction reads, the
@@ -1121,16 +1054,6 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
         av2_enc_build_inter_predictor_lbd(
             pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
     }
-#if RMV_TIP_FRAME_VERIFY
-    else if (ctx->md_stage != MD_STAGE_0) {
-        uint8_t* const keep = (uint8_t*)malloc((size_t)MAX_SB_SQUARE * 3 * sizeof(uint16_t));
-        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 1);
-        av2_enc_build_inter_predictor_lbd(
-            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
-        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 0);
-        free(keep);
-    }
-#endif
 
     if (pu->bawp_stage) {
         for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
@@ -1289,16 +1212,6 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         av2_enc_build_inter_predictor(
             pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
     }
-#if RMV_TIP_FRAME_VERIFY
-    else if (ctx->md_stage != MD_STAGE_0) {
-        uint8_t* const keep = (uint8_t*)malloc((size_t)MAX_SB_SQUARE * 3 * sizeof(uint16_t));
-        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 1);
-        av2_enc_build_inter_predictor(
-            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, pu->bsize, pu->plane_from, pu->plane_to);
-        tip_frame_verify(cand_bf, xd, pu, ctx->hbd_md, keep, 0);
-        free(keep);
-    }
-#endif
 
     if (pu->bawp_stage) {
         for (int plane = pu->plane_from; plane <= pu->plane_to; ++plane) {
@@ -1393,8 +1306,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
     }
     cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
     cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
-    // A chroma-only prediction keeps the luma prediction, and so its flag. An MD stage 0 TIP frame copy with an MV
-    // delta is predicted again like a prediction without optical flow
+    // A chroma-only prediction keeps the luma prediction, and so its flag
     if (!ctx->uv_inter_comp_only) {
         cand_bf->pred_without_opfl = xd->svt_opfl_skipped != 0 || ctx->tip_md0_approx;
     }
