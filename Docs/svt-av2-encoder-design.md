@@ -29,7 +29,8 @@ derived from SVT-AV1: the process-based architecture, the picture analysis,
 motion estimation, rate control and most of the encoder-side search framework come
 from SVT-AV1. The AV2 coding tools, and much of the AV2 common code (prediction,
 transforms, in-loop filters, bitstream syntax), are ported from libavm, the AV2
-reference software (`research-v15.0.0`), and live under
+reference software (`v1.0.0`, whose codec code is the same as
+`research-v15.0.0`), and live under
 `Source/Lib/Codec/avm_compat`.
 
 Current scope:
@@ -473,7 +474,7 @@ are still in the code but are not used, because these presets are mapped to M5.
 | `Source/App` | Sample application `svtav2`: command line, Y4M/YUV input, IVF/OBU output. | SVT-AV1 |
 | `Source/Lib/Globals` | API entry points (`enc_handle.c`), configuration defaults and validation (`enc_settings.c`). | SVT-AV1, extended |
 | `Source/Lib/Codec` | Encoder processes, mode decision, rate control, motion estimation, TPL, temporal filtering, reference management, the libavm glue, and the bitstream writer (`avm_bitstream.c`). | SVT-AV1 framework, AV2 code added |
-| `Source/Lib/Codec/avm_compat` | Code ported from libavm `research-v15.0.0`, in libavm's `av2/common`, `av2/encoder` and `avm_dsp` layout: AV2 prediction (including TIP, optical flow, warped motion, DIP), transforms, quantization (TCQ, trellis), CDEF, CCSO, GDF, loop restoration, and encoder searches (interpolation filter, CCSO, restoration, palette). | libavm |
+| `Source/Lib/Codec/avm_compat` | Code ported from libavm `v1.0.0`, in libavm's `av2/common`, `av2/encoder` and `avm_dsp` layout: AV2 prediction (including TIP, optical flow, warped motion, DIP), transforms, quantization (TCQ, trellis), CDEF, CCSO, GDF, loop restoration, and encoder searches (interpolation filter, CCSO, restoration, palette). | libavm |
 | `Source/Lib/C_DEFAULT`, `Source/Lib/ASM_*` | C reference kernels and SIMD kernels (SSE2 to AVX-512, Neon, SVE, SVE2), selected at run time (`common_dsp_rtcd.c`, `aom_dsp_rtcd.c`). | SVT-AV1 and libavm, plus new AV2 kernels |
 | `test` | Unit tests (`SvtAv2UnitTests`), API tests (`SvtAv2ApiTests`), end-to-end tests, and the parameter checks (`test/param_check`). | SVT-AV1, extended |
 

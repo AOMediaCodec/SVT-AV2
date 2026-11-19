@@ -245,6 +245,6 @@ coded for every eligible `DC_PRED` block.
 
 - [AV2 specification v1.0.0][spec]
 - libavm (AV2 reference software): https://github.com/AOMediaCodec/avm,
-  tag research-v15.0.0
+  tag v1.0.0
 
 [spec]: https://av2.aomedia.org/v1.0.0/index.html

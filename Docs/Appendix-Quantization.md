@@ -272,7 +272,7 @@ elements by `encode_quantization()`, `encode_qm_params()` and the delta q code i
 | **SVT-AV2 code**                                                                                       | **Origin**                                                                                                    |
 | ---                                                                                                    | ---                                                                                                           |
 | `avm_compat/av2/encoder/av2_quantize.c` (`av2_build_quantizer()`, `av2_init_plane_quantizers()`, quantizer facades) | libavm `av2/encoder/av2_quantize.c`.                                                             |
-| TCQ dead-zone boost (`use_tcq_deadzone_boost`)                                                         | Ported from libavm after research-v15.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit of the TCQ dead-zone boost. --> |
+| TCQ dead-zone boost (`use_tcq_deadzone_boost`)                                                         | Ported from libavm after v1.0.0 (not in that tag). <!-- REVIEW: confirm the libavm source commit of the TCQ dead-zone boost. --> |
 | `avm_compat/av2/encoder/trellis_quant.c` (`av2_trellis_quant()`)                                       | libavm `av2/encoder/trellis_quant.c`.                                                                         |
 | `ASM_AVX2/trellis_quant_avx2.c`                                                                        | libavm `av2/encoder/x86/trellis_quant_avx2.c`.                                                                |
 | `ASM_NEON/trellis_quant_neon.c`                                                                        | SVT-AV2 original.                                                                                             |
@@ -294,5 +294,5 @@ recommended to review the section of the code implementing this feature.
 
 - AV2 Bitstream and Decoding Process Specification v1.0.0,
   https://av2.aomedia.org/v1.0.0/index.html
-- libavm (AV2 reference software), research-v15.0.0,
+- libavm (AV2 reference software), v1.0.0,
   https://github.com/AOMediaCodec/avm

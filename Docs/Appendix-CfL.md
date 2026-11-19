@@ -282,7 +282,7 @@ The block syntax is written by `write_intra_uv_mode()`,
 
 - [AV2 specification v1.0.0][spec]
 - libavm (AV2 reference software): https://github.com/AOMediaCodec/avm,
-  tag research-v15.0.0
+  tag v1.0.0
 - L. N. Trudeau, N. E. Egge and D. Barr, "Predicting Chroma from Luma in
   AV1", Data Compression Conference, 2017.
 
