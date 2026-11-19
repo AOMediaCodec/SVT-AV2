@@ -154,8 +154,8 @@ BAWP has no command line token.
 | **Preset** | **BAWP level** | **Sequence `enable_bawp`** |
 | --- | --- | --- |
 | MR | 1 | 1 |
-| M0, M1 | 2 | 1 |
-| M2, M3 | 0 | 0 |
+| M0, M1, M2 | 2 | 1 |
+| M3, M4, M5 | 0 | 0 |
 
 The level does not depend on the bit depth or the resolution. 8-bit encodes
 predict BAWP candidates at 8 bits (`stage_bawp_window_lbd()` and the
@@ -166,8 +166,8 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 
 - **Sequence header** (5.4.6,
   [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
-  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MR, M0 and M1, and
-  0 at M2 and M3.
+  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MR to M2, and 0 at
+  M3 to M5.
 - **Frame header** (5.18.2,
   [Frame header info syntax](https://av2.aomedia.org/v1.0.0/index.html#frame_header_info_syntax)):
   `allow_bawp` on inter frames when `enable_bawp` = 1. SVT-AV2 writes 0 on

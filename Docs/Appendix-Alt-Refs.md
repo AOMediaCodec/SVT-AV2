@@ -161,12 +161,17 @@ factor computed per plane:
   `filt_to_unfilt_diff` is large. With `--tune 0` (VQ), noisy low-variance
   pictures use `decay_control` 1 (weaker filtering).
 - `q_decay` grows with the q-index: the input q-index is first adjusted by a
-  fixed per-layer offset (filtering runs before rate control), then
+  fixed per-layer offset (filtering runs before rate control) and brought to
+  the 8-bit q-index scale (minus 48 for 10-bit input,
+  `svt_av2_get_qindex_bit_depth_offset()`), then
   `q_decay = q * q >> 5` above `TF_QINDEX_CUTOFF` (128) and `q << 2` below.
   Stronger filtering is used at high q-index, where detail is lost anyway.
 - `shift_factor` sets the strength:
-  - `--enable-tf 1`: `shift_factor = 10 + (4 - tf_strength)`. The default
-    strength 3 gives 11. Each step of `--tf-strength` halves or doubles the
+  - `--enable-tf 1`: `shift_factor = 10 + (4 - tf_strength)`. When
+    `--tf-strength` is not set, `derive_tf_params()` picks strength 1 (shift
+    factor 13, weaker filtering) when the input q-index is 135 or lower on the
+    8-bit scale (183 for 10-bit), and strength 3 (shift factor 11) otherwise.
+    Each step of `--tf-strength` halves or doubles the
     filtering. Key frames use `shift_factor + 1` with `--tune 0`, and are not
     filtered when their shift factor reaches 14.
   - `--enable-tf 2` (adaptive): `calculate_tf_shift_factor()` picks 12, 13
@@ -207,7 +212,7 @@ luma noise level. The low-delay path also has a zero-motion variant
 | --- | --- | --- | --- |
 | `--enable-tf` | 0-2 (`svt_av2_verify_settings()`) | 1 | 0: off, 1: on with fixed strength, 2: on with adaptive strength. Forced to 0 for all intra. |
 | `--enable-kf-tf` | 0-1 | 1 | Filter key frames. Has no effect when `--enable-tf 0`. |
-| `--tf-strength` | 0-4 (`svt_av2_verify_settings()`) | 3 | Fixed strength used by `--enable-tf 1`. 4 is the strongest. |
+| `--tf-strength` | 0-4 (`svt_av2_verify_settings()`) | auto (`TF_STRENGTH_AUTO`): 1 at q-index 135 or lower (8-bit scale), else 3 | Fixed strength used by `--enable-tf 1`. 4 is the strongest. The app help still says "default is 3". |
 | `--enable-overlays` | 0 | 0 | 1 is rejected (not supported yet). |
 
 ##### Table 2. Main TF control signals (`TfControls`, `definitions.h`).
@@ -234,16 +239,16 @@ luma noise level. The low-delay path also has a zero-motion variant
 
 ## 3. Optimization of the algorithm
 
-`derive_tf_params()` selects the TF level from the preset. Only levels 0 and 1
-are reached with the supported presets.
+`derive_tf_params()` selects the TF level from the preset. Only levels 0, 1
+(MR to M3), 2 (M4) and 5 (M5) are reached with the supported presets.
 
 ##### Table 3. TF level per configuration.
 
-| **Configuration** | **MR** | **M0** | **M1** | **M2** | **M3** |
-| --- | --- | --- | --- | --- | --- |
-| Random access | 1 | 1 | 1 | 1 | 1 |
-| Low delay (experimental) | 0 | 0 | 0 | 0 | 0 |
-| All intra (experimental) | off | off | off | off | off |
+| **Configuration** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Random access | 1 | 1 | 1 | 1 | 1 | 2 | 5 |
+| Low delay (experimental) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| All intra (experimental) | off | off | off | off | off | off | off |
 
 The first pass of a two-pass VBR encode runs at an internal preset (M9, see
 `set_multi_pass_params()`) and therefore uses TF level 9.
@@ -270,6 +275,19 @@ At level 1, base pictures use 1 + 5 pictures per side, or 1 + 6
 (`TF_MAX_EXTENSION`) when the key frame filtering ratio is high, capped by the
 maximum.
 
+Levels 2 (M4) and 5 (M5) keep the number of pictures, the maximums and
+`chroma_lvl` of level 1, and change these signals (`tf_controls()`):
+
+| **Signal** | **Level 2 (M4)** | **Level 5 (M5)** |
+| --- | --- | --- |
+| modulate_pics (key / base / L1) | 1 / 2 / 1 | 1 / 3 / 2 |
+| pred_error_32x32_th | 8 * 32 * 32 | 20 * 32 * 32 |
+| hme_me_level | 1 | 2 |
+| max_precision | `EIGHTH_PEL` | `QUARTER_PEL` |
+| enable_8x8_pred | 1 | 0 |
+| use_2tap | 0 | 1 |
+| qp_opt | 0 | 1 |
+
 ## 4. Signaling
 
 Temporal filtering is not signaled: the filtered picture is coded as a regular
@@ -291,8 +309,9 @@ frames have `immediate_output_frame` = 1.
   and `tf_av2_build_predictor()` are SVT-AV2 code modeled on the libavm
   temporal filter.
 - SVT-AV2 changes are configuration-level: overlays and real-time mode are
-  rejected (so TF only runs in random access), and only TF level 1 is reached
-  by the supported presets.
+  rejected (so TF only runs in random access), and only TF levels 1, 2 and 5
+  are reached by the supported presets. The automatic `--tf-strength` (weaker
+  filtering at low q-index) is SVT-AV2 code.
 - The AV2 output signaling
   (`implicit_output_frame`) is part of the SVT-AV2 frame header code, not of
   the filter.

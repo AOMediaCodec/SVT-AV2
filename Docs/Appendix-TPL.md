@@ -109,7 +109,8 @@ Initial Rate Control then sets the per-picture flags:
 `tpl_mc_flow()` processes the pictures of the group in decode order. Each
 picture is split into 64x64 superblocks, coded by the TPL dispenser threads
 (`svt_aom_tpl_disp_kernel()`). Within a superblock, blocks of 16x16, 32x32 or
-64x64 are coded (`dispenser_search_level`; 16x16 at the supported presets).
+64x64 are coded (`dispenser_search_level`; 16x16 at the supported presets,
+except 32x32 on the top temporal layers at M5).
 High bit depth content is processed at its native bit depth from a 16-bit copy
 of the source (`prepare_tpl_source()`).
 
@@ -125,9 +126,12 @@ For each block (`tpl_mc_flow_dispenser_sb_generic()`):
 2. **Inter search** (source references, done once per picture). For each
    reference with a valid open-loop ME candidate, the start points are the ME
    motion vector and the TPL motion vectors of the above and left blocks for
-   that reference. From each start point, the AVM sub-pel search
+   that reference, up to `max_mv_starts` distinct full-pel start points (3, or
+   1 at TPL level 6, where only the ME vector is used). From each start
+   point, the AVM sub-pel search
    (`tpl_av2_subpel_search()`, `av2_find_best_sub_pixel_tree()`) refines the
-   vector down to `subpel_depth` (1/8 pel at the supported presets) within
+   vector down to `subpel_depth` (1/8 pel at MR to M3, coarser at M4 and M5)
+   within
    +/-2 pels, using `subpel_search_type` taps. The prediction uses the AVM
    8-tap regular filter (`tpl_av2_inter_pred()`). The best reference is kept
    (SATD of the DCT residual, or SAD).
@@ -269,8 +273,9 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 | intra_use_recon_neighbours | Picture | Intra search with TPL reconstruction neighbors instead of source neighbors. |
 | use_sad_in_src_search | Picture | SAD instead of SATD in the source search. |
 | dispenser_search_level | Picture | Dispenser block size: 0: 16x16, 1: 32x32, 2: 64x64. |
-| subpel_depth | Picture | Sub-pel precision: `FULL_PEL`, `QUARTER_PEL` or `EIGHTH_PEL`. |
+| subpel_depth | Picture | Sub-pel precision: `FULL_PEL`, `HALF_PEL`, `QUARTER_PEL` or `EIGHTH_PEL`. |
 | subpel_search_type | Picture | Sub-pel filter taps (`USE_2_TAPS`, `USE_4_TAPS`). |
+| max_mv_starts | Picture | Maximum number of sub-pel search start points: the ME vector, then the above and left TPL vectors (3 at levels 0 to 5, 1 at level 6). |
 
 ##### Table 3. TPL levels for the supported presets.
 
@@ -281,11 +286,27 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 | M1 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
 | M2 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
 | M3 | 1 | -1 | 16 | 2 | 1 | PAETH_PRED | 0 | 1/8 pel, 4 taps |
+| M4 | 2 | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16 | 3 | 0 | DC_PRED | 0 | 1/4 pel, 2 taps |
+| M5 | 2 | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16 | 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) | 0 | DC_PRED | 0 | base: 1/4 pel; layers 1 to 3: 1/2 pel; layers 4 and 5: full pel; 2 taps |
 
-All supported presets use `dispenser_search_level` 0 (16x16),
-`use_sad_in_src_search` 0 and `disable_intra_pred_nref` 0. The first pass of a
-two-pass VBR encode runs at an internal preset (M9, `set_multi_pass_params()`)
-and uses group level 4 and dispenser level 5.
+The group level depends only on the preset (`svt_aom_get_tpl_group_level()`).
+The dispenser level depends on the preset and, at M5, on the temporal layer of
+the TPL picture (`get_tpl_params_level()`). At MR to M3, every picture uses
+`dispenser_search_level` 0 (16x16), `use_sad_in_src_search` 0,
+`disable_intra_pred_nref` 0 and `max_mv_starts` 3. Dispenser levels 3, 5 and
+6 (M4 and M5) set `use_sad_in_src_search` 1 and `disable_intra_pred_nref` 1.
+Level 5 (the top temporal layers at M5) codes 32x32 blocks
+(`dispenser_search_level` 1). Level 6 (layers 1 to 3 at M5) uses only the ME
+vector as start point (`max_mv_starts` 1).
+
+At group level 2 (M4 and M5), the TPL group of a base layer inter picture
+drops the highest temporal layer of 5- and 6-layer structures
+(`reduced_tpl_group` 4 with 6 layers, 3 otherwise; with 4 layers or fewer
+nothing is dropped). The TPL group of an intra picture uses all pictures.
+The dropped pictures are compensated by `r0_adjust_factor` (Appendix D).
+
+The first pass of a two-pass VBR encode runs at an internal preset (M9,
+`set_multi_pass_params()`) and uses group level 4 and dispenser level 5.
 
 ## 4. Signaling
 
@@ -394,16 +415,19 @@ Before QPS, `r0` is adjusted for the pictures that TPL did not see:
 
 `r0_adjust_factor` (`svt_aom_set_tpl_group()`):
 
-- All pictures of the group used (`reduced_tpl_group` = -1, the supported
-  presets): 0, except for intra pictures without lookahead
+- All pictures of the group used (`reduced_tpl_group` = -1: MR to M3, and
+  intra pictures or structures with 4 layers or fewer at M4 and M5): 0, except
+  for intra pictures without lookahead
   (`tpl_lad_mg` = 0): 0.4, 0.8 or 1.6 for 3-, 4- and 5- or 6-layer structures.
 - Reduced group: a value that grows with the number of dropped layers
   (0.4 to 6.0), multiplied by 1.25 without lookahead.
 - VBR: multiplied by 1.25 and capped at 3.
 
-With the supported presets and a lookahead of at least one mini-GOP,
-`r0_adjust_factor` is 0, so only intra pictures are scaled, by the intra
-division factor.
+At MR to M3, with a lookahead of at least one mini-GOP, `r0_adjust_factor` is
+0, so only intra pictures are scaled, by the intra division factor. At M4 and
+M5, the base layer inter pictures of 5- and 6-layer structures drop one layer,
+so `r0_adjust_factor` is 1.6 (2.0 without lookahead; VBR multiplies by 1.25,
+capped at 3).
 
 ## Notes
 

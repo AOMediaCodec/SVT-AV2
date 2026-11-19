@@ -40,8 +40,8 @@ its parameter table in a few seconds.
 
 ## Scope
 
-- **Presets:** MR (-1), M0, M1, M2, M3. Presets above 3 are mapped to 3 with a
-  warning. The default is 3.
+- **Presets:** MR (-1), M0, M1, M2, M3, M4, M5. Presets above 5 are mapped to 5
+  with a warning. The default is 3.
 - **Prediction structures:** random access (default) is supported. Low delay
   (`--pred-struct 1`) and all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`)
   are experimental and print a warning. Real-time mode (`--rtc 1`) is rejected.
@@ -74,7 +74,7 @@ prints a warning.
 
 | Situation | What happens |
 |-----------|--------------|
-| `--preset` above 3 | Mapped to 3. |
+| `--preset` above 5 | Mapped to 5. |
 | All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -1` | Mapped to preset 0. |
 | `--tune 3` (IQ) or `--tune 4` (MS-SSIM) | Sharpness, variance boost strength and curve, quantization matrix levels (and for IQ the transform size and screen content mode) are set by the tune. |
 | Low delay with `--tune 0` | Tune is set to 1. |
@@ -92,7 +92,7 @@ differently from the encoder, or had no effect on the output.
 
 | Option | Reason |
 |--------|--------|
-| `--rtc 1` | Real-time mode forces presets above M3. |
+| `--rtc 1` | Real-time mode forces preset M7 or above, which is not supported. |
 | `--aq-mode 1` | Segmentation is not implemented for AV2. |
 | `--lossless 1` | Lossless coding is not implemented for AV2. |
 | `--film-grain`, `--fgs-table` | Film grain synthesis is not implemented for AV2. |

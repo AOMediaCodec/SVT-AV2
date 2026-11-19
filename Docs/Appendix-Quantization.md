@@ -224,7 +224,7 @@ otherwise; `--use-fixed-qindex-offsets` with `--qindex-offsets` and
 
 ## 3. Optimization of the algorithm
 
-Only presets MR (-1) to M3 are supported; higher presets are mapped to M3.
+Only presets MR (-1) to M5 are supported; higher presets are mapped to M5.
 
 ##### Table 2. RDOQ and TCQ levels.
 
@@ -238,13 +238,13 @@ Only presets MR (-1) to M3 are supported; higher presets are mapped to M3.
 
 ##### Table 3. Levels per preset (random access and low delay).
 
-| **Level**    | **MR** | **M0**                        | **M1**                        | **M2**                        | **M3**                        |
-| ---          | ---    | ---                           | ---                           | ---                           | ---                           |
-| rdoq_level   | 1      | 1                             | 1                             | 1                             | 1                             |
-| tcq_level    | 1      | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    |
+| **Level**    | **MR** | **M0**                        | **M1**                        | **M2**                        | **M3**                        | **M4** | **M5** |
+| ---          | ---    | ---                           | ---                           | ---                           | ---                           | ---    | ---    |
+| rdoq_level   | 1      | 1                             | 1                             | 1                             | 1                             | 1      | 1      |
+| tcq_level    | 1      | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 1 (base layer), 2 (others)    | 2      | 2      |
 
 All intra (experimental) uses rdoq_level 1 and tcq_level 1 at MR and M0, 2 at
-M1 to M3. TCQ is enabled in the sequence header for every preset and bit depth.
+M1 to M5. TCQ is enabled in the sequence header for every preset and bit depth.
 
 ## 4. Signaling
 

@@ -21,8 +21,8 @@ command-line options and the library API can change between commits.
 - **Bitstream:** AV2, checked against libavm `research-v15.0.0`, the AV2
   reference decoder. The decoder must reproduce the encoder reconstruction
   bit-exactly.
-- **Presets:** MR (-1), M0, M1, M2 and M3. The default is M3. Presets above 3
-  are mapped to M3 with a warning.
+- **Presets:** MR (-1), M0, M1, M2, M3, M4 and M5. The default is M3. Presets
+  above 5 are mapped to M5 with a warning.
 - **Prediction structures:** random access (the default) is supported. Low
   delay and all intra are experimental. Real-time mode (`--rtc`) is rejected.
 - **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two

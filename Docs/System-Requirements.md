@@ -23,7 +23,7 @@ The encoder runs on any 64-bit CPU through its C code, and has SIMD code for:
 
 The fastest code that the CPU supports is selected at run time; `--asm` limits
 it (see [Parameters](Parameters.md#encoder-global-options)). The supported
-presets (MR to M3) are slow; a CPU with AVX2, or an AArch64 CPU with Neon, and
+presets (MR to M5) are slow; a CPU with AVX2, or an AArch64 CPU with Neon, and
 many cores is recommended.
 
 ## Threads

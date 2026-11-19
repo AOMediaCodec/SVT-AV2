@@ -130,7 +130,7 @@ The thresholds were set experimentally. The function also computes
 
 **Fast detection.** When `fast_aa_aware_screen_detection_mode` is 1, only
 every other block is analyzed, in a checkerboard pattern, and the counts are
-doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
+doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 
 ### 2.5 What sc_class1 controls
 
@@ -142,7 +142,7 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
   section 3. `allow_screen_content_tools` is set when palette or IntraBC is
   on for the frame. IntraBC in inter frames is local only
   (`allow_global_intrabc` = 0). Natural content I pictures also use IntraBC
-  at MR to M1 (level 3), without palette.
+  at MR to M2 (all intra: MR to M1, level 3), without palette.
 - **Optical flow MV search**: with `allow_screen_content_tools`, the AVM
   full-pel search adds optical flow iterations for `NEWMV`, `WARP_NEWMV` and
   `WARPMV` (see the
@@ -150,15 +150,30 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 - **Frame MV precision**: with `allow_screen_content_tools` and flexible MV
   resolution, eighth-pel is not used from 1080p (`set_frame_mv_precision()`).
 - **Motion estimation**: HME level 2 is enabled up to M2 (instead of MR
-  only), and `sc_class_me_boost` is set (`svt_aom_sig_deriv_me()`).
-- **Partition search**: the multi-pass PD depth refinement level is 2 at MR
-  to M2 and 3 at M3, instead of 2 at M0, 3 at M1 and M2 (4 on the highest
-  temporal layer) and 4 at M3 (5 or 8 on the highest layer), before the
-  QP-banding adjustment (`svt_aom_sig_deriv_enc_dec_common()`).
-  The deblocking-aware partition search is not used (`dlk_rd_allowed()`,
-  `product_coding_loop.c`).
+  only), and `sc_class_me_boost` is set: 1 at MR to M2, 2 at M3 to M5
+  (`svt_aom_sig_deriv_me()`). The AVM full-pel MV search keeps the NSTEP
+  search: `fast_mv_search` (diamond search) is used at M0 to M4 for natural
+  content only (`svt_aom_sig_deriv_mode_decision_config_default()`).
+- **Partition search**: the multi-pass PD depth refinement level is 1 (2 on
+  the highest temporal layer) at MR to M1, 2 at M2, 4 at M3 and 6 at M4 and
+  M5, instead of the natural content levels (see the
+  [mode decision appendix](Appendix-Mode-Decision.md)). The low-QP banding
+  of that level is not applied at MR and M0
+  (`svt_aom_sig_deriv_enc_dec_common()`). At MR and M0 the extended
+  recursive depth is off (`ext_recur_depth_level` = 0,
+  `svt_aom_sig_deriv_enc_dec_default()`). The deblocking-aware partition
+  search is not used (`dlk_rd_allowed()`, `product_coding_loop.c`).
 - **Transform partition search**: the QP banding of the TXS level is not
-  applied (`svt_aom_get_txs_level_default()`).
+  applied, and M3 and M4 use TXS level 7 (square transform partitions only)
+  instead of no TXS search (`svt_aom_get_txs_level_default()`).
+- **Transform type search**: at MR to M1, IDTX and the 1D DCTs are still
+  tested after the SATD early exit (`satd_early_exit_keep_idtx_1d`).
+- **Inter tools**: a separate warp level ladder at M0 to M5
+  (`svt_aom_get_wm_level_default()`), CWP at MR to M2 instead of MR and M0
+  (`svt_aom_get_cwp_level_default()`), inter-intra at MR to M4 instead of
+  MR to M2 (`svt_aom_get_inter_intra_level()`), and no SAD early
+  termination in the one-sided optical flow MV refinement at MR to M1
+  (`svt_omvs_early_term_off`).
 - **Reference pruning**: the distance-based reference pruning is off at M0
   and level 2 at M1, except on the highest temporal layer (level 3)
   (`svt_aom_sig_deriv_mode_decision_config_default()`).
@@ -167,6 +182,11 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
   (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
   and a larger cyclic refresh in CBR (`svt_aom_cyclic_refresh_init()`).
 
+`--scm` 1 or 2 also has one effect that does not depend on `sc_class1`: at
+M1 to M3 in random access and low delay, the sequence header allows 8:1
+partitions (`max_pb_aspect_ratio_log2_m1` = 2,
+`av2_fill_sequence_header_defaults()`) instead of 4:1.
+
 ### Control tokens/flags
 
 ##### Table 1. Options and flags.
@@ -174,7 +194,7 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 | **Flag** | **Level** | **Description** |
 | --- | --- | --- |
 | `--scm` | Sequence | 0-2 (`svt_av2_verify_settings()`), default 2. |
-| fast_aa_aware_screen_detection_mode | Sequence | 1: checkerboard fast detection (M3). |
+| fast_aa_aware_screen_detection_mode | Sequence | 1: checkerboard fast detection (M3 to M5). |
 | sc_class1 | Picture | Screen content decision, set on intra pictures and inherited by inter pictures. |
 | sc_class2 | Picture | Less strict class, unused. |
 
@@ -189,8 +209,11 @@ doubled. It is set for M3 (`set_param_based_on_input()`: `enc_mode >= ENC_M3`).
 | M1 | Full | 1 | 2 | 4 | Off |
 | M2 | Full | 1 | 2 | 4 | Off |
 | M3 | Fast | 1 | 3 | 5 | Off |
+| M4 | Fast | 2 (intra frames only) | 3 | Off | Off |
+| M5 | Fast | 2 (intra frames only) | 3 | Off | Off |
 
-Palette level 1 is the most thorough palette search (all frames). In 10-bit
+Palette level 1 is the most thorough palette search (all frames). Level 2
+uses every second palette size for the dominant colors. In 10-bit
 encodes, the palette level is 0 above M0. IntraBC
 levels (`set_intrabc_level()`): the mesh range is 256 at level 1, 128 at
 level 2 and 64 at levels 3 to 5; level 1 also runs the diamond and mesh
@@ -199,7 +222,7 @@ the per-pixel ME distortion of the block is below 64 and 96
 (`mode_decision.c`). See [Appendix-Palette-Prediction.md](Appendix-Palette-Prediction.md)
 and [Appendix-Intra-Block-Copy.md](Appendix-Intra-Block-Copy.md).
 
-In all intra coding (experimental): IntraBC level 2 at M0 and 3 at M1 to M3,
+In all intra coding (experimental): IntraBC level 2 at M0 and 3 at M1 to M5,
 palette level 1 (0 above M0 in 10-bit encodes; MR is mapped to M0 in all
 intra).
 

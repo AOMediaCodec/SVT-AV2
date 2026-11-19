@@ -139,7 +139,8 @@ detected as noisy (`is_noise_level`).
 
 `av2_pick_filter_restoration()` searches Y, U, then V
 (`search_plane_restoration()`). Chroma is skipped when `avm_search_chroma` is
-0. For each plane:
+0, or with `avm_chroma_base_only` on pictures above temporal layer 0
+(`enc_rest.c`). For each plane:
 
 1. **RU sizes.** Each RU size is tried, doubling from the minimum to the
    maximum (`search_unit_size()`). V uses the size chosen for U.
@@ -154,7 +155,9 @@ detected as noisy (`is_noise_level`).
 3. **Frame filters** (`find_optimal_num_classes_and_frame_filters()`):
     - The number of classes is tried in the order 16, 12, 8, 6, 4, 3, 2, 1
       (luma; chroma has 1 class). The statistics are merged down to each
-      count.
+      count. With `avm_stat_class_search`, every count is first evaluated in
+      the statistics domain, without filtering the frame, and only the
+      winning count is then evaluated by filtering.
     - For each count, `optimize_frame_filters_for_target_classes()` solves the
       filters from the statistics and turns each RU on or off by cost. It then
       retries with only the best 90%, 80%, … 10% of the RUs, keeping the best
@@ -162,12 +165,18 @@ detected as noisy (`is_noise_level`).
     - `optimize_frame_filters_with_rounding()` then refines the quantized
       coefficients.
     - Each reference whose frame filters can be used (temporal prediction) is
-      also evaluated. The cheapest option is kept.
+      also evaluated. The cheapest option is kept. With
+      `avm_use_ref_frame_filters`, when a reference has frame filters for the
+      plane, only the reference filters are evaluated and the class-count
+      search is skipped.
 4. **Per-RU filters** (`search_wienerns_visitor()`). The
    `RESTORE_WIENER_NONSEP` and `RESTORE_SWITCHABLE` costs are first computed
    with per-RU filters. Each RU solves its own filter, and
    `finer_tile_search_wienerns()` refines it (bounded by
-   `wienerns_refine_iters`) and tries the bank and merge options.
+   `wienerns_refine_iters`) and tries the bank and merge options. With
+   `avm_stat_merge_eval` and single-class statistics, the merge candidates
+   are evaluated in the statistics domain, calibrated with the SSE of the
+   RU's own filter.
 5. **Frame filters vs per-RU filters.** When evaluating `RESTORE_SWITCHABLE`,
    if the frame-filter cost is lower than both the switchable cost and the
    best cost so far, `replace_with_frame_filters()` re-runs both types with the
@@ -211,17 +220,22 @@ CDFs (`svt_av2_fill_lr_rates()`) and from the coefficient bit counts.
 
 ##### Table 2. WN levels (`wn_filter_ctrls`).
 
-| **Level** | **enabled** | **search_chroma** | **refine_iters** | **forced_ru_size** | **reduce_ru_size_by_pyr (+drop_low)** | **fast_frame_filter_opt** | **skip_frame_filter_rounding** | **skip_top_layers** |
-| ---       | ---         | ---               | ---              | ---                | ---                                   | ---                       | ---                            | ---                 |
-| 0         | 0           | -                 | -                | -                  | -                                     | -                         | -                              | -                   |
-| 1         | 1           | 1                 | 1                | 0 (all sizes)      | 0                                     | 0                         | 0                              | 0                   |
-| 2         | 1           | 1                 | 0                | 0 (all sizes)      | 1                                     | 1                         | 0                              | 0                   |
-| 3         | 1           | 1                 | 0                | 128                | 1                                     | 1                         | 0                              | 0                   |
-| 4         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   |
-| 5         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   |
+| **Level** | **enabled** | **search_chroma** | **refine_iters** | **forced_ru_size** | **reduce_ru_size_by_pyr (+drop_low)** | **fast_frame_filter_opt** | **skip_frame_filter_rounding** | **skip_top_layers** | **stat_class_search** | **use_ref_frame_filters, chroma_base_only, stat_merge_eval** |
+| ---       | ---         | ---               | ---              | ---                | ---                                   | ---                       | ---                            | ---                 | ---                   | --- |
+| 0         | 0           | -                 | -                | -                  | -                                     | -                         | -                              | -                   | -                     | - |
+| 1         | 1           | 1                 | 1                | 0 (all sizes)      | 0                                     | 0                         | 0                              | 0                   | 0                     | 0 |
+| 2         | 1           | 1                 | 0                | 0 (all sizes)      | 1                                     | 1                         | 0                              | 0                   | 0                     | 0 |
+| 3         | 1           | 1                 | 0                | 128                | 1                                     | 1                         | 0                              | 0                   | 0                     | 0 |
+| 4         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   | 0                     | 0 |
+| 5         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   | 0                     | 0 |
+| 6         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 3                   | 1                     | 0 |
+| 7         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 3                   | 1                     | 1 |
+| 8         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   | 1                     | 0 |
+| 9         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   | 1                     | 0 |
+| 10        | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 4                   | 1                     | 1 |
 
-Level 6 (`skip_top_layers` = 3, otherwise as level 5) is used by the non-base
-pictures of M3.
+Level 8 is level 4 with `stat_class_search`, level 9 is level 5 with it, and
+level 10 is level 7 with no LR on the top 4 temporal layers.
 
 The signals mean:
 
@@ -233,6 +247,13 @@ The signals mean:
   retries on subsets of RUs.
 - **`skip_frame_filter_rounding`**: skip
   `optimize_frame_filters_with_rounding()`.
+- **`stat_class_search`**: pick the number of frame-filter classes in the
+  statistics domain (`avm_stat_class_search`).
+- **`use_ref_frame_filters`**: reuse the frame filters of a reference when one
+  has them, without a class-count search.
+- **`chroma_base_only`**: search chroma on temporal layer 0 only.
+- **`stat_merge_eval`**: evaluate the per-RU merge candidates in the
+  statistics domain.
 - **`skip_top_layers`**: no LR on the top N temporal layers. When
   `temporal_layer_index + N > hierarchical_levels` (and
   `hierarchical_levels` > 0), `svt_aom_set_wn_filter_ctrls()` clears all the
@@ -253,15 +274,16 @@ The RU size range (`set_restoration_unit_size()`):
 
 ##### Table 3. WN level per preset.
 
-| **Configuration**                                            | **MR** | **M0** | **M1** | **M2**                     | **M3**                                                  |
-| ---                                                          | ---    | ---    | ---    | ---                        | ---                                                     |
-| Random access / low delay                                    | 1      | 4      | 4      | 5                          | 5 (base layer), 6 (other layers)                        |
-| LR on the highest temporal layer (random access / low delay) | Yes    | Yes    | Yes    | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 3: off on the 3 highest layers) |
-| All intra                                                    | 3      | 3      | 3      | 3                          | 3                                                       |
+| **Configuration**                                            | **MR** | **M0** | **M1** | **M2**                     | **M3**                                                  | **M4**                                       | **M5**                                       |
+| ---                                                          | ---    | ---    | ---    | ---                        | ---                                                     | ---                                          | ---                                          |
+| Random access / low delay                                    | 1      | 8      | 8      | 9                          | 9 (base layer), 6 (other layers)                        | 7                                            | 10                                           |
+| LR on the highest temporal layer (random access / low delay) | Yes    | Yes    | Yes    | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 3: off on the 3 highest layers) | No (`skip_top_layers` = 3)                   | No (`skip_top_layers` = 4: off on the 4 highest layers) |
+| Chroma LR                                                    | All layers | All layers | All layers | All layers     | All layers                                              | Temporal layer 0 only                        | Temporal layer 0 only                        |
+| All intra                                                    | 3      | 3      | 3      | 3                          | 3                                                       | 4                                            | 4                                            |
 
 The levels come from `svt_aom_get_wn_filter_level_default()` and
-`svt_aom_get_wn_filter_level_allintra()` in `enc_mode_config.c`. Presets faster
-than M3 are mapped to M3. Other rules:
+`svt_aom_get_wn_filter_level_allintra()` in `enc_mode_config.c`. Presets above
+M5 are mapped to M5. Other rules:
 
 - In random access and low delay, LR is off at 8K and above (memory). The
   resolution used is the initial input resolution.
@@ -297,9 +319,9 @@ than M3 are mapped to M3. Other rules:
 | ---                                             | ---                                                                                                                                                                                                                                                                                   |
 | `avm_compat/av2/common/restoration.c`           | Ported from libavm `av2/common/restoration.c`. SVT-AV2 added the `forced_ru_size` argument to `set_restoration_unit_size()`.                                                                                                                                                         |
 | `avm_compat/av2/common/pc_wiener_filters.h`     | Ported from libavm `av2/common/pc_wiener_filters.h`.                                                                                                                                                                                                                                  |
-| `avm_compat/av2/encoder/pickrst.c`              | Ported from libavm `av2/encoder/pickrst.c`. SVT-AV2 added the RU size reduction by pyramid level, `wienerns_fast_frame_filter_opt`, `skip_wienerns_frame_filter_rounding`, and the statistics kernel `av2_wienerns_stats_batch()` (C, SSE4.1, AVX2).                                |
+| `avm_compat/av2/encoder/pickrst.c`              | Ported from libavm `av2/encoder/pickrst.c`. SVT-AV2 added the RU size reduction by pyramid level, `wienerns_fast_frame_filter_opt`, `skip_wienerns_frame_filter_rounding`, `wienerns_use_ref_frame_filters`, `wienerns_stat_class_search`, `wienerns_stat_merge_eval`, and the statistics kernel `av2_wienerns_stats_batch()` (C, SSE4.1, AVX2).                                |
 | `ASM_AVX2/avm_highbd_wiener_convolve_avx2.c`    | Ported from libavm `av2/common/x86/highbd_wiener_convolve_avx2.c`.                                                                                                                                                                                                                    |
-| `ASM_SSE4_1/avm_pickrst_sse4.c`, `ASM_AVX2/avm_pickrst_avx2.c` | New in SVT-AV2 (`av2_wienerns_stats_batch`).                                                                                                                                                                                                                            |
+| `ASM_SSE4_1/avm_pickrst_sse4.c`, `ASM_AVX2/avm_pickrst_avx2.c` | New in SVT-AV2 (`av2_wienerns_stats_batch`, and the AVX2 `av2_wienerns_gather_features_1x16()`).                                                                                                                                                                                                                            |
 | `enc_rest.c`                                    | Stripe-boundary saving adapted from SVT-AV1. The shadow buffers, transform-skip map recording, boundary bridge and search/apply glue are SVT-AV2 original.                                                                                                                           |
 | `rest_process.c`                                | SVT-AV2. The process structure comes from SVT-AV1.                                                                                                                                                                                                                                    |
 | WN levels in `enc_mode_config.c`                | SVT-AV2 original.                                                                                                                                                                                                                                                                     |

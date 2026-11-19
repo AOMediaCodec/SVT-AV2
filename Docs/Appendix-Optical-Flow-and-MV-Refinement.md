@@ -104,8 +104,13 @@ The kernels are dispatched through RTCD:
 - `av2_bicubic_grad_interpolation_highbd`, `av2_opfl_mv_refinement_nxn`,
   `av2_opfl_mv_refinement_8x8` and `av2_copy_pred_array_highbd`.
 - `av2_copy_pred_array_lbd`.
-- `refinemv_highbd_pad_mc_border`.
-- `avm_highbd_sad<W>x<H>_ds` and `avm_sad_ds_lbd` (the RefineMV SAD).
+- `refinemv_highbd_pad_mc_border` and `refinemv_pad_mc_border_lbd`.
+- `avm_highbd_sad<W>x<H>_ds` and `avm_sad_ds_lbd` (the RefineMV SAD), and
+  `avm_refinemv_sad24_lbd` and `avm_refinemv_sad24_highbd`, which compute the
+  24 SADs of a RefineMV search in one call.
+
+The padded reference copies of a sub-block are kept for its final 8-tap and
+OPFL builds, so they are not padded again (`reconinter.c`).
 
 On x86 the kernels are SSE4.1, AVX2 and AVX512. On Arm only C is used.
 
@@ -127,9 +132,13 @@ approximation. OPFL is applied exactly from the MD stage set by
   coded prediction is always refined. `svt_refinemv_rebuild_subblock_mvs()`
   also predicts with OPFL.
 
-`md_start_stage` is `MD_STAGE_0` (every stage) at MR to M2 and `MD_STAGE_1` at
-M3, where only MD stage 0 skips OPFL (see also
-[Appendix-Mode-Decision.md](Appendix-Mode-Decision.md)). Blocks that use OPFL
+`md_start_stage` is `MD_STAGE_0` (every stage) at MR to M2, `MD_STAGE_1` at
+M3 and M4, where only MD stage 0 skips OPFL, and `MD_STAGE_2` at M5, where MD
+stages 0 and 1 skip OPFL (see also
+[Appendix-Mode-Decision.md](Appendix-Mode-Decision.md)). At M5, MD stage 0
+TIP candidates can also take the TIP frame instead of a prediction (see
+[Appendix-TIP.md](Appendix-TIP.md)); the approximate ones are marked
+`pred_without_opfl` too. Blocks that use OPFL
 or RefineMV have no interpolation filter search (the filter is sharp).
 
 After MD, the per-sub-block refined MVs are not kept. For a reference frame,
@@ -171,7 +180,7 @@ Every compound candidate gets
 RefineMV is inferred (`NEAR_NEARMV`, `NEAR_NEARMV_OPTFLOW`,
 `JOINT_NEWMV_OPTFLOW`, skip mode, when allowed). SVT-AV2 does not search the
 switchable `use_refinemv` flag: blocks where the flag is switchable always
-code `use_refinemv` = 0. Under `REFINE_ALL` (M3), there are no `*_OPTFLOW`
+code `use_refinemv` = 0. Under `REFINE_ALL` (M3 to M5), there are no `*_OPTFLOW`
 modes, and the compound modes with a NEWMV part (`NEAR_NEWMV`, `NEW_NEARMV`,
 `NEW_NEWMV`, `JOINT_NEWMV`) allow RefineMV with a switchable flag
 (`is_refinemv_allowed_mode_precision()`), so these blocks code
@@ -189,7 +198,10 @@ iterations for `NEWMV`, `WARP_NEWMV` and `WARPMV` (`get_opfl_mv_iterations()`,
 `mcomp2.c`). Each iteration derives an MV delta with a one-sided optical flow
 solver between the source block and the prediction at the best MV
 (`opfl_refine_fullpel_mv_one_sided()`), and restarts the full-pel search from
-the refined MV; it stops early when the SAD is already small. In SVT-AV2 this
+the refined MV; it stops early when the SAD is already small, except on
+screen content pictures (`sc_class1`) at MR to M1
+(`x->svt_omvs_early_term_off`). 8-bit encodes run the 8-bit twin
+(`opfl_refine_fullpel_mv_one_sided_lbd()`). In SVT-AV2 this
 search is used by the TIP `NEWMV` search and the full-pel search of WARPMV
 with MVD (see the [TIP](Appendix-TIP.md) and
 [warped motion](Appendix-Local-Warped-Motion.md) appendices). It is an encoder
@@ -207,6 +219,7 @@ turns OPFL off above 360p.
 | `opfl_ctrls.refine` (`OpflCtrls`) | Sequence | 0, 1, 2 | `REFINE_NONE`, `REFINE_SWITCHABLE`, `REFINE_ALL` (Table 2). | `enc_handle.c` via `set_opfl_ctrls()` / `svt_aom_get_opfl_level()` (`enc_mode_config.c`) |
 | `opfl_ctrls.md_start_stage` | Sequence (encoder only) | `MD_STAGE_0` to `MD_STAGE_3` | First MD stage whose predictions use OPFL (Table 2). | `set_opfl_ctrls()` |
 | `refinemv_ctrls.enabled` (`RefinemvCtrls`) | Sequence | 0, 1 | RefineMV on/off. | `enc_handle.c` via `set_refinemv_ctrls()` / `svt_aom_get_refinemv_level()` |
+| `refinemv_ctrls.srch_bias`, `refinemv_ctrls.exit_bias` | Sequence (encoder only) | % | MD cost bias against the decoder work of RefineMV (Table 3). | `set_refinemv_ctrls()` |
 | `enable_opfl_refine` | Sequence | 0-3 | Equal to `opfl_ctrls.refine`. `REFINE_AUTO` (3) is not used. | `av2_fill_sequence_header_defaults()` |
 | `enable_refinemv` | Sequence | 0, 1 | Equal to `refinemv_ctrls.enabled`. | `av2_fill_sequence_header_defaults()` |
 | `enable_tip_refinemv` | Sequence | 0, 1 | `(enable_refinemv \|\| enable_opfl_refine) && tip_ctrls.tip_refinemv`. | `av2_fill_sequence_header_defaults()` |
@@ -228,10 +241,11 @@ turns OPFL off above 360p.
 
 ##### Table 3. RefineMV levels (`svt_aom_get_refinemv_level()`).
 
-| **Level** | **enabled** |
-| --- | --- |
-| 0 | 0 |
-| 1 | 1 |
+| **Level** | **enabled** | **srch_bias** | **exit_bias** |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 1 | 1 | 0 | 0 |
+| 2 | 1 | 5 | 2 |
 
 ##### Table 4. Settings per supported preset (random access).
 
@@ -239,9 +253,15 @@ turns OPFL off above 360p.
 | --- | --- | --- | --- |
 | MR | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
 | M0-M2 | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off |
-| M3 | 3 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off (no OPFL candidates under `REFINE_ALL`) |
+| M3, M4 | 3 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off (no OPFL candidates under `REFINE_ALL`) |
+| M5 | 4 (0 with `--fast-decode` 1/2 above 360p) | 1 | AMVD off (no OPFL candidates under `REFINE_ALL`) |
 
-Levels 2, 4 and 5 are not used by any preset. The levels do not depend on
+OPFL levels 2 and 5 and RefineMV level 2 are not used by any preset. RefineMV
+level 2 adds a bias against decoder work to the MD cost: the cost of a
+candidate grows by `srch_bias` % times the share of its pixels in 16x16
+sub-blocks that run the full RefineMV search, and by `exit_bias` % times the
+share in sub-blocks that stop at the center test (`refinemv_bias`,
+`enc_inter_prediction.c`, added in `rd_cost.c`). The levels do not depend on
 the bit depth. Only the data path differs: 8-bit encodes predict at 8 bits in
 MD. The low delay and all intra
 paths use the same sequence levels. Without inter frames, the tools have no
@@ -250,7 +270,7 @@ effect in all intra.
 OPFL candidates are pruned like the other compound candidates. OPFL uses the
 `OPTFLOW_GROUP` entry of the distance-based reference pruning. At MR the
 pruning is off. At M0 to M2 the levels used (2 and 3) keep all references for
-`OPTFLOW_GROUP`. At M3 (`REFINE_ALL`) no OPFL candidates are injected.
+`OPTFLOW_GROUP`. At M3 to M5 (`REFINE_ALL`) no OPFL candidates are injected.
 
 ## 4. Signaling
 
@@ -259,7 +279,7 @@ Sequence header (5.4.6,
 
 | **Syntax element** | **SVT-AV2 value** |
 | --- | --- |
-| `enable_opfl_refine` (2 bits) | 1 (`REFINE_SWITCHABLE`) at MR to M2, 2 (`REFINE_ALL`) at M3; 0 with `--fast-decode` above 360p |
+| `enable_opfl_refine` (2 bits) | 1 (`REFINE_SWITCHABLE`) at MR to M2, 2 (`REFINE_ALL`) at M3 to M5; 0 with `--fast-decode` above 360p |
 | `enable_refinemv` | 1 |
 | `enable_tip_refinemv` | 1 (present when `enable_tip` = 1) |
 
@@ -272,7 +292,7 @@ Block level (5.20.7.6,
 
 - `use_optflow` is coded after the compound mode under `REFINE_SWITCHABLE`
   for eligible blocks. SVT-AV2 writes 1 for the `*_OPTFLOW` modes. Under
-  `REFINE_ALL` (M3) it is not coded: every eligible compound-average block
+  `REFINE_ALL` (M3 to M5) it is not coded: every eligible compound-average block
   (`opfl_allowed_cur_pred_mode()`) uses OPFL.
 - `use_refinemv` is coded when RefineMV is allowed and switchable. SVT-AV2
   always writes 0 (`write_refinemv_flag()` in `entropy_coding.c`).

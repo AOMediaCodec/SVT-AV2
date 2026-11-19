@@ -134,7 +134,7 @@ relevant functions that are associated with each part of the algorithm.
 | skip_search_line    | If true, skips every other search region line                                                                       |
 
 Pre-HME is disabled when HME level 1 is disabled. In the default (random
-access) path, `prehme_level` is 2 for all supported presets (MR to M3).
+access) path, `prehme_level` is 2 for all supported presets (MR to M5).
 
 ### Search Area Sizes
 
@@ -158,13 +158,33 @@ search areas are set in ```set_me_search_params()``` and
 ```set_hme_search_params()``` (`enc_mode_config.c`). The search areas are also
 scaled with the QP when `qp_based_th_scaling_ctrls` is enabled.
 
+When `mv_based_sa_adj` is enabled (level 2), the ME search width (height) of
+the first two references of the list is doubled when the horizontal
+(vertical) HME search center is above 25.
+
+##### Table 1. ME settings per preset (random access, before the QP scaling).
+
+| **Setting** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `prehme_level` | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| HME level 0 area, min / max | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 | 32 / 192 | 32 / 192 |
+| HME level 1 and 2 areas | 16x16 | 8x3 | 8x3 | 8x3 | 8x3 | 8x3 | 8x3 |
+| ME area, min / max | 96 / 256 | 84 / 224 | 84 / 224 (base), 24 / 88 (other layers) | 24 / 88 | 24 / 88 | 24 / 88 | 24x12 / 48x32 |
+| ME search region adjustment level (`distance_based_hme_resizing`) | 1 (0) | 1 (0) | 1 (0) | 3 (1) | 3 (1) | 3 (1) | 3 (1) |
+| `mv_based_sa_adj` level | 2 | 2 | 2 | 2 | 2 | 2 | 0 (off) |
+| HME/ME reference pruning level, base / other layers | 0 / 0 | 0 / 4 | 0 / 4 | 0 / 4 | 0 / 4 | 1 / 7 | 1 / 7 |
+| `me_early_exit_th` | 0 | 0 | 0 | 0 | 0 | 64x64x8 (0 from 4K) | 64x64x8 |
+
+A single number is a square area (width = height). Presets above M5 are
+mapped to M5. Low delay is experimental; the rtc path has its own areas.
+
 ### HME Level 0 Search Area Adjustment
 
 The HME-level-0 search region can also be adjusted. HME adjustment is done
 based on the distance of the reference frames and the results of previously
 processed reference frames. Reducing the search area based on distance from the
 current frame is controlled by ```distance_based_hme_resizing``` (a field of
-the ME search region adjustment controls; 0 at MR to M1, 1 at M2 and M3). When
+the ME search region adjustment controls; 0 at MR to M1, 1 at M2 to M5). When
 it is set, the HME-level-0 search area is also divided by a factor that grows
 with the reference index.
 
@@ -219,8 +239,13 @@ $`\frac{`Curr\_frame\_SAD - Best\_frame\_SAD`}{Best\_frame\_SAD}>TH`$
 
 Reference pruning controls are set in ```svt_aom_set_me_hme_ref_prune_ctrls()```,
 with the following controls. The first two references in the list are never
-pruned. The pruning level is 0 at MR, and at M0 to M3 it is 0 for base-layer
-pictures and 4 for the other pictures.
+pruned. The pruning level is 0 at MR. At M0 to M3 it is 0 for base-layer
+pictures and 4 for the other pictures. At M4 and M5 it is 1 for base-layer
+pictures and 7 for the other pictures. Level 1 prunes on an HME SAD
+deviation above 80%. Level 4 uses an HME SAD deviation of 15% and an ME SAD
+deviation of 60%. Level 7 uses 5% and 40%, and adds the zero-MV rule
+(`zz_sad_th` = 40x64x64, `zz_sad_pct` = 5) and the pre-HME rule
+(`phme_sad_th` = 20x64x64, `phme_sad_pct` = 5).
 
 | **Signal**                              | **Description**                                                        |
 | --------------------------------------  | ---------------------------------------------------------------------- |
@@ -236,7 +261,12 @@ pictures and 4 for the other pictures.
 If the (0,0) SAD is low, pre-HME and HME can be skipped, and the ME search area
 can be reduced. The feature is controlled by ```me_early_exit_th```, which is
 the threshold used to determine if the (0,0) SAD is low enough to apply the
-optimizations. It is 0 (off) at all supported presets (MR to M3).
+optimizations. It is 0 (off) at MR to M3. At M4 it is 64x64x8 (a mean
+(0,0) SAD of 8 per pixel over a 64x64 block) below 4K, and 0 from 4K. At M5
+it is 64x64x8 at every resolution. For each reference, the (0,0) SAD of the
+64x64 block is compared with the threshold: pre-HME is skipped below the
+threshold, HME level 0 below a quarter of it, and the ME search area is
+reduced to one position below a sixth of it.
 
 ## Code provenance
 
@@ -245,7 +275,9 @@ The open-loop ME (`motion_estimation.c`, `me_process.c`, `me_context.c`,
 SVT-AV1. SVT-AV2 adapts it to the AV2 reference list (references indexed
 `0..num_total_refs-1` in a single ranked list) and to the AV2 picture
 structures. It has no libavm counterpart: libavm uses closed-loop motion
-search, and ME is not normative.
+search, and ME is not normative. The 8x8 and 16x16 SAD kernel of the ME
+search (`svt_ext_all_sad_calculation_8x8_16x16()`) has C, SSE4.1, AVX2,
+AVX-512 and Neon versions.
 
 ## Notes
 

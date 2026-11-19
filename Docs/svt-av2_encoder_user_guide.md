@@ -100,8 +100,10 @@ are slower and give smaller files at the same quality.
 |--------|-------|
 | `-1` (MR) | Research preset, slowest, highest quality. |
 | `0` to `2` | M0 to M2. |
-| `3` | M3, the default and the fastest supported preset. |
-| `4` and above | Mapped to M3 with a warning. |
+| `3` | M3, the default. |
+| `4` | M4. |
+| `5` | M5, the fastest supported preset. |
+| `6` and above | Mapped to M5 with a warning. |
 
 With all intra coding, preset MR is mapped to M0. The coding tools used at each
 preset are listed in [AV2 Feature Support](AV2-Feature-Support.md).
@@ -238,7 +240,7 @@ The encoder prints the warnings and errors it would print for the encode, then
 exits. The exit code is 0 if the configuration is accepted. The input file
 must exist and be readable. With `--passes 2`, only the first pass is
 checked. Warnings show the values the encoder changes, for example a preset
-above 3 mapped to M3.
+above 5 mapped to M5.
 
 ## Decoding and verifying
 

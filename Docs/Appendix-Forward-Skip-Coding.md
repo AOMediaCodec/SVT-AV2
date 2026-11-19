@@ -47,7 +47,10 @@ stage 1.
   PD_PASS_1.
 - **Eligible candidates.** `fsc_search_allowed()` enables the search for
   regular and palette intra candidates whose block size allows `fsc_mode`.
-  DIP, IntraBC and lossless segments are excluded.
+  DIP, IntraBC and lossless segments are excluded. When a block is searched
+  again with `reuse_mode_cache` and its cached intra winner did not use FSC,
+  FSC is not searched (see
+  [Appendix-Mode-Decision.md](Appendix-Mode-Decision.md)).
 - **Inter and IntraBC blocks.** These blocks have no `fsc_mode` flag. Their
   luma transform blocks that use IDTX are coded with the FSC coefficient coder
   (section 4).
@@ -81,7 +84,9 @@ the C reference.
 
 ### Control tokens/flags
 
-FSC has no command line token. It is on at every preset.
+FSC has no command line token. In random access and low delay it is on at
+MR to M4 and off at M5 (`svt_aom_get_fsc_level_default()`). In all intra it is
+on at every preset.
 
 ##### Table 1. Control flags for the FSC feature.
 
@@ -110,13 +115,15 @@ The FSC level is set per preset by `svt_aom_get_fsc_level_default()`,
 
 | **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                 |
 | ---       | ---         | ---                   | ---                         |
-| 0         | 0           | 0                     | FSC off (`SHUT_FSC` = 1)    |
-| 1         | 1           | 1                     | MR to M3 (RA, LD, AI)       |
+| 0         | 0           | 0                     | M5 (RA, LD); every preset with `SHUT_FSC` = 1 |
+| 1         | 1           | 1                     | MR to M4 (RA, LD); MR to M5 (AI) |
 | 2         | 1           | 0                     |                             |
 
 Level 1 gains more than level 2 because more candidates that benefit from FSC
 survive the pruning between MD stage 1 and MD stage 3. It costs one more luma
-coding per intra candidate in MD stage 1.
+coding per intra candidate in MD stage 1. At M5 (random access and low delay)
+the level is 0: `enable_fsc` and `enable_idtx_intra` are 0 in the sequence
+header.
 
 ## 4. Signaling
 
