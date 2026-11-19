@@ -2076,7 +2076,7 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
 static void init_txs_stage_history(ModeDecisionContext* ctx) {
     ctx->txs_best_full_cost = UINT64_MAX;
     // Reset whenever the search can run: the top-N pruning may be enabled by an MD stage only
-    if (ctx->txs_ctrls.enabled) {
+    if (ctx->txs_ctrls.inter_enabled) {
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
     }
     if (ctx->txs_ctrls.intra_enabled) {
@@ -2139,7 +2139,7 @@ static INLINE void apply_fast_txs_settings(ModeDecisionContext* ctx) {
     // for an all-zero residual, so the NONE cap is left to the last stage
     ctrls->txb_split_cap = 0;
     if (inter_level == 0) {
-        ctrls->enabled = 0;
+        ctrls->inter_enabled = 0;
         return;
     }
     if (inter_level >= 1) {
@@ -2166,7 +2166,7 @@ static INLINE void set_mds_txs_ctrls(PictureControlSet* pcs, ModeDecisionContext
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     if (pcs->slice_type != I_SLICE && block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
         if (ctx->mds_txs_ctrls.use_largest_tx_size_for_small_bsize) {
-            ctx->mds_txs_ctrls.enabled = 0;
+            ctx->mds_txs_ctrls.inter_enabled = 0;
         }
         if (ctx->mds_txs_ctrls.intra_largest_tx_size_for_small_bsize) {
             ctx->mds_txs_ctrls.intra_enabled = 0;
@@ -2178,7 +2178,7 @@ static INLINE void set_mds_txs_ctrls(PictureControlSet* pcs, ModeDecisionContext
     if (ar_th &&
         (ctx->blk_geom->bwidth >= ctx->blk_geom->bheight * ar_th ||
          ctx->blk_geom->bheight >= ctx->blk_geom->bwidth * ar_th)) {
-        ctx->mds_txs_ctrls.enabled = 0;
+        ctx->mds_txs_ctrls.inter_enabled = 0;
     }
 
     // The early MD stages run with the fast settings
@@ -2321,7 +2321,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // Rough mode: restrict the multiway TX partitions
     ctx->mds_disable_multiway_tx_part = ctx->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode;
     // A candidate only needs to be recomputed if MDS2 uses a feature MDS1 did not
-    const bool redo_inter = ctx->mds_do_ifs || ctx->mds_txs_ctrls.enabled;
+    const bool redo_inter = ctx->mds_do_ifs || ctx->mds_txs_ctrls.inter_enabled;
     const bool redo_intra = ctx->mds_txs_ctrls.intra_enabled;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_2_count[ctx->target_class]; cand_cnt++) {
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];

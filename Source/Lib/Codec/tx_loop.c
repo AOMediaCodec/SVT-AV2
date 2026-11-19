@@ -1800,7 +1800,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
         ctx->txs_ref_best_rd = INT64_MAX;
-        if (ctx->mds_txs_ctrls.enabled &&
+        if (ctx->mds_txs_ctrls.inter_enabled &&
             (ctx->mds_txs_ctrls.adaptive_tx_partition_type_search_idx ||
              ctx->mds_txs_ctrls.model_based_prune_tx_search_level) &&
             ctx->txs_best_full_cost != UINT64_MAX) {
@@ -1813,7 +1813,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_Y, AVM_PLANE_Y);
             aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_Y, AVM_PLANE_Y);
             // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
-            const bool skip_txs_search = ctx->mds_txs_ctrls.enabled &&
+            const bool skip_txs_search = ctx->mds_txs_ctrls.inter_enabled &&
                 (reuse_tx_part ||
                  (ctx->mds_txs_ctrls.model_based_prune_tx_search_level &&
                   svt_av2_model_based_tx_search_prune(pcs->ppcs->av2_cm,
@@ -1822,12 +1822,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                       ctx->mds_txs_ctrls.model_based_prune_tx_search_level,
                                                       ctx->txs_ref_best_rd)));
             if (skip_txs_search) {
-                ctx->mds_txs_ctrls.enabled = 0;
+                ctx->mds_txs_ctrls.inter_enabled = 0;
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             ctx->cand_tx_part_reuse = 0;
             if (skip_txs_search) {
-                ctx->mds_txs_ctrls.enabled = 1;
+                ctx->mds_txs_ctrls.inter_enabled = 1;
             }
             if (ctx->mds_do_chroma) {
                 bool bawp_uv_rd_done = false;
@@ -1866,7 +1866,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
         // later MD stage can reuse it. Only a stage that searched it has one to hand over
-        cand_bf->valid_tx_part      = is_inter && ctx->mds_txs_ctrls.enabled;
+        cand_bf->valid_tx_part      = is_inter && ctx->mds_txs_ctrls.inter_enabled;
         cand_bf->prev_luma_no_coeff = ctx->md_stage < MD_STAGE_3 && !cand_bf->y_has_coeff;
 
         if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
