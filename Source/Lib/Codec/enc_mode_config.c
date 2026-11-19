@@ -7126,7 +7126,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_default(enc_mode);
     pcs->amvd_level           = svt_aom_get_amvd_level_default(enc_mode);
 
-    av2_cm->fast_mv_search   = enc_mode >= ENC_M0 && enc_mode <= ENC_M4;
+    av2_cm->fast_mv_search   = enc_mode >= ENC_M0 && enc_mode <= ENC_M4 && !sc_class1;
     av2_cm->mv_search_method = av2_cm->fast_mv_search ? DIAMOND : NSTEP;
     if (MIN(av2_cm->width, av2_cm->height) >= 2160 && ppcs->temporal_layer_index + 1 < 3) {
         av2_cm->fast_mv_search = 0;
