@@ -210,7 +210,7 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
 // Given one reference frame, indicate if ME data is valid
 bool svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_results, int ref) {
     const MeCandidate* me_block_results = &me_results[me_cand_offset];
-    return me_block_results[ref].valid;
+    return svt_aom_me_cand_valid(&me_block_results[ref]);
 }
 
 bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize, uint8_t enable_me_8x8,

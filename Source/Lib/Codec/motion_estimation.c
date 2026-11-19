@@ -2168,7 +2168,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
     for (uint32_t n_idx = 0; n_idx < pcs->max_number_of_pus_per_sb; ++n_idx) {
         MeCandidate* me_candidate_array = &pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand];
         for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-            me_candidate_array[i].valid = 0;
+            me_candidate_array[i].mv.as_int = ME_CAND_INVALID_MV;
         }
         uint8_t        blk_do_ref[INTER_REFS_PER_FRAME] = {0};
         uint32_t       current_to_best_dist_distance;
@@ -2202,7 +2202,6 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                     continue;
                 }
             }
-            me_candidate_array[ref].valid     = 1;
             me_candidate_array[ref].mv.as_int = me_ctx->p_sb_best_mv[ref][n_idx];
         }
     }
@@ -2226,7 +2225,7 @@ static void perform_gm_detection(PictureParentControlSet* pcs, uint32_t sb_index
 
         uint32_t valid_ref = 0;
         for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-            if (me_candidate[ref].valid) {
+            if (svt_aom_me_cand_valid(&me_candidate[ref])) {
                 valid_ref = ref;
                 break;
             }

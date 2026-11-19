@@ -271,7 +271,7 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
                 tmp[i] = cands[perm[i]];
             }
             if (swap_new >= 0) {
-                tmp[swap_new].valid = false;
+                tmp[swap_new].mv.as_int = ME_CAND_INVALID_MV;
             }
             memcpy(cands, tmp, n_refs * sizeof(*cands));
         }

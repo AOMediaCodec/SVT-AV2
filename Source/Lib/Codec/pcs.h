@@ -517,11 +517,18 @@ typedef enum MeBlockIdx {
     ME_BLOCK_COUNT_NO_16X16 = ME_BLOCK_32x32_3 + 1 // +1 b/c max count, not an index
 } MeBlockIdx;
 
+// MV of an ME candidate without a result (reference not searched or pruned): no ME MV reaches -32768, as the MVs
+// are fullpel and bounded by the search area
+#define ME_CAND_INVALID_MV 0x80008000u
+
 typedef struct MeCandidate {
-    bool valid;
-    // ME MVs are stored in fullpel precision
+    // ME MVs are stored in fullpel precision; ME_CAND_INVALID_MV when the candidate has no result
     Mv mv;
 } MeCandidate;
+
+static INLINE bool svt_aom_me_cand_valid(const MeCandidate* cand) {
+    return cand->mv.as_int != ME_CAND_INVALID_MV;
+}
 
 typedef struct MotionEstimationData {
     Dctor         dctor;
