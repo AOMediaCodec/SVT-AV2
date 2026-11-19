@@ -106,22 +106,6 @@ static size_t sb_grid_area(uint32_t width, uint32_t height, uint32_t sb_size) {
     return sb_grid_cnt(width, height, sb_size) * sb_size * sb_size;
 }
 
-// Final block slots of a SB: one per 4x4 (4xN blocks), plus one per 8x8 for the SDP chroma-tree
-// blocks of key frames (chroma blocks are at least 4x4)
-static uint32_t final_blk_arr_stride(uint32_t sb_size) {
-    const uint32_t blk_4x4_cnt = (sb_size >> 2) * (sb_size >> 2);
-    return blk_4x4_cnt + (blk_4x4_cnt >> 2);
-}
-
-// Point the SB final block arrays at their slices of sb_final_blk_arr_pool for a frame coded with
-// frame_sb_size SBs
-void svt_aom_set_final_blk_arrs(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt) {
-    pcs->sb_final_blk_arr_stride = final_blk_arr_stride(frame_sb_size);
-    assert((size_t)sb_cnt * pcs->sb_final_blk_arr_stride <= pcs->sb_final_blk_arr_cnt);
-    for (uint32_t sb = 0; sb < sb_cnt; ++sb) {
-        pcs->sb_ptr_array[sb]->final_blk_arr = pcs->sb_final_blk_arr_pool + (size_t)sb * pcs->sb_final_blk_arr_stride;
-    }
-}
 
 void recon_coef_dctor(Ptr p) {
     EncDecSet* obj = (EncDecSet*)p;
@@ -200,7 +184,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mi_params);
 
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
-    SVT_FREE_ARRAY(obj->sb_final_blk_arr_pool);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
     SVT_FREE_ARRAY(obj->sb_max_sq_size);
@@ -640,19 +623,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
 
-    // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
-    // Sized like the coefficient buffers, for the frame SB layout with the most slots, and re-pointed per
-    // frame (svt_aom_set_final_blk_arrs).
-    object_ptr->sb_final_blk_arr_stride = final_blk_arr_stride(init_data_ptr->sb_size);
-    {
-        size_t blk_cnt = sb_grid_cnt(picture_width, picture_height, alloc_sb_size) *
-            final_blk_arr_stride(alloc_sb_size);
-        if (init_data_ptr->sb_size == 256) {
-            blk_cnt = MAX(blk_cnt, sb_grid_cnt(picture_width, picture_height, 256) * final_blk_arr_stride(256));
-        }
-        object_ptr->sb_final_blk_arr_cnt = blk_cnt;
-        SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, blk_cnt);
-    }
+    // The final blocks of each SB are allocated by the encode pass, in chunks, on first use (SuperBlock)
     object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
     alloc_mi(object_ptr->mi_params, NULL /*cm not used inside*/, init_data_ptr->picture_height);
@@ -673,7 +644,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
         sb_origin_y = (sb_origin_x == picture_sb_w - 1) ? sb_origin_y + 1 : sb_origin_y;
         sb_origin_x = (sb_origin_x == picture_sb_w - 1) ? 0 : sb_origin_x + 1;
     }
-    svt_aom_set_final_blk_arrs(object_ptr, alloc_sb_size, all_sb);
     // MD Rate Estimation Array
     SVT_MALLOC_ARRAY(object_ptr->md_rate_est_ctx, 1);
     memset(object_ptr->md_rate_est_ctx, 0, sizeof(MdRateEstimationContext));

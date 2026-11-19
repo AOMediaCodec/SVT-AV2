@@ -22,6 +22,9 @@ void svt_aom_largest_coding_unit_dctor(Ptr p) {
         av2_free_ptree_recursive(obj->ptree_root[i]);
         obj->ptree_root[i] = NULL;
     }
+    for (int i = 0; i < FINAL_BLK_MAX_CHUNKS; i++) {
+        SVT_FREE_ARRAY(obj->final_blk_chunk[i]);
+    }
 }
 
 /*
@@ -64,12 +67,14 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     } else {
         tot_blk_num = !part_ctrls.enable_4xN_blocks ? 64 : 256;
     }
-    // The PCS stride is sized for the maximum 4xN partition capacity, so it holds every block if enc_mode changes later.
-    if (tot_blk_num > pcs->sb_final_blk_arr_stride) {
+    // The chunk table holds the maximum 4xN partition capacity, so it holds every block if enc_mode changes later.
+    if (tot_blk_num > FINAL_BLK_MAX_CNT) {
         return SVT_ErrorBadParameter;
     }
-    // Set per frame, from the frame SB size (svt_aom_set_final_blk_arrs)
-    larget_coding_unit_ptr->final_blk_arr = NULL;
+    // The final block chunks are allocated by the encode pass, on first use
+    for (int i = 0; i < FINAL_BLK_MAX_CHUNKS; i++) {
+        larget_coding_unit_ptr->final_blk_chunk[i] = NULL;
+    }
 
     // ptree is allocated on the fly, one node at a time, via av2_alloc_ptree_node(); the root is
     // allocated before svt_aom_encode_sb starts for each SB (see enc_dec_process.c).

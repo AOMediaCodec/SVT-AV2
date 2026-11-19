@@ -253,11 +253,6 @@ typedef struct PictureControlSet {
     uint16_t frame_height;
 
     SuperBlock** sb_ptr_array;
-    EcBlkStruct* sb_final_blk_arr_pool;
-    // Size of sb_final_blk_arr_pool
-    size_t sb_final_blk_arr_cnt;
-    // Final block slots of a SB of the current frame
-    uint32_t     sb_final_blk_arr_stride;
     uint8_t*     sb_intra;
     uint16_t*    sb_min_sq_size;
     uint16_t*    sb_max_sq_size;
@@ -1259,7 +1254,6 @@ bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
 BLOCK_SIZE   svt_aom_get_frame_sb_bsize(const struct SequenceControlSet* scs, SliceType slice_type);
 void         svt_aom_set_coeff_buffers(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt);
-void         svt_aom_set_final_blk_arrs(PictureControlSet* pcs, uint16_t frame_sb_size, uint32_t sb_cnt);
 
 #ifdef __cplusplus
 }
