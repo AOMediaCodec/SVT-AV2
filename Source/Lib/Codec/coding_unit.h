@@ -149,33 +149,21 @@ typedef struct BlkStructPool {
     struct BlkStruct* head[BLK_POOL_BUCKETS];
 } BlkStructPool;
 
-// MEM_BANK_SNAPSHOT_VERIFY=1 also takes the bank snapshots as full copies, compares them with the shared saves
-// (BankSave) at each use and aborts on any difference.
-#ifndef MEM_BANK_SNAPSHOT_VERIFY
-#define MEM_BANK_SNAPSHOT_VERIFY 0
-#endif
-
 struct BankSavePool;
 
-// A content of the ref_mv_bank / warp_param_bank of the MD xd, shared by the snapshots taken of it (blocks, partition
-// search frames; svt_aom_bank_snapshot()). The content is copied only when the banks are about to change
-// (svt_aom_bank_before_change()); a save is reused only once no snapshot refers to it (svt_aom_bank_release()).
 typedef struct BankSave {
-    REF_MV_BANK     ref_mv_bank;
-    WARP_PARAM_BANK warp_param_bank;
-    // snapshots referring to the save
-    uint32_t refs;
-    // false while the content is still the current one of the xd banks, not copied yet
+    REF_MV_BANK          ref_mv_bank;
+    WARP_PARAM_BANK      warp_param_bank;
+    uint32_t             refs;
     bool                 filled;
-    struct BankSave*     next; // free list of the pool
-    struct BankSave*     all_next; // every save of the pool, freed with it
+    struct BankSave*     next;
+    struct BankSave*     all_next;
     struct BankSavePool* pool;
 } BankSave;
 
 typedef struct BankSavePool {
     BankSave* free;
     BankSave* all;
-    // the save of the current content of the xd banks, of id cur_id; NULL when none
     BankSave* cur;
     uint64_t  cur_id;
 } BankSavePool;
@@ -184,13 +172,8 @@ typedef struct BlkStruct {
     MacroBlockD*           av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 
-    // snapshot of the ref_mv_bank / warp_param_bank of the MD xd at the start of the block, NULL: none
     BankSave* initial_bank;
-#if MEM_BANK_SNAPSHOT_VERIFY
-    REF_MV_BANK     initial_ref_mv_bank;
-    WARP_PARAM_BANK initial_warp_param_bank;
-#endif
-    // id of the bank state the snapshot holds (ModeDecisionContext::bank_id when taken), 0: none
+    // id of the bank state the snapshot above holds (ModeDecisionContext::bank_id when taken), 0: none
     uint64_t initial_bank_id;
 
     // only for MD
@@ -229,8 +212,7 @@ typedef struct BlkStruct {
     // ec; skip coeff only. as defined in section 6.10.11 of the av1 text
     unsigned block_has_coeff : 1;
 
-    // id of the recon_tmp content (ModeDecisionContext::recon_id_last): a new one each time the block is encoded, 0 when
-    // not known
+    // id of the recon_tmp content, 0 when not known
     uint64_t recon_id;
 
     BlkStructPool*    pool;

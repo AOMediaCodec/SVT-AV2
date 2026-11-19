@@ -585,8 +585,6 @@ unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, 
 unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height);
 RTCD_EXTERN unsigned int (*avm_sad_ds_lbd)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width,
                                            int height);
-// The 24 SADs of the refinemv search (every other row) in the order of the neighbors[] list of apply_mv_refinement(),
-// from the top-left corners of the two search windows; the 16-bit ones are not scaled by the bit depth
 void avm_refinemv_sad24_lbd_c(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
                               uint32_t* sad);
 void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,

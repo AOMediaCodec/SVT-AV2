@@ -1931,7 +1931,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     // The MACROBLOCKD of the sub-pel search, which only reads the bit depth, the block position and the upsample
     // scratch from it; sizeof(MACROBLOCKD) is far too large for the stack
     MACROBLOCKD* tf_xd;
-    SVT_MALLOC_ARRAY(tf_xd, 1); // not cleared: the fields read are set below and per block (bd, mi_row, mi_col)
+    SVT_MALLOC_ARRAY(tf_xd, 1);
     SVT_MALLOC_ALIGNED_ARRAY(tf_xd->tmp_upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE);
     tf_xd->tmp_upsample_pred8 = (uint8_t*)tf_xd->tmp_upsample_pred;
     // A temporary block info used to store state in temporal filtering process. The xd->mi is checked in

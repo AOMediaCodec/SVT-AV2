@@ -2650,7 +2650,6 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
     const MV_REFERENCE_FRAME rf[2]  = {TIP_FRAME, NONE_FRAME};
     ModeDecisionCandidate*   cand   = &cand_array[cand_idx];
 
-
     memcpy(&cand->mbmi, mi0org, sizeof(MB_MODE_INFO));
     cand->mbmi.comp_group_idx       = 0;
     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
@@ -2746,7 +2745,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             const bool mv_injected = mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type);
             if (!mv_injected || (ctx->bawp_ctrls.enabled && cm->features.enable_bawp)) {
                 ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
-
 
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
@@ -3003,7 +3001,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->mbmi.ref_mv_idx[0]   = drli;
                 cand->mbmi.jmvd_scale_mode = scale_mode;
 
-
                 int_mv cur_mv[2];
                 cur_mv[0].as_mv.col = ctx->sb_me_mv[rf[0]].x;
                 cur_mv[0].as_mv.row = ctx->sb_me_mv[rf[0]].y;
@@ -3069,7 +3066,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 if (!accept) {
                     continue;
                 }
-
 
                 determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
@@ -3285,7 +3281,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                             cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
 
-
                             SET_MI(xd->mi[0], &cand->mbmi);
 
                             const int_mv ref_mv = av2_get_ref_mv(x, new_ref_idx);
@@ -3338,7 +3333,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                 continue;
                             }
 
-
                             determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                             // TODO: Should AMVD injection be gated by previously injected candidates and should they
@@ -3379,7 +3373,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                     cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
-
 
                     SET_MI(xd->mi[0], &cand->mbmi);
 
@@ -3427,7 +3420,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     if (!accept) {
                         continue;
                     }
-
 
                     determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
@@ -3480,7 +3472,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->mbmi                 = base_mbmi;
                         cand->mbmi.ref_mv_idx[0]   = drli;
                         cand->mbmi.jmvd_scale_mode = scale_mode;
-
 
                         SET_MI(xd->mi[0], &cand->mbmi);
 
@@ -3543,7 +3534,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             continue;
                         }
 
-
                         determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
@@ -3590,7 +3580,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                     cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
-
 
                     SET_MI(xd->mi[0], &cand->mbmi);
 
@@ -3641,7 +3630,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     if (!accept) {
                         continue;
                     }
-
 
                     determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
@@ -6767,7 +6755,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             if ((ctx->bypass_encdec || pcs->ppcs->av2_cm->seq_params.enable_cfl_intra ||
                  pcs->ppcs->av2_cm->seq_params.enable_mhccp || svt_av2_md_dlk_rd_recon(pcs, ctx))) {
                 if (ctx->fixed_partition) {
-                    // written directly, not through copy_blk_recon_to_recon_pic()
                     svt_aom_invalidate_recon_map(ctx);
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
                     rec_luma_offset                     = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;

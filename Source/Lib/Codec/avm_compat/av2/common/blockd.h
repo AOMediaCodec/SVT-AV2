@@ -50,10 +50,7 @@ extern "C" {
 
 #define PARTITION_STRUCTURE_NUM 2  //move to appropriate header file
 
-
 //------- all outside includes should be added above this line
-
-
 
 #define USE_B_QUANT_NO_TRELLIS 1
 
@@ -377,11 +374,6 @@ typedef struct PadArea {
   PadBlock pad_block;
   uint16_t paded_ref_buf[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
   int paded_ref_buf_stride;
-  /*! \brief SVT: the padded block last copied into paded_ref_buf (reference
-   * samples clamped to pad_block): its extent, the reference buffer it was read
-   * from, and 1 for 16-bit / 2 for 8-bit samples (0: none, set wherever
-   * paded_ref_buf_stride is set). A later padded prediction of the same area
-   * whose padded block lies inside it reads it there instead of copying again */
   int svt_cache;
   PadBlock svt_cache_block;
   const void *svt_cache_src;
@@ -727,7 +719,6 @@ static INLINE int get_partition_plane_end(int tree_type, int num_planes) {
   return (tree_type == LUMA_PART) ? 1 : num_planes;
 }
 
-
 /* Stores partition structure of the current block. */
 typedef struct PARTITION_TREE {
   // Pointers to the EcBlkStruct holding the block's data for entropy coding
@@ -763,7 +754,6 @@ typedef struct PARTITION_TREE {
   int sb_root_partition_info;
 
 } PARTITION_TREE;
-
 
  PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index);
  void av2_free_ptree_recursive(PARTITION_TREE *ptree);

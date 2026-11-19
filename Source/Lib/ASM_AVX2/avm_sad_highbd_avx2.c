@@ -74,7 +74,6 @@ static AVM_FORCE_INLINE void highbd_sad16x4_core_avx2(__m256i *s, __m256i *r,
   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
 }
 
-
 static AVM_FORCE_INLINE void highbd_sad20x4_core_ds_avx2(__m256i *s, __m256i *r,
                                                          __m256i *sad_acc) {
   const __m256i ones = _mm256_set1_epi16(1);
@@ -200,9 +199,6 @@ static AVM_FORCE_INLINE void sad16x4(const uint16_t *src_ptr, int src_stride,
   }
   highbd_sad16x4_core_avx2(s, r, sad_acc);
 }
-
-
-
 
 static AVM_FORCE_INLINE void sad20x4_ds(const uint16_t *src_ptr, int src_stride,
                                         const uint16_t *ref_ptr, int ref_stride,
@@ -350,7 +346,6 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_avx2(
   return (unsigned int)get_sad_from_mm256_epi32(&sad);
 }
 
-
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_ds_avx2(
     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
     int ref_stride) {
@@ -429,14 +424,6 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_avx2(
   return (unsigned int)get_sad_from_mm256_epi32(&sad);
 }
 
-
-
-
-
-
-
-
-
 /*
 #define MAKE_SAD_WX1(w)                                                        \
   static AVM_FORCE_INLINE void sad##w##x1(                                     \
@@ -495,8 +482,6 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_avx2(
 
 // MAKE_SAD_WX1_4D(128);
 // MAKE_SAD_WX1_4D(256);
-
-
 
 #define highbd_sadMxN_avx2(m, n)                                            \
   unsigned int avm_highbd_sad##m##x##n##_avx2(                              \
@@ -599,35 +584,8 @@ highbd_sadMxN_avx2(12, 12);
 // highbd_sad_skip_MxN_avx2(256, 128);
 // highbd_sad_skip_MxN_avx2(256, 256);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // // SAD 4D
 // // Combine 4 __m256i input vectors  v to uint32_t result[4]
-
-
-
-
-
-
-
-
-
 
 #define highbd_sadMxNx4d_avx2(m, n)                                           \
   void avm_highbd_sad##m##x##n##x4d_avx2(                                     \
@@ -1948,8 +1906,6 @@ unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* 
     return (unsigned int)(_mm_cvtsi128_si32(s) + _mm_extract_epi32(s, 2));
 }
 
-// avm_refinemv_sad24_lbd_avx2(): the SAD at column offset c (k = 2 + c) of the two sampled rows in the lanes of
-// alo/ahi (ref0 window bytes 0..15 / 16..23) and blo/bhi (ref1), ref0 shifted by k bytes and ref1 by 4 - k
 #define RMV_SAD24_LBD_COL(i, k)                                                          \
     do {                                                                                 \
         __m256i va = _mm256_alignr_epi8(ahi, alo, (k));                                  \
@@ -1978,7 +1934,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_lbd_avx2(const uint8_t* ref0, const 
         for (int i = 0; i < 5; i++) {
             acc[i] = _mm256_setzero_si256();
         }
-        // Two sampled rows (y and y + 2) per iteration, one per lane, each loaded once for the 5 column offsets
         for (int y = 0; y < height; y += 4) {
             const uint8_t *a0 = a + y * stride, *a1 = a0 + 2 * stride;
             const uint8_t *b0 = b + y * stride, *b1 = b0 + 2 * stride;
@@ -1989,7 +1944,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_lbd_avx2(const uint8_t* ref0, const 
             __m256i        ahi = _mm256_setzero_si256();
             __m256i        bhi = _mm256_setzero_si256();
             if (width == 20) {
-                // Bytes 16..23 (the rows hold 24 bytes)
                 ahi = _mm256_set_m128i(_mm_loadl_epi64((const __m128i*)(a1 + 16)),
                                        _mm_loadl_epi64((const __m128i*)(a0 + 16)));
                 bhi = _mm256_set_m128i(_mm_loadl_epi64((const __m128i*)(b1 + 16)),
@@ -2013,8 +1967,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_lbd_avx2(const uint8_t* ref0, const 
     }
 }
 
-// The 24 refinemv search SADs (avm_refinemv_sad24_lbd_c()): widths 12 and 20 (the 8 and 16 sub-blocks plus 4), an even
-// number of sampled rows; anything else goes to the C version
 void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int stride, int width, int height,
                                  uint32_t* sad) {
     if (height % 4) {
@@ -2028,9 +1980,6 @@ void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int s
     }
 }
 
-// avm_refinemv_sad24_highbd_avx2(): the SAD at column offset c (k = 2 + c) of the two sampled rows in the lanes of
-// a0v/a1v/a2v (ref0 window samples 0..7 / 8..15 / 16..23) and b0v/b1v/b2v (ref1), ref0 shifted by k samples and ref1 by
-// 4 - k. The 16-bit sums of up to 3 differences of 12-bit samples cannot overflow
 #define RMV_SAD24_HBD_COL(i, k)                                                                                    \
     do {                                                                                                           \
         __m256i d0 = _mm256_abs_epi16(                                                                             \
@@ -2049,8 +1998,7 @@ void avm_refinemv_sad24_lbd_avx2(const uint8_t* ref0, const uint8_t* ref1, int s
 
 static AVM_FORCE_INLINE void refinemv_sad24_highbd_avx2(const uint16_t* ref0, const uint16_t* ref1, int stride,
                                                         const int width, int height, uint32_t* sad) {
-    const __m256i ones = _mm256_set1_epi16(1);
-    // The first 4 samples of each lane
+    const __m256i ones  = _mm256_set1_epi16(1);
     const __m256i mask4 = _mm256_setr_epi32(-1, -1, 0, 0, -1, -1, 0, 0);
     int           idx   = 0;
     for (int r = -2; r <= 2; r++) {
@@ -2060,7 +2008,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_highbd_avx2(const uint16_t* ref0, co
         for (int i = 0; i < 5; i++) {
             acc[i] = _mm256_setzero_si256();
         }
-        // Two sampled rows (y and y + 2) per iteration, one per lane, each loaded once for the 5 column offsets
         for (int y = 0; y < height; y += 4) {
             const uint16_t *a0 = a + y * stride, *a1 = a0 + 2 * stride;
             const uint16_t *b0 = b + y * stride, *b1 = b0 + 2 * stride;
@@ -2075,7 +2022,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_highbd_avx2(const uint16_t* ref0, co
             __m256i         a2v = _mm256_setzero_si256();
             __m256i         b2v = _mm256_setzero_si256();
             if (width == 20) {
-                // Samples 16..23 (the rows hold 24 samples)
                 a2v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(a1 + 16)),
                                        _mm_loadu_si128((const __m128i*)(a0 + 16)));
                 b2v = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)(b1 + 16)),
@@ -2098,8 +2044,6 @@ static AVM_FORCE_INLINE void refinemv_sad24_highbd_avx2(const uint16_t* ref0, co
     }
 }
 
-// The 24 refinemv search SADs (avm_refinemv_sad24_highbd_c()), plain sums: widths 12 and 20, an even number of
-// sampled rows; anything else goes to the C version
 void avm_refinemv_sad24_highbd_avx2(const uint16_t* ref0, const uint16_t* ref1, int stride, int width, int height,
                                     uint32_t* sad) {
     if (height % 4) {

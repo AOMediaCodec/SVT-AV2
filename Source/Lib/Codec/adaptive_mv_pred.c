@@ -341,8 +341,7 @@ void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME*
 }
 
 // reset map buffers each frame useful for non multiple of sb resolutions
-// clear_mode_info: also clear the mode info storage (mi_alloc, about 30 MB per 720p picture); needed only where the picture
-// reads mode info it has not written yet
+// clear_mode_info: also clear the mode info storage (mi_alloc)
 void enc_setup_mi(CommonModeInfoParams* mi_params, bool clear_mode_info) {
     const int mi_grid_size = mi_params->mi_stride * calc_mi_size(mi_params->mi_rows);
     if (clear_mode_info) {
@@ -513,16 +512,8 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
         // the banks the block started with; still the ones of xd when nothing changed them since the block's snapshot
-#if MEM_BANK_SNAPSHOT_VERIFY
-        svt_aom_bank_verify(ctx,
-                            blk_ptr->initial_bank,
-                            blk_ptr->initial_bank_id,
-                            &blk_ptr->initial_ref_mv_bank,
-                            &blk_ptr->initial_warp_param_bank);
-#endif
         svt_aom_bank_before_change(ctx);
         if (ctx->bank_id != blk_ptr->initial_bank_id) {
-            // filled: the banks changed since the snapshot
             const BankSave* const save = blk_ptr->initial_bank;
             assert(save && save->filled);
             xd->ref_mv_bank = save->ref_mv_bank;

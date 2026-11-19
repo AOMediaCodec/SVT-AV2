@@ -951,10 +951,6 @@ unsigned int svt_av2_get_sby_perpixel_variance(const AomVarianceFnPtr* fn_ptr, c
 //
 // This function builds a histogram of all 256 possible (8 bit) values, and
 // returns with the value with the greatest count (i.e. the dominant value).
-// MEM_DOMINANT_VERIFY=1 also runs the 32-bit histogram on blocks of at most 255 samples and aborts if the results differ.
-#ifndef MEM_DOMINANT_VERIFY
-#define MEM_DOMINANT_VERIFY 0
-#endif
 static uint8_t find_dominant_value32(const uint8_t* src, int stride, int rows, int cols) {
     uint32_t value_count[1 << 8]  = {0}; // Maximum (1 << 8) value levels.
     uint32_t dominant_value_count = 0;
@@ -976,8 +972,6 @@ static uint8_t find_dominant_value32(const uint8_t* src, int stride, int rows, i
     return dominant_value;
 }
 
-// find_dominant_value32() for blocks of at most 255 samples, where no count exceeds 8 bits: a 256-byte histogram to
-// clear instead of 1 KB, the same counts and the same tie-break (the first value to reach a new maximum)
 static uint8_t find_dominant_value8(const uint8_t* src, int stride, int rows, int cols) {
     uint8_t value_count[1 << 8]  = {0};
     uint8_t dominant_value_count = 0;
@@ -1004,12 +998,6 @@ uint8_t svt_av2_find_dominant_value(const uint8_t* src, int stride, int rows, in
         return find_dominant_value32(src, stride, rows, cols);
     }
     const uint8_t dominant_value = find_dominant_value8(src, stride, rows, cols);
-#if MEM_DOMINANT_VERIFY
-    if (dominant_value != find_dominant_value32(src, stride, rows, cols)) {
-        fprintf(stderr, "MEM_DOMINANT_VERIFY: dominant value differs\n");
-        abort();
-    }
-#endif
     return dominant_value;
 }
 
