@@ -603,6 +603,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->sb_size = sb_size;
     // The SB-sized scratch is sized for the sequence SB, the largest one a frame can use
     const uint32_t sb_square = (uint32_t)sb_size * sb_size;
+    // 8-bit encodes: no 16-bit-only scratch (their MD runs on the 8-bit buffers), and the scratch they share with
+    // 10-bit encodes, read as 8-bit samples, at 8-bit size
+    const bool   lbd_only     = encoder_bit_depth == SVT_EIGHT_BIT;
+    const size_t sample_bytes = lbd_only ? sizeof(uint8_t) : sizeof(uint16_t);
 
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
     (void)color_format;
@@ -669,11 +673,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t cfl_w      = CFL_NBR_LUMA_DIM;
         const uint32_t cfl_h      = CFL_NBR_LUMA_DIM;
         ctx->cfl_temp_luma_stride = cfl_w;
-        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint16_t) * cfl_w * cfl_h);
         const uint32_t cfl_cw       = CFL_NBR_CHROMA_DIM;
         const uint32_t cfl_ch       = CFL_NBR_CHROMA_DIM;
         ctx->cfl_temp_chroma_stride = cfl_cw;
-        SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
+        if (!lbd_only) {
+            SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint16_t) * cfl_w * cfl_h);
+            SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
+        }
         ctx->cfl_lbd = false;
         if (encoder_bit_depth == SVT_EIGHT_BIT) {
             SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon8, cfl_w * cfl_h);
@@ -697,28 +703,34 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t mrl_w      = MRL_NBR_LUMA_DIM;
         const uint32_t mrl_h      = MRL_NBR_LUMA_DIM;
         ctx->mrl_temp_luma_stride = mrl_w;
-        SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
+        if (!lbd_only) {
+            SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
+        }
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon8, sizeof(uint8_t) * mrl_w * mrl_h);
     }
     // Luma window of the intra blocks coded with a TX partition
     ctx->intra_win_stride = INTRA_WIN_DIM_X(sb_size);
-    SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
-    if (encoder_bit_depth == SVT_EIGHT_BIT) {
+    if (lbd_only) {
         SVT_MALLOC_ALIGNED(ctx->intra_win_luma8, INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
+    } else {
+        SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
     }
+    // The BAWP window and the saved chroma prediction hold samples of the encode's size
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
         ctx->bawp_win_stride[plane] = dim + BAWP_WIN_LEFT_MARGIN;
         SVT_MALLOC_ALIGNED(ctx->bawp_win[plane],
-                           sizeof(uint16_t) * ctx->bawp_win_stride[plane] * (dim + BAWP_WIN_TOP_MARGIN));
+                           sample_bytes * ctx->bawp_win_stride[plane] * (dim + BAWP_WIN_TOP_MARGIN));
     }
     for (int i = 0; i < 2; ++i) {
         const uint32_t dim = (uint32_t)ctx->sb_size >> 1;
-        SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sizeof(uint16_t) * dim * dim);
+        SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sample_bytes * dim * dim);
     }
     {
         const uint32_t n = (uint32_t)ctx->sb_size * ctx->sb_size;
-        SVT_MALLOC_ALIGNED(ctx->fsc_save_recon, sizeof(uint16_t) * n);
+        if (!lbd_only) {
+            SVT_MALLOC_ALIGNED(ctx->fsc_save_recon, sizeof(uint16_t) * n);
+        }
         if (encoder_bit_depth == SVT_EIGHT_BIT) {
             SVT_MALLOC_ALIGNED(ctx->fsc_save_recon8, n);
         }
@@ -749,9 +761,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     // Allocate buffer for inter-inter compound prediction
     if (get_inter_compound_level(enc_mode)) {
+        // (8-bit encodes store 8-bit predictions)
         for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
-            SVT_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * sizeof(uint16_t));
-            SVT_MALLOC(ctx->cmp_store.pred1_buf[i], sb_size * sb_size * sizeof(uint16_t));
+            SVT_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * sample_bytes);
+            SVT_MALLOC(ctx->cmp_store.pred1_buf[i], sb_size * sb_size * sample_bytes);
         }
         SVT_MALLOC(ctx->diffwtd_seg_mask, sb_size * sb_size * sizeof(ctx->diffwtd_seg_mask[0]));
     }
@@ -796,12 +809,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_CALLOC(ctx->av2x->upsample_pred, ((sb_size + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred  = ctx->av2x->upsample_pred;
     ctx->av2x->e_mbd.tmp_upsample_pred8 = (uint8_t*)ctx->av2x->upsample_pred;
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, sb_square, sizeof(uint16_t));
+    // (8-bit encodes: the CWP search has its own 8-bit predictions, these two are the 8-bit compound store scratch)
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, sb_square, sample_bytes);
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
         SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[0], sb_square);
         SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[1], sb_square);
     }
-    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, sb_square, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, sb_square, sample_bytes);
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.residual1, sb_square, sizeof(int16_t));
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.diff10, sb_square, sizeof(int16_t));
 
@@ -858,11 +872,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         x->svt_juv_scratch_recon[1]   = (uint16_t*)(buf + 4 * MAX_TX_SQUARE + MAX_TX_SQUARE / 2);
     }
     if (svt_aom_get_inter_intra_level(enc_mode, scs->static_config.screen_content_mode != 0, 1)) {
-        for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
-            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
+        if (!lbd_only) {
+            for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
+                SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
+            }
+            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_inter_pred, MAX_INTERINTRA_SB_SQUARE);
+            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_blend, MAX_INTERINTRA_SB_SQUARE);
         }
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_inter_pred, MAX_INTERINTRA_SB_SQUARE);
-        SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_blend, MAX_INTERINTRA_SB_SQUARE);
         if (encoder_bit_depth == SVT_EIGHT_BIT) {
             for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
                 SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred8[mode], MAX_INTERINTRA_SB_SQUARE);
