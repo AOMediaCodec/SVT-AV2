@@ -227,7 +227,6 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
                                  ResolutionRange input_resolution) {
     const EncMode enc_mode = pcs->enc_mode;
     const bool    rtc_tune = scs->static_config.rtc;
-    const bool    is_base  = pcs->temporal_layer_index == 0;
     // Set the min and max ME search area
     if (rtc_tune) {
         if ((!scs->use_flat_ipp && enc_mode <= ENC_M9) || (scs->use_flat_ipp && enc_mode <= ENC_M10)) {
