@@ -19,8 +19,8 @@ ExternalProject_Add(
     DepLibAvm
     UPDATE_DISCONNECTED True
     PREFIX "${CMAKE_BINARY_DIR}/libavm"
-    GIT_REPOSITORY "https://gitlab.com/AOMediaCodec/avm.git"
-    GIT_TAG research-v14.0.0
+    GIT_REPOSITORY "https://github.com/AOMediaCodec/avm.git"
+    GIT_TAG v1.0.0
     GIT_SHALLOW 1
     CMAKE_ARGS
         ${CUSTOM_CONFIG}
