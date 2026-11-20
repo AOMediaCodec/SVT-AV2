@@ -4805,6 +4805,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     // Backup initial motion vector and resulting warp params
                     int_mv             mv0 = mbmi->mv[0];
                     WarpedMotionParams wm_params0;
+                    // Zero the padding too: it is copied into mbmi, which svt_aom_refine_warp_candidate() memcmp()s
+                    memset(&wm_params0, 0, sizeof(wm_params0));
                     if (!av2_extend_warp_model(neighbor_is_above,
                                                bsize,
                                                &mbmi->mv[0].as_mv,
