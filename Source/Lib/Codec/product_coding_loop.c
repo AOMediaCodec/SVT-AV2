@@ -3861,13 +3861,11 @@ static uint8_t get_refine_down_level(const PC_TREE* pc_tree, const DepthRefineme
 }
 
 // PD_PASS_0 rate-distortion density score of a block coded whole: low when PD_PASS_1's deepest level below it is
-// unlikely to pay. The log of the NONE winner's rate x distortion per pixel squared, and the temporal layer (bias in
-// down_rd_density_th)
-static double pd0_rd_density_score(const ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+// unlikely to pay. The log of the NONE winner's rate x distortion per pixel squared
+static double pd0_rd_density_score(const PC_TREE* pc_tree) {
     const BlkStruct* const blk   = pc_tree->blk_data;
     const double           area  = (double)block_size_wide[pc_tree->bsize] * block_size_high[pc_tree->bsize];
-    const double           score = 10 * log((blk->total_rate + 1.0) * (blk->full_dist + 1.0) / (area * area)) +
-        40 * ctx->pcs->temporal_layer_index;
+    const double           score = 10 * log((blk->total_rate + 1.0) * (blk->full_dist + 1.0) / (area * area));
     return score;
 }
 
@@ -3911,10 +3909,16 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
             }
         }
 
-        // Down window capped at 2 levels where the deepest level below this block is unlikely to pay
-        if (ctrls->down_rd_density_th && pd0_info.refine_down > 2 && pc_tree->blk_data &&
-            pd0_rd_density_score(ctx, pc_tree) < ctrls->down_rd_density_th) {
-            pd0_info.refine_down = 2;
+        // Down window capped where the deeper levels below this block are unlikely to pay; the tightest cap wins
+        if (pd0_info.refine_down && pc_tree->blk_data &&
+            (ctrls->down_density_th[0] || ctrls->down_density_th[1] || ctrls->down_density_th[2])) {
+            const double score = pd0_rd_density_score(pc_tree);
+            for (uint8_t cap = 0; cap < pd0_info.refine_down; cap++) {
+                if (ctrls->down_density_th[cap] && score < ctrls->down_density_th[cap]) {
+                    pd0_info.refine_down = cap;
+                    break;
+                }
+            }
         }
 
         const int mi_row_end = MIN(pc_tree->mi_row + mi_size_high[pc_tree->bsize], cm->mi_params.mi_rows);
