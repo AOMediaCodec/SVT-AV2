@@ -2931,8 +2931,8 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     }
 }
 
-static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
-                            PictureBufferDesc* input_pic) {
+static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* const pc_tree,
+                            PictureBufferDesc* input_pic, bool is_pd0_leaf) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     const BlockGeom*              blk_geom = ctx->blk_geom;
@@ -3236,6 +3236,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
     blk_ptr->mds0_intra_dist             = ctx->mds0_best_intra_dist;
     blk_ptr->mds0_inter_dist             = ctx->mds0_best_inter_dist;
+    // PD_PASS_1 zero-residual PD0 leaf: an inter NONE winner without luma coefficients
+    pc_tree->hv_sub_none_only |= is_pd0_leaf && is_inter_ref_frame(cand_bf->cand->mbmi.ref_frame[0]) &&
+        !cand_bf->y_has_coeff;
     // The winner holds the best TX output set
     assert(!ctx->share_cand_tx_sets || cand_bf->quant == &ctx->cand_quant_pool.descs[1 - ctx->cand_tx_scratch_set]);
 #if !TEMP_NO_RECON
@@ -4295,6 +4298,12 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     const bool none_allowed = partition_allowed[PARTITION_NONE] &&
         !sq_only_rejects(ctx, pc_tree, PARTITION_NONE, partition_allowed, allowed_part_count) &&
         (!use_pd0_info || pd0_partition_allowed[PARTITION_NONE]);
+    // PD_PASS_1 zero-residual PD0 leaf parent: a HORZ / VERT sub-block searches NONE only
+    const PC_TREE* const parent = pc_tree->parent;
+    if (none_allowed && partition != PARTITION_NONE && parent && parent->hv_sub_none_only &&
+        (parent->partition == PARTITION_HORZ || parent->partition == PARTITION_VERT)) {
+        return false;
+    }
     if (depth_removal_rejects(ctx, pc_tree, partition, none_allowed)) {
         return false;
     }
@@ -4753,6 +4762,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             return false;
         }
     }
+    pc_tree->hv_sub_none_only = false;
     // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
     xd->tree_type          = pc_tree->tree_type;
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
@@ -4869,6 +4879,21 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         prev_partition != PARTITION_INVALID;
     const bool search_none_after_rect = ctx->part_ctrls.adaptive_partition_search_order && !forced_partition &&
         bru_is_sb_active(cm, mi_col, mi_row) && svt_av2_try_none_after_rect(xd, cm, pc_tree->bsize, mi_row, mi_col);
+    // PD_PASS_1 PD0 leaf: a square block (8x8 to 64x64) inside the picture, covered by one PD_PASS_0 leaf, NONE
+    // searched first and both HORZ and VERT allowed; it is a zero-residual PD0 leaf if the NONE winner is inter
+    // without luma coefficients
+    const int  blk_size      = block_size_wide[pc_tree->bsize];
+    const bool pd0_leaf_cand = ctx->pd_pass == PD_PASS_1 && ctx->part_ctrls.pd0_leaf_zero_res &&
+        pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON && !forced_partition && !search_none_after_rect &&
+        is_square_block(pc_tree->bsize) && blk_size >= 8 && blk_size <= 64 &&
+        pc_tree->mi_col * MI_SIZE + blk_size <= cm->width && pc_tree->mi_row * MI_SIZE + blk_size <= cm->height &&
+        partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT] &&
+        (!use_pd0_info || (pd0_partition_allowed[PARTITION_HORZ] && pd0_partition_allowed[PARTITION_VERT]));
+    const BLOCK_SIZE pd0_bsize = pd0_leaf_cand
+        ? ctx->pd0_info[pd0_decision_index(ctx, pc_tree->mi_row, pc_tree->mi_col)].bsize
+        : BLOCK_INVALID;
+    const bool is_pd0_leaf = pd0_bsize != BLOCK_INVALID && block_size_wide[pd0_bsize] >= blk_size &&
+        block_size_high[pd0_bsize] >= blk_size;
     for (int part_idx = 0; part_idx < ALL_PARTITION_TYPES; part_idx++) {
         const PARTITION_TYPE partition = !search_none_after_rect ? (PARTITION_TYPE)part_idx
             : part_idx < PARTITION_VERT                          ? (PARTITION_TYPE)(part_idx + 1)
@@ -5010,7 +5035,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                         : NULL;
                     set_inter_mode_cache(
                         ctx, cache_entry, frame_is_intra_only(cm) || pc_tree->region_type == INTRA_REGION);
-                    md_encode_block(pcs, ctx, pc_tree, input_pic);
+                    md_encode_block(pcs, ctx, pc_tree, input_pic, is_pd0_leaf);
                     set_inter_mode_cache(ctx, NULL, false);
                     if (cache_entry) {
                         const int64_t best   = pc_tree->rdc.valid ? AVMMIN(pc_tree->rdc.rd_cost, rd_budget) : rd_budget;
