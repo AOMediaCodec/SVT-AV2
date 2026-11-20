@@ -6174,7 +6174,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->pd0_leaf_zero_res               = 1;
+        ctrls->pd0_leaf_zero_res               = 0;
         ctrls->ext_part_rate_th                = 10;
         ctrls->prune_ext_part_none             = 0;
         ctrls->prune_part_4b_with_part_4a      = 1;
@@ -6211,7 +6211,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->pd0_leaf_zero_res               = 1;
+        ctrls->pd0_leaf_zero_res               = 0;
         ctrls->ext_part_rate_th                = 10;
         ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
@@ -6248,7 +6248,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->parent_depth_split_cost_th      = 110;
         ctrls->parent_depth_early_exit_th      = 0;
         ctrls->H_vs_V_split_rate_th            = 16;
-        ctrls->pd0_leaf_zero_res               = 1;
+        ctrls->pd0_leaf_zero_res               = 0;
         ctrls->ext_part_rate_th                = 10;
         ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
