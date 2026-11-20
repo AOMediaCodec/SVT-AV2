@@ -5785,7 +5785,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 0:
         ctrls->max_up               = 0;
         ctrls->max_down             = 0;
-        ctrls->down_rd_density_th   = 0;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 0;
         ctrls->trust_skip_min_size  = 0;
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
@@ -5795,7 +5797,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 1:
         ctrls->max_up               = 3;
         ctrls->max_down             = 3;
-        ctrls->down_rd_density_th   = 0;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_3              = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5812,7 +5816,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 2:
         ctrls->max_up               = 2;
         ctrls->max_down             = 3;
-        ctrls->down_rd_density_th   = 0;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5828,7 +5834,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 3:
         ctrls->max_up               = 2;
         ctrls->max_down             = 3;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5844,7 +5852,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 4:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5859,7 +5869,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 5:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5874,7 +5886,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 6:
         ctrls->max_up               = 2;
         ctrls->max_down             = 2;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = 100;
         ctrls->up_th_2              = 75;
         ctrls->down_th_1            = 75;
@@ -5889,7 +5903,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 7:
         ctrls->max_up               = 1;
         ctrls->max_down             = 1;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = 75;
         ctrls->down_th_1            = 50;
         ctrls->q_weight             = 1;
@@ -5902,7 +5918,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 8:
         ctrls->max_up               = 1;
         ctrls->max_down             = 1;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->up_th_1              = 40;
         ctrls->down_th_1            = 20;
         ctrls->q_weight             = 1;
@@ -5915,7 +5933,9 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
     case 9:
         ctrls->max_up               = 0;
         ctrls->max_down             = 1;
-        ctrls->down_rd_density_th   = 145;
+        ctrls->down_density_th[0]   = 0;
+        ctrls->down_density_th[1]   = 0;
+        ctrls->down_density_th[2]   = 145;
         ctrls->down_th_1            = 10;
         ctrls->q_weight             = 1;
         ctrls->trust_skip_min_size  = 32;
