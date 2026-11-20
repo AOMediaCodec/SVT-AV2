@@ -388,6 +388,9 @@ typedef struct PartitionCtrls {
     int parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
+    // PD_PASS_1 zero-residual PD0 leaf (square block, 8x8 to 64x64, covered by one PD_PASS_0 leaf, NONE searched first,
+    // inter NONE winner without luma coefficients): its HORZ / VERT sub-blocks search NONE only
+    bool pd0_leaf_zero_res;
     // Skip testing an extended partition (3-way or uneven 4-way) if its signaling rate is significantly higher
     // than the rate of the best partition so far. Never applied to NONE/H/V. Specified as a percentage TH.
     // 0 is off, higher is more aggressive.
@@ -716,6 +719,9 @@ typedef struct PC_TREE {
     // that nested HORZ/VERT recursion never aliases an ancestor's in-flight saved snapshot.
     int  depth;
     bool tested_blk; // true once blk_data has been produced/encoded for this node as PARTITION_NONE
+    // PD_PASS_1 zero-residual PD0 leaf (part_ctrls.pd0_leaf_zero_res): the HORZ / VERT sub-blocks of this node search
+    // NONE only
+    bool hv_sub_none_only;
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
