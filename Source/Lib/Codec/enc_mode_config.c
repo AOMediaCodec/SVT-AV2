@@ -3286,7 +3286,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t cctx_level;
 
-    if (enc_mode <= ENC_M5) {
+    if (enc_mode <= ENC_M4) {
         cctx_level = 1;
     } else if (enc_mode <= ENC_M6) {
         cctx_level = is_base ? 1 : 0;
@@ -3506,8 +3506,6 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
         tip_level = 2;
     } else if (enc_mode <= ENC_M4) {
         tip_level = 3;
-    } else if (enc_mode <= ENC_M5) {
-        tip_level = 4;
     } else if (enc_mode <= ENC_M6) {
         tip_level = 5;
     } else {
@@ -4383,7 +4381,7 @@ uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode) {
 // Sequence-level maximum number of DRL index bits (def_max_drl_bits)
 uint8_t svt_aom_get_max_drl_bits_default(EncMode enc_mode) {
     uint8_t max_drl_bits;
-    if (enc_mode <= ENC_M5) {
+    if (enc_mode <= ENC_M4) {
         max_drl_bits = 3;
     } else {
         max_drl_bits = 1;
@@ -5984,12 +5982,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             } else {
                 depth_refinement_level = is_not_last_layer ? 4 : 5;
             }
-        } else if (enc_mode <= ENC_M5) {
-            if (pcs->coeff_lvl == HIGH_LVL) {
-                depth_refinement_level = is_not_last_layer ? 8 : 9;
-            } else {
-                depth_refinement_level = is_not_last_layer ? 5 : 9;
-            }
         } else if (enc_mode <= ENC_M6) {
             if (pcs->coeff_lvl == HIGH_LVL) {
                 depth_refinement_level = 9;
@@ -7087,7 +7079,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         mfmv_level = 0;
     } else {
         if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-            if (enc_mode <= ENC_M5) {
+            if (enc_mode <= ENC_M4) {
                 mfmv_level = 1;
             } else {
                 mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
