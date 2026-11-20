@@ -1247,7 +1247,7 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_M0) {
         ccso_lvl = 1;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M3) {
         ccso_lvl = 3;
     } else if (enc_mode <= ENC_M5) {
         ccso_lvl = is_base ? 3 : 4;
@@ -3710,7 +3710,7 @@ void set_implicit_ref_ctrls(ImplicitRefCtrls* ctrls, uint8_t implicit_ref_level)
 uint8_t svt_aom_get_opfl_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
     uint8_t opfl_level;
     if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-        if (enc_mode <= ENC_M2) {
+        if (enc_mode <= ENC_M3) {
             opfl_level = 1;
         } else if (enc_mode <= ENC_M5) {
             opfl_level = 3;
@@ -3902,7 +3902,7 @@ uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode) {
     uint8_t bawp_level = 0;
     if (enc_mode <= ENC_MR) {
         bawp_level = 1;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M3) {
         bawp_level = 2;
     } else {
         bawp_level = 0;
