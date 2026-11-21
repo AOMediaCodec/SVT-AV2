@@ -754,7 +754,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         me_ctx->prune_me_candidates_th = 0;
     } else if (enc_mode <= ENC_M3) {
         me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
@@ -3476,7 +3476,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
             cwp_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_M1) {
+        if (enc_mode <= ENC_M0) {
             cwp_level = 2;
         } else {
             cwp_level = 0;
@@ -4623,7 +4623,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 3 : 5;
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 4 : 6;
@@ -6562,7 +6562,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
     set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
-    bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M1 ? false : true) : false;
+    bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M0 ? false : true) : false;
     ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
     svt_aom_set_dist_based_ref_pruning_controls(ctx, mrp_blind ? 0 : pcs->dist_based_ref_pruning);
 
@@ -6578,7 +6578,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
     if (pd_pass == PD_PASS_0) {
-        if (enc_mode <= ENC_M1) {
+        if (enc_mode <= ENC_M0) {
             me_subpel_level = 1;
         } else if (enc_mode <= ENC_M5) {
             me_subpel_level = 6;
@@ -6933,7 +6933,7 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_reso
 
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         update_cdf_level = 1;
     } else if (enc_mode <= ENC_M5) {
         if (input_resolution >= INPUT_SIZE_4K_RANGE) {
@@ -7326,7 +7326,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base);
 
     // Set the level for MD ME refinement
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         pcs->md_me_refinement_level = 1;
     } else {
         pcs->md_me_refinement_level = 3;
