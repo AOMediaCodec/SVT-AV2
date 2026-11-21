@@ -474,6 +474,10 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
                 scs->static_config.encoder_bit_depth, sb_ptr->qindex, ppcs->av2_cm->seq_params.base_y_dc_delta_q, beta);
             offset = AOMMIN(offset, 9 * 4 - 1);
             offset = AOMMAX(offset, -9 * 4 + 1);
+            // Screen content: narrower range for the TPL superblock QP offset
+            if (ppcs->sc_class1) {
+                offset = AOMMAX(AOMMIN(offset, 16), -16);
+            }
 
 #if DEBUG_VAR_BOOST_STATS
             SVT_DEBUG("%4d ", -offset);
