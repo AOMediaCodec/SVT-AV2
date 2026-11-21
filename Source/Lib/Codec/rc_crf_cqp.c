@@ -542,6 +542,10 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
 
         double qstep_ratio = sqrt(ppcs->r0) * weight *
             svt_av2_qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
+        // Screen content: stronger key-frame boost, static content is copied from the key frame for the whole GOP
+        if (ppcs->sc_class1 && SV1_frame_is_intra_only(ppcs)) {
+            qstep_ratio *= 0.85;
+        }
         if (scs->static_config.qp_scale_compress_strength) {
             // clamp qstep_ratio so it doesn't get past the weight value
             qstep_ratio = MIN(weight, qstep_ratio);
