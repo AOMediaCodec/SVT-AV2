@@ -176,7 +176,7 @@ void    svt_aom_init_intra_dc_predictors_c_internal(void);
 void    svt_aom_init_intra_predictors_internal(void);
 void    svt_av2_init_me_luts(void);
 void    av2_rc_init_minq_luts(void);
-uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode);
+uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode, uint8_t sc_class1);
 uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_level, uint32_t source_width,
                               uint32_t source_height);
 
@@ -1356,11 +1356,12 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.enc_dec_segment_row = (uint16_t)scs->tpl_segment_row_count_array;
         MrpCtrls* mrp_ctrl             = &(scs->mrp_ctrls);
         input_data.ref_count_used      = MAX(mrp_ctrl->base_ref_count, mrp_ctrl->non_base_ref_count);
-        input_data.tpl_synth_size = svt_aom_set_tpl_group(NULL,
-                                                          svt_aom_get_tpl_group_level(1, scs->static_config.enc_mode),
-                                                          input_data.picture_width,
-                                                          input_data.picture_height);
-        input_data.aq_mode        = scs->static_config.aq_mode;
+        input_data.tpl_synth_size      = svt_aom_set_tpl_group(
+            NULL,
+            svt_aom_get_tpl_group_level(1, scs->static_config.enc_mode, 0),
+            input_data.picture_width,
+            input_data.picture_height);
+        input_data.aq_mode = scs->static_config.aq_mode;
 
         input_data.calculate_variance = scs->calculate_variance;
         input_data.calc_hist = scs->calc_hist = scs->allintra == false &&
