@@ -225,6 +225,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
         for (int col = 0; col < num_cols; col++) {
             int64_t   recrf_dist_sum   = 0;
             int64_t   mc_dep_delta_sum = 0;
+            int64_t   cell_entries     = 0;
             const int index            = row * num_cols + col;
             for (int mi_row = row * num_mi_h; mi_row < (row + 1) * num_mi_h; mi_row += step) {
                 for (int mi_col = col * num_mi_w; mi_col < (col + 1) * num_mi_w; mi_col += step) {
@@ -239,13 +240,18 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     recrf_dist_sum += tpl_stats_ptr->recrf_dist;
                     mc_dep_delta_sum += mc_dep_delta;
+                    cell_entries++;
                 }
             }
             double scaling_factors = c;
-            if (mc_dep_cost_base && (recrf_dist_sum > 0)) {
+            if (pcs->sc_class1 && mc_dep_cost_base && recrf_dist_sum <= cell_entries) {
+                // Screen content: exactly reconstructed TPL cells use the frame-average dependency term
+                scaling_factors += 1.0;
+            } else if (mc_dep_cost_base && (recrf_dist_sum > 0)) {
                 double rk = ((double)(recrf_dist_sum << (RDDIV_BITS))) /
                     ((recrf_dist_sum << RDDIV_BITS) + mc_dep_delta_sum);
-                scaling_factors += rk / pcs->r0;
+                // Screen content: cap the dependency term, as r0 is very small on static screens
+                scaling_factors += pcs->sc_class1 ? AOMMIN(rk / pcs->r0, 2.0) : rk / pcs->r0;
             }
             pcs->pa_me_data->tpl_rdmult_scaling_factors[index] = scaling_factors;
         }
