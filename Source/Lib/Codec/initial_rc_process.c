@@ -204,12 +204,14 @@ void validate_pic_for_tpl(PictureParentControlSet* pcs, uint32_t pic_index) {
     }
 }
 
-uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode) {
+uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode, uint8_t sc_class1) {
     uint8_t tpl_group_level;
     if (!tpl) {
         tpl_group_level = 0;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_MR) {
         tpl_group_level = 1;
+    } else if (enc_mode <= ENC_M4) {
+        tpl_group_level = sc_class1 ? 2 : 1;
     } else if (enc_mode <= ENC_M6) {
         tpl_group_level = 2;
     } else if (enc_mode <= ENC_M8) {
@@ -323,12 +325,12 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
     return tpl_ctrls->synth_blk_size;
 }
 
-static uint8_t get_tpl_params_level(int8_t enc_mode, uint8_t is_base, uint8_t temporal_layer_index) {
+static uint8_t get_tpl_params_level(int8_t enc_mode, uint8_t is_base, uint8_t temporal_layer_index, uint8_t sc_class1) {
     uint8_t tpl_params_level;
     if (enc_mode <= ENC_MR) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M4) {
-        tpl_params_level = 2;
+        tpl_params_level = sc_class1 ? 3 : 2;
     } else if (enc_mode <= ENC_M5) {
         tpl_params_level = 3;
     } else if (enc_mode <= ENC_M6) {
@@ -548,7 +550,9 @@ void store_extended_group(PictureParentControlSet* pcs, InitialRateControlContex
         if (!pcs->tpl_group[pic_index]->tpl_params_ready) {
             PictureParentControlSet* tpl_pcs = pcs->tpl_group[pic_index];
             const uint8_t            is_base = tpl_pcs->temporal_layer_index == 0;
-            set_tpl_params(tpl_pcs, get_tpl_params_level(tpl_pcs->enc_mode, is_base, tpl_pcs->temporal_layer_index));
+            set_tpl_params(
+                tpl_pcs,
+                get_tpl_params_level(tpl_pcs->enc_mode, is_base, tpl_pcs->temporal_layer_index, tpl_pcs->sc_class1));
             tpl_pcs->tpl_params_ready = 1;
         }
     }
@@ -805,7 +809,7 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
 
             pcs->tpl_params_ready = 0;
             svt_aom_set_tpl_group(pcs,
-                                  svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode),
+                                  svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode, pcs->sc_class1),
                                   scs->max_input_luma_width,
                                   scs->max_input_luma_height);
             // If TPL results are needed for the current hierarchical layer, but are not available, shut r0-based QPS/QPM
