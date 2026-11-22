@@ -2303,7 +2303,9 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
                 int mvs_32[2 * 3];
                 int pts[2 * 3];
                 int np = 0;
-                WarpedMotionParams cand_warp_param = default_warp_params;
+                WarpedMotionParams cand_warp_param;
+                memset(&cand_warp_param, 0, sizeof(cand_warp_param));
+                cand_warp_param = default_warp_params;
                 const int valid_points = generate_points_from_corners(
                     xd, wrl_corner_mv_status[iter], pts, mvs_32, &np, ref_frame);
                 const int valid_model = get_model_from_corner_mvs(

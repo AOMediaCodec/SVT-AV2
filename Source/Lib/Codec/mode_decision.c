@@ -4322,6 +4322,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
 
                 const int_mv       mv0 = mbmi->mv[0];
                 WarpedMotionParams wm_params0;
+                memset(&wm_params0, 0, sizeof(wm_params0));
                 bool               model_valid = true;
                 if (!av2_extend_warp_model(neighbor_is_above,
                                            bsize,
