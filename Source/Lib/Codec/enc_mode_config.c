@@ -6928,7 +6928,7 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_reso
 
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M2) {
         update_cdf_level = 1;
     } else if (enc_mode <= ENC_M5) {
         if (input_resolution >= INPUT_SIZE_4K_RANGE) {
