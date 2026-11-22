@@ -3451,7 +3451,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
             wm_level = 1;
         } else if (enc_mode <= ENC_M1) {
             wm_level = is_base ? 2 : is_not_last_layer ? 3 : 5;
-        } else if (enc_mode <= ENC_M4) {
+        } else if (enc_mode <= ENC_M5) {
             wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
         } else if (enc_mode <= ENC_M6) {
             wm_level = is_not_last_layer ? 5 : 0;
@@ -4169,15 +4169,10 @@ void svt_aom_set_fsc_controls(ModeDecisionContext* ctx, uint8_t fsc_level) {
 }
 
 uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
+    (void)input_resolution;
     uint8_t flex_mv_level;
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M5) {
         flex_mv_level = 2;
-    } else if (enc_mode <= ENC_M5) {
-        if (input_resolution >= INPUT_SIZE_1080p_RANGE) {
-            flex_mv_level = 2;
-        } else {
-            flex_mv_level = 0;
-        }
     } else {
         flex_mv_level = 0;
     }
