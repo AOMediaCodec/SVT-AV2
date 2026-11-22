@@ -3908,9 +3908,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         }
     }
 
-    else if (scs->static_config.enc_mode > ENC_M11) {
-        SVT_WARN("Preset M%d is mapped to M11.\n", scs->static_config.enc_mode);
-        scs->static_config.enc_mode = ENC_M11;
+    else if (scs->static_config.enc_mode > ENC_M5) {
+        SVT_WARN("Preset M%d is mapped to M5.\n", scs->static_config.enc_mode);
+        scs->static_config.enc_mode = ENC_M5;
     }
 
     ResolutionRange input_resolution;
