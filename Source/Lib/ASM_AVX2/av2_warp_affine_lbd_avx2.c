@@ -514,7 +514,8 @@ static INLINE void warp_horizontal_filter_alpha0_avx2(const uint8_t* ref, __m256
     iy                   = clamp(iy, 0, height - 1);
     const __m256i src_01 = _mm256_castsi128_si256(_mm_loadu_si128((__m128i*)(ref + iy * stride)));
     sx                   = sx4 + beta * (k + 4);
-    prepare_horizontal_filter_coeff_alpha0_avx2(beta, sx, coeff);
+    // Last row only: beta = 0 to avoid reading past the filter table
+    prepare_horizontal_filter_coeff_alpha0_avx2(0, sx, coeff);
     filter_src_pixels_avx2(src_01, horz_out, coeff, shuffle_src, round_const, shift, row);
 }
 
