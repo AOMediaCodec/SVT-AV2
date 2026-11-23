@@ -2536,7 +2536,7 @@ static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionConte
 
 // Adds the non-SIMPLE_TRANSLATION motion modes, templated on the simple translation candidate.
 static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
-    if (!ctx->wm_ctrls.enabled || !ctx->wm_ctrls.warp_causal) {
+    if (!ctx->wm_ctrls.enabled || ctx->wm_ctrls.causal_refinement_stage == WARP_STAGE_OFF) {
         return;
     }
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
@@ -2590,7 +2590,7 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
                                 sf);
         }
 
-        if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.refinement_iterations > 0 &&
+        if (ctx->wm_ctrls.causal_refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.refinement_iterations > 0 &&
             !cand->mbmi.wm_params[0].invalid && !cand->mbmi.wm_params[1].invalid) {
             for (int ref = 0; ref < 2; ref++) {
                 if (ref == 0 && cand->mbmi.pb_mv_precision < MV_PRECISION_ONE_PEL) {
@@ -3774,6 +3774,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     const int            prune_level    = ctx->wm_ctrls.prune_warp_delta_modes;
     const int            pyramid_level  = pcs->ppcs->temporal_layer_index + 1;
     int                  mvd_refs       = ctx->wm_ctrls.warpmv_mvd_refs;
+    if (ctx->wm_ctrls.warpmv_mvd_refinement_stage == WARP_STAGE_OFF) {
+        mvd_refs = 0;
+    }
     if (prune_level) {
         mvd_refs = pyramid_level >= max_pyr_mvd[prune_level] ? 0 : MIN(mvd_refs, 2);
     }
@@ -3841,7 +3844,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                 //if (!mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type))
                 {
-                    if (mvd_flag && ctx->wm_ctrls.refinement_stage == MD_STAGE_0) {
+                    if (mvd_flag && ctx->wm_ctrls.warpmv_mvd_refinement_stage == MD_STAGE_0) {
                         int_mv refmv = cand->mbmi.mv[0];
 
                         SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
@@ -3927,15 +3930,20 @@ static bool is_warp_delta_cand(const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
     return mbmi->mode == WARP_NEWMV && mbmi->motion_mode == WARP_DELTA && allow_warp_parameter_signaling(cm, mbmi);
 }
 
-// Stage of the WARP_DELTA param search: the later of delta_refinement_stage and refinement_stage
-static MdStage get_delta_refinement_stage(const WmCtrls* wm_ctrls) {
-    return wm_ctrls->delta_refinement_stage > wm_ctrls->refinement_stage ? wm_ctrls->delta_refinement_stage
-                                                                         : wm_ctrls->refinement_stage;
-}
-
 // The WARP_DELTA param search of this cand is left to a later stage
 static bool is_warp_delta_deferred(const ModeDecisionContext* ctx, const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
-    return get_delta_refinement_stage(&ctx->wm_ctrls) != MD_STAGE_0 && is_warp_delta_cand(cm, mbmi);
+    return ctx->wm_ctrls.delta_refinement_stage != MD_STAGE_0 && is_warp_delta_cand(cm, mbmi);
+}
+
+// Search stage of the warp mode of the cand
+static MdStage get_warp_refinement_stage(const WmCtrls* wm_ctrls, const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
+    if (mbmi->mode == WARPMV) {
+        return wm_ctrls->warpmv_mvd_refinement_stage;
+    }
+    if (mbmi->motion_mode == WARP_DELTA) {
+        return is_warp_delta_cand(cm, mbmi) ? wm_ctrls->delta_refinement_stage : wm_ctrls->delta_base_refinement_stage;
+    }
+    return mbmi->motion_mode == WARP_EXTEND ? wm_ctrls->extend_refinement_stage : wm_ctrls->causal_refinement_stage;
 }
 
 // The model av2_pick_warp_delta() starts its search from, i.e. its result with no refinement
@@ -3967,12 +3975,12 @@ bool svt_aom_refine_warp_candidate(PictureControlSet* pcs, ModeDecisionContext* 
     MACROBLOCK* const   x                = ctx->av2x;
     MACROBLOCKD* const  xd               = &x->e_mbd;
     MB_MODE_INFO* const mbmi             = &cand->mbmi;
-    const bool          delta_cand       = is_warp_delta_cand(cm, mbmi);
-    MdStage             refinement_stage = delta_cand ? get_delta_refinement_stage(&ctx->wm_ctrls)
-                                                      : ctx->wm_ctrls.refinement_stage;
+    if (!is_warp_mode(mbmi->motion_mode) || (mbmi->mode == WARPMV && !mbmi->warpmv_with_mvd_flag)) {
+        return false;
+    }
+    MdStage refinement_stage = get_warp_refinement_stage(&ctx->wm_ctrls, cm, mbmi);
     assert(refinement_stage >= MD_STAGE_0 && refinement_stage <= MD_STAGE_3);
-    if (refinement_stage == MD_STAGE_0 || !is_warp_mode(mbmi->motion_mode) ||
-        (mbmi->mode == WARPMV && !mbmi->warpmv_with_mvd_flag)) {
+    if (refinement_stage == MD_STAGE_0) {
         return false;
     }
     // If the selected stage is skipped, use the next active stage, as IFS does.
@@ -4226,7 +4234,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                                     mi_col,
                                     NULL);
                 mbmi->wm_params[0].invalid = 0;
-                if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.refinement_iterations > 0) {
+                if (ctx->wm_ctrls.causal_refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.refinement_iterations > 0) {
                     refine_warped_mv_fp* const refine_warped_mv = xd->bd == AVM_BITS_8 ? av2_refine_warped_mv_lbd
                                                                                        : av2_refine_warped_mv;
 
@@ -4247,7 +4255,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
         } else if (mbmi->motion_mode == WARP_DELTA) {
             // Same model search as av2_inject_warp_new_candidates()
             if (!allow_warp_parameter_signaling(cm, mbmi)) {
-                if (ctx->wm_ctrls.refinement_stage != MD_STAGE_0) {
+                if (ctx->wm_ctrls.delta_base_refinement_stage != MD_STAGE_0) {
                     set_warp_base_model(cm, xd, mbmi);
                     valid = true;
                 } else {
@@ -4327,7 +4335,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                                                NULL);
                 }
                 if (model_valid && av2_is_subpelmv_in_range(&ms_params.mv_limits, mbmi->mv[0].as_mv)) {
-                    if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0) {
+                    if (ctx->wm_ctrls.extend_refinement_stage == MD_STAGE_0) {
                         refine_mv_for_warp_extend_fp* const refine_mv_for_warp_extend = xd->bd == AVM_BITS_8
                             ? av2_refine_mv_for_warp_extend_lbd
                             : av2_refine_mv_for_warp_extend;
@@ -4409,7 +4417,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 }
             }
 
-            if (ctx->wm_ctrls.warp_causal) {
+            if (ctx->wm_ctrls.causal_refinement_stage != WARP_STAGE_OFF) {
                 ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -4477,8 +4485,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->mbmi.wm_params[0].invalid = 0;
                     }
 
-                    if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.refinement_iterations > 0 &&
-                        !cand->mbmi.wm_params[0].invalid && cand->mbmi.pb_mv_precision >= MV_PRECISION_ONE_PEL) {
+                    if (ctx->wm_ctrls.causal_refinement_stage == MD_STAGE_0 &&
+                        ctx->wm_ctrls.refinement_iterations > 0 && !cand->mbmi.wm_params[0].invalid &&
+                        cand->mbmi.pb_mv_precision >= MV_PRECISION_ONE_PEL) {
                         SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                         struct buf_2d               src_struct;
                         int                         ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
@@ -4517,7 +4526,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 }
             }
 
-            if (ctx->wm_ctrls.warp_newmv_delta && !(ctx->wm_ctrls.prune_warp_delta_by_ref_idx && rf[0] > 2)) {
+            if ((ctx->wm_ctrls.delta_refinement_stage != WARP_STAGE_OFF ||
+                 ctx->wm_ctrls.delta_base_refinement_stage != WARP_STAGE_OFF) &&
+                !(ctx->wm_ctrls.prune_warp_delta_by_ref_idx && rf[0] > 2)) {
                 ModeDecisionCandidate* cand0 = &cand_array[cand_total_cnt];
 
                 memcpy(&cand0->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -4593,6 +4604,12 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             int    ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
                             int_mv mvref      = av2_get_ref_mv_from_stack(
                                 0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
+                            const MdStage delta_stage = allow_warp_parameter_signaling(cm, &cand->mbmi)
+                                ? ctx->wm_ctrls.delta_refinement_stage
+                                : ctx->wm_ctrls.delta_base_refinement_stage;
+                            if (delta_stage == WARP_STAGE_OFF) {
+                                continue;
+                            }
                             int valid = 0;
                             if (!allow_warp_parameter_signaling(cm, &cand->mbmi)) {
                                 if (cand->mbmi.warp_precision_idx) {
@@ -4609,7 +4626,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                 struct buf_2d               src_struct;
                                 if (svt2_setup_subpel_ms_params(
                                         pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
-                                    if (ctx->wm_ctrls.refinement_stage != MD_STAGE_0) {
+                                    if (ctx->wm_ctrls.delta_base_refinement_stage != MD_STAGE_0) {
                                         set_warp_base_model(cm, xd, &cand->mbmi);
                                         valid = 1;
                                     } else {
@@ -4677,7 +4694,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 }
             }
 
-            if (ctx->wm_ctrls.warp_extend) {
+            if (ctx->wm_ctrls.extend_refinement_stage != WARP_STAGE_OFF) {
                 ModeDecisionCandidate* cand0 = &cand_array[cand_total_cnt];
 
                 memcpy(&cand0->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -4842,7 +4859,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
                     // Refine motion vector. The final choice of MV and warp model
                     // are stored directly into `mbmi`
-                    if (ctx->wm_ctrls.refinement_stage == MD_STAGE_0) {
+                    if (ctx->wm_ctrls.extend_refinement_stage == MD_STAGE_0) {
                         refine_mv_for_warp_extend_fp* const refine_mv_for_warp_extend = xd->bd == AVM_BITS_8
                             ? av2_refine_mv_for_warp_extend_lbd
                             : av2_refine_mv_for_warp_extend;
@@ -6415,10 +6432,11 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
         }
         if (ctx->wm_ctrls.enabled && is_warpmv_allowed_bsize(pc_tree->bsize)) {
-            if (ctx->wm_ctrls.warpmv) {
-                av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
-            }
-            if (ctx->wm_ctrls.warp_newmv) {
+            av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
+            if (ctx->wm_ctrls.causal_refinement_stage != WARP_STAGE_OFF ||
+                ctx->wm_ctrls.extend_refinement_stage != WARP_STAGE_OFF ||
+                ctx->wm_ctrls.delta_refinement_stage != WARP_STAGE_OFF ||
+                ctx->wm_ctrls.delta_base_refinement_stage != WARP_STAGE_OFF) {
                 av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             }
         }

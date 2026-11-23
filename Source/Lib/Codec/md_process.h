@@ -455,26 +455,20 @@ typedef struct PartitionCtrls {
     uint8_t skip_breakout_split;
 } PartitionCtrls;
 
+#define WARP_STAGE_OFF INVALID_MD_STAGE
+
 typedef struct WmCtrls {
     uint8_t enabled;
-    // allow/disallow the WARPMV mode candidates derived from the warp reference list (WRL)
-    uint8_t warpmv;
-    // allow/disallow the WARP_NEWMV mode candidates derived from the ME MV(s)
-    uint8_t warp_newmv;
-    // allow/disallow the WARP_CAUSAL motion mode for WARP_NEWMV and compound candidates
-    uint8_t warp_causal;
-    // allow/disallow the WARP_DELTA motion mode for WARP_NEWMV candidates
-    uint8_t warp_newmv_delta;
-    // allow/disallow the WARP_EXTEND motion mode for WARP_NEWMV candidates
-    uint8_t warp_extend;
+    // Search stage of each warp mode. MDS0: at injection. MDS1-3: refine the survivors of that stage;
+    // skipped stages fall forward. WARP_STAGE_OFF: the mode is not injected.
+    MdStage causal_refinement_stage;     // WARP_CAUSAL, single and compound
+    MdStage warpmv_mvd_refinement_stage; // WARPMV with MVD
+    MdStage extend_refinement_stage;     // WARP_EXTEND
+    MdStage delta_refinement_stage;      // WARP_DELTA param search
+    MdStage delta_base_refinement_stage; // WARP_DELTA without signalled params: MV search on the base model
     // Number of iterations to use in the refinement search; each iteration searches the cardinal
     // neighbours around the best-so-far position; 0 is no refinement
     uint8_t refinement_iterations;
-    // MDS0: search at injection. MDS1-3: refine survivors at the selected stage.
-    // Skipped stages fall forward. The WARP_DELTA param search uses delta_refinement_stage.
-    MdStage refinement_stage;
-    // refinement_stage of the WARP_DELTA param search; takes effect only when later than refinement_stage
-    MdStage delta_refinement_stage;
     // Neighbour pattern for the refinement search: SQUARE also searches the diagonals
     WARP_SEARCH_METHOD warp_search_method;
     // Number of leading WRL entries that also get a WARPMV-with-MVD variant; 0 disables the mode
