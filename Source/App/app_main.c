@@ -256,7 +256,10 @@ static void print_summary_to_file(const Config* app_cfg, FILE* f) {
     if (cfg->stat_report) {
         double max_pix_value  = (cfg->encoder_bit_depth == 8) ? 255 : 1023;
         double max_luma_sse   = max_pix_value * max_pix_value * (cfg->source_width * cfg->source_height);
-        double max_chroma_sse = max_pix_value * max_pix_value * (cfg->source_width / 2 * cfg->source_height / 2);
+        const uint32_t ss_x           = cfg->encoder_color_format == SVT_YUV444 ? 0 : 1;
+        const uint32_t ss_y           = cfg->encoder_color_format >= SVT_YUV422 ? 0 : 1;
+        double         max_chroma_sse = max_pix_value * max_pix_value *
+            ((cfg->source_width >> ss_x) * cfg->source_height >> ss_y);
 
         fprintf(f,
                 "\n\t\t\t\tAverage PSNR (using per-frame PSNR)\t\t|\tOverall PSNR (using per-frame "

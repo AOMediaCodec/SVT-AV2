@@ -227,11 +227,17 @@ SvtErrorType read_y4m_header(Config* cfg) {
     cfg->mmap.y4m_seq_hdr              = ftell(cfg->input_file);
 
     /* TODO: when implemented, need to set input bit depth
-        (instead of the encoder bit depth) and chroma format */
+        (instead of the encoder bit depth) */
 
-    if (strcmp("420", chroma)) {
+    if (!strcmp("420", chroma)) {
+        cfg->config.encoder_color_format = SVT_YUV420;
+    } else if (!strcmp("422", chroma)) {
+        cfg->config.encoder_color_format = SVT_YUV422;
+    } else if (!strcmp("444", chroma)) {
+        cfg->config.encoder_color_format = SVT_YUV444;
+    } else {
         fprintf(cfg->error_log_file,
-                "Error: %s chroma format not supported, only 420 is supported at this "
+                "Error: %s chroma format not supported, only 420, 422 and 444 are supported at this "
                 "time.\n",
                 chroma);
         return SVT_ErrorBadParameter;

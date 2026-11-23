@@ -440,8 +440,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Encoder Bit Depth shall be only 8 or 10 \n");
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->encoder_color_format != SVT_YUV420) {
-        SVT_ERROR("Only support 420 now \n");
+    if (config->encoder_color_format < SVT_YUV420 || config->encoder_color_format > SVT_YUV444) {
+        SVT_ERROR("Only 4:2:0, 4:2:2 and 4:4:4 color formats are supported\n");
         return_error = SVT_ErrorBadParameter;
     }
 
