@@ -300,7 +300,8 @@ typedef struct SvtAv2EncConfiguration {
 
     /**
      * @brief Encoder color format.
-     * Only YUV420 is supported for now.
+     * YUV420, YUV422 and YUV444 are supported; YUV400 is not supported yet.
+     * YUV422 needs profile 3 or 31, YUV444 needs profile 4 or 31.
      *
      * Min is YUV400.
      * Max is YUV444.

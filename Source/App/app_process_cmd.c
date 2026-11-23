@@ -863,7 +863,9 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, Config* a
     uint32_t source_width  = app_cfg->config.source_width;
     uint32_t source_height = app_cfg->config.source_height;
     uint32_t luma_size     = source_width * source_height;
-    uint32_t chroma_size   = source_width / 2 * source_height / 2;
+    uint32_t ss_x          = app_cfg->config.encoder_color_format == SVT_YUV444 ? 0 : 1;
+    uint32_t ss_y          = app_cfg->config.encoder_color_format >= SVT_YUV422 ? 0 : 1;
+    uint32_t chroma_size   = (source_width >> ss_x) * source_height >> ss_y;
 
     double max_sse = max_pix_value * max_pix_value * luma_size;
 

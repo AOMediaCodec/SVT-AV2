@@ -756,7 +756,7 @@ ConfigDescription config_entry_global_options[] = {
      "Buffer `n` input frames into memory and use them to encode, default is -1 [-1: no frames "
      "buffered, 1-`(2^31)-1`]"},
     {ENCODER_COLOR_FORMAT,
-     "Color format, only yuv420 is supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: "
+     "Color format, yuv400 is not supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: "
      "yuv422, 3: yuv444]"},
     {PROFILE_TOKEN,
      "Bitstream profile, default is 0 [0-2: main 4:2:0 10-bit interoperability point 0-2, 3: main 4:2:2 "
@@ -2331,6 +2331,23 @@ fail:
 }
 #endif
 
+/* A 4:2:2 or 4:4:4 input with a profile that does not allow it moves to the profile that does:
+ * 4:2:0 profiles go up to 4:2:2 or 4:4:4, the 4:2:2 profile goes up to 4:4:4; the configurable profile allows all. */
+static void upgrade_profile_for_color_format(Config* app_cfg) {
+    SvtAv2EncConfiguration* config  = &app_cfg->config;
+    const SvtAv2SeqProfile  profile = config->profile;
+    if (config->encoder_color_format == SVT_YUV422 && profile <= SVT_PROFILE_MAIN_420_10_IP2) {
+        config->profile = SVT_PROFILE_MAIN_422_10_IP1;
+    } else if (config->encoder_color_format == SVT_YUV444 && profile <= SVT_PROFILE_MAIN_422_10_IP1) {
+        config->profile = SVT_PROFILE_MAIN_444_10_IP1;
+    }
+    if (config->profile != profile) {
+        fprintf(stderr,
+                "Warning: automatically updating to profile %d to match the input color format.\n",
+                config->profile);
+    }
+}
+
 /******************************************
 * Read Command Line
 ******************************************/
@@ -2461,6 +2478,7 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
             return SVT_ErrorBadParameter;
         }
     }
+    upgrade_profile_for_color_format(channel->app_cfg);
 
 #if CONFIG_ENABLE_FILM_GRAIN
     Config* cfg = channel->app_cfg;
