@@ -149,6 +149,9 @@ uint8_t svt_aom_get_me_search_mvs(const PictureParentControlSet* ppcs, uint32_t 
 int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
                         PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode);
 int av2_choose_best_mvref(const AV2_COMMON* const cm, struct ModeDecisionContext* ctx, MB_MODE_INFO* mbmi);
+bool svt_aom_is_warp_delta_cand(const AV2_COMMON* cm, const MB_MODE_INFO* mbmi);
+bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                      ModeDecisionCandidate* cand);
 // Refine at the selected stage; return true if changed. Keep the starting model on failure.
 bool   svt_aom_refine_warp_candidate(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                      ModeDecisionCandidate* cand);

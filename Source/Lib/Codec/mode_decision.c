@@ -3926,13 +3926,14 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 }
 
 // The cand gets the WARP_DELTA param search
-static bool is_warp_delta_cand(const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
+bool svt_aom_is_warp_delta_cand(const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
     return mbmi->mode == WARP_NEWMV && mbmi->motion_mode == WARP_DELTA && allow_warp_parameter_signaling(cm, mbmi);
 }
 
 // The WARP_DELTA param search of this cand is left to a later stage
 static bool is_warp_delta_deferred(const ModeDecisionContext* ctx, const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
-    return ctx->wm_ctrls.delta_refinement_stage != MD_STAGE_0 && is_warp_delta_cand(cm, mbmi);
+    return (ctx->wm_ctrls.delta_refinement_stage != MD_STAGE_0 || ctx->wm_ctrls.delta_winner_cands) &&
+        svt_aom_is_warp_delta_cand(cm, mbmi);
 }
 
 // Search stage of the warp mode of the cand
@@ -3941,7 +3942,8 @@ static MdStage get_warp_refinement_stage(const WmCtrls* wm_ctrls, const AV2_COMM
         return wm_ctrls->warpmv_mvd_refinement_stage;
     }
     if (mbmi->motion_mode == WARP_DELTA) {
-        return is_warp_delta_cand(cm, mbmi) ? wm_ctrls->delta_refinement_stage : wm_ctrls->delta_base_refinement_stage;
+        return svt_aom_is_warp_delta_cand(cm, mbmi) ? wm_ctrls->delta_refinement_stage
+                                                    : wm_ctrls->delta_base_refinement_stage;
     }
     return mbmi->motion_mode == WARP_EXTEND ? wm_ctrls->extend_refinement_stage : wm_ctrls->causal_refinement_stage;
 }
@@ -3967,6 +3969,48 @@ static void set_warp_delta_start_model(const AV2_COMMON* cm, MACROBLOCKD* xd, MB
     av2_get_shear_params(params, NULL);
     params->invalid = 0;
     av2_set_warp_translation(xd->mi_row, xd->mi_col, mbmi->sb_type[PLANE_TYPE_Y], center_mv.as_mv, params);
+}
+
+// evaluate_motion_mode_for_winner_candidates: run the deferred delta search; false keeps the start model
+bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
+    AV2_COMMON* const  cm   = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd   = &ctx->av2x->e_mbd;
+    MB_MODE_INFO*      mbmi = &cand->mbmi;
+    MB_MODE_INFO*      mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+    SET_MI(xd->mi[0], mbmi);
+    const BLOCK_SIZE         bsize          = mbmi->sb_type[PLANE_TYPE_Y];
+    const MV_REFERENCE_FRAME ref_frame_type = av2_ref_frame_type(mbmi->ref_frame);
+    const WarpedMotionParams start_wm       = mbmi->wm_params[0];
+    const int_mv             start_mv       = mbmi->mv[0];
+    int_mv                   mvref = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, get_ref_mv_idx(mbmi, 0), xd, mbmi);
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
+    struct buf_2d               src_struct;
+    int                         valid = 0;
+    if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
+        const WarpDeltaSearchCtrls warp_delta_ctrls = {
+            .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
+            .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
+        pick_warp_delta_fp* const pick_warp_delta = xd->bd == AVM_BITS_8 ? av2_pick_warp_delta_lbd
+                                                                         : av2_pick_warp_delta;
+
+        valid = pick_warp_delta(cm,
+                                xd,
+                                mbmi,
+                                &ms_params,
+                                &ctx->md_rate_est_ctx->mode_costs,
+                                xd->warp_param_stack[ref_frame_type],
+                                &warp_delta_ctrls);
+    }
+    if (!valid || !is_valid_mv_diff(ctx, cm, mbmi, xd)) {
+        mbmi->wm_params[0] = start_wm;
+        mbmi->mv[0]        = start_mv;
+        RESTORE_MI(xd->mi[0], mi0org);
+        return false;
+    }
+    assign_warpmv(cm, xd->submi, bsize, &mbmi->wm_params[0], xd->mi_row, xd->mi_col, 0);
+    RESTORE_MI(xd->mi[0], mi0org);
+    return true;
 }
 
 // Refine survivors once at the selected stage, using current neighbor data.
