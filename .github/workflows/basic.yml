@@ -223,13 +223,20 @@ jobs:
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Checkout AVM
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/avm
+          ref: ${{ env.AVM_TAG }}
+          path: avm/src
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
           apt-get update
           apt-get install -yq git cmake ninja-build build-essential nasm
-          rm -rf avm/src
-          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCONFIG_AV2_ENCODER=0 \
@@ -314,15 +321,27 @@ jobs:
         run: |
           apt-get update
           apt-get install -yq git cmake ninja-build build-essential nasm pkgconf
-      - name: Checkout
+      - name: Checkout SVT-AV2
         uses: actions/checkout@v7.0.1
         with:
           path: svt-av2
           persist-credentials: false
-      - name: Clone SVT-AV1 and FFmpeg
-        run: |
-          git clone --depth 1 --branch "${SVT_AV1_TAG}" https://gitlab.com/AOMediaCodec/SVT-AV1.git svt-av1
-          git clone --depth 1 --branch "${FFMPEG_TAG}" https://github.com/FFmpeg/FFmpeg.git ffmpeg
+      - name: Checkout SVT-AV1
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/SVT-AV1
+          ref: ${{ env.SVT_AV1_TAG }}
+          path: svt-av1
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout FFmpeg
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: ${{ env.FFMPEG_TAG }}
+          path: ffmpeg
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build SVT-AV1 and SVT-AV2
         run: |
           cmake -S svt-av1 -B svt-av1-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
@@ -392,11 +411,18 @@ jobs:
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Checkout AVM
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/avm
+          ref: ${{ env.AVM_TAG }}
+          path: avm/src
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
-          rm -rf avm/src
-          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCONFIG_AV2_ENCODER=0 \
@@ -646,12 +672,19 @@ jobs:
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Checkout AVM
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/avm
+          ref: ${{ env.AVM_TAG }}
+          path: avm/src
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
           brew install cmake ninja nasm
-          rm -rf avm/src
-          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCONFIG_AV2_ENCODER=0 \
@@ -788,13 +821,18 @@ jobs:
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-msvc-${{ env.AVM_TAG }}
+      - name: Checkout AVM
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/avm
+          ref: ${{ env.AVM_TAG }}
+          path: avm/src
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
-          if (Test-Path avm/src) {
-            Remove-Item -Recurse -Force avm/src
-          }
-          git clone --depth 1 --branch "${env:AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G "Visual Studio 16 2019" -A x64 `
             -DCMAKE_BUILD_TYPE=Release `
             -DCONFIG_AV2_ENCODER=0 `
