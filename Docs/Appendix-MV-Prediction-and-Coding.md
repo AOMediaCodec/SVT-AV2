@@ -309,7 +309,7 @@ and a block size that allows compound.
 | `av2_inject_tip_new_candidates()`                                         | TIP NEWMV                                                                                  | TIP reference                                                |
 | `av2_inject_jmvd_candidates()`                                            | `JOINT_NEWMV`                                                                              | AVM single-side compound search on the base list             |
 | `av2_inject_warp_candidates()`, `av2_inject_warp_new_candidates()`        | `WARPMV`, `WARP_NEWMV`                                                                     | See the local warped motion appendix                         |
-| `av2_inject_bipred3x3_candidates()`, `av2_inject_unipred3x3_candidates()` | 3x3 refinements                                                                            | MR only                                                      |
+| `av2_inject_bipred3x3_candidates()`, `av2_inject_unipred3x3_candidates()` | 3x3 refinements                                                                            | Disabled                                                     |
 | `av2_inject_pme_candidates()`                                             | `NEWMV`, `NEW_NEWMV`                                                                       | PME MV (search around the MV predictors)                     |
 | `av2_inject_optflow_candidates()`                                         | `*_OPTFLOW` copies                                                                         | Same MVs as the compound-average base candidate              |
 

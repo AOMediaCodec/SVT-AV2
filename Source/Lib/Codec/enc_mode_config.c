@@ -5126,6 +5126,7 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
 /*
  * Generate per-SB/per-PD MD settings
  */
+#if 0
 void svt_aom_set_bipred3x3_controls(ModeDecisionContext* ctx, uint8_t bipred3x3_injection) {
     Bipred3x3Controls* bipred3x3_ctrls = &ctx->bipred3x3_ctrls;
 
@@ -5162,6 +5163,7 @@ void svt_aom_set_bipred3x3_controls(ModeDecisionContext* ctx, uint8_t bipred3x3_
         break;
     }
 }
+#endif
 
 void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level) {
     RefPruningControls* ref_pruning_ctrls = &ctx->ref_pruning_ctrls;
@@ -6554,8 +6556,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
+#if 0
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
+#endif
     set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
     bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M0 ? false : true) : false;
     ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
@@ -6663,8 +6667,10 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
+#if 0
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
+#endif
     set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
     bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M1 ? false : true) : false;
     ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
@@ -6761,8 +6767,10 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+#if 0
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
+#endif
     set_inter_comp_controls(ctx, 0);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, 0);
 
@@ -7254,6 +7262,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
+#if 0
     // Set the level for unipred3x3 injection
     if (enc_mode <= ENC_MR) {
         pcs->unipred3x3_injection = 1;
@@ -7267,6 +7276,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->bipred3x3_injection = 0;
     }
+#endif
 
     // Set the level for inter-inter compound
     pcs->inter_compound_mode = get_inter_compound_level(enc_mode);
@@ -7597,6 +7607,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
+#if 0
     // Set the level for unipred3x3 injection
     if (enc_mode <= ENC_MR) {
         pcs->unipred3x3_injection = 1;
@@ -7613,6 +7624,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->bipred3x3_injection = 0;
     }
+#endif
 
     // Set the level for inter-inter compound
     pcs->inter_compound_mode = get_inter_compound_level(enc_mode);
@@ -7800,11 +7812,13 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
+#if 0
     // Set the level for unipred3x3 injection
     pcs->unipred3x3_injection = 0;
 
     // Set the level for bipred3x3 injection
     pcs->bipred3x3_injection = 0;
+#endif
 
     // Set the level for inter-inter compound
     pcs->inter_compound_mode = 0;

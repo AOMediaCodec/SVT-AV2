@@ -154,6 +154,7 @@ typedef struct CctxControls {
     uint8_t enabled;
 } CctxControls;
 
+#if 0
 typedef struct Bipred3x3Controls {
     // Specifies whether to refine the ME-MV(s) of bipred @ mds0 or not (0: OFF, 1: ON)
     uint8_t enabled;
@@ -165,6 +166,7 @@ typedef struct Bipred3x3Controls {
     uint8_t use_l0_l1_dev;
 
 } Bipred3x3Controls;
+#endif
 
 typedef struct RefPruningControls {
     // 0: OFF; 1: use inter to inter distortion deviation to derive best_refs
@@ -948,8 +950,10 @@ typedef struct ModeDecisionContext {
     AmvdCtrls         amvd_ctrls;
     // Chroma blind @ MD: luma only (used for PD_PASS_0)
     bool              chroma_blind;
+#if 0
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
+#endif
     uint16_t*         cfl_temp_luma_recon;
     uint8_t*          cfl_temp_luma_recon8; // 8-bit encodes: the CfL windows at 8 bits, same strides
     uint8_t*          cfl_temp_chroma_recon8;
