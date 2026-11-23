@@ -294,8 +294,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             return_error = SVT_ErrorBadParameter;
         }
     }
-    if (config->profile > 2) {
-        SVT_ERROR("The maximum allowed profile value is 2 \n");
+    if (config->profile > SVT_PROFILE_MAIN_444_10_IP1 && config->profile != SVT_PROFILE_CONFIGURABLE) {
+        SVT_ERROR("Invalid profile %d, the valid profiles are 0 to 4 and 31\n", config->profile);
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -440,29 +440,21 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Encoder Bit Depth shall be only 8 or 10 \n");
         return_error = SVT_ErrorBadParameter;
     }
-    // Check if the EncoderBitDepth is conformant with the Profile constraint
-    if ((config->profile == 0 || config->profile == 1) && config->encoder_bit_depth > 10) {
-        SVT_ERROR("The encoder bit depth shall be equal to 8 or 10 for Main/High Profile\n");
-        return_error = SVT_ErrorBadParameter;
-    }
-
     if (config->encoder_color_format != SVT_YUV420) {
         SVT_ERROR("Only support 420 now \n");
         return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->profile == 0 && config->encoder_color_format > SVT_YUV420) {
-        SVT_ERROR("Non 420 color format requires profile 1 or 2\n");
+    // Chroma formats allowed by each profile (AV2 Table A.1); every profile allows 8-bit and 10-bit
+    if (config->encoder_color_format == SVT_YUV422 && config->profile != SVT_PROFILE_MAIN_422_10_IP1 &&
+        config->profile != SVT_PROFILE_CONFIGURABLE) {
+        SVT_ERROR("4:2:2 color format requires profile 3 or 31\n");
         return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->profile == 1 && config->encoder_color_format != SVT_YUV444) {
-        SVT_ERROR("Profile 1 requires 4:4:4 color format\n");
-        return_error = SVT_ErrorBadParameter;
-    }
-
-    if (config->profile == 2 && config->encoder_bit_depth <= 10 && config->encoder_color_format != SVT_YUV422) {
-        SVT_ERROR("Profile 2 bit-depth < 10 requires 4:2:2 color format\n");
+    if (config->encoder_color_format == SVT_YUV444 && config->profile != SVT_PROFILE_MAIN_444_10_IP1 &&
+        config->profile != SVT_PROFILE_CONFIGURABLE) {
+        SVT_ERROR("4:4:4 color format requires profile 4 or 31\n");
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -1021,10 +1013,13 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
         SVT_INFO("SVT [config]: preset \t\t\t\t\t\t\t: Pass 1\n");
     } else {
         SVT_INFO("SVT [config]: %s\ttier %s\tlevel %s\n",
-                 config->profile == MAIN_PROFILE               ? "main profile"
-                     : config->profile == HIGH_PROFILE         ? "high profile"
-                     : config->profile == PROFESSIONAL_PROFILE ? "professional profile"
-                                                               : "Unknown profile",
+                 config->profile == SVT_PROFILE_MAIN_420_10_IP0       ? "Main_420_10_IP0 profile"
+                     : config->profile == SVT_PROFILE_MAIN_420_10_IP1 ? "Main_420_10_IP1 profile"
+                     : config->profile == SVT_PROFILE_MAIN_420_10_IP2 ? "Main_420_10_IP2 profile"
+                     : config->profile == SVT_PROFILE_MAIN_422_10_IP1 ? "Main_422_10_IP1 profile"
+                     : config->profile == SVT_PROFILE_MAIN_444_10_IP1 ? "Main_444_10_IP1 profile"
+                     : config->profile == SVT_PROFILE_CONFIGURABLE    ? "Configurable profile"
+                                                                      : "Unknown profile",
                  tier_to_str(config->tier),
                  level_to_str(config->level));
         SVT_INFO(
@@ -1469,9 +1464,12 @@ static SvtErrorType str_to_profile(const char* nptr, SvtAv2SeqProfile* out) {
         const char*      name;
         SvtAv2SeqProfile profile;
     } profiles[] = {
-        {"main", MAIN_PROFILE},
-        {"high", HIGH_PROFILE},
-        {"professional", PROFESSIONAL_PROFILE},
+        {"main_420_10_ip0", SVT_PROFILE_MAIN_420_10_IP0},
+        {"main_420_10_ip1", SVT_PROFILE_MAIN_420_10_IP1},
+        {"main_420_10_ip2", SVT_PROFILE_MAIN_420_10_IP2},
+        {"main_422_10_ip1", SVT_PROFILE_MAIN_422_10_IP1},
+        {"main_444_10_ip1", SVT_PROFILE_MAIN_444_10_IP1},
+        {"configurable", SVT_PROFILE_CONFIGURABLE},
     };
 
     const size_t profiles_size = sizeof(profiles) / sizeof(profiles[0]);

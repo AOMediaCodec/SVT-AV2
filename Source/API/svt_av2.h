@@ -136,8 +136,16 @@ typedef enum SvtErrorType {
     SVT_ErrorMax                    = 0x7FFFFFFF
 } SvtErrorType;
 
-/* AV1 bistream profile (seq_profile syntax element) */
-typedef enum SvtAv2SeqProfile { MAIN_PROFILE = 0, HIGH_PROFILE = 1, PROFESSIONAL_PROFILE = 2 } SvtAv2SeqProfile;
+/* AV2 bitstream profile (seq_profile_idc syntax element, AV2 Table A.1).
+ * Every profile allows 8-bit and 10-bit. The 4:2:0 profiles differ only in their interoperability point. */
+typedef enum SvtAv2SeqProfile {
+    SVT_PROFILE_MAIN_420_10_IP0 = 0, // 4:2:0
+    SVT_PROFILE_MAIN_420_10_IP1 = 1, // 4:2:0
+    SVT_PROFILE_MAIN_420_10_IP2 = 2, // 4:2:0
+    SVT_PROFILE_MAIN_422_10_IP1 = 3, // 4:2:0, 4:2:2
+    SVT_PROFILE_MAIN_444_10_IP1 = 4, // 4:2:0, 4:4:4
+    SVT_PROFILE_CONFIGURABLE    = 31 // any chroma format
+} SvtAv2SeqProfile;
 
 // For 8-bit and 10-bit packed inputs and outputs, the luma, cb, and cr fields should be used
 //   for the three input picture planes.  However, for 10-bit unpacked planes the

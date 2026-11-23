@@ -758,7 +758,9 @@ ConfigDescription config_entry_global_options[] = {
     {ENCODER_COLOR_FORMAT,
      "Color format, only yuv420 is supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: "
      "yuv422, 3: yuv444]"},
-    {PROFILE_TOKEN, "Bitstream profile, default is 0 [0: main, 1: high, 2: professional]"},
+    {PROFILE_TOKEN,
+     "Bitstream profile, default is 0 [0-2: main 4:2:0 10-bit interoperability point 0-2, 3: main 4:2:2 "
+     "10-bit, 4: main 4:4:4 10-bit, 31: configurable]"},
     {LEVEL_TOKEN,
      "Bitstream level, defined in A.3 of the av1 spec, default is 0 [0: autodetect from input, "
      "2.0-7.3]"},
