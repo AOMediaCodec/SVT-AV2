@@ -13,6 +13,7 @@
 
 #include "pd_multiview.h"
 #include "pd_process_internal.h"
+#include "reference_object.h"
 #include "sys_resource_manager.h"
 
 // Park slot of the dependent picture of view (> 0) at display time picture_number. The park (enc_ctx->multiview_park)
@@ -93,6 +94,86 @@ void svt_multiview_pd_apply_dpb(PictureParentControlSet* pcs, PictureDecisionCon
                        "not stored");
     svt_aom_assert_err(svt_multiview_dpb_matches(&ctx->multiview_dpb, ctx->dpb),
                        "multi-view: the decoder-output model and the DPB of picture decision differ");
+}
+
+// 1/16 source picture of a picture, or NULL
+static PictureBufferDesc* sixteenth_pic(const PictureParentControlSet* pcs) {
+    return pcs && pcs->pa_ref_pic_wrapper
+        ? ((PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr)->sixteenth_downsampled_picture_ptr
+        : NULL;
+}
+
+// 1/16 source picture of (picture_number, view): a picture of the mini-GOP, else a picture of the DPB of the
+// pre-analysis references; NULL if neither holds it
+static PictureBufferDesc* find_sixteenth_pic(const PictureDecisionContext* ctx, EncodeContext* enc_ctx,
+                                             uint64_t picture_number, uint8_t view) {
+    for (uint32_t i = 0; i < ctx->mg_size; i++) {
+        const PictureParentControlSet* pcs = ctx->mg_pictures_array[i];
+        if (pcs->picture_number == picture_number) {
+            return sixteenth_pic(view == 0 ? pcs : pcs->multiview_dep[view - 1]);
+        }
+    }
+    PictureBufferDesc* pic = NULL;
+    svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
+    for (int i = 0; i < REF_FRAMES && !pic; i++) {
+        const PaReferenceEntry* entry = enc_ctx->pd_dpb[i];
+        if (entry->is_valid && entry->picture_number == picture_number && entry->view_id == view &&
+            entry->input_object_ptr) {
+            pic = ((PaReferenceObject*)entry->input_object_ptr->object_ptr)->sixteenth_downsampled_picture_ptr;
+        }
+    }
+    svt_release_mutex(enc_ctx->pd_dpb_mutex);
+    return pic;
+}
+
+/* Percentage of the 64x64 blocks of a dependent picture where inter-view prediction from view 0 of the time instant
+ * beats the nearest past and future references of the view, from SAD searches on the 1/16 source pictures: a wide and
+ * flat search area for the disparity, a square one for the motion. -1 when a picture is missing. It reads source
+ * pictures only, so the result does not depend on the threading. */
+static int inter_view_share(const PictureDecisionContext* ctx, EncodeContext* enc_ctx,
+                            const PictureParentControlSet* dep, const PictureParentControlSet* base) {
+    PictureBufferDesc* dep_pic  = sixteenth_pic(dep);
+    PictureBufferDesc* base_pic = sixteenth_pic(base);
+    // Nearest past and future reference times of the base, which the dependent picture references in its own view
+    int64_t past = -1, future = -1;
+    for (int i = 0; i < base->av2_cm->ref_frames_info.num_total_refs; i++) {
+        const int64_t t = (int64_t)base->av1_ref_signal.ref_poc_array[i];
+        if (t < (int64_t)dep->picture_number && t > past) {
+            past = t;
+        }
+        if (t > (int64_t)dep->picture_number && (future < 0 || t < future)) {
+            future = t;
+        }
+    }
+    PictureBufferDesc* temporal_pic[2] = {
+        past >= 0 ? find_sixteenth_pic(ctx, enc_ctx, (uint64_t)past, dep->view_id) : NULL,
+        future >= 0 ? find_sixteenth_pic(ctx, enc_ctx, (uint64_t)future, dep->view_id) : NULL};
+    if (!dep_pic || !base_pic || (!temporal_pic[0] && !temporal_pic[1])) {
+        return -1;
+    }
+    uint32_t wins = 0, blocks = 0;
+    for (uint32_t y = 0; y + 64 <= dep->aligned_height; y += 64) {
+        for (uint32_t x = 0; x + 64 <= dep->aligned_width; x += 64) {
+            uint8_t*      blk = &dep_pic->y_buffer[(y >> 2) * dep_pic->y_stride + (x >> 2)];
+            const int16_t bx  = (int16_t)(x >> 2);
+            const int16_t by  = (int16_t)(y >> 2);
+            uint64_t      iv_sad, sad;
+            uint64_t      temporal_sad = UINT64_MAX;
+            Mv            mv;
+            svt_aom_early_hme_b64(
+                blk, dep_pic->y_stride, FULL_SAD_SEARCH, bx, by, 16, 16, 64, 8, base_pic, &iv_sad, &mv);
+            for (int r = 0; r < 2; r++) {
+                if (temporal_pic[r]) {
+                    svt_aom_early_hme_b64(
+                        blk, dep_pic->y_stride, FULL_SAD_SEARCH, bx, by, 16, 16, 48, 48, temporal_pic[r], &sad, &mv);
+                    temporal_sad = AOMMIN(temporal_sad, sad);
+                }
+            }
+            wins += iv_sad < temporal_sad;
+            blocks++;
+        }
+    }
+    return blocks ? (int)(100 * wins / blocks) : -1;
 }
 
 // Settings of a dependent picture that come from its base: the head of the reorder queue, the mini-GOP loops and the
@@ -184,7 +265,15 @@ void svt_multiview_pd_setup_dependents(SequenceControlSet* scs, PictureParentCon
         dep->av2_cm->implicit_ref_frame_map = 0;
 
         // References: the lower views of the time instant, and the pictures of the view at the display times of the
-        // references of the base, from the DPB before the picture. No implicit ranking.
+        // references of the base, from the DPB before the picture. No implicit ranking. Above the base layer, the
+        // lower views are kept only where inter-view prediction helps: in the list, an inter-view reference costs the
+        // temporal tools that assume the first references are the nearest past and future pictures (compound pairs,
+        // skip mode, TIP).
+        bool inter_view = true;
+        if (dep->temporal_layer_index > 0) {
+            const int share = inter_view_share(ctx, scs->enc_ctx, dep, base);
+            inter_view      = share < 0 || share >= multiview->iv_min_share;
+        }
         MultiviewDepRefs refs;
         svt_multiview_build_dep_refs(&ctx->multiview_dpb,
                                      multiview,
@@ -193,6 +282,7 @@ void svt_multiview_pd_setup_dependents(SequenceControlSet* scs, PictureParentCon
                                      base->av1_ref_signal.ref_poc_array,
                                      base->av2_cm->ref_frames_info.num_total_refs,
                                      dep->temporal_layer_index == 0 ? mrp->base_ref_count : mrp->non_base_ref_count,
+                                     inter_view,
                                      &refs);
         svt_aom_assert_err(refs.count > 0, "multi-view: a dependent picture has no reference");
         // Storage: a reference in the pool of the view at a reference time instant, the scratch slot for the next view

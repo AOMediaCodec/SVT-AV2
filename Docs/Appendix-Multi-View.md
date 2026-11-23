@@ -247,6 +247,15 @@ view 0, and the views > 0 follow them:
   instant when that picture is a reference: at the other time instants, the
   scratch slot holds the view v - 1 instead. A view never references another
   view at another time instant.
+- Above the base temporal layer, a picture of a view v > 0 keeps its
+  inter-view references only where inter-view prediction helps. Picture
+  decision compares, for each 64x64 block of the 1/16 source pictures, the best
+  match in view 0 of the time instant with the best match in the nearest past
+  and future pictures of the view. When inter-view prediction wins on fewer
+  than 20% of the blocks, the picture references its own pictures only, so the
+  temporal tools (compound pairs, skip mode, TIP) work as in a single view. Key
+  temporal units and the base layer always keep the inter-view references. The
+  decision reads source pictures only, so it does not depend on `--lp`.
 - The q-index of a view v > 0 is that of view 0 of the same time instant plus
   `--multiview-dep-qindex-offset`.
 - Temporal filtering and the temporal dependency model (TPL) run on view 0

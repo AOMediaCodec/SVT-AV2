@@ -350,17 +350,17 @@ SvtErrorType release_prev_picture_from_reorder_queue(EncodeContext* enc_ctx) {
     return return_error;
 }
 
-static void early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_buffer_stride,
-                          uint8_t            hme_search_method, //
-                          int16_t            org_x, // Block position in the horizontal direction- sixteenth resolution
-                          int16_t            org_y, // Block position in the vertical direction- sixteenth resolution
-                          uint32_t           block_width, // Block width - sixteenth resolution
-                          uint32_t           block_height, // Block height - sixteenth resolution
-                          int16_t            sa_width, // search area width
-                          int16_t            sa_height, // search area height
-                          PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
-                          uint64_t*          best_sad, // output: Level0 SAD
-                          Mv*                sr_center // output: Level0 xMV, Level0 yMV
+void svt_aom_early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_buffer_stride,
+                           uint8_t            hme_search_method, //
+                           int16_t            org_x, // Block position in the horizontal direction- sixteenth resolution
+                           int16_t            org_y, // Block position in the vertical direction- sixteenth resolution
+                           uint32_t           block_width, // Block width - sixteenth resolution
+                           uint32_t           block_height, // Block height - sixteenth resolution
+                           int16_t            sa_width, // search area width
+                           int16_t            sa_height, // search area height
+                           PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
+                           uint64_t*          best_sad, // output: Level0 SAD
+                           Mv*                sr_center // output: Level0 xMV, Level0 yMV
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
@@ -477,18 +477,18 @@ void dg_detector_hme_level0(PictureParentControlSet* ppcs, uint32_t seg_idx) {
 
             uint32_t buffer_index = ((b64_origin_y >> 2)) * src_sixt_ds_pic->y_stride + (b64_origin_x >> 2);
 
-            early_hme_b64(&src_sixt_ds_pic->y_buffer[buffer_index],
-                          src_sixt_ds_pic->y_stride,
-                          hme_search_method,
-                          ((int16_t)b64_origin_x) >> 2,
-                          ((int16_t)b64_origin_y) >> 2,
-                          16,
-                          16,
-                          sa_width,
-                          sa_height,
-                          ref_sixt_ds_pic,
-                          &hme_level0_sad,
-                          &sr_center);
+            svt_aom_early_hme_b64(&src_sixt_ds_pic->y_buffer[buffer_index],
+                                  src_sixt_ds_pic->y_stride,
+                                  hme_search_method,
+                                  ((int16_t)b64_origin_x) >> 2,
+                                  ((int16_t)b64_origin_y) >> 2,
+                                  16,
+                                  16,
+                                  sa_width,
+                                  sa_height,
+                                  ref_sixt_ds_pic,
+                                  &hme_level0_sad,
+                                  &sr_center);
 
             // lock the dg metrics calculation using a mutex, only one segment can modify the data at a time
             svt_block_on_mutex(ppcs->dg_detector->metrics_mutex);

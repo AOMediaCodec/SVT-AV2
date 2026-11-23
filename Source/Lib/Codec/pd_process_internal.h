@@ -30,5 +30,12 @@ void svt_aom_finalize_rps(PictureParentControlSet* pcs);
 // Send the picture to motion estimation
 SvtErrorType svt_aom_send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs,
                                       PictureDecisionContext* ctx);
+// SAD search of a block of a 1/16 source picture (at org_x, org_y, in 1/16-picture samples) over a search area of a
+// 1/16 reference picture centered on the block and clipped to its padding: the best SAD and its motion vector (in
+// full-resolution samples)
+void svt_aom_early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_buffer_stride,
+                           uint8_t hme_search_method, int16_t org_x, int16_t org_y, uint32_t block_width,
+                           uint32_t block_height, int16_t sa_width, int16_t sa_height,
+                           PictureBufferDesc* sixteenth_ref_pic_ptr, uint64_t* best_sad, Mv* sr_center);
 
 #endif // pd_process_internal_h

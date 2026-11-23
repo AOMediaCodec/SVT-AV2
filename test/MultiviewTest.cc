@@ -1879,7 +1879,8 @@ std::vector<int> ref_slots(const MultiviewDepRefs& refs) {
 MultiviewDepRefs build_refs(const MultiviewDpbModel& m,
                             const MultiviewConfig& multiview, uint8_t view,
                             uint64_t t, const uint64_t* base_ref_time,
-                            int base_ref_count, int max_refs) {
+                            int base_ref_count, int max_refs,
+                            bool inter_view = true) {
     MultiviewDepRefs refs;
     std::memset(&refs, 0xAA, sizeof(refs));
     svt_multiview_build_dep_refs(&m,
@@ -1889,6 +1890,7 @@ MultiviewDepRefs build_refs(const MultiviewDpbModel& m,
                                  base_ref_time,
                                  base_ref_count,
                                  max_refs,
+                                 inter_view,
                                  &refs);
     for (int i = refs.count; i < INTER_REFS_PER_FRAME; i++) {
         EXPECT_EQ(refs.slot[0], refs.slot[i]) << i;
@@ -1975,6 +1977,44 @@ TEST(MultiviewDepRefsTest, KeyTemporalUnit) {
     multiview.dep_iv_first = false;
     refs = build_refs(m, multiview, 2, 32, nullptr, 0, 7);
     EXPECT_EQ((std::vector<int>{7, 0}), ref_slots(refs));
+}
+
+/* Without the inter-view references: a picture that has temporal references
+ * gets them only, in priority order and capped; a picture without one (in a
+ * key temporal unit) keeps the lower views */
+TEST(MultiviewDepRefsTest, WithoutInterView) {
+    // The instant of the PriorityOrder test
+    MultiviewConfig multiview = dep_plan(3, 3, 0);
+    MultiviewDpbModel m;
+    svt_multiview_dpb_init(&m, 3);
+    set_slot(&m, 0, 0, 0, 0, 0, false);
+    set_slot(&m, 1, 8, 0, 3, 0, false);
+    set_slot(&m, 2, 16, 0, 6, 0, true);
+    set_slot(&m, 7, 0, 1, 1, 0, false);
+    set_slot(&m, 8, 8, 1, 4, 0, false);
+    set_slot(&m, 9, 16, 1, 7, 0, true);
+    set_slot(&m, 12, 0, 2, 2, 0, false);
+    set_slot(&m, 13, 8, 2, 5, 0, false);
+    const uint64_t base_refs[] = {8, 0};
+    MultiviewDepRefs refs =
+        build_refs(m, multiview, 2, 16, base_refs, 2, 7, false);
+    EXPECT_EQ((std::vector<int>{13, 12}), ref_slots(refs));
+    for (int i = 0; i < refs.count; i++) {
+        EXPECT_EQ(2, refs.view_id[i]) << i;
+    }
+    // Capped: the nearest temporal reference
+    refs = build_refs(m, multiview, 2, 16, base_refs, 2, 1, false);
+    EXPECT_EQ((std::vector<int>{13}), ref_slots(refs));
+    // The same with the inter-view reference second, for view 1
+    multiview.dep_iv_first = false;
+    refs = build_refs(m, multiview, 1, 16, base_refs, 2, 7, false);
+    EXPECT_EQ((std::vector<int>{8, 7}), ref_slots(refs));
+    // Key temporal unit: no temporal reference, the lower view stays
+    MultiviewDpbModel key;
+    svt_multiview_dpb_init(&key, 3);
+    set_slot(&key, 0, 32, 0, 96, 0, false);
+    refs = build_refs(key, multiview, 1, 32, nullptr, 0, 7, false);
+    EXPECT_EQ((std::vector<int>{0}), ref_slots(refs));
 }
 
 /* Non-reference instant of 3 views: view 1 predicts from view 0 in the scratch
@@ -2577,6 +2617,7 @@ void replay(const ReplayConfig& c, const std::vector<BasePic>& stream,
                                          refs.data(),
                                          static_cast<int>(refs.size()),
                                          max_refs,
+                                         true,
                                          &dep_refs);
             ASSERT_GE(dep_refs.count, 1);
             ASSERT_LE(dep_refs.count, std::min(max_refs, INTER_REFS_PER_FRAME));

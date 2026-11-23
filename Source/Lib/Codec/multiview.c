@@ -414,6 +414,7 @@ void svt_multiview_init(SequenceControlSet* scs) {
     multiview->iv_me_dist   = 4;
     multiview->max_iv_refs  = 2;
     multiview->dep_iv_first = true;
+    multiview->iv_min_share = 20;
 
     // DPB plan of the configured prediction structure, with the referencing scheme set_mrp_ctrl() has set: with a
     // single view, the single-view plan. With several views the plan fits: copy_api_from_app() lowers an automatic
@@ -660,7 +661,7 @@ static void add_ref(const MultiviewDpbModel* model, int slot, int max_refs, Mult
 
 void svt_multiview_build_dep_refs(const MultiviewDpbModel* model, const MultiviewConfig* multiview, uint8_t view,
                                   uint64_t picture_number, const uint64_t* base_ref_time, int base_ref_count,
-                                  int max_refs, MultiviewDepRefs* refs) {
+                                  int max_refs, bool inter_view, MultiviewDepRefs* refs) {
     assert(view > 0 && view < model->num_views && multiview->max_iv_refs >= 1);
     const uint16_t vis       = multiview->vis[view];
     const uint16_t pool      = (uint16_t)(((1 << multiview->pool_size[view]) - 1) << multiview->pool_first[view]);
@@ -679,14 +680,18 @@ void svt_multiview_build_dep_refs(const MultiviewDpbModel* model, const Multivie
         temporal = find_pic(model, pool, base_ref_time[i++], view);
     }
     memset(refs, 0, sizeof(*refs));
-    // The lower view first, or after the nearest temporal reference without dep_iv_first. It is never left out: with
-    // room for one reference only, it is the reference.
-    if (multiview->dep_iv_first || temporal < 0 || max_count < 2) {
+    // Without inter_view, only a picture without a temporal reference keeps the inter-view references
+    const bool use_iv = inter_view || temporal < 0;
+    // The lower view first, or after the nearest temporal reference without dep_iv_first. When used, it is never left
+    // out: with room for one reference only, it is the reference.
+    if (use_iv && (multiview->dep_iv_first || temporal < 0 || max_count < 2)) {
         add_ref(model, iv, max_count, refs);
     }
     add_ref(model, temporal, max_count, refs);
-    add_ref(model, iv, max_count, refs);
-    add_ref(model, iv0, max_count, refs);
+    if (use_iv) {
+        add_ref(model, iv, max_count, refs);
+        add_ref(model, iv0, max_count, refs);
+    }
     for (; i < base_ref_count; i++) {
         add_ref(model, find_pic(model, pool, base_ref_time[i], view), max_count, refs);
     }
