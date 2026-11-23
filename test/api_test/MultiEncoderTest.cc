@@ -86,7 +86,7 @@ static void configure_encoder(
 
     config.encoder_bit_depth = 8;
     config.encoder_color_format = SVT_YUV420;
-    config.profile = MAIN_PROFILE;
+    config.profile = SVT_PROFILE_MAIN_420_10_IP0;
 
     config.look_ahead_distance = 0;
     config.recode_loop = 0;

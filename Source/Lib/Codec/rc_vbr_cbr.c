@@ -1634,8 +1634,9 @@ static double av1_get_compression_ratio(PictureParentControlSet* ppcs, size_t en
     int              upscaled_width          = ppcs->av1_cm->frm_size.frame_width;
     int              height                  = ppcs->av1_cm->frm_size.frame_height; //cm->height;
     int              luma_pic_size           = upscaled_width * height;
-    SvtAv2SeqProfile profile                 = ppcs->scs->seq_header.seq_profile;
-    int              pic_size_profile_factor = profile == MAIN_PROFILE ? 15 : (profile == HIGH_PROFILE ? 30 : 36);
+    // 10-bit samples per luma pixel, times 10: 1.5 for 4:2:0, 2 for 4:2:2, 3 for 4:4:4
+    const SvtColorFormat color_format        = ppcs->scs->static_config.encoder_color_format;
+    int pic_size_profile_factor              = color_format == SVT_YUV444 ? 30 : color_format == SVT_YUV422 ? 20 : 15;
     encoded_frame_size                       = (encoded_frame_size > 129 ? encoded_frame_size - 128 : 1);
     size_t uncompressed_frame_size           = (luma_pic_size * pic_size_profile_factor) >> 3;
     return uncompressed_frame_size / (double)encoded_frame_size;

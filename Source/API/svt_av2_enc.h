@@ -308,12 +308,12 @@ typedef struct SvtAv2EncConfiguration {
      */
     SvtColorFormat encoder_color_format;
     /**
-     * @brief Bitstream profile to use.
-     * 0: main, 1: high, 2: professional.
+     * @brief Bitstream profile to use (AV2 seq_profile_idc).
+     * 0, 1, 2: main 4:2:0 10-bit, interoperability point 0, 1, 2.
+     * 3: main 4:2:2 10-bit, 4: main 4:4:4 10-bit, 31: configurable.
      *
-     * Min is MAIN_PROFILE.
-     * Max is PROFESSIONAL_PROFILE.
-     * Default is MAIN_PROFILE.
+     * Valid values are 0 to 4 and 31.
+     * Default is SVT_PROFILE_MAIN_420_10_IP0.
      */
     SvtAv2SeqProfile profile;
     /* Constraints for bitstream in terms of max bitrate and max buffer size.

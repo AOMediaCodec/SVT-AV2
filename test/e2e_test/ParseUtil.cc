@@ -25,6 +25,13 @@
 #include "gtest/gtest.h"
 
 #define CONFIG_MAX_DECODE_PROFILE 2
+// This parser reads an AV1 sequence header, so it keeps the AV1 profile
+// meanings
+enum {
+    AV1_MAIN_PROFILE = 0,
+    AV1_HIGH_PROFILE = 1,
+    AV1_PROFESSIONAL_PROFILE = 2
+};
 #define SELECT_SCREEN_CONTENT_TOOLS 2
 #define SELECT_INTEGER_MV 2
 
@@ -158,10 +165,10 @@ static void read_operating_params_info(Bitstrm *bs,
 static void read_bit_depth(Bitstrm *bs, SvtColorConfig *color_info,
                            SeqHeader *seq_header) {
     uint8_t high_bitdepth = svt_aom_dec_get_bits(bs, 1);
-    if (seq_header->seq_profile == PROFESSIONAL_PROFILE && high_bitdepth) {
+    if (seq_header->seq_profile == AV1_PROFESSIONAL_PROFILE && high_bitdepth) {
         uint8_t twelve_bit = svt_aom_dec_get_bits(bs, 1);
         color_info->bit_depth = twelve_bit ? SVT_TWELVE_BIT : SVT_TEN_BIT;
-    } else if (seq_header->seq_profile <= PROFESSIONAL_PROFILE)
+    } else if (seq_header->seq_profile <= AV1_PROFESSIONAL_PROFILE)
         color_info->bit_depth = high_bitdepth ? SVT_TEN_BIT : SVT_EIGHT_BIT;
     else
         return;  // SVT_DecUnsupportedBitstream;
@@ -171,7 +178,7 @@ static void read_bit_depth(Bitstrm *bs, SvtColorConfig *color_info,
 static void read_color_config(Bitstrm *bs, SvtColorConfig *color_info,
                               SeqHeader *seq_header) {
     read_bit_depth(bs, color_info, seq_header);
-    color_info->mono_chrome = (seq_header->seq_profile != HIGH_PROFILE)
+    color_info->mono_chrome = (seq_header->seq_profile != AV1_HIGH_PROFILE)
                                   ? svt_aom_dec_get_bits(bs, 1)
                                   : 0;
     color_info->color_primaries = SVT_CICP_CP_UNSPECIFIED;
@@ -186,9 +193,9 @@ static void read_color_config(Bitstrm *bs, SvtColorConfig *color_info,
     }
 
     color_info->color_range = (SvtColorRange)svt_aom_dec_get_bits(bs, 1);
-    if (seq_header->seq_profile == MAIN_PROFILE)
+    if (seq_header->seq_profile == AV1_MAIN_PROFILE)
         color_info->subsampling_x = color_info->subsampling_y = 1;  // 420 only
-    else if (seq_header->seq_profile == HIGH_PROFILE)
+    else if (seq_header->seq_profile == AV1_HIGH_PROFILE)
         color_info->subsampling_x = color_info->subsampling_y = 0;  // 444 only
     else {
         if (color_info->bit_depth == SVT_TWELVE_BIT) {

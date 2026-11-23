@@ -533,7 +533,7 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
-    p->seq_profile_idc            = MAIN_420_10_IP0; /* 0 */
+    p->seq_profile_idc            = (BITSTREAM_PROFILE)scs->static_config.profile;
     p->single_picture_header_flag = 0;
     p->seq_max_level_idx          = set_bitstream_level_tier(
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
