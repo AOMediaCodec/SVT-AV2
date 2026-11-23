@@ -3502,7 +3502,7 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     uint8_t tip_level = 0;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         tip_level = 2;
     } else if (enc_mode <= ENC_M3) {
         tip_level = 3;
@@ -5048,7 +5048,7 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool 
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
     } else if (enc_mode <= ENC_M1) {
