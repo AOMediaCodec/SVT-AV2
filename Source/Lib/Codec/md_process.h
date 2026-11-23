@@ -200,6 +200,8 @@ typedef struct DepthRefinementCtrls {
     uint8_t max_down;
     // PD_PASS_1 down window capped at i levels where pd0_rd_density_score() is below down_density_th[i] (0: off)
     int16_t down_density_th[3];
+    // down_density_th[] lowered by this much per temporal layer (0: same caps on every layer)
+    int16_t down_density_tl_step;
 
     // Scale the thresholds below with QP (svt_aom_get_qp_based_th_scaling_factors).
     bool q_weight;

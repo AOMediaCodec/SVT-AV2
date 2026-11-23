@@ -3912,9 +3912,10 @@ static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDe
         // Down window capped where the deeper levels below this block are unlikely to pay; the tightest cap wins
         if (pd0_info.refine_down && pc_tree->blk_data &&
             (ctrls->down_density_th[0] || ctrls->down_density_th[1] || ctrls->down_density_th[2])) {
-            const double score = pd0_rd_density_score(pc_tree);
+            const double score  = pd0_rd_density_score(pc_tree);
+            const int    tl_off = ctrls->down_density_tl_step * ctx->pcs->temporal_layer_index;
             for (uint8_t cap = 0; cap < pd0_info.refine_down; cap++) {
-                if (ctrls->down_density_th[cap] && score < ctrls->down_density_th[cap]) {
+                if (ctrls->down_density_th[cap] && score < ctrls->down_density_th[cap] - tl_off) {
                     pd0_info.refine_down = cap;
                     break;
                 }

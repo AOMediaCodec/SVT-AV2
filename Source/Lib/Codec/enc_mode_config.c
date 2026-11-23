@@ -5773,6 +5773,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 0;
+        ctrls->down_density_tl_step = 0;
         ctrls->trust_skip_min_size  = 0;
         ctrls->trust_skip_max_qp    = 0;
         ctrls->ref_min_sq_size_up   = 0;
@@ -5785,6 +5786,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 0;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_3              = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5804,6 +5806,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 0;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5822,6 +5825,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 20;
         ctrls->up_th_1              = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = DEPTH_REFINE_MAX_DEVIATION_PCT;
@@ -5840,6 +5844,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5857,6 +5862,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = 150;
         ctrls->up_th_2              = 125;
         ctrls->down_th_1            = 125;
@@ -5874,6 +5880,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = 100;
         ctrls->up_th_2              = 75;
         ctrls->down_th_1            = 75;
@@ -5891,6 +5898,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = 75;
         ctrls->down_th_1            = 50;
         ctrls->q_weight             = 1;
@@ -5906,6 +5914,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->up_th_1              = 40;
         ctrls->down_th_1            = 20;
         ctrls->q_weight             = 1;
@@ -5921,6 +5930,7 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         ctrls->down_density_th[0]   = 0;
         ctrls->down_density_th[1]   = 0;
         ctrls->down_density_th[2]   = 145;
+        ctrls->down_density_tl_step = 0;
         ctrls->down_th_1            = 10;
         ctrls->q_weight             = 1;
         ctrls->trust_skip_min_size  = 32;
