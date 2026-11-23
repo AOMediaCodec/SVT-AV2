@@ -57,6 +57,9 @@ typedef struct MultiviewConfig {
     uint8_t iv_me_dist; // picture distance assumed by motion estimation for inter-view (distance 0) references
     uint8_t max_iv_refs; // maximum number of inter-view references of a dependent picture (1 or 2)
     bool    dep_iv_first; // put the inter-view reference first in the reference list of a dependent picture
+    // A dependent picture above the base layer keeps its inter-view references only when inter-view prediction beats
+    // its nearest temporal references on at least this percentage of its 64x64 blocks (source pictures, open loop)
+    uint8_t iv_min_share;
 } MultiviewConfig;
 
 struct SequenceControlSet;
@@ -211,10 +214,12 @@ typedef struct MultiviewDepRefs {
  *   priority order, the picture of the view at that time, when the pool of the view holds it;
  * - for views >= 2, view 0 of the time instant, after the first temporal reference (multiview->max_iv_refs >= 2).
  * Duplicates are removed and the list is capped at max_refs (at most INTER_REFS_PER_FRAME). Every reference is a
- * picture of the view or of a lower view at the same time instant. multiview->max_iv_refs must be at least 1. */
+ * picture of the view or of a lower view at the same time instant. multiview->max_iv_refs must be at least 1.
+ * Without inter_view, a picture that has a temporal reference gets temporal references only (the lower views are
+ * kept when the view holds no picture at the reference times). */
 void svt_multiview_build_dep_refs(const MultiviewDpbModel* model, const MultiviewConfig* multiview, uint8_t view,
                                   uint64_t picture_number, const uint64_t* base_ref_time, int base_ref_count,
-                                  int max_refs, MultiviewDepRefs* refs);
+                                  int max_refs, bool inter_view, MultiviewDepRefs* refs);
 
 #ifdef __cplusplus
 }
