@@ -913,6 +913,7 @@ typedef struct ModeDecisionContext {
     bool             has_uv;
     uint8_t          hbd_md;
     uint8_t          encoder_bit_depth;
+    SvtColorFormat   color_format;
     uint16_t         qp_index;
     bool             uv_intra_comp_only;
     bool             uv_inter_comp_only;

@@ -245,7 +245,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         init_data.max_height         = alloc_height;
         init_data.bit_depth          = SVT_THIRTYTWO_BIT;
         init_data.color_format       = (alloc_width > 4 && alloc_height > 4)
-            ? SVT_YUV420
+            ? ctx->color_format
             : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
         init_data.border             = 0;
         init_data.split_mode         = false;
@@ -266,7 +266,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         init_data.max_width          = alloc_width;
         init_data.max_height         = alloc_height;
         init_data.bit_depth          = ctx->encoder_bit_depth > SVT_EIGHT_BIT ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-        init_data.color_format       = (alloc_width > 4 && alloc_height > 4) ? SVT_YUV420 : SVT_YUV444;
+        init_data.color_format       = (alloc_width > 4 && alloc_height > 4) ? ctx->color_format : SVT_YUV444;
         init_data.border             = 0;
         init_data.split_mode         = false;
 
@@ -281,22 +281,24 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     }
 
     const uint16_t sb_size = ctx->sb_size;
+    const uint16_t uv_top  = sb_size >> get_chroma_ssx(ctx->color_format);
+    const uint16_t uv_left = sb_size >> get_chroma_ssy(ctx->color_format);
 
     if (need_16bit) {
         SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[0], sb_size);
         SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[0], sb_size);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[1], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[1], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[2], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[2], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[1], uv_left);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[1], uv_top);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[2], uv_left);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[2], uv_top);
     }
     if (need_8bit) {
         SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[0], sb_size);
         SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[0], sb_size);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[1], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[1], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[2], sb_size >> 1);
-        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[2], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[1], uv_left);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[1], uv_top);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[2], uv_left);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[2], uv_top);
     }
 
     *blk_ptr_out = blk_ptr;
@@ -609,7 +611,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     const size_t sample_bytes = lbd_only ? sizeof(uint8_t) : sizeof(uint16_t);
 
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
-    (void)color_format;
+    ctx->color_format = color_format;
 
     ctx->hbd_md = enable_hbd_mode_decision;
 
@@ -848,7 +850,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
-    thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
+    thirty_two_width_picture_buffer_desc_init_data.color_format       = color_format;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
 
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
@@ -895,7 +897,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     double_width_picture_buffer_desc_init_data.max_width          = sb_size;
     double_width_picture_buffer_desc_init_data.max_height         = sb_size;
     double_width_picture_buffer_desc_init_data.bit_depth          = SVT_SIXTEEN_BIT;
-    double_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
+    double_width_picture_buffer_desc_init_data.color_format       = color_format;
     double_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     double_width_picture_buffer_desc_init_data.border             = 0;
     double_width_picture_buffer_desc_init_data.split_mode         = false;
@@ -926,14 +928,14 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             .max_width          = sb_size,
             .max_height         = sb_size,
             .bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-            .color_format       = SVT_YUV420,
+            .color_format       = color_format,
             .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
         };
         cand_coeff_init_data[buffer_index] = (PictureBufferDescInitData){
             .max_width          = sb_size,
             .max_height         = sb_size,
             .bit_depth          = SVT_THIRTYTWO_BIT,
-            .color_format       = SVT_YUV420,
+            .color_format       = color_format,
             .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
         };
     }
