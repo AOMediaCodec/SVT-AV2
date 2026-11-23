@@ -568,7 +568,7 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, int prune_qp_c
                             cm,
                             (x_pos + tile_rect.left) >> MI_SIZE_LOG2,
                             (AVMMIN(y_pos + GDF_TEST_STRIPE_OFF, rec_height - GDF_TEST_FRAME_BOUNDARY_SIZE) +
-                             tile_rect.left) >>
+                             tile_rect.top) >>
                                 MI_SIZE_LOG2,
                             cm->gdf_info.gdf_block_size >> MI_SIZE_LOG2,
                             cm->gdf_info.gdf_block_size >> MI_SIZE_LOG2)) {
