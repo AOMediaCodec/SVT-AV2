@@ -2173,9 +2173,9 @@ static INLINE void set_mds_txs_ctrls(PictureControlSet* pcs, ModeDecisionContext
         }
     }
 
-    // No inter TXS search for the blocks with a large aspect ratio
+    // No inter TXS search for the blocks with a large aspect ratio, except in screen content
     const uint8_t ar_th = ctx->mds_txs_ctrls.aspect_ratio_th;
-    if (ar_th &&
+    if (ar_th && !pcs->ppcs->sc_class1 &&
         (ctx->blk_geom->bwidth >= ctx->blk_geom->bheight * ar_th ||
          ctx->blk_geom->bheight >= ctx->blk_geom->bwidth * ar_th)) {
         ctx->mds_txs_ctrls.inter_enabled = 0;
