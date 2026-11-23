@@ -7395,7 +7395,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                         pcs->pic_depth_removal_level = is_base ? 2 : 6;
                     }
                 } else {
-                    pcs->pic_depth_removal_level = is_not_last_layer ? 11 : 14;
+                    pcs->pic_depth_removal_level = 8;
                 }
             } else if (enc_mode <= ENC_M6) {
                 if (input_resolution <= INPUT_SIZE_360p_RANGE) {
