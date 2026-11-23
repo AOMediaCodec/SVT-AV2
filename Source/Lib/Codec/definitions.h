@@ -548,6 +548,15 @@ static INLINE int av1_num_planes(SvtColorConfig* color_info) {
     return color_info->mono_chrome ? 1 : MAX_PLANES;
 }
 
+// Horizontal / vertical chroma subsampling (log2) of a color format
+static INLINE uint8_t get_chroma_ssx(SvtColorFormat color_format) {
+    return color_format == SVT_YUV444 ? 0 : 1;
+}
+
+static INLINE uint8_t get_chroma_ssy(SvtColorFormat color_format) {
+    return color_format >= SVT_YUV422 ? 0 : 1;
+}
+
 //*********************************************************************************************************************//
 // enums.h
 

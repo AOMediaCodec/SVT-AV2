@@ -81,14 +81,16 @@ static void initialize_samples_neighboring_reference_picture_8bit(Byte recon_sam
 }
 
 static void initialize_samples_neighboring_reference_picture(PictureBufferDesc* ref_pic) {
+    const uint16_t ss_x = get_chroma_ssx(ref_pic->color_format);
+    const uint16_t ss_y = get_chroma_ssy(ref_pic->color_format);
     initialize_samples_neighboring_reference_picture_8bit(
         ref_pic->y_buffer, ref_pic->y_stride, ref_pic->width, ref_pic->height);
 
     initialize_samples_neighboring_reference_picture_8bit(
-        ref_pic->u_buffer, ref_pic->u_stride, ref_pic->width >> 1, ref_pic->height >> 1);
+        ref_pic->u_buffer, ref_pic->u_stride, ref_pic->width >> ss_x, ref_pic->height >> ss_y);
 
     initialize_samples_neighboring_reference_picture_8bit(
-        ref_pic->v_buffer, ref_pic->v_stride, ref_pic->width >> 1, ref_pic->height >> 1);
+        ref_pic->v_buffer, ref_pic->v_stride, ref_pic->width >> ss_x, ref_pic->height >> ss_y);
 }
 
 static void svt_reference_object_dctor(Ptr p) {

@@ -625,18 +625,18 @@ void svt_aom_link_eb_to_aom_buffer_desc_8bit(PictureBufferDesc* picBuffDsc, Yv12
         aomBuffDsc->v_buffer = picBuffDsc->v_buffer;
 
         aomBuffDsc->y_width  = picBuffDsc->width;
-        aomBuffDsc->uv_width = picBuffDsc->width / 2;
+        aomBuffDsc->uv_width = picBuffDsc->width >> get_chroma_ssx(picBuffDsc->color_format);
 
         aomBuffDsc->y_height  = picBuffDsc->height;
-        aomBuffDsc->uv_height = picBuffDsc->height / 2;
+        aomBuffDsc->uv_height = picBuffDsc->height >> get_chroma_ssy(picBuffDsc->color_format);
 
         aomBuffDsc->y_stride  = picBuffDsc->y_stride;
         aomBuffDsc->uv_stride = picBuffDsc->u_stride;
 
         aomBuffDsc->border = picBuffDsc->border;
 
-        aomBuffDsc->subsampling_x = 1;
-        aomBuffDsc->subsampling_y = 1;
+        aomBuffDsc->subsampling_x = get_chroma_ssx(picBuffDsc->color_format);
+        aomBuffDsc->subsampling_y = get_chroma_ssy(picBuffDsc->color_format);
 
         aomBuffDsc->y_crop_width   = aomBuffDsc->y_width;
         aomBuffDsc->uv_crop_width  = aomBuffDsc->uv_width;
@@ -651,7 +651,8 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
                                         uint16_t pad_bottom, bool is_16bit) {
     (void)is_16bit;
 
-    const int32_t ss_x = 1, ss_y = 1;
+    const int32_t ss_x = get_chroma_ssx(picBuffDsc->color_format);
+    const int32_t ss_y = get_chroma_ssy(picBuffDsc->color_format);
     if (picBuffDsc->bit_depth == SVT_EIGHT_BIT) {
         aomBuffDsc->y_buffer = picBuffDsc->y_buffer;
         aomBuffDsc->u_buffer = picBuffDsc->u_buffer;
