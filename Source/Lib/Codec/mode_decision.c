@@ -5793,6 +5793,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             FULLPEL_MOTION_SEARCH_PARAMS ms;
             av2_make_default_fullpel_ms_params(
                 &ms, av2cm, av2x, bsize, &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
+            if (pcs->ppcs->intrabc_ctrls.use_nstep) {
+                av2_set_mv_search_method(&ms, ibc_search_sites, NSTEP);
+            }
             ms.is_intra_mode  = 1;
             ms.cm             = av2cm;
             ms.xd             = av2xd;
