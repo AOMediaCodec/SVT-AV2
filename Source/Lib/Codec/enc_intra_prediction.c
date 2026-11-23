@@ -49,10 +49,10 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
 static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD* xd, int32_t plane) {
     PictureBufferDesc* recon_pic = NULL;
     svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md);
-    const int            chroma_width   = (int)recon_pic->width >> 1; // 4:2:0 chroma frame dims: edge clamps only
-    const int            chroma_height  = (int)recon_pic->height >> 1;
-    const int            chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
-    const int            chroma_org_y   = (int)ctx->round_origin_y >> 1;
+    const int chroma_width = (int)recon_pic->width >> xd->plane[1].subsampling_x; // chroma frame dims: edge clamps only
+    const int chroma_height = (int)recon_pic->height >> xd->plane[1].subsampling_y;
+    const int chroma_org_x  = (int)ctx->round_origin_x >> xd->plane[1].subsampling_x; // block chroma origin
+    const int chroma_org_y  = (int)ctx->round_origin_y >> xd->plane[1].subsampling_y;
     const MB_MODE_INFO* const mbmi           = xd->mi[0];
     const BLOCK_SIZE          plane_bsize_uv = get_mb_plane_block_size(
         xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
@@ -114,10 +114,10 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
 static void av2_cfl_stage_neighbor_chroma_lbd(ModeDecisionContext* ctx, MACROBLOCKD* xd, int32_t plane) {
     PictureBufferDesc* recon_pic = NULL;
     svt_aom_get_recon_pic(ctx->pcs, &recon_pic, false);
-    const int                 chroma_width   = (int)recon_pic->width >> 1; // 4:2:0 chroma frame dims: edge clamps only
-    const int                 chroma_height  = (int)recon_pic->height >> 1;
-    const int                 chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
-    const int                 chroma_org_y   = (int)ctx->round_origin_y >> 1;
+    const int chroma_width = (int)recon_pic->width >> xd->plane[1].subsampling_x; // chroma frame dims: edge clamps only
+    const int chroma_height = (int)recon_pic->height >> xd->plane[1].subsampling_y;
+    const int chroma_org_x  = (int)ctx->round_origin_x >> xd->plane[1].subsampling_x; // block chroma origin
+    const int chroma_org_y  = (int)ctx->round_origin_y >> xd->plane[1].subsampling_y;
     const MB_MODE_INFO* const mbmi           = xd->mi[0];
     const BLOCK_SIZE          plane_bsize_uv = get_mb_plane_block_size(
         xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
@@ -735,8 +735,8 @@ static void build_cfl_window_pred_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, 
     uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
     copy_recon_neighbors_lbd(ctx,
                              plane,
-                             ctx->round_origin_x >> 1,
-                             ctx->round_origin_y >> 1,
+                             ctx->round_origin_x >> pd->subsampling_x,
+                             ctx->round_origin_y >> pd->subsampling_y,
                              block_size_wide[plane_bsize],
                              block_size_high[plane_bsize],
                              top_neigh_lbd,
@@ -788,8 +788,8 @@ static void build_cfl_window_pred_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, 
     uint16_t left_neigh_array[(64 * 2 + 1) * 2];
     svt_av2_copy_recon_neighbors(ctx,
                                  plane,
-                                 ctx->round_origin_x >> 1,
-                                 ctx->round_origin_y >> 1,
+                                 ctx->round_origin_x >> pd->subsampling_x,
+                                 ctx->round_origin_y >> pd->subsampling_y,
                                  block_size_wide[plane_bsize],
                                  block_size_high[plane_bsize],
                                  top_neigh_array,
@@ -828,8 +828,8 @@ static void build_chroma_pred_lbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACR
     uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
     copy_recon_neighbors_lbd(ctx,
                              plane,
-                             ctx->round_origin_x >> 1,
-                             ctx->round_origin_y >> 1,
+                             ctx->round_origin_x >> pd->subsampling_x,
+                             ctx->round_origin_y >> pd->subsampling_y,
                              block_size_wide[plane_bsize],
                              block_size_high[plane_bsize],
                              top_neigh_lbd,
@@ -868,8 +868,8 @@ static void build_chroma_pred_hbd(ModeDecisionContext* ctx, AV2_COMMON* cm, MACR
     uint16_t left_neigh_array[(64 * 2 + 1) * 2];
     svt_av2_copy_recon_neighbors(ctx,
                                  plane,
-                                 ctx->round_origin_x >> 1,
-                                 ctx->round_origin_y >> 1,
+                                 ctx->round_origin_x >> pd->subsampling_x,
+                                 ctx->round_origin_y >> pd->subsampling_y,
                                  block_size_wide[plane_bsize],
                                  block_size_high[plane_bsize],
                                  top_neigh_array,

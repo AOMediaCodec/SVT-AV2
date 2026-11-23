@@ -190,12 +190,14 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             const CHROMA_REF_INFO* cri            = &blk_ptr->mbmi.chroma_ref_info;
             uint32_t               round_origin_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
             uint32_t               round_origin_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-            const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+            const int              ss_x           = pcs->scs->subsampling_x;
+            const int              ss_y           = pcs->scs->subsampling_y;
+            const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, ss_x, ss_y);
             const int              uv_w           = block_size_wide[plane_bsize_uv];
             const int              uv_h           = block_size_high[plane_bsize_uv];
 
             // Cr
-            uint32_t  recon_cr_offset = ((round_origin_y >> 1) * recon_buffer->v_stride) + (round_origin_x >> 1);
+            uint32_t  recon_cr_offset = ((round_origin_y >> ss_y) * recon_buffer->v_stride) + (round_origin_x >> ss_x);
             uint16_t* ep_recon_cr     = ((uint16_t*)(recon_buffer->v_buffer)) + recon_cr_offset;
             uint16_t* md_recon_cr     = (uint16_t*)(blk_ptr->recon_tmp->v_buffer);
 
@@ -206,7 +208,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             }
 
             // Cb
-            uint32_t  recon_cb_offset = ((round_origin_y >> 1) * recon_buffer->u_stride) + (round_origin_x >> 1);
+            uint32_t  recon_cb_offset = ((round_origin_y >> ss_y) * recon_buffer->u_stride) + (round_origin_x >> ss_x);
             uint16_t* ep_recon_cb     = ((uint16_t*)(recon_buffer->u_buffer)) + recon_cb_offset;
             uint16_t* md_recon_cb     = (uint16_t*)(blk_ptr->recon_tmp->u_buffer);
 
@@ -231,12 +233,14 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             const CHROMA_REF_INFO* cri            = &blk_ptr->mbmi.chroma_ref_info;
             uint32_t               round_origin_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
             uint32_t               round_origin_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-            const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+            const int              ss_x           = pcs->scs->subsampling_x;
+            const int              ss_y           = pcs->scs->subsampling_y;
+            const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, ss_x, ss_y);
             const int              uv_w           = block_size_wide[plane_bsize_uv];
             const int              uv_h           = block_size_high[plane_bsize_uv];
 
             // Cr
-            uint32_t recon_cr_offset = ((round_origin_y >> 1) * recon_buffer->v_stride) + (round_origin_x >> 1);
+            uint32_t recon_cr_offset = ((round_origin_y >> ss_y) * recon_buffer->v_stride) + (round_origin_x >> ss_x);
             uint8_t* ep_recon_cr     = recon_buffer->v_buffer + recon_cr_offset;
             uint8_t* md_recon_cr     = blk_ptr->recon_tmp->v_buffer;
 
@@ -247,7 +251,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             }
 
             // Cb
-            uint32_t recon_cb_offset = ((round_origin_y >> 1) * recon_buffer->u_stride) + (round_origin_x >> 1);
+            uint32_t recon_cb_offset = ((round_origin_y >> ss_y) * recon_buffer->u_stride) + (round_origin_x >> ss_x);
             uint8_t* ep_recon_cb     = recon_buffer->u_buffer + recon_cb_offset;
             uint8_t* md_recon_cb     = blk_ptr->recon_tmp->u_buffer;
 
@@ -429,13 +433,15 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
         NeighborArrayUnit* na    = (plane == 0) ? pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]
             : (plane == 1)                      ? pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]
                                                 : pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx];
-        const uint32_t     org_x = (plane == 0) ? (uint32_t)ctx->blk_org_x : (chroma_org_x >> 1);
-        const uint32_t     org_y = (plane == 0) ? (uint32_t)ctx->blk_org_y : (chroma_org_y >> 1);
+        const int          ss_x  = plane ? pcs->scs->subsampling_x : 0;
+        const int          ss_y  = plane ? pcs->scs->subsampling_y : 0;
+        const uint32_t     org_x = (plane == 0) ? (uint32_t)ctx->blk_org_x : (chroma_org_x >> ss_x);
+        const uint32_t     org_y = (plane == 0) ? (uint32_t)ctx->blk_org_y : (chroma_org_y >> ss_y);
         const uint8_t*     top   = svt_aom_na_top_ptr_pu(na, org_x);
         const uint8_t*     left  = svt_aom_na_left_ptr_pu(na, org_y);
         // One entry per 4x4 unit of the plane block, which is what the transform blocks of the
         // plane span and hence the range get_txb_ctx() is indexed over.
-        const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, plane ? 1 : 0, plane ? 1 : 0);
+        const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
         const int        w           = MIN(mi_size_wide[plane_bsize], MAX_MIB_SIZE);
         const int        h           = MIN(mi_size_high[plane_bsize], MAX_MIB_SIZE);
         // Clamp to the in-picture extent for this plane. A TXB near the right/bottom edge of a
@@ -524,7 +530,8 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     // Chroma has no TX partitions, but it still takes more than one max-size transform once the
     // luma block is above 128x128
     if (md_ctx->has_uv) {
-        const BLOCK_SIZE plane_bsize_av2 = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
+        const BLOCK_SIZE plane_bsize_av2 = get_mb_plane_block_size(
+            xd, mbmi, AVM_PLANE_U, pcs->scs->subsampling_x, pcs->scs->subsampling_y);
         TxbBlockInfo     uv_txbs[MAX_TXBS_PER_BLOCK];
         const int        uv_txb_cnt = svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_U, uv_txbs, MAX_TXBS_PER_BLOCK);
         // Chroma is a quarter of the luma area, so a quarter of the luma block index range
@@ -587,9 +594,11 @@ static void publish_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContex
         // Chroma is indexed from the merged chroma-reference region's origin and spans its plane
         // size, which need not coincide with this block's own origin or size (H3/V3 partitions).
         const CHROMA_REF_INFO* const cri      = &blk_ptr->mbmi.chroma_ref_info;
-        const BLOCK_SIZE             bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
-        const uint32_t               org_x_uv = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
-        const uint32_t               org_y_uv = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
+        const int                    ss_x     = pcs->scs->subsampling_x;
+        const int                    ss_y     = pcs->scs->subsampling_y;
+        const BLOCK_SIZE             bsize_uv = get_plane_block_size(cri->bsize_base, ss_x, ss_y);
+        const uint32_t               org_x_uv = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
+        const uint32_t               org_y_uv = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
         const int                    w_uv     = block_size_wide[bsize_uv];
         const int                    h_uv     = block_size_high[bsize_uv];
 

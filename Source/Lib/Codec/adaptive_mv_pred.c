@@ -130,14 +130,16 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
     // of the 8-bit picture and no samples
     const bool         lbd             = !ctx->hbd_md;
     PictureBufferDesc* input_pic       = lbd ? pcs->ppcs->enhanced_pic : pcs->input_frame16bit;
+    const int          ss_x            = get_chroma_ssx(ctx->color_format);
+    const int          ss_y            = get_chroma_ssy(ctx->color_format);
     const uint32_t     y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic->y_stride;
-    const uint32_t     uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
-        ((uint32_t)ctx->round_origin_y >> 1) * input_pic->u_stride;
+    const uint32_t     uv_origin_index = ((uint32_t)ctx->round_origin_x >> ss_x) +
+        ((uint32_t)ctx->round_origin_y >> ss_y) * input_pic->u_stride;
 
     for (int32_t plane = 0; plane < 3; ++plane) {
         const uint32_t origin_index = (plane == 0) ? y_origin_index : uv_origin_index;
-        const uint32_t width        = input_pic->width >> (plane != 0);
-        const uint32_t height       = input_pic->height >> (plane != 0);
+        const uint32_t width        = input_pic->width >> (plane ? ss_x : 0);
+        const uint32_t height       = input_pic->height >> (plane ? ss_y : 0);
         uint16_t*      src_base     = lbd ? NULL : (uint16_t*)input_pic->buffer[plane];
 
         x->plane[plane].src.buf         = lbd ? NULL : src_base + origin_index;
@@ -152,8 +154,8 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
     // The 8-bit views of the source, for the TX path of the 8-bit MD
     if (lbd) {
         const uint32_t y_origin_index8  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic->y_stride;
-        const uint32_t uv_origin_index8 = ((uint32_t)ctx->round_origin_x >> 1) +
-            ((uint32_t)ctx->round_origin_y >> 1) * input_pic->u_stride;
+        const uint32_t uv_origin_index8 = ((uint32_t)ctx->round_origin_x >> ss_x) +
+            ((uint32_t)ctx->round_origin_y >> ss_y) * input_pic->u_stride;
         for (int32_t plane = 0; plane < 3; ++plane) {
             x->plane[plane].src.buf8    = input_pic->buffer[plane] + (plane == 0 ? y_origin_index8 : uv_origin_index8);
             x->plane[plane].src.stride8 = input_pic->stride[plane];

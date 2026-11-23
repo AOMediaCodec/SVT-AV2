@@ -1037,8 +1037,8 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         // dst.width/height = frame plane dims: drive the frame-edge sample-repeat clamps, not the window size.
         xd->plane[0].dst.width  = (int)recon_pic->width;
         xd->plane[0].dst.height = (int)recon_pic->height;
-        xd->plane[1].dst.width = xd->plane[2].dst.width = (int)recon_pic->width >> 1;
-        xd->plane[1].dst.height = xd->plane[2].dst.height = (int)recon_pic->height >> 1;
+        xd->plane[1].dst.width = xd->plane[2].dst.width = (int)recon_pic->width >> get_chroma_ssx(ctx->color_format);
+        xd->plane[1].dst.height = xd->plane[2].dst.height = (int)recon_pic->height >> get_chroma_ssy(ctx->color_format);
         ctx->cfl_recon_staged                             = true;
     }
 
@@ -1755,8 +1755,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 : (plane == 1 ? ctx->cb_dc_sign_level_coeff_na : ctx->cr_dc_sign_level_coeff_na);
             struct macroblockd_plane* pd = &xd->plane[plane];
             if (na) {
-                const uint32_t org_x      = (plane == 0) ? ctx->blk_org_x : (ctx->round_origin_x >> 1);
-                const uint32_t org_y      = (plane == 0) ? ctx->blk_org_y : (ctx->round_origin_y >> 1);
+                const uint32_t org_x      = (plane == 0) ? ctx->blk_org_x
+                                                         : (ctx->round_origin_x >> get_chroma_ssx(ctx->color_format));
+                const uint32_t org_y      = (plane == 0) ? ctx->blk_org_y
+                                                         : (ctx->round_origin_y >> get_chroma_ssy(ctx->color_format));
                 const uint32_t top_idx    = get_neighbor_array_unit_top_index(na, org_x);
                 const uint32_t left_idx   = get_neighbor_array_unit_left_index(na, org_y);
                 pd->above_entropy_context = (ENTROPY_CONTEXT*)(na->top_array + top_idx);
@@ -1894,8 +1896,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                    y_w,
                                                    y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
-                const uint32_t uv_w = md_dist_extent(pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)blk_width_uv);
-                const uint32_t uv_h = md_dist_extent(pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)blk_height_uv);
+                const uint32_t uv_w = md_dist_extent(
+                    pcs, 1, 0, ctx->round_origin_x >> get_chroma_ssx(ctx->color_format), (uint32_t)blk_width_uv);
+                const uint32_t uv_h = md_dist_extent(
+                    pcs, 1, 1, ctx->round_origin_y >> get_chroma_ssy(ctx->color_format), (uint32_t)blk_height_uv);
                 pred_sse += spatial_full_dist_type_fun(src->u_buffer,
                                                        input_cb_origin_in_index,
                                                        src->u_stride,
@@ -1934,8 +1938,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                  y_w,
                                                                  y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
-                const uint32_t uv_w = md_dist_extent(pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)blk_width_uv);
-                const uint32_t uv_h = md_dist_extent(pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)blk_height_uv);
+                const uint32_t uv_w = md_dist_extent(
+                    pcs, 1, 0, ctx->round_origin_x >> get_chroma_ssx(ctx->color_format), (uint32_t)blk_width_uv);
+                const uint32_t uv_h = md_dist_extent(
+                    pcs, 1, 1, ctx->round_origin_y >> get_chroma_ssy(ctx->color_format), (uint32_t)blk_height_uv);
                 cand_bf->full_dist += spatial_full_dist_type_fun(src->u_buffer,
                                                                  input_cb_origin_in_index,
                                                                  src->u_stride,
@@ -1982,9 +1988,9 @@ static uint64_t sdp_chroma_recon_sse(PictureControlSet* pcs, ModeDecisionContext
     const SpatialFullDistType dist_fn = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
     PictureBufferDesc*        src     = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const uint32_t            uv_w    = md_dist_extent(
-        pcs, 1, 0, ctx->round_origin_x >> 1, (uint32_t)block_size_wide[plane_bsize_uv]);
+        pcs, 1, 0, ctx->round_origin_x >> get_chroma_ssx(ctx->color_format), (uint32_t)block_size_wide[plane_bsize_uv]);
     const uint32_t uv_h = md_dist_extent(
-        pcs, 1, 1, ctx->round_origin_y >> 1, (uint32_t)block_size_high[plane_bsize_uv]);
+        pcs, 1, 1, ctx->round_origin_y >> get_chroma_ssy(ctx->color_format), (uint32_t)block_size_high[plane_bsize_uv]);
     uint64_t                  sse     = dist_fn(src->u_buffer,
                                                 input_cb_origin_in_index,
                                                 src->u_stride,
@@ -2036,9 +2042,13 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         struct macroblockd_plane* pd = &xd->plane[plane];
         if (na) {
             pd->above_entropy_context =
-                (ENTROPY_CONTEXT*)(na->top_array + get_neighbor_array_unit_top_index(na, ctx->round_origin_x >> 1));
+                (ENTROPY_CONTEXT*)(na->top_array +
+                                   get_neighbor_array_unit_top_index(
+                                       na, ctx->round_origin_x >> get_chroma_ssx(ctx->color_format)));
             pd->left_entropy_context =
-                (ENTROPY_CONTEXT*)(na->left_array + get_neighbor_array_unit_left_index(na, ctx->round_origin_y >> 1));
+                (ENTROPY_CONTEXT*)(na->left_array +
+                                   get_neighbor_array_unit_left_index(
+                                       na, ctx->round_origin_y >> get_chroma_ssy(ctx->color_format)));
         } else {
             pd->above_entropy_context = NULL;
             pd->left_entropy_context  = NULL;
