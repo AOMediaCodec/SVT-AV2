@@ -3097,9 +3097,8 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
 
 // The AMVD NEAR_NEWMV / NEW_NEARMV single-side MV search, its validity checks and the compound
 // setup for one candidate. The weight in cand->mbmi.cwp_idx is live throughout the search.
-static bool svt2_amvd_near_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                         ModeDecisionCandidate* cand, BLOCK_SIZE bsize,
-                                         MB_MODE_INFO* mi0org, int new_ref_idx, int near_ref_idx,
+static bool svt2_amvd_near_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
+                                         BLOCK_SIZE bsize, MB_MODE_INFO* mi0org, int new_ref_idx, int near_ref_idx,
                                          MV near_mv) {
     AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x  = ctx->av2x;
@@ -3160,9 +3159,8 @@ static bool svt2_amvd_near_new_mv_search(PictureControlSet* pcs, ModeDecisionCon
 
 // The AMVD NEW_NEWMV joint search, which produces both MVs. The weight in cand->mbmi.cwp_idx is
 // live throughout the search.
-static bool svt2_amvd_joint_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                      ModeDecisionCandidate* cand, BLOCK_SIZE bsize,
-                                      MB_MODE_INFO* mi0org) {
+static bool svt2_amvd_joint_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
+                                      BLOCK_SIZE bsize, MB_MODE_INFO* mi0org) {
     AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x  = ctx->av2x;
     MACROBLOCKD* const xd = &x->e_mbd;
@@ -3220,9 +3218,8 @@ static bool svt2_amvd_joint_mv_search(PictureControlSet* pcs, ModeDecisionContex
 
 // The AMVD joint-MVD base-reference search, with the other MV derived from the coded MVD as the
 // decoder does. The weight in cand->mbmi.cwp_idx is live throughout the search.
-static bool svt2_amvd_jmvd_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                     ModeDecisionCandidate* cand, BLOCK_SIZE bsize,
-                                     MB_MODE_INFO* mi0org, int jmvd_base_ref_list) {
+static bool svt2_amvd_jmvd_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
+                                     BLOCK_SIZE bsize, MB_MODE_INFO* mi0org, int jmvd_base_ref_list) {
     AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x  = ctx->av2x;
     MACROBLOCKD* const xd = &x->e_mbd;
@@ -5255,9 +5252,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-                    if (ctx->flex_mv_ctrls.inject_pme) {
-                        av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
-                    }
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                     av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
                     av2_inject_interintra_candidates(pcs, ctx, cand, &cand_total_cnt);
 
@@ -5316,10 +5311,8 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
-                    if (ctx->flex_mv_ctrls.inject_pme) {
-                        av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
-                    }
 
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
