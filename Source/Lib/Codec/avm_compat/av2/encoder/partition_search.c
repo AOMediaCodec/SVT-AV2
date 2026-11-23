@@ -6389,9 +6389,11 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 
     if (pc_tree->chroma_ref_info.is_chroma_ref) {
         const CHROMA_REF_INFO* cri  = &blk_ptr->mbmi.chroma_ref_info;
-        const BLOCK_SIZE       bs_uv = get_plane_block_size(cri->bsize_base, 1, 1);
-        const int              cx    = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
-        const int              cy    = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
+        const int              ss_x  = cm->seq_params.subsampling_x;
+        const int              ss_y  = cm->seq_params.subsampling_y;
+        const BLOCK_SIZE       bs_uv = get_plane_block_size(cri->bsize_base, ss_x, ss_y);
+        const int              cx    = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
+        const int              cy    = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
         const int              cw    = dlk_rd_visible_extent(cm, 1, 0, cx, block_size_wide[bs_uv]);
         const int              ch    = dlk_rd_visible_extent(cm, 1, 1, cy, block_size_high[bs_uv]);
         rec_dist += dlk_rd_plane_sse(

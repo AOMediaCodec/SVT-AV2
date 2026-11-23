@@ -81,7 +81,10 @@ static void reset_recon_map(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     ctx->recon_map_stride = n;
     ctx->recon_map_hbd    = ctx->hbd_md;
     memset(ctx->recon_map_y, 0, sizeof(ctx->recon_map_y[0]) * n * n);
-    memset(ctx->recon_map_uv, 0, sizeof(ctx->recon_map_uv[0]) * (n / 2) * (n / 2));
+    memset(ctx->recon_map_uv,
+           0,
+           sizeof(ctx->recon_map_uv[0]) * (n >> get_chroma_ssx(ctx->color_format)) *
+               (n >> get_chroma_ssy(ctx->color_format)));
 }
 
 static uint32_t recon_map_value(const ModeDecisionContext* ctx, uint64_t recon_id) {
@@ -89,16 +92,16 @@ static uint32_t recon_map_value(const ModeDecisionContext* ctx, uint64_t recon_i
     return recon_id > ctx->recon_map_base && offset < UINT32_MAX ? (uint32_t)offset : 0;
 }
 
-static bool recon_map_area(int x, int y, int w, int h, int n, int* x4, int* y4, int* w4, int* h4) {
+static bool recon_map_area(int x, int y, int w, int h, int nx, int ny, int* x4, int* y4, int* w4, int* h4) {
     const int x0 = AVMMAX(x, 0) >> 2;
     const int y0 = AVMMAX(y, 0) >> 2;
-    const int x1 = AVMMIN((x + w + 3) >> 2, n);
-    const int y1 = AVMMIN((y + h + 3) >> 2, n);
+    const int x1 = AVMMIN((x + w + 3) >> 2, nx);
+    const int y1 = AVMMIN((y + h + 3) >> 2, ny);
     *x4          = x0;
     *y4          = y0;
     *w4          = AVMMAX(x1 - x0, 0);
     *h4          = AVMMAX(y1 - y0, 0);
-    return !((x | y | w | h) & 3) && x >= 0 && y >= 0 && x + w <= 4 * n && y + h <= 4 * n;
+    return !((x | y | w | h) & 3) && x >= 0 && y >= 0 && x + w <= 4 * nx && y + h <= 4 * ny;
 }
 
 static bool recon_map_holds(const uint32_t* map, int stride, int x4, int y4, int w4, int h4, uint32_t value) {
@@ -153,7 +156,7 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
         uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
         int            x4, y4, w4, h4;
         const bool     whole = recon_map_area(
-            org_x - (int)ctx->sb_origin_x, org_y - (int)ctx->sb_origin_y, bwidth, bheight, n, &x4, &y4, &w4, &h4);
+            org_x - (int)ctx->sb_origin_x, org_y - (int)ctx->sb_origin_y, bwidth, bheight, n, n, &x4, &y4, &w4, &h4);
         if (whole && value && recon_map_holds(ctx->recon_map_y, n, x4, y4, w4, h4, value)) {
         } else {
             copy_recon_rows(yp, recon_pic->y_stride, rt->y_buffer, rt->y_stride, bwidth, bheight, bps);
@@ -163,15 +166,18 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
     if (has_chroma) {
         uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
         uint8_t* const vp = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
-        const int      cx = org_x_uv - (int)(ctx->sb_origin_x >> 1);
-        const int      cy = org_y_uv - (int)(ctx->sb_origin_y >> 1);
+        const int      ss_x  = get_chroma_ssx(ctx->color_format);
+        const int      ss_y  = get_chroma_ssy(ctx->color_format);
+        const int      n_uvx = n >> ss_x;
+        const int      cx    = org_x_uv - (int)(ctx->sb_origin_x >> ss_x);
+        const int      cy    = org_y_uv - (int)(ctx->sb_origin_y >> ss_y);
         int            x4, y4, w4, h4;
-        const bool     whole = recon_map_area(cx, cy, bwidth_uv, bheight_uv, n / 2, &x4, &y4, &w4, &h4);
-        if (whole && value && recon_map_holds(ctx->recon_map_uv, n / 2, x4, y4, w4, h4, value)) {
+        const bool     whole = recon_map_area(cx, cy, bwidth_uv, bheight_uv, n_uvx, n >> ss_y, &x4, &y4, &w4, &h4);
+        if (whole && value && recon_map_holds(ctx->recon_map_uv, n_uvx, x4, y4, w4, h4, value)) {
         } else {
             copy_recon_rows(up, recon_pic->u_stride, rt->u_buffer, rt->u_stride, bwidth_uv, bheight_uv, bps);
             copy_recon_rows(vp, recon_pic->v_stride, rt->v_buffer, rt->v_stride, bwidth_uv, bheight_uv, bps);
-            recon_map_set(ctx->recon_map_uv, n / 2, x4, y4, w4, h4, whole ? value : 0);
+            recon_map_set(ctx->recon_map_uv, n_uvx, x4, y4, w4, h4, whole ? value : 0);
         }
     }
 }
@@ -187,9 +193,11 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bheight         = block_size_high[bsize];
     const int        org_x           = mi_col << MI_SIZE_LOG2;
     const int        org_y           = mi_row << MI_SIZE_LOG2;
-    const int        blk_origin_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
-    const int        blk_origin_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
-    const BLOCK_SIZE bsize_uv        = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, 1, 1);
+    const int        ss_x            = get_chroma_ssx(ctx->color_format);
+    const int        ss_y            = get_chroma_ssy(ctx->color_format);
+    const int        blk_origin_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
+    const int        blk_origin_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
+    const BLOCK_SIZE bsize_uv        = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
     const int        bwidth_uv       = block_size_wide[bsize_uv];
     const int        bheight_uv      = block_size_high[bsize_uv];
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
@@ -325,9 +333,11 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bheight      = block_size_high[bsize];
     const int        blk_org_x    = mi_col << MI_SIZE_LOG2;
     const int        blk_org_y    = mi_row << MI_SIZE_LOG2;
-    const int        blk_org_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
-    const int        blk_org_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
-    const BLOCK_SIZE bsize_uv     = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, 1, 1);
+    const int        ss_x         = get_chroma_ssx(ctx->color_format);
+    const int        ss_y         = get_chroma_ssy(ctx->color_format);
+    const int        blk_org_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
+    const int        blk_org_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
+    const BLOCK_SIZE bsize_uv     = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
     const int        bwidth_uv    = block_size_wide[bsize_uv];
     const int        bheight_uv   = block_size_high[bsize_uv];
     const bool       has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
@@ -1947,7 +1957,8 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     uint8_t                shift          = 0;
     const CHROMA_REF_INFO* cri            = &cand_buffer->cand->mbmi.chroma_ref_info;
     const BLOCK_SIZE       bsize_base     = cri->bsize_base;
-    const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(bsize_base, 1, 1);
+    const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(
+        bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
     const int              uv_w           = block_size_wide[plane_bsize_uv];
     const int              uv_h           = block_size_high[plane_bsize_uv];
     shift                                 = uv_h > 8 ? 2 : uv_h > 4 ? 1 : 0; // no shift for 4x4
@@ -2796,7 +2807,9 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
 static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  ModeDecisionCandidateBuffer* cand_bf) {
     const BlockGeom* blk_geom       = ctx->blk_geom;
-    const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(cand_bf->cand->mbmi.chroma_ref_info.bsize_base, 1, 1);
+    const int        ss_x           = get_chroma_ssx(ctx->color_format);
+    const int        ss_y           = get_chroma_ssy(ctx->color_format);
+    const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(cand_bf->cand->mbmi.chroma_ref_info.bsize_base, ss_x, ss_y);
     const int        uv_w           = block_size_wide[plane_bsize_uv];
     const int        uv_h           = block_size_high[plane_bsize_uv];
     //copy neigh recon data in blk_ptr
@@ -2815,7 +2828,7 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
             const CHROMA_REF_INFO* cri          = &cand_bf->cand->mbmi.chroma_ref_info;
             uint32_t               chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
             uint32_t               chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-            rec_cb_offset = rec_cr_offset = ((chroma_org_x + (chroma_org_y)*recon_ptr->u_stride) >> 1);
+            rec_cb_offset = rec_cr_offset = (chroma_org_x >> ss_x) + (chroma_org_y >> ss_y) * recon_ptr->u_stride;
         } else {
             recon_ptr       = ctx->blk_ptr->recon_tmp;
             rec_luma_offset = rec_cb_offset = rec_cr_offset = 0;
@@ -2938,7 +2951,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     const BlockGeom*              blk_geom = ctx->blk_geom;
     BlockLocation                 loc;
     loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride + ((ctx->round_origin_x >> 1));
+    loc.input_cb_origin_in_index = (ctx->round_origin_y >> get_chroma_ssy(ctx->color_format)) * input_pic->u_stride +
+        (ctx->round_origin_x >> get_chroma_ssx(ctx->color_format));
     BlkStruct* blk_ptr           = ctx->blk_ptr;
     cand_bf_ptr_array            = &(cand_bf_ptr_array_base[0]);
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
@@ -3262,7 +3276,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     BlkStruct* const        blk_ptr = ctx->blk_ptr;
     BlockLocation           loc;
     loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride + ((ctx->round_origin_x >> 1));
+    loc.input_cb_origin_in_index = (ctx->round_origin_y >> get_chroma_ssy(ctx->color_format)) * input_pic->u_stride +
+        (ctx->round_origin_x >> get_chroma_ssx(ctx->color_format));
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
@@ -3318,7 +3333,9 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     svt_memcpy(&blk_ptr->ent_ctx, &cand_bf->ent_ctx, sizeof(EntropyCtxData));
 
     if (ctx->bypass_encdec) {
-        const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(blk_ptr->mbmi.chroma_ref_info.bsize_base, 1, 1);
+        const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(blk_ptr->mbmi.chroma_ref_info.bsize_base,
+                                                               get_chroma_ssx(ctx->color_format),
+                                                               get_chroma_ssy(ctx->color_format));
         const int        uv_w           = block_size_wide[plane_bsize_uv];
         const int        uv_h           = block_size_high[plane_bsize_uv];
         const uint32_t   uv_area        = (uint32_t)uv_w * (uint32_t)uv_h;

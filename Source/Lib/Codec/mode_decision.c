@@ -6753,7 +6753,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     if (ctx->bypass_encdec) {
         const uint32_t         y_area         = ctx->blk_geom->bwidth * ctx->blk_geom->bheight;
         const CHROMA_REF_INFO* cri_coeff      = &blk_ptr->mbmi.chroma_ref_info;
-        const BLOCK_SIZE       bsize_uv_coeff = get_plane_block_size(cri_coeff->bsize_base, 1, 1);
+        const BLOCK_SIZE       bsize_uv_coeff = get_plane_block_size(
+            cri_coeff->bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
         const uint32_t         uv_area        = ctx->has_uv
             ? (uint32_t)block_size_wide[bsize_uv_coeff] * (uint32_t)block_size_high[bsize_uv_coeff]
             : 0;
@@ -6801,8 +6802,10 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                     const CHROMA_REF_INFO* cri          = &blk_ptr->mbmi.chroma_ref_info;
                     uint32_t               chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
                     uint32_t               chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-                    rec_cb_offset = (((chroma_org_y) >> 1) * dst_recon_buffer->u_stride) + ((chroma_org_x) >> 1);
-                    rec_cr_offset = (((chroma_org_y) >> 1) * dst_recon_buffer->v_stride) + ((chroma_org_x) >> 1);
+                    const int              ss_x         = get_chroma_ssx(ctx->color_format);
+                    const int              ss_y         = get_chroma_ssy(ctx->color_format);
+                    rec_cb_offset = ((chroma_org_y >> ss_y) * dst_recon_buffer->u_stride) + (chroma_org_x >> ss_x);
+                    rec_cr_offset = ((chroma_org_y >> ss_y) * dst_recon_buffer->v_stride) + (chroma_org_x >> ss_x);
                 } else {
                     dst_recon_buffer = ctx->blk_ptr->recon_tmp;
                     rec_luma_offset  = 0;
@@ -6830,7 +6833,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             if (ctx->has_uv) {
                 const CHROMA_REF_INFO* cri            = &blk_ptr->mbmi.chroma_ref_info;
-                const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+                const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(
+                    cri->bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
                 const int              uv_w           = block_size_wide[plane_bsize_uv];
                 const int              uv_h           = block_size_high[plane_bsize_uv];
                 // Copy U plane recon
