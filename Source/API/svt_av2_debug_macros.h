@@ -36,6 +36,7 @@ extern "C" {
 
 // TODO: Remove fwd_offset, bwd_offset, use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 // Debugging macros
+#define CHKN_UV422_TEMP     1 // 4:2:2 / 4:4:4 bring-up: force off the coding tools that do not support them yet and use 64x64 SBs; removed once every tool supports them
 #define OPT_PADDING                1 // Rewrite svt_aom_generate_padding: use svt_memset per-row for horizontal padding and svt_memcpy for vertical row replication; reduces 4 temp pointers to 2, eliminates sizeof(uint8_t) multiplier.
 #define OPT_ME_STATIC_B64          1 // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold, skip all HME + integer ME, set all MVs to (0,0), approximate sub-block SADs
 #define EN_3X3_INJECTION           0 // Enable unipred3x3 and bipred3x3 candidate injection

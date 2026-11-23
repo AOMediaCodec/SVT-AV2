@@ -3704,6 +3704,12 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     if (scs->static_config.sframe_dist != 0 || scs->static_config.sframe_posi.sframe_posis) {
         scs->super_block_size = 64;
     }
+#if CHKN_UV422_TEMP
+    // 4:2:2 and 4:4:4 use 64x64 SBs until the coefficient order and partition rules of larger blocks are supported
+    if (scs->static_config.encoder_color_format != SVT_YUV420) {
+        scs->super_block_size = 64;
+    }
+#endif
 
     svt_aom_set_sb_total_count(scs);
 
@@ -3830,6 +3836,12 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
     set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
+#if CHKN_UV422_TEMP
+    // SDP is not supported yet for 4:2:2 and 4:4:4
+    if (scs->static_config.encoder_color_format != SVT_YUV420) {
+        set_sdp_ctrls(&scs->sdp_ctrls, 0);
+    }
+#endif
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
@@ -4368,6 +4380,21 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     } else if (scs->static_config.tune == TUNE_VMAF) {
         SVT_WARN("Tune VMAF: a pre-processing / unsharp masking is applied\n");
     }
+#if CHKN_UV422_TEMP
+    // 4:2:2 and 4:4:4 start from a minimal tool set; each tool is re-enabled here once it supports them
+    if (scs->static_config.encoder_color_format != SVT_YUV420) {
+        SVT_WARN("4:2:2 / 4:4:4: in-loop filters, temporal filtering, film grain and screen content tools are off\n");
+        scs->static_config.enable_dlf_flag              = 0;
+        scs->static_config.cdef_level                   = 0;
+        scs->static_config.enable_restoration_filtering = 0;
+        scs->static_config.enable_gdf                   = 0;
+        scs->static_config.enable_tf                    = 0;
+        scs->static_config.enable_tf_key                = 0;
+        scs->static_config.film_grain_denoise_strength  = 0;
+        scs->seq_header.film_grain_params_present       = 0;
+        scs->static_config.screen_content_mode          = 0;
+    }
+#endif
     return;
 }
 
