@@ -3922,14 +3922,20 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     *cand_total_cnt = cand_idx;
 }
 
-// the delta search of this cand is left to the winner stage
-bool svt_aom_is_warp_delta_winner_cand(ModeDecisionContext* ctx, PictureControlSet* pcs, const MB_MODE_INFO* mbmi) {
-    const int     pyramid_level = pcs->ppcs->temporal_layer_index + 1;
-    const uint8_t min_pyr       = mbmi->six_param_warp_model_flag ? ctx->wm_ctrls.six_param_winner_min_pyr
-                                                                  : ctx->wm_ctrls.four_param_winner_min_pyr;
-    return mbmi->mode == WARP_NEWMV && mbmi->motion_mode == WARP_DELTA &&
-        (ctx->wm_ctrls.refinement_stage != MD_STAGE_0 || (min_pyr && pyramid_level >= min_pyr)) &&
-        allow_warp_parameter_signaling(pcs->ppcs->av2_cm, mbmi);
+// The cand gets the WARP_DELTA param search
+static bool is_warp_delta_cand(const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
+    return mbmi->mode == WARP_NEWMV && mbmi->motion_mode == WARP_DELTA && allow_warp_parameter_signaling(cm, mbmi);
+}
+
+// Stage of the WARP_DELTA param search: the later of delta_refinement_stage and refinement_stage
+static MdStage get_delta_refinement_stage(const WmCtrls* wm_ctrls) {
+    return wm_ctrls->delta_refinement_stage > wm_ctrls->refinement_stage ? wm_ctrls->delta_refinement_stage
+                                                                         : wm_ctrls->refinement_stage;
+}
+
+// The WARP_DELTA param search of this cand is left to a later stage
+static bool is_warp_delta_deferred(const ModeDecisionContext* ctx, const AV2_COMMON* cm, const MB_MODE_INFO* mbmi) {
+    return get_delta_refinement_stage(&ctx->wm_ctrls) != MD_STAGE_0 && is_warp_delta_cand(cm, mbmi);
 }
 
 // The model av2_pick_warp_delta() starts its search from, i.e. its result with no refinement
@@ -3955,55 +3961,15 @@ static void set_warp_delta_start_model(const AV2_COMMON* cm, MACROBLOCKD* xd, MB
     av2_set_warp_translation(xd->mi_row, xd->mi_col, mbmi->sb_type[PLANE_TYPE_Y], center_mv.as_mv, params);
 }
 
-// evaluate_motion_mode_for_winner_candidates: run the deferred delta search; false keeps the start model
-bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    AV2_COMMON* const  cm   = pcs->ppcs->av2_cm;
-    MACROBLOCKD* const xd   = &ctx->av2x->e_mbd;
-    MB_MODE_INFO*      mbmi = &cand->mbmi;
-    MB_MODE_INFO*      mi0org;
-    SAVE_MI(mi0org, xd->mi[0]);
-    SET_MI(xd->mi[0], mbmi);
-    const BLOCK_SIZE         bsize          = mbmi->sb_type[PLANE_TYPE_Y];
-    const MV_REFERENCE_FRAME ref_frame_type = av2_ref_frame_type(mbmi->ref_frame);
-    const WarpedMotionParams start_wm       = mbmi->wm_params[0];
-    const int_mv             start_mv       = mbmi->mv[0];
-    int_mv                   mvref = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, get_ref_mv_idx(mbmi, 0), xd, mbmi);
-    SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
-    struct buf_2d               src_struct;
-    int                         valid = 0;
-    if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
-        const WarpDeltaSearchCtrls warp_delta_ctrls = {
-            .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
-            .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
-        pick_warp_delta_fp* const pick_warp_delta = xd->bd == AVM_BITS_8 ? av2_pick_warp_delta_lbd
-                                                                         : av2_pick_warp_delta;
-
-        valid = pick_warp_delta(cm,
-                                xd,
-                                mbmi,
-                                &ms_params,
-                                &ctx->md_rate_est_ctx->mode_costs,
-                                xd->warp_param_stack[ref_frame_type],
-                                &warp_delta_ctrls);
-    }
-    if (!valid || !is_valid_mv_diff(ctx, cm, mbmi, xd)) {
-        mbmi->wm_params[0] = start_wm;
-        mbmi->mv[0]        = start_mv;
-        RESTORE_MI(xd->mi[0], mi0org);
-        return false;
-    }
-    assign_warpmv(cm, xd->submi, bsize, &mbmi->wm_params[0], xd->mi_row, xd->mi_col, 0);
-    RESTORE_MI(xd->mi[0], mi0org);
-    return true;
-}
-
 // Refine survivors once at the selected stage, using current neighbor data.
 bool svt_aom_refine_warp_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
     AV2_COMMON* const   cm               = pcs->ppcs->av2_cm;
     MACROBLOCK* const   x                = ctx->av2x;
     MACROBLOCKD* const  xd               = &x->e_mbd;
     MB_MODE_INFO* const mbmi             = &cand->mbmi;
-    MdStage             refinement_stage = ctx->wm_ctrls.refinement_stage;
+    const bool          delta_cand       = is_warp_delta_cand(cm, mbmi);
+    MdStage             refinement_stage = delta_cand ? get_delta_refinement_stage(&ctx->wm_ctrls)
+                                                      : ctx->wm_ctrls.refinement_stage;
     assert(refinement_stage >= MD_STAGE_0 && refinement_stage <= MD_STAGE_3);
     if (refinement_stage == MD_STAGE_0 || !is_warp_mode(mbmi->motion_mode) ||
         (mbmi->mode == WARPMV && !mbmi->warpmv_with_mvd_flag)) {
@@ -4297,7 +4263,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
                                                                 ctx->wm_ctrls.refinement_iterations,
                                                                 ctx->wm_ctrls.refine_early_term);
                 }
-            } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, mbmi)) {
+            } else if (is_warp_delta_deferred(ctx, cm, mbmi)) {
                 set_warp_delta_start_model(cm, xd, mbmi, xd->warp_param_stack[ref_frame_type]);
                 valid = true;
             } else {
@@ -4661,7 +4627,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                                                                     ctx->wm_ctrls.refine_early_term);
                                     }
                                 }
-                            } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, &cand->mbmi)) {
+                            } else if (is_warp_delta_deferred(ctx, cm, &cand->mbmi)) {
                                 // avm: no delta search here; inject the start model, searched if it wins
                                 set_warp_delta_start_model(cm, xd, &cand->mbmi, xd->warp_param_stack[ref_frame_type]);
                                 valid = 1;
