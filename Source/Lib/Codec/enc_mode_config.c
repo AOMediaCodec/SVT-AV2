@@ -4206,13 +4206,11 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
         flex_mv_ctrls->enabled       = 1;
         flex_mv_ctrls->min_precision = MV_PRECISION_8_PEL;
         flex_mv_ctrls->max_levels    = 0;
-        flex_mv_ctrls->inject_pme    = 1;
         break;
     case 2:
         flex_mv_ctrls->enabled       = 1;
         flex_mv_ctrls->min_precision = MV_PRECISION_ONE_PEL;
         flex_mv_ctrls->max_levels    = 1;
-        flex_mv_ctrls->inject_pme    = 0;
         break;
     default:
         assert(0);

@@ -126,21 +126,22 @@ void avm_refinemv_sad24_highbd_c(const uint16_t* ref0, const uint16_t* ref1, int
  * highbd_sadMxN_svt_kernel does; and the blend helpers are the _c ones, SVT having no rtcd entry
  * for avm_highbd_comp_avg_pred or avm_highbd_cwp. The generated names drop AVM's _c suffix,
  * there being no dispatched alias to stand in front of them. */
-#define highbd_avg_sadMxN(m, n)                                                                   \
-    unsigned int avm_highbd_sad##m##x##n##_avg(const uint16_t* src, int src_stride,               \
-                                               const uint16_t* ref, int ref_stride,               \
-                                               const uint16_t* second_pred) {                     \
-        uint16_t comp_pred[m * n];                                                                \
-        avm_highbd_comp_avg_pred_c(comp_pred, second_pred, m, n, ref, ref_stride);                \
-        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                            \
-    }                                                                                             \
-    unsigned int avm_highbd_cwp_sad##m##x##n##_avg(const uint16_t* src, int src_stride,           \
-                                                   const uint16_t* ref, int ref_stride,           \
-                                                   const uint16_t* second_pred,                   \
-                                                   const struct cwp_params* cwp_param) {          \
-        uint16_t comp_pred[m * n];                                                                \
-        avm_highbd_cwp_c(comp_pred, second_pred, m, n, ref, ref_stride, cwp_param);               \
-        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                            \
+#define highbd_avg_sadMxN(m, n)                                                                                  \
+    unsigned int avm_highbd_sad##m##x##n##_avg(                                                                  \
+        const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride, const uint16_t* second_pred) { \
+        uint16_t comp_pred[m * n];                                                                               \
+        avm_highbd_comp_avg_pred_c(comp_pred, second_pred, m, n, ref, ref_stride);                               \
+        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                                           \
+    }                                                                                                            \
+    unsigned int avm_highbd_cwp_sad##m##x##n##_avg(const uint16_t*          src,                                 \
+                                                   int                      src_stride,                          \
+                                                   const uint16_t*          ref,                                 \
+                                                   int                      ref_stride,                          \
+                                                   const uint16_t*          second_pred,                         \
+                                                   const struct cwp_params* cwp_param) {                         \
+        uint16_t comp_pred[m * n];                                                                               \
+        avm_highbd_cwp_c(comp_pred, second_pred, m, n, ref, ref_stride, cwp_param);                              \
+        return avm_highbd_sad##m##x##n(src, src_stride, comp_pred, m);                                           \
     }
 
 /* AVM's highbd_sadMxNx4D (avm_dsp/sad4d.c), verbatim apart from the parked skip arm: SVT's variance

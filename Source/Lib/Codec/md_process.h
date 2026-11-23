@@ -666,8 +666,6 @@ typedef struct FlexMvCtrls {
     uint8_t min_precision;
     // Max number of MV precisions injected below the frame MV precision; 0: no limit
     uint8_t max_levels;
-    // Inject the PME candidates at the lower MV precisions
-    bool inject_pme;
 } FlexMvCtrls;
 
 typedef struct Mds0Ctrls {
