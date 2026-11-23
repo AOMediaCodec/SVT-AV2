@@ -111,9 +111,9 @@ void av2_make_default_fullpel_ms_params(
     search_method = get_faster_search_method(search_method);
   }
   // MV search of flex MV precision is supported only for NSTEP or DIAMOND
-  // search
+  // search (both sub-pel > 1-pel and multi-pel < 1-pel precisions).
   if (cm->seq_params.enable_flex_mvres &&
-      (pb_mv_precision > MV_PRECISION_ONE_PEL ||
+      (pb_mv_precision != MV_PRECISION_ONE_PEL ||
        !cm->fast_mv_search /*!cpi->sf.mv_sf.fast_mv_search*/) &&
       (search_method != NSTEP && search_method != DIAMOND))
     search_method = cm->fast_mv_search /*cpi->sf.mv_sf.fast_mv_search*/ ? DIAMOND : NSTEP;
