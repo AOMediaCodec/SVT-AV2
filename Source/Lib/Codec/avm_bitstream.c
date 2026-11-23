@@ -260,15 +260,16 @@ SvtErrorType svt_avm_encode_td(uint8_t* output_bitstream_ptr) {
 /* ---- chroma format helpers ---- */
 static int av2_get_chroma_format_idc_helper(int subsampling_x, int subsampling_y, int monochrome) {
     if (monochrome) {
-        return 0; /* CHROMA_FORMAT_400 */
+        return CHROMA_FORMAT_400;
     }
     if (subsampling_x == 1 && subsampling_y == 1) {
-        return 0; /* CHROMA_FORMAT_420 */
+        return CHROMA_FORMAT_420;
     }
     if (subsampling_x == 1 && subsampling_y == 0) {
-        return 1; /* CHROMA_FORMAT_422 */
+        return CHROMA_FORMAT_422;
     }
-    return 2; /* CHROMA_FORMAT_444 */
+    assert(subsampling_x == 0 && subsampling_y == 0);
+    return CHROMA_FORMAT_444;
 }
 
 static int av2_get_index_from_bitdepth_helper(int bit_depth) {

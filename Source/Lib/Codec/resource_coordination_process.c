@@ -539,8 +539,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
 
     p->bit_depth     = (int)scs->static_config.encoder_bit_depth;
-    p->subsampling_x = 1; /* 4:2:0 */
-    p->subsampling_y = 1;
+    p->subsampling_x = scs->subsampling_x;
+    p->subsampling_y = scs->subsampling_y;
     //p->num_bits_width                          = 8;
     //p->num_bits_height                         = 8;
     p->max_frame_width  = (int)scs->seq_header.max_frame_width;
@@ -1522,8 +1522,8 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
     if (scs->enc_ctx->initial_picture || context_ptr->seq_param_change) {
         // Update picture width, picture height, cropping right offset, cropping bottom offset,
         // and conformance windows
-        scs->chroma_width  = (scs->max_input_luma_width >> 1);
-        scs->chroma_height = (scs->max_input_luma_height >> 1);
+        scs->chroma_width  = (scs->max_input_luma_width >> scs->subsampling_x);
+        scs->chroma_height = (scs->max_input_luma_height >> scs->subsampling_y);
 
         scs->pad_right  = scs->max_input_pad_right;
         scs->pad_bottom = scs->max_input_pad_bottom;
