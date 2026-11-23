@@ -991,12 +991,14 @@ static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* 
     PictureBufferDesc* dst_picture_ptr = (PictureBufferDesc*)dst;
     PictureBufferDesc* src_picture_ptr = (PictureBufferDesc*)src;
     bool               is_16bit_input  = config->encoder_bit_depth > SVT_EIGHT_BIT;
+    const uint16_t     ss_x            = scs->subsampling_x;
+    const uint16_t     ss_y            = scs->subsampling_y;
 
     if (!is_16bit_input) {
         uint16_t luma_stride   = dst_picture_ptr->y_stride << is_16bit_input;
         uint16_t chroma_stride = dst_picture_ptr->u_stride << is_16bit_input;
         uint16_t luma_width    = (uint16_t)(dst_picture_ptr->width - scs->max_input_pad_right) << is_16bit_input;
-        uint16_t chroma_width  = (luma_width >> 1) << is_16bit_input;
+        uint16_t chroma_width  = (luma_width >> ss_x) << is_16bit_input;
         uint16_t luma_height   = (uint16_t)(dst_picture_ptr->height - scs->max_input_pad_bottom);
 
         // Y
@@ -1007,14 +1009,14 @@ static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* 
         }
 
         // U
-        for (uint16_t input_row_index = 0; input_row_index < (luma_height >> 1); input_row_index++) {
+        for (uint16_t input_row_index = 0; input_row_index < (luma_height >> ss_y); input_row_index++) {
             svt_memcpy((dst_picture_ptr->u_buffer + chroma_stride * input_row_index),
                        (src_picture_ptr->u_buffer + chroma_stride * input_row_index),
                        chroma_width);
         }
 
         // V
-        for (uint16_t input_row_index = 0; input_row_index < (luma_height >> 1); input_row_index++) {
+        for (uint16_t input_row_index = 0; input_row_index < (luma_height >> ss_y); input_row_index++) {
             svt_memcpy((dst_picture_ptr->v_buffer + chroma_stride * input_row_index),
                        (src_picture_ptr->v_buffer + chroma_stride * input_row_index),
                        chroma_width);
@@ -1026,17 +1028,19 @@ static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* 
             src_picture_ptr->y_buffer - (src_picture_ptr->border + src_picture_ptr->border * src_picture_ptr->y_stride),
             src_picture_ptr->luma_size);
 
-        svt_memcpy(dst_picture_ptr->u_buffer -
-                       ((dst_picture_ptr->border >> 1) + (dst_picture_ptr->border >> 1) * dst_picture_ptr->u_stride),
-                   src_picture_ptr->u_buffer -
-                       ((src_picture_ptr->border >> 1) + (src_picture_ptr->border >> 1) * src_picture_ptr->u_stride),
-                   src_picture_ptr->chroma_size);
+        svt_memcpy(
+            dst_picture_ptr->u_buffer -
+                ((dst_picture_ptr->border >> ss_x) + (dst_picture_ptr->border >> ss_y) * dst_picture_ptr->u_stride),
+            src_picture_ptr->u_buffer -
+                ((src_picture_ptr->border >> ss_x) + (src_picture_ptr->border >> ss_y) * src_picture_ptr->u_stride),
+            src_picture_ptr->chroma_size);
 
-        svt_memcpy(dst_picture_ptr->v_buffer -
-                       ((dst_picture_ptr->border >> 1) + (dst_picture_ptr->border >> 1) * dst_picture_ptr->v_stride),
-                   src_picture_ptr->v_buffer -
-                       ((src_picture_ptr->border >> 1) + (src_picture_ptr->border >> 1) * src_picture_ptr->v_stride),
-                   src_picture_ptr->chroma_size);
+        svt_memcpy(
+            dst_picture_ptr->v_buffer -
+                ((dst_picture_ptr->border >> ss_x) + (dst_picture_ptr->border >> ss_y) * dst_picture_ptr->v_stride),
+            src_picture_ptr->v_buffer -
+                ((src_picture_ptr->border >> ss_x) + (src_picture_ptr->border >> ss_y) * src_picture_ptr->v_stride),
+            src_picture_ptr->chroma_size);
 
         svt_memcpy(dst_picture_ptr->y_buffer_bit_inc -
                        ((dst_picture_ptr->border + dst_picture_ptr->border * dst_picture_ptr->y_stride_bit_inc) >> 2),
@@ -1045,22 +1049,22 @@ static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* 
                    src_picture_ptr->luma_size >> 2);
 
         svt_memcpy(dst_picture_ptr->u_buffer_bit_inc -
-                       (((dst_picture_ptr->border >> 1) +
-                         (dst_picture_ptr->border >> 1) * dst_picture_ptr->u_stride_bit_inc) >>
+                       (((dst_picture_ptr->border >> ss_x) +
+                         (dst_picture_ptr->border >> ss_y) * dst_picture_ptr->u_stride_bit_inc) >>
                         2),
                    src_picture_ptr->u_buffer_bit_inc -
-                       (((src_picture_ptr->border >> 1) +
-                         (src_picture_ptr->border >> 1) * src_picture_ptr->u_stride_bit_inc) >>
+                       (((src_picture_ptr->border >> ss_x) +
+                         (src_picture_ptr->border >> ss_y) * src_picture_ptr->u_stride_bit_inc) >>
                         2),
                    src_picture_ptr->chroma_size >> 2);
 
         svt_memcpy(dst_picture_ptr->v_buffer_bit_inc -
-                       (((dst_picture_ptr->border >> 1) +
-                         (dst_picture_ptr->border >> 1) * dst_picture_ptr->v_stride_bit_inc) >>
+                       (((dst_picture_ptr->border >> ss_x) +
+                         (dst_picture_ptr->border >> ss_y) * dst_picture_ptr->v_stride_bit_inc) >>
                         2),
                    src_picture_ptr->v_buffer_bit_inc -
-                       (((src_picture_ptr->border >> 1) +
-                         (src_picture_ptr->border >> 1) * src_picture_ptr->v_stride_bit_inc) >>
+                       (((src_picture_ptr->border >> ss_x) +
+                         (src_picture_ptr->border >> ss_y) * src_picture_ptr->v_stride_bit_inc) >>
                         2),
                    src_picture_ptr->chroma_size >> 2);
     }

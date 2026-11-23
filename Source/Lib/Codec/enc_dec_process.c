@@ -1550,23 +1550,26 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     xd->left_partition_context[1]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na_chroma[tile_i]->left_array) +
         (mi_row & ~MAX_MIB_MASK);
 
+    const int ss_y               = pcs->ppcs->av2_cm->seq_params.subsampling_y;
     xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->top_array;
     xd->left_entropy_context[0]  = (ENTROPY_CONTEXT*)(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->left_array) +
         (mi_row & ~MAX_MIB_MASK);
     xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->ep_cb_dc_sign_level_coeff_na_update[tile_i]->top_array;
     xd->left_entropy_context[1]  = (ENTROPY_CONTEXT*)(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_i]->left_array) +
-        ((mi_row & ~MAX_MIB_MASK) >> 1);
+        ((mi_row & ~MAX_MIB_MASK) >> ss_y);
     xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->ep_cr_dc_sign_level_coeff_na_update[tile_i]->top_array;
     xd->left_entropy_context[2]  = (ENTROPY_CONTEXT*)(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_i]->left_array) +
-        ((mi_row & ~MAX_MIB_MASK) >> 1);
+        ((mi_row & ~MAX_MIB_MASK) >> ss_y);
 
     if (x_sb_index == 0) {
         int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
         memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
         memset(xd->left_partition_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
         memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
-        memset(xd->left_entropy_context[1] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
-        memset(xd->left_entropy_context[2] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
+        memset(
+            xd->left_entropy_context[1] + ((mi_row & MAX_MIB_MASK) >> ss_y), 0, (bh >> ss_y) * sizeof(ENTROPY_CONTEXT));
+        memset(
+            xd->left_entropy_context[2] + ((mi_row & MAX_MIB_MASK) >> ss_y), 0, (bh >> ss_y) * sizeof(ENTROPY_CONTEXT));
     }
 }
 

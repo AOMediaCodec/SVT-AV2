@@ -563,13 +563,16 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                      PictureBufferDesc* input_pic_16bit) {
     (void)pcs;
 
-    const bool is_hbd = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    const bool     is_hbd = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    const uint16_t ss_x   = scs->subsampling_x;
+    const uint16_t ss_y   = scs->subsampling_y;
 
     // svt_compressed_packmsb consumes (width / 4) bytes of the 2-bit plane per row, so round the
     // packed width up to a multiple of 4. The extra (<4) columns fall inside the border region that
     // the padding step below overwrites, so no stale samples remain inside [0, width).
     const uint32_t y_w  = is_hbd ? ((input_pic_8bit->width + 3) & ~3u) : input_pic_8bit->width;
-    const uint32_t uv_w = is_hbd ? (((input_pic_8bit->width >> 1) + 3) & ~3u) : (input_pic_8bit->width >> 1);
+    const uint32_t uv_w = is_hbd ? (((input_pic_8bit->width >> ss_x) + 3) & ~3u)
+                                 : (uint32_t)(input_pic_8bit->width >> ss_x);
 
     // Convert Y plane (luma)
     uint8_t*  buf_8bit_y  = input_pic_8bit->y_buffer;
@@ -607,23 +610,23 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                    buf_16bit_u,
                                    input_pic_16bit->u_stride,
                                    uv_w,
-                                   input_pic_8bit->height >> 1);
+                                   input_pic_8bit->height >> ss_y);
     } else {
         svt_convert_8bit_to_16bit(buf_8bit_u,
                                   input_pic_8bit->u_stride,
                                   buf_16bit_u,
                                   input_pic_16bit->u_stride,
                                   uv_w,
-                                  input_pic_8bit->height >> 1);
+                                  input_pic_8bit->height >> ss_y);
     }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_u,
                                    input_pic_16bit->u_stride,
-                                   input_pic_16bit->width >> 1,
-                                   input_pic_16bit->height >> 1,
-                                   input_pic_16bit->border >> 1,
-                                   input_pic_16bit->border >> 1);
+                                   input_pic_16bit->width >> ss_x,
+                                   input_pic_16bit->height >> ss_y,
+                                   input_pic_16bit->border >> ss_x,
+                                   input_pic_16bit->border >> ss_y);
 
     // Convert V plane (Cr chroma)
     uint8_t*  buf_8bit_v  = input_pic_8bit->v_buffer;
@@ -636,23 +639,23 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                    buf_16bit_v,
                                    input_pic_16bit->v_stride,
                                    uv_w,
-                                   input_pic_8bit->height >> 1);
+                                   input_pic_8bit->height >> ss_y);
     } else {
         svt_convert_8bit_to_16bit(buf_8bit_v,
                                   input_pic_8bit->v_stride,
                                   buf_16bit_v,
                                   input_pic_16bit->v_stride,
                                   uv_w,
-                                  input_pic_8bit->height >> 1);
+                                  input_pic_8bit->height >> ss_y);
     }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_v,
                                    input_pic_16bit->v_stride,
-                                   input_pic_16bit->width >> 1,
-                                   input_pic_16bit->height >> 1,
-                                   input_pic_16bit->border >> 1,
-                                   input_pic_16bit->border >> 1);
+                                   input_pic_16bit->width >> ss_x,
+                                   input_pic_16bit->height >> ss_y,
+                                   input_pic_16bit->border >> ss_x,
+                                   input_pic_16bit->border >> ss_y);
 }
 
 /*!\brief Set the primary reference frame before encoding a frame.

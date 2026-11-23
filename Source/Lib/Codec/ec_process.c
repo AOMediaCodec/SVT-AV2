@@ -218,10 +218,10 @@ static void encode_tile(EntropyCodingContext* context_ptr, PictureControlSet* pc
             xd->is_chroma_ref               = 1;
             xd->plane[0].subsampling_x      = 0;
             xd->plane[0].subsampling_y      = 0;
-            xd->plane[1].subsampling_x      = 1;
-            xd->plane[1].subsampling_y      = 1;
-            xd->plane[2].subsampling_x      = 1;
-            xd->plane[2].subsampling_y      = 1;
+            xd->plane[1].subsampling_x      = av2cm->seq_params.subsampling_x;
+            xd->plane[1].subsampling_y      = av2cm->seq_params.subsampling_y;
+            xd->plane[2].subsampling_x      = av2cm->seq_params.subsampling_x;
+            xd->plane[2].subsampling_y      = av2cm->seq_params.subsampling_y;
             xd->lossless[0]                 = 0;
             xd->eob_u_flag                  = 0;
 

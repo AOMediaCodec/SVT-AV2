@@ -467,6 +467,8 @@ void svt_aom_pad_input_picture_16bit(
 }
 
 void svt_aom_pack_2d_pic(PictureBufferDesc* input_picture, uint16_t* packed[3]) {
+    const uint16_t ss_x = get_chroma_ssx(input_picture->color_format);
+    const uint16_t ss_y = get_chroma_ssy(input_picture->color_format);
     svt_aom_compressed_pack_sb(input_picture->y_buffer,
                                input_picture->y_stride,
                                input_picture->y_buffer_bit_inc,
@@ -482,8 +484,8 @@ void svt_aom_pack_2d_pic(PictureBufferDesc* input_picture, uint16_t* packed[3]) 
                                input_picture->v_stride_bit_inc >> 2,
                                (uint16_t*)packed[1],
                                input_picture->v_stride,
-                               input_picture->width >> 1,
-                               input_picture->height >> 1);
+                               input_picture->width >> ss_x,
+                               input_picture->height >> ss_y);
 
     svt_aom_compressed_pack_sb(input_picture->v_buffer,
                                input_picture->v_stride,
@@ -491,8 +493,8 @@ void svt_aom_pack_2d_pic(PictureBufferDesc* input_picture, uint16_t* packed[3]) 
                                input_picture->v_stride_bit_inc >> 2,
                                (uint16_t*)packed[2],
                                input_picture->v_stride,
-                               input_picture->width >> 1,
-                               input_picture->height >> 1);
+                               input_picture->width >> ss_x,
+                               input_picture->height >> ss_y);
 }
 
 void svt_aom_convert_pic_8bit_to_16bit(PictureBufferDesc* src_8bit, PictureBufferDesc* dst_16bit, uint16_t ss_x,
