@@ -119,7 +119,8 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
 // low qindex, or when the ref frames use many 1/8-pel MVs; else QTR-pel
 static void set_frame_mv_precision(SequenceControlSet* scs, PictureControlSet* pcs) {
     AV2_COMMON* cm       = pcs->ppcs->av2_cm;
-    const int   qindex   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    const int   qindex   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx -
+        svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
     const bool  qtr_only = cm->seq_params.enable_flex_mvres &&
         (scs->input_resolution >= INPUT_SIZE_4K_RANGE ||
          (scs->input_resolution >= INPUT_SIZE_1080p_RANGE && cm->features.allow_screen_content_tools));
