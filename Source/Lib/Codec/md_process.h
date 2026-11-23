@@ -463,11 +463,14 @@ typedef struct WmCtrls {
     uint8_t enabled;
     // Search stage of each warp mode. MDS0: at injection. MDS1-3: refine the survivors of that stage;
     // skipped stages fall forward. WARP_STAGE_OFF: the mode is not injected.
-    MdStage causal_refinement_stage;     // WARP_CAUSAL, single and compound
+    MdStage causal_refinement_stage; // WARP_CAUSAL, single and compound
     MdStage warpmv_mvd_refinement_stage; // WARPMV with MVD
-    MdStage extend_refinement_stage;     // WARP_EXTEND
-    MdStage delta_refinement_stage;      // WARP_DELTA param search
+    MdStage extend_refinement_stage; // WARP_EXTEND
+    MdStage delta_refinement_stage; // WARP_DELTA param search
     MdStage delta_base_refinement_stage; // WARP_DELTA without signalled params: MV search on the base model
+    // delta_refinement_stage MDS0 only: 0 searches at injection, N searches the first N MDS0 survivors after the
+    // MDS0 pruning
+    uint8_t delta_winner_cands;
     // Number of iterations to use in the refinement search; each iteration searches the cardinal
     // neighbours around the best-so-far position; 0 is no refinement
     uint8_t refinement_iterations;

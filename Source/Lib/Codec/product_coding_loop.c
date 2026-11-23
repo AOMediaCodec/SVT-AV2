@@ -2465,6 +2465,67 @@ void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
 }
 
+// avm motion_mode_for_winner_cand: the deferred warp delta search, for the best MDS0 survivors only
+static void warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
+                                     BlockLocation* loc, uint64_t* best_md_stage_cost) {
+    uint32_t winner_cnt = 0;
+    bool     re_costed  = false;
+    for (CandClass cidx = CAND_CLASS_1; cidx <= CAND_CLASS_2; cidx++) {
+        bool class_re_costed = false;
+        for (uint32_t i = 0; i < ctx->md_stage_1_count[cidx] && winner_cnt < ctx->wm_ctrls.delta_winner_cands; i++) {
+            ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[cidx][i]];
+            if (!svt_aom_is_warp_delta_cand(pcs->ppcs->av2_cm, &cand_bf->cand->mbmi)) {
+                continue;
+            }
+            winner_cnt++;
+            if (!svt_aom_warp_delta_winner_search(pcs, ctx, cand_bf->cand)) {
+                continue;
+            }
+            // Re-predict and re-cost with the searched model, without the MDS0 early-out
+            const uint8_t  pruning_method_th  = ctx->mds0_ctrls.pruning_method_th;
+            const uint16_t dist_to_cost_th    = ctx->mds0_ctrls.dist_to_cost_th;
+            ctx->mds0_ctrls.pruning_method_th = 0;
+            ctx->mds0_ctrls.dist_to_cost_th   = (uint16_t)~0;
+            fast_loop_core(cand_bf, pcs, ctx, input_pic, loc);
+            ctx->mds0_ctrls.pruning_method_th = pruning_method_th;
+            ctx->mds0_ctrls.dist_to_cost_th   = dist_to_cost_th;
+            class_re_costed                   = true;
+        }
+        if (!class_re_costed) {
+            continue;
+        }
+        re_costed = true;
+        // Re-sort the class by the updated MDS0 cost
+        uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
+        for (uint32_t i = 1; i < ctx->md_stage_1_count[cidx]; i++) {
+            const uint32_t idx = cand_buff[i];
+            uint32_t       j   = i;
+            while (j > 0 &&
+                   *ctx->cand_bf_ptr_array[idx]->fast_cost < *ctx->cand_bf_ptr_array[cand_buff[j - 1]]->fast_cost) {
+                cand_buff[j] = cand_buff[j - 1];
+                j--;
+            }
+            cand_buff[j] = idx;
+        }
+    }
+    if (!re_costed) {
+        return;
+    }
+    // Update the MDS0 best, as a searched cand may now be the best (or no longer be)
+    *best_md_stage_cost = (uint64_t)~0;
+    for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
+        if (ctx->md_stage_1_count[cidx] == 0) {
+            continue;
+        }
+        const uint32_t best_idx = ctx->cand_buff_indices[cidx][0];
+        if (*ctx->cand_bf_ptr_array[best_idx]->fast_cost < *best_md_stage_cost) {
+            *best_md_stage_cost     = *ctx->cand_bf_ptr_array[best_idx]->fast_cost;
+            ctx->mds0_best_idx      = best_idx;
+            ctx->mds0_best_class_it = cidx;
+        }
+    }
+}
+
 // MDS1 class pruning TH: % deviation of the best MDS0 cost of a class from the best one, ~0 when OFF
 static uint64_t get_mds1_class_th(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const struct NicPruningCtrls* pruning_ctrls = &ctx->nic_ctrls.pruning_ctrls;
@@ -3065,6 +3126,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     }
 
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
+    if (ctx->wm_ctrls.delta_refinement_stage == MD_STAGE_0 && ctx->wm_ctrls.delta_winner_cands) {
+        warp_delta_winner_search(pcs, ctx, input_pic, &loc, &best_md_stage_cost);
+    }
 
     // 1st Full-Loop
     assert(IMPLIES(!ctx->perform_mds1, ctx->md_stage_1_total_count == 1));
