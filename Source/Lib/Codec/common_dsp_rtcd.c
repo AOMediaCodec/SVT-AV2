@@ -1512,7 +1512,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c);
     SET_ONLY_C(refinemv_highbd_pad_mc_border, refinemv_highbd_pad_mc_border_c);
     SET_ONLY_C(refinemv_pad_mc_border_lbd, refinemv_pad_mc_border_lbd_c);
-    SET_ONLY_C(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c);
+    SET_NEON(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c, av2_bicubic_grad_interpolation_highbd_neon);
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);
     SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);

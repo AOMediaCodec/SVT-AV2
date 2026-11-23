@@ -662,6 +662,8 @@ RTCD_EXTERN void (*refinemv_pad_mc_border_lbd)(const uint8_t* src, int src_strid
 
 void av2_bicubic_grad_interpolation_highbd_c(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,
                                              const int stride, const int blk_width, const int blk_height);
+void av2_bicubic_grad_interpolation_highbd_neon(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,
+                                                const int stride, const int blk_width, const int blk_height);
 void av2_bicubic_grad_interpolation_highbd_sse4_1(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,
                                                   const int stride, const int blk_width, const int blk_height);
 void av2_bicubic_grad_interpolation_highbd_avx2(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad,

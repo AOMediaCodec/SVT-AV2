@@ -15,7 +15,7 @@
  *
  * @brief Unit test for the avm optical-flow MV refinement kernels:
  * - av2_copy_pred_array_highbd_{sse4_1,avx2,avx512}
- * - av2_bicubic_grad_interpolation_highbd_{sse4_1,avx2,avx512}
+ * - av2_bicubic_grad_interpolation_highbd_{sse4_1,avx2,avx512,neon}
  * - av2_opfl_mv_refinement_nxn_{sse4_1,avx2,avx512}
  * - av2_opfl_mv_refinement_8x8_sse4_1
  * The inputs of each stage are produced by the C version of the previous
@@ -406,6 +406,13 @@ TEST(AvmOptflowRefineDispatch, FollowsCpuFlags) {
         EXPECT_EQ(av2_opfl_mv_refinement_nxn, &av2_opfl_mv_refinement_nxn_avx2);
     }
 #endif  // ARCH_X86_64
+
+#if defined(ARCH_AARCH64) && HAVE_NEON
+    if (caps & SVT_CPU_FLAGS_NEON) {
+        EXPECT_EQ(av2_bicubic_grad_interpolation_highbd,
+                  &av2_bicubic_grad_interpolation_highbd_neon);
+    }
+#endif
 }
 
 #ifdef ARCH_X86_64
@@ -442,5 +449,17 @@ INSTANTIATE_TEST_SUITE_P(AVX512, AvmOptflowRefineTest,
 #endif
 
 #endif  // ARCH_X86_64
+
+#if defined(ARCH_AARCH64) && HAVE_NEON
+static const OptflowFuncs kOptflowFuncs_neon = {
+    av2_copy_pred_array_highbd_c,
+    av2_bicubic_grad_interpolation_highbd_neon,
+    av2_opfl_mv_refinement_nxn_c,
+    nullptr,
+    SVT_CPU_FLAGS_NEON};
+
+INSTANTIATE_TEST_SUITE_P(NEON, AvmOptflowRefineTest,
+                         ::testing::Values(kOptflowFuncs_neon));
+#endif  // ARCH_AARCH64 && HAVE_NEON
 
 }  // namespace
