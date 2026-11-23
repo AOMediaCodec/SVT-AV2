@@ -44,12 +44,12 @@ static avm_variance_fn_ptr_t *svt_avm_fn_ptr;
 
 #define HIGHBD_BFP(BT, SDF, SDAF, VF, SVF, SVAF, SDX4DF, JSDAF, JSVAF) \
   svt_avm_fn_ptr[BT].sdf = SDF;                                        \
-  /* svt_avm_fn_ptr[BT].sdaf = SDAF; */                                \
+  svt_avm_fn_ptr[BT].sdaf = SDAF;                                      \
   svt_avm_fn_ptr[BT].vf = VF;                                          \
   /* svt_avm_fn_ptr[BT].svf = SVF; */                                  \
   /* svt_avm_fn_ptr[BT].svaf = SVAF; */                                \
   svt_avm_fn_ptr[BT].sdx4df = SDX4DF;                                  \
-  /* svt_avm_fn_ptr[BT].jsdaf = JSDAF; */                              \
+  svt_avm_fn_ptr[BT].jsdaf = JSDAF;                                    \
   /* svt_avm_fn_ptr[BT].jsvaf = JSVAF; */
 
 #define HIGHBD_BFP_WRAPPER(WIDTH, HEIGHT, BD)                                \
@@ -60,8 +60,56 @@ static avm_variance_fn_ptr_t *svt_avm_fn_ptr;
       avm_highbd_##BD##_sub_pixel_variance##WIDTH##x##HEIGHT,                \
       avm_highbd_##BD##_sub_pixel_avg_variance##WIDTH##x##HEIGHT,            \
       avm_highbd_sad##WIDTH##x##HEIGHT##x4d_bits##BD,                        \
-      avm_highbd_dist_wtd_sad##WIDTH##x##HEIGHT##_avg_bits##BD,              \
+      avm_highbd_cwp_sad##WIDTH##x##HEIGHT##_avg_bits##BD,                   \
       avm_highbd_##BD##_dist_wtd_sub_pixel_avg_variance##WIDTH##x##HEIGHT)
+
+#define MAKE_BFP_SADAVG_WRAPPER(fnname)                                        \
+  static unsigned int fnname##_bits8(                                          \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,     \
+      int ref_stride, const uint16_t *second_pred) {                           \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred);   \
+  }                                                                            \
+  static unsigned int fnname##_bits10(                                         \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,     \
+      int ref_stride, const uint16_t *second_pred) {                           \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred) >> \
+           2;                                                                  \
+  }
+#if 0 // parked: AVM's 12-bit arm of MAKE_BFP_SADAVG_WRAPPER
+  static unsigned int fnname##_bits12(                                         \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,     \
+      int ref_stride, const uint16_t *second_pred) {                           \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred) >> \
+           4;                                                                  \
+  }
+#endif
+
+#define MAKE_BFP_JSADAVG_WRAPPER(fnname)                                    \
+  static unsigned int fnname##_bits8(                                       \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,  \
+      int ref_stride, const uint16_t *second_pred,                          \
+      const CWP_PARAMS *cwp_param) {                                        \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred, \
+                  cwp_param);                                               \
+  }                                                                         \
+  static unsigned int fnname##_bits10(                                      \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,  \
+      int ref_stride, const uint16_t *second_pred,                          \
+      const CWP_PARAMS *cwp_param) {                                        \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred, \
+                  cwp_param) >>                                             \
+           2;                                                               \
+  }
+#if 0 // parked: AVM's 12-bit arm of MAKE_BFP_JSADAVG_WRAPPER
+  static unsigned int fnname##_bits12(                                      \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr,  \
+      int ref_stride, const uint16_t *second_pred,                          \
+      const CWP_PARAMS *cwp_param) {                                        \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride, second_pred, \
+                  cwp_param) >>                                             \
+           4;                                                               \
+  }
+#endif
 
 #define MAKE_BFP_SAD_WRAPPER(fnname)                                       \
   static unsigned int fnname##_bits8(                                      \
@@ -105,65 +153,122 @@ static avm_variance_fn_ptr_t *svt_avm_fn_ptr;
   }
 #endif
 
-// AVM's per-size SAD wrappers. MAKE_BFP_SADAVG_WRAPPER and MAKE_BFP_JSADAVG_WRAPPER are
-// not brought over: SVT's variance vtable has no sdaf or jsdaf (avm_dsp/variance.h).
+// AVM's per-size SAD wrappers.
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x16)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad64x16_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad64x16_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x16x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x64)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad16x64_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad16x64_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x64x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x8)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad32x8_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad32x8_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x8x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x32)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad8x32_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad8x32_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x32x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x4)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad16x4_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad16x4_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x4x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x16)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad4x16_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad4x16_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x16x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x16)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad32x16_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad32x16_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x16x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x32)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad16x32_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad16x32_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x32x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x32)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad64x32_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad64x32_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x32x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x64)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad32x64_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad32x64_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x64x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x32)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad32x32_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad32x32_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x32x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x64)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad64x64_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad64x64_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x64x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x16)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad16x16_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad16x16_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x16x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x8)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad16x8_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad16x8_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x8x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x16)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad8x16_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad8x16_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x16x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x8)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad8x8_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad8x8_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x8x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x4)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad8x4_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad8x4_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x4x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x8)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad4x8_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad4x8_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x8x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x4)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad4x4_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad4x4_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x4x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x128)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad128x128_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad128x128_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x128x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x64)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad128x64_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad128x64_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x64x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x128)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad64x128_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad64x128_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x128x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x8)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad64x8_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad64x8_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x8x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x64)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad8x64_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad8x64_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x64x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x4)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad32x4_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad32x4_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x4x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x32)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad4x32_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad4x32_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x32x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x256)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad128x256_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad128x256_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x256x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad256x128)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad256x128_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad256x128_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x128x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad256x256)
+MAKE_BFP_SADAVG_WRAPPER(avm_highbd_sad256x256_avg)
+MAKE_BFP_JSADAVG_WRAPPER(avm_highbd_cwp_sad256x256_avg)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x256x4d)
 
 #define HIGHBD_MBFP(BT, MCSDF, MCSVF) \

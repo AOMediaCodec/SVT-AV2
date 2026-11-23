@@ -557,20 +557,64 @@ HIGHBD_MSE(16, 8)
 HIGHBD_MSE(8, 16)
 HIGHBD_MSE(8, 8)
 //
-// void avm_highbd_comp_avg_pred_c(uint16_t *comp_pred, const uint16_t *pred,
-//                                 int width, int height, const uint16_t *ref,
-//                                 int ref_stride) {
-//   int i, j;
-//   for (i = 0; i < height; ++i) {
-//     for (j = 0; j < width; ++j) {
-//       const int tmp = pred[j] + ref[j];
-//       comp_pred[j] = ROUND_POWER_OF_TWO(tmp, 1);
-//     }
-//     comp_pred += width;
-//     pred += width;
-//     ref += ref_stride;
-//   }
-// }
+void avm_highbd_comp_avg_pred_c(uint16_t *comp_pred, const uint16_t *pred,
+                                int width, int height, const uint16_t *ref,
+                                int ref_stride) {
+  int i, j;
+  for (i = 0; i < height; ++i) {
+    for (j = 0; j < width; ++j) {
+      const int tmp = pred[j] + ref[j];
+      comp_pred[j] = ROUND_POWER_OF_TWO(tmp, 1);
+    }
+    comp_pred += width;
+    pred += width;
+    ref += ref_stride;
+  }
+}
+
+void avm_highbd_cwp_upsampled_c(MACROBLOCKD *xd, const struct AV2Common *const cm,
+                                int mi_row, int mi_col, const MV *const mv,
+                                uint16_t *comp_pred, const uint16_t *pred, int width,
+                                int height, int subpel_x_q3, int subpel_y_q3,
+                                const uint16_t *ref, int ref_stride, int bd,
+                                const CWP_PARAMS *cwp_param, int subpel_search,
+                                int is_scaled_ref) {
+  int i, j;
+  const int fwd_offset = cwp_param->fwd_offset;
+  const int bck_offset = cwp_param->bck_offset;
+  avm_highbd_upsampled_pred(xd, cm, mi_row, mi_col, mv, comp_pred, width,
+                            height, subpel_x_q3, subpel_y_q3, ref, ref_stride,
+                            bd, subpel_search, is_scaled_ref);
+
+  for (i = 0; i < height; i++) {
+    for (j = 0; j < width; j++) {
+      int tmp = pred[j] * bck_offset + comp_pred[j] * fwd_offset;
+      tmp = ROUND_POWER_OF_TWO(tmp, DIST_PRECISION_BITS);
+      comp_pred[j] = (uint16_t)tmp;
+    }
+    comp_pred += width;
+    pred += width;
+  }
+}
+
+void avm_highbd_cwp_c(uint16_t *comp_pred, const uint16_t *pred, int width,
+                      int height, const uint16_t *ref, int ref_stride,
+                      const CWP_PARAMS *cwp_param) {
+  int i, j;
+  const int fwd_offset = cwp_param->fwd_offset;
+  const int bck_offset = cwp_param->bck_offset;
+
+  for (i = 0; i < height; ++i) {
+    for (j = 0; j < width; ++j) {
+      int tmp = pred[j] * bck_offset + ref[j] * fwd_offset;
+      tmp = ROUND_POWER_OF_TWO(tmp, DIST_PRECISION_BITS);
+      comp_pred[j] = (uint16_t)tmp;
+    }
+    comp_pred += width;
+    pred += width;
+    ref += ref_stride;
+  }
+}
 //
 void avm_highbd_upsampled_pred_c(MACROBLOCKD* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
                                  const MV* const mv, uint16_t* comp_pred, int width, int height, int subpel_x_q3,
