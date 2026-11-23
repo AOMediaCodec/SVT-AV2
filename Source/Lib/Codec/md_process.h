@@ -472,9 +472,11 @@ typedef struct WmCtrls {
     // Number of iterations to use in the refinement search; each iteration searches the cardinal
     // neighbours around the best-so-far position; 0 is no refinement
     uint8_t refinement_iterations;
-    // MDS0: default method. MDS1-3: refine survivors at the selected stage.
-    // Skipped stages fall forward. Delta winner limits apply only at MDS0.
+    // MDS0: search at injection. MDS1-3: refine survivors at the selected stage.
+    // Skipped stages fall forward. The WARP_DELTA param search uses delta_refinement_stage.
     MdStage refinement_stage;
+    // refinement_stage of the WARP_DELTA param search; takes effect only when later than refinement_stage
+    MdStage delta_refinement_stage;
     // Neighbour pattern for the refinement search: SQUARE also searches the diagonals
     WARP_SEARCH_METHOD warp_search_method;
     // Number of leading WRL entries that also get a WARPMV-with-MVD variant; 0 disables the mode
@@ -488,14 +490,6 @@ typedef struct WmCtrls {
     // less thorough than jointly refining all of them together each pass
     uint8_t fast_warp_delta_decoupled_search;
     uint8_t early_term_warp_delta_refine_th_perc; // 0 disables early termination
-    // From this pyramid level on, six-param WARP_DELTA cands skip the delta search at injection; it runs after MDS0
-    // for the best survivors only (0: always search at injection)
-    uint8_t six_param_winner_min_pyr;
-    // Same as six_param_winner_min_pyr, for four-param WARP_DELTA cands
-    uint8_t four_param_winner_min_pyr;
-    // Max number of MDS0 survivors that get the deferred delta search; only used when six_param_winner_min_pyr or
-    // four_param_winner_min_pyr is set
-    uint8_t max_winner_cands;
     // No WARP_DELTA search for references with index > 2 (avm prune_warp_delta_by_ref_idx)
     bool prune_warp_delta_by_ref_idx;
     uint8_t prune_warp_delta_modes;

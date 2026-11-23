@@ -3457,7 +3457,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
         if (enc_mode <= ENC_MR) {
             wm_level = 1;
         } else if (enc_mode <= ENC_M1) {
-            wm_level = is_base ? 2 : is_not_last_layer ? 3 : 5;
+            wm_level = is_not_last_layer ? 2 : 5;
         } else if (enc_mode <= ENC_M5) {
             wm_level = is_base ? 4 : is_not_last_layer ? 5 : 0;
         } else if (enc_mode <= ENC_M6) {
@@ -4458,10 +4458,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 0;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 0;
-        wm_ctrls->four_param_winner_min_pyr = 0;
-        wm_ctrls->max_winner_cands          = 0;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_0;
         break;
     case 1:
         wm_ctrls->enabled                              = 1;
@@ -4481,10 +4479,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 0;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 0;
-        wm_ctrls->four_param_winner_min_pyr = 0;
-        wm_ctrls->max_winner_cands          = 0;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_0;
         break;
     case 2:
         wm_ctrls->enabled                              = 1;
@@ -4504,10 +4500,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_0;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 1;
-        wm_ctrls->four_param_winner_min_pyr = 1;
-        wm_ctrls->max_winner_cands          = 2;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
         break;
     case 3:
         wm_ctrls->enabled                              = 1;
@@ -4527,10 +4521,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 1;
-        wm_ctrls->four_param_winner_min_pyr = 1;
-        wm_ctrls->max_winner_cands          = 2;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
         break;
     case 4:
         wm_ctrls->enabled                              = 1;
@@ -4550,10 +4542,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 0;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 1;
-        wm_ctrls->four_param_winner_min_pyr = 1;
-        wm_ctrls->max_winner_cands          = 2;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
         break;
     case 5:
         wm_ctrls->enabled                              = 1;
@@ -4573,10 +4563,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 1;
-        wm_ctrls->four_param_winner_min_pyr = 1;
-        wm_ctrls->max_winner_cands          = 2;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled                              = 1;
@@ -4596,10 +4584,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->prune_warp_delta_modes               = 3;
         wm_ctrls->refine_early_term                    = 1;
         wm_ctrls->refinement_stage                     = MD_STAGE_1;
-        // Only used when refinement_stage is MD_STAGE_0
-        wm_ctrls->six_param_winner_min_pyr  = 1;
-        wm_ctrls->four_param_winner_min_pyr = 1;
-        wm_ctrls->max_winner_cands          = 2;
+        // Takes effect only when later than refinement_stage
+        wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
         break;
     default:
         assert(0);
