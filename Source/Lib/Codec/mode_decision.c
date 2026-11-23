@@ -1157,11 +1157,13 @@ static bool is_valid_comp_ref_priority(ModeDecisionContext* ctx, PREDICTION_MODE
     return false;
 }
 
+#if 0
 #define BIPRED_3x3_REFINMENT_POSITIONS 8
 
 static int8_t allow_refinement_flag[BIPRED_3x3_REFINMENT_POSITIONS] = {1, 0, 1, 0, 1, 0, 1, 0};
 static int8_t bipred_3x3_x_pos[BIPRED_3x3_REFINMENT_POSITIONS]      = {-1, -1, 0, 1, 1, 1, 0, -1};
 static int8_t bipred_3x3_y_pos[BIPRED_3x3_REFINMENT_POSITIONS]      = {0, 1, 1, 1, 0, -1, -1, -1};
+#endif
 
 // Determines if inter MVP compound modes should be skipped based on info from neighbouring blocks/ref frame types.
 static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, const MV_REFERENCE_FRAME rf[2]) {
@@ -4956,6 +4958,7 @@ void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionConte
     RESTORE_MI(xd->mi[0], mi0org);
 }
 
+#if 0
 static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt          = (*candidate_total_cnt);
@@ -5203,6 +5206,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
 
     (*candidate_total_cnt) = cand_total_cnt;
 }
+#endif
 
 static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                       const bool allow_bipred) {
@@ -6452,12 +6456,14 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                 av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             }
         }
+#if 0
         if (ctx->bipred3x3_ctrls.enabled && allow_bipred) {
             av2_inject_bipred3x3_candidates(pcs, ctx, &cand_total_cnt);
         }
         if (ctx->unipred3x3_injection) {
             av2_inject_unipred3x3_candidates(pcs, ctx, &cand_total_cnt);
         }
+#endif
         if (ctx->inject_new_pme && ctx->updated_enable_pme) {
             av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
