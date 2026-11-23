@@ -689,6 +689,8 @@ typedef struct IntrabcCtrls {
     uint8_t min_block_size_hash;
     // After a hash hit: 0 = stop; 1 = also NSTEP/mesh, keep the cheaper by search cost; 2 = also NSTEP/mesh, keep both
     uint8_t hash_hit_search;
+    // Full-pel search: 1 = NSTEP (the mesh search below runs only after NSTEP); 0 = the frame's MV search method
+    bool use_nstep;
     // Maximum width of a 4-row block (h = 4) allowed for mesh search; 0 = none, 32 = all, Higher = slower
     uint8_t mesh_max_w_h4;
     // Maximum height of a 4-column block (w = 4) allowed for mesh search; 0 = none, 32 = all, Higher = slower

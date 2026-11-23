@@ -1529,6 +1529,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 1;
+        intrabc_ctrls->use_nstep                     = 1;
         intrabc_ctrls->mesh_max_w_h4                 = 32;
         intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
@@ -1547,6 +1548,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->use_nstep                     = 1;
         intrabc_ctrls->mesh_max_w_h4                 = 8;
         intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
@@ -1565,6 +1567,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->use_nstep                     = 0;
         intrabc_ctrls->mesh_max_w_h4                 = 8;
         intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
@@ -1583,6 +1586,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->use_nstep                     = 0;
         intrabc_ctrls->mesh_max_w_h4                 = 8;
         intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
@@ -1601,6 +1605,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->min_block_size_hash           = 4;
         intrabc_ctrls->hash_hit_search               = 0;
+        intrabc_ctrls->use_nstep                     = 0;
         intrabc_ctrls->mesh_max_w_h4                 = 8;
         intrabc_ctrls->mesh_max_h_w4                 = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
