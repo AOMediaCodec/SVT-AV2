@@ -114,3 +114,31 @@ python3 test/multiview/multiview_cut.py --cmp-tail cut2.dec_v1.yuv stereo_v1.yuv
 
 `multiview_cut.py --cmp-tail` checks that the decoding of the cut equals the last
 recon pictures of the view, as many as the cut has temporal units.
+
+## Stereo test vectors and the gain test
+
+The test vectors `bbb3d_0102`, `bbb3d_0201` and `bbb3d_0301` are three stereo
+clips, each a `_left` and a `_right` y4m file: 512x288, 60 fps, 32 frames,
+8-bit 4:2:0, BT.709 limited range. They are taken from Big Buck Bunny 3D,
+(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org, licensed under
+the Creative Commons Attribution 3.0 license. The source is the set of cropped
+4000x4500 PNG frames on media.xiph.org/BBB/bbb3d/video/png (left eye on top,
+right eye below): scene 01_02 frames 50 to 81, scene 02_01 frames 300 to 331,
+scene 03_01 frames 60 to 91. Each eye is scaled to 512x288, for example:
+
+```bash
+S="scale=512:288:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p"
+ffmpeg -framerate 60 -start_number 60 -i 03_01/%04d.png -filter_complex \
+  "[0]split[a][b];[a]crop=4000:2250:0:0,$S[l];[b]crop=4000:2250:0:2250,$S[r]" \
+  -map "[l]" -frames:v 32 bbb3d_0301_512x288_60_left.y4m \
+  -map "[r]" -frames:v 32 bbb3d_0301_512x288_60_right.y4m
+```
+
+`MultiviewGainTest` in `SvtAv2UnitTests` codes `bbb3d_0301` as a two-view
+stream and as two single-view streams at four q-indices. It fails when the
+BD-rate of view 0 of the two-view stream against its single-view encode leaves
+±3%, or when the BD-rate of multi-view coding against simulcast rises above its
+limit. It is skipped when `SVT_AV2_TEST_VECTOR_PATH` does not hold the clip.
+The clips are added to `test/e2e_test/test_vector_list.txt` once they are
+uploaded to the test data storage (storage.googleapis.com/aom-test-data), in a
+change of that list alone: CI caches the test vectors from master.

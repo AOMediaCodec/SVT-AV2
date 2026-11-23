@@ -62,6 +62,7 @@ endif()
 set(arch_neutral_files
     BitstreamWriterTest.cc
     MetadataBufferTest.cc
+    MultiviewGainTest.cc
     MultiviewTest.cc
     unit_test.h
     unit_test_utility.c
