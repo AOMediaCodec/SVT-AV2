@@ -4221,6 +4221,7 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
 }
 
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base, ResolutionRange input_resolution) {
+    UNUSED(input_resolution);
     uint8_t jmvd_level;
 
     if (enc_mode <= ENC_MR) {
@@ -4228,17 +4229,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base, Resolu
     } else if (enc_mode <= ENC_M0) {
         jmvd_level = 2;
     } else if (enc_mode <= ENC_M1) {
-        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
-            jmvd_level = 2;
-        } else {
-            jmvd_level = is_base ? 2 : 0;
-        }
-    } else if (enc_mode <= ENC_M2) {
-        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
-            jmvd_level = 2;
-        } else {
-            jmvd_level = 0;
-        }
+        jmvd_level = is_base ? 2 : 0;
     } else {
         jmvd_level = 0;
     }
