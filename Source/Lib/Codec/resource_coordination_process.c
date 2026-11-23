@@ -771,6 +771,15 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_mvd_sign_derive = scs->mvd_sign_derive_ctrls.enabled;
     p->enable_sdp             = !p->monochrome && scs->sdp_ctrls.intra_sdp;
     p->enable_extended_sdp    = p->enable_sdp && !p->single_picture_header_flag && scs->sdp_ctrls.ext_sdp;
+#if CHKN_UV422_TEMP
+    // 4:2:2 and 4:4:4 start from a minimal tool set; the per-picture side is in the PD and MD signal derivation
+    if (scs->static_config.encoder_color_format != SVT_YUV420) {
+        p->enable_cfl_intra = 0;
+        p->enable_mhccp     = 0;
+        p->enable_cctx      = 0;
+        p->enable_ccso      = 0;
+    }
+#endif
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
