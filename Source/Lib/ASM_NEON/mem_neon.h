@@ -430,6 +430,13 @@ static inline void load_s16_4x4(const int16_t* s, ptrdiff_t p, int16x4_t* const 
     *s3 = vld1_s16(s);
 }
 
+static inline void load_s16_4x8(const int16_t* s, ptrdiff_t p, int16x4_t* const s0, int16x4_t* const s1,
+                                int16x4_t* const s2, int16x4_t* const s3, int16x4_t* const s4, int16x4_t* const s5,
+                                int16x4_t* const s6, int16x4_t* const s7) {
+    load_s16_4x4(s + 0, p, s0, s1, s2, s3);
+    load_s16_4x4(s + 4 * p, p, s4, s5, s6, s7);
+}
+
 static inline void store_u8_8x8(uint8_t* s, ptrdiff_t p, const uint8x8_t s0, const uint8x8_t s1, const uint8x8_t s2,
                                 const uint8x8_t s3, const uint8x8_t s4, const uint8x8_t s5, const uint8x8_t s6,
                                 const uint8x8_t s7) {
@@ -1131,14 +1138,25 @@ static inline int32x4_t load_s32_2x2(int32_t* s, ptrdiff_t stride) {
     return vcombine_s32(vld1_s32(s), vld1_s32(s + stride));
 }
 
-static inline void load_s32_4x2(int32_t* s, ptrdiff_t p, int32x4_t* s1, int32x4_t* s2) {
+static inline void load_s32_4x2(const int32_t* s, ptrdiff_t p, int32x4_t* s1, int32x4_t* s2) {
     *s1 = vld1q_s32(s);
     s += p;
     *s2 = vld1q_s32(s);
 }
 
-static inline void load_s32_4x8(int32_t* s, ptrdiff_t p, int32x4_t* s0, int32x4_t* s1, int32x4_t* s2, int32x4_t* s3,
-                                int32x4_t* s4, int32x4_t* s5, int32x4_t* s6, int32x4_t* s7) {
+static inline void load_s32_4x4(const int32_t* s, ptrdiff_t p, int32x4_t* s0, int32x4_t* s1, int32x4_t* s2,
+                                int32x4_t* s3) {
+    *s0 = vld1q_s32(s);
+    s += p;
+    *s1 = vld1q_s32(s);
+    s += p;
+    *s2 = vld1q_s32(s);
+    s += p;
+    *s3 = vld1q_s32(s);
+}
+
+static inline void load_s32_4x8(const int32_t* s, ptrdiff_t p, int32x4_t* s0, int32x4_t* s1, int32x4_t* s2,
+                                int32x4_t* s3, int32x4_t* s4, int32x4_t* s5, int32x4_t* s6, int32x4_t* s7) {
     *s0 = vld1q_s32(s);
     s += p;
     *s1 = vld1q_s32(s);
@@ -1181,6 +1199,16 @@ static inline void store_u32_4x4(uint32_t* s, ptrdiff_t p, uint32x4_t s1, uint32
     vst1q_u32(s, s3);
     s += p;
     vst1q_u32(s, s4);
+}
+
+static inline void store_s32_4x4(int32_t* s, ptrdiff_t p, int32x4_t s0, int32x4_t s1, int32x4_t s2, int32x4_t s3) {
+    vst1q_s32(s, s0);
+    s += p;
+    vst1q_s32(s, s1);
+    s += p;
+    vst1q_s32(s, s2);
+    s += p;
+    vst1q_s32(s, s3);
 }
 
 static inline int16x8_t load_tran_low_to_s16q(const tran_low_t* buf) {

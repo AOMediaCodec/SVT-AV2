@@ -2282,7 +2282,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
-    SET_ONLY_C(fwd_txfm, fwd_txfm_c);
+    SET_NEON(fwd_txfm, fwd_txfm_c, fwd_txfm_neon);
     SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
     SET_ONLY_C(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c);
     SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);

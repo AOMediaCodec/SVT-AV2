@@ -243,4 +243,12 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // EN_AVX512_SUPPORT
 #endif  // ARCH_X86_64
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AvmFwdTxfm2dTest,
+    ::testing::Combine(::testing::Values((uint64_t)SVT_CPU_FLAGS_NEON),
+                       ::testing::Values(fwd_txfm_neon),
+                       ::testing::Values(8, 10)));
+#endif  // ARCH_AARCH64
+
 }  // namespace

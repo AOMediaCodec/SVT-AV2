@@ -2356,6 +2356,8 @@ void svt_enc_msb_pack2d_neon(uint8_t *in8_bit_buffer, uint32_t in8_stride, uint8
                                 uint16_t *out16_bit_buffer, uint32_t inn_stride, uint32_t out_stride, uint32_t width,
                                 uint32_t height);
 
+void fwd_txfm_neon(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
+
 #endif
 
 #ifdef ARCH_X86_64
