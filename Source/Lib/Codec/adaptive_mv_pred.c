@@ -223,8 +223,13 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
 
         // The CDF update reads the CfL alphas of every CfL block, derived-alpha and MHCCP ones too, which never set
         // them: without this, they hold what the previous picture left in the mode info
-        xd->mi[0]->cfl_alpha_signs          = 0;
-        xd->mi[0]->cfl_alpha_idx            = 0;
+        xd->mi[0]->cfl_alpha_signs = 0;
+        xd->mi[0]->cfl_alpha_idx   = 0;
+        // The candidates copied from the block's mode info keep its warp reference and precision indices, which the
+        // WARP_CAUSAL ones never set, and the flexible MV resolution injection compares them to drop the candidates
+        // already injected: without this, they also hold what the previous picture left
+        xd->mi[0]->warp_ref_idx             = 0;
+        xd->mi[0]->warp_precision_idx       = 0;
         xd->mi[0]->segment_id               = 0;
         xd->mi[0]->motion_mode              = SIMPLE_TRANSLATION;
         xd->mi[0]->interp_fltr              = 0;
