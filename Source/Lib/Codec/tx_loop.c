@@ -292,7 +292,7 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 
 static void clear_avm_txb_scratch(ModeDecisionContext* ctx, int bw, int bh, int ss_x, int ss_y) {
     const uint32_t n_y  = ctx->avm_txb_dirty_y ? ctx->avm_txb_dirty_y : MAX_TXB_BLOCK_INDEX;
-    const uint32_t n_uv = ctx->avm_txb_dirty_uv ? ctx->avm_txb_dirty_uv : MAX_TXB_BLOCK_INDEX_UV;
+    const uint32_t n_uv = ctx->avm_txb_dirty_uv ? ctx->avm_txb_dirty_uv : ctx->txb_block_index_uv_count;
     memset(ctx->avm_eob.y, 0, n_y * sizeof(ctx->avm_eob.y[0]));
     memset(ctx->avm_bob.y, 0, n_y * sizeof(ctx->avm_bob.y[0]));
     memset(ctx->avm_txb_ctx.y, 0, n_y * sizeof(ctx->avm_txb_ctx.y[0]));
@@ -303,7 +303,7 @@ static void clear_avm_txb_scratch(ModeDecisionContext* ctx, int bw, int bh, int 
     memset(ctx->avm_txb_ctx.u, 0, n_uv * sizeof(ctx->avm_txb_ctx.u[0]));
     memset(ctx->avm_txb_ctx.v, 0, n_uv * sizeof(ctx->avm_txb_ctx.v[0]));
     ctx->avm_txb_dirty_y  = MIN(MAX_TXB_BLOCK_INDEX, (uint32_t)((bw >> 2) * (bh >> 2)));
-    ctx->avm_txb_dirty_uv = MIN(MAX_TXB_BLOCK_INDEX_UV,
+    ctx->avm_txb_dirty_uv = MIN(ctx->txb_block_index_uv_count,
                                 (uint32_t)(MAX(1, (MAX(bw, 8) >> ss_x) >> 2) * MAX(1, (MAX(bh, 8) >> ss_y) >> 2)));
 }
 
@@ -2058,9 +2058,18 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     x->txt_ctrls        = ctx->txt_ctrls;
     x->tcq_ctrls        = ctx->tcq_ctrls;
     x->svt_cctx_enabled = ctx->cctx_ctrls.enabled;
-    memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
-    memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
-    memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+    {
+        const uint32_t n_uv = ctx->txb_block_index_uv_count;
+        memset(ctx->avm_eob.y, 0, sizeof(ctx->avm_eob.y));
+        memset(ctx->avm_eob.u, 0, n_uv * sizeof(ctx->avm_eob.u[0]));
+        memset(ctx->avm_eob.v, 0, n_uv * sizeof(ctx->avm_eob.v[0]));
+        memset(ctx->avm_bob.y, 0, sizeof(ctx->avm_bob.y));
+        memset(ctx->avm_bob.u, 0, n_uv * sizeof(ctx->avm_bob.u[0]));
+        memset(ctx->avm_bob.v, 0, n_uv * sizeof(ctx->avm_bob.v[0]));
+        memset(ctx->avm_txb_ctx.y, 0, sizeof(ctx->avm_txb_ctx.y));
+        memset(ctx->avm_txb_ctx.u, 0, n_uv * sizeof(ctx->avm_txb_ctx.u[0]));
+        memset(ctx->avm_txb_ctx.v, 0, n_uv * sizeof(ctx->avm_txb_ctx.v[0]));
+    }
     memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
     ctx->avm_txb_dirty_y    = 0;
     ctx->avm_txb_dirty_uv   = 0;

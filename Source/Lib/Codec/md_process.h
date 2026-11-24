@@ -747,26 +747,28 @@ typedef struct PC_TREE {
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
 // the SVT-style txb offset.
 #define MAX_TXB_BLOCK_INDEX MAX_MIB_SQUARE
-// Chroma is a quarter of the luma area, so a quarter of the luma block index range. Above 128x128 a
-// block takes more than one chroma transform, so these are indexed well past the transform count.
-#define MAX_TXB_BLOCK_INDEX_UV (MAX_TXB_BLOCK_INDEX >> 2)
+// The chroma block index range is the luma one scaled by the chroma area (a quarter for 4:2:0, half for 4:2:2, all
+// of it for 4:4:4), so the chroma arrays are allocated for the color format (txb_block_index_uv_count entries). Above
+// 128x128 (above 64x64 for 4:4:4) a block takes more than one chroma transform, so these are indexed well past the
+// transform count.
+#define MAX_TXB_BLOCK_INDEX_UV(ss_x, ss_y) (MAX_TXB_BLOCK_INDEX >> ((ss_x) + (ss_y)))
 
 typedef struct AvmEobData {
-    uint16_t y[MAX_TXB_BLOCK_INDEX];
-    uint16_t u[MAX_TXB_BLOCK_INDEX_UV];
-    uint16_t v[MAX_TXB_BLOCK_INDEX_UV];
+    uint16_t  y[MAX_TXB_BLOCK_INDEX];
+    uint16_t* u;
+    uint16_t* v;
 } AvmEobData;
 
 typedef struct AvmBobData {
-    uint16_t y[MAX_TXB_BLOCK_INDEX];
-    uint16_t u[MAX_TXB_BLOCK_INDEX_UV];
-    uint16_t v[MAX_TXB_BLOCK_INDEX_UV];
+    uint16_t  y[MAX_TXB_BLOCK_INDEX];
+    uint16_t* u;
+    uint16_t* v;
 } AvmBobData;
 
 typedef struct AvmTxbCtxData {
-    uint8_t y[MAX_TXB_BLOCK_INDEX];
-    uint8_t u[MAX_TXB_BLOCK_INDEX_UV];
-    uint8_t v[MAX_TXB_BLOCK_INDEX_UV];
+    uint8_t  y[MAX_TXB_BLOCK_INDEX];
+    uint8_t* u;
+    uint8_t* v;
 } AvmTxbCtxData;
 
 // reuse_mode_cache: number of NONE-search winners kept per block, lowest cost first (avm NUMBER_OF_CACHED_MODES)
@@ -1095,6 +1097,7 @@ typedef struct ModeDecisionContext {
     AvmEobData    avm_eob;
     AvmBobData    avm_bob;
     AvmTxbCtxData avm_txb_ctx;
+    uint32_t      txb_block_index_uv_count; // entries of the chroma arrays of avm_eob / avm_bob / avm_txb_ctx
     uint32_t      avm_txb_dirty_y;
     uint32_t      avm_txb_dirty_uv;
     // avm's per-4x4-unit entropy context (cul_level packed with the dc_sign bits) for the block just
@@ -1202,7 +1205,7 @@ typedef struct ModeDecisionContext {
     uint8_t ibc_cur_sb;
     // Recon writer map of the SB: per 4x4 unit, the recon id of the block recon copied there last (0: not known)
     uint32_t recon_map_y[MAX_MIB_SQUARE];
-    uint32_t recon_map_uv[MAX_MIB_SQUARE / 4];
+    uint32_t* recon_map_uv; // MAX_MIB_SQUARE scaled by the chroma area of the color format
     int      recon_map_stride;
     // hbd_md of the recon picture the map describes; UINT8_MAX when the map is to be reset before its next use
     uint8_t recon_map_hbd;

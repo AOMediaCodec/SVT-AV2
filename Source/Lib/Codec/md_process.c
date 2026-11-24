@@ -31,6 +31,13 @@ static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
     SVT_FREE_ARRAY(obj->part_boundaries);
+    SVT_FREE_ARRAY(obj->avm_eob.u);
+    SVT_FREE_ARRAY(obj->avm_eob.v);
+    SVT_FREE_ARRAY(obj->avm_bob.u);
+    SVT_FREE_ARRAY(obj->avm_bob.v);
+    SVT_FREE_ARRAY(obj->avm_txb_ctx.u);
+    SVT_FREE_ARRAY(obj->avm_txb_ctx.v);
+    SVT_FREE_ARRAY(obj->recon_map_uv);
 
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
@@ -612,6 +619,20 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
     ctx->color_format = color_format;
+    {
+        // Chroma arrays indexed by the 4x4 units of the chroma plane, for the largest SB
+        const uint32_t ss_x           = get_chroma_ssx(color_format);
+        const uint32_t ss_y           = get_chroma_ssy(color_format);
+        ctx->txb_block_index_uv_count = MAX_TXB_BLOCK_INDEX_UV(ss_x, ss_y);
+        const uint32_t n_uv           = ctx->txb_block_index_uv_count;
+        SVT_CALLOC_ARRAY(ctx->avm_eob.u, n_uv);
+        SVT_CALLOC_ARRAY(ctx->avm_eob.v, n_uv);
+        SVT_CALLOC_ARRAY(ctx->avm_bob.u, n_uv);
+        SVT_CALLOC_ARRAY(ctx->avm_bob.v, n_uv);
+        SVT_CALLOC_ARRAY(ctx->avm_txb_ctx.u, n_uv);
+        SVT_CALLOC_ARRAY(ctx->avm_txb_ctx.v, n_uv);
+        SVT_CALLOC_ARRAY(ctx->recon_map_uv, MAX_MIB_SQUARE >> (ss_x + ss_y));
+    }
 
     ctx->hbd_md = enable_hbd_mode_decision;
 
