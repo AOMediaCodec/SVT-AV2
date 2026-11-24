@@ -38,6 +38,7 @@ extern "C" {
 // Debugging macros
 #define OPT_PADDING                1 // Rewrite svt_aom_generate_padding: use svt_memset per-row for horizontal padding and svt_memcpy for vertical row replication; reduces 4 temp pointers to 2, eliminates sizeof(uint8_t) multiplier.
 #define OPT_ME_STATIC_B64          1 // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold, skip all HME + integer ME, set all MVs to (0,0), approximate sub-block SADs
+#define EN_3X3_INJECTION           0 // Enable unipred3x3 and bipred3x3 candidate injection
 #define DISALLOW_4X4        0 // Disallow 4xN blocks
 #define ALWAYS_USE_INTRA    1 // RTC path: stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         0

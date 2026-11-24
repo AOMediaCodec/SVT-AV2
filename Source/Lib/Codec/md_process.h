@@ -154,7 +154,7 @@ typedef struct CctxControls {
     uint8_t enabled;
 } CctxControls;
 
-#if 0
+#if EN_3X3_INJECTION
 typedef struct Bipred3x3Controls {
     // Specifies whether to refine the ME-MV(s) of bipred @ mds0 or not (0: OFF, 1: ON)
     uint8_t enabled;
@@ -948,7 +948,7 @@ typedef struct ModeDecisionContext {
     AmvdCtrls         amvd_ctrls;
     // Chroma blind @ MD: luma only (used for PD_PASS_0)
     bool              chroma_blind;
-#if 0
+#if EN_3X3_INJECTION
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
 #endif
