@@ -524,10 +524,11 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
         }
     }
 }
-static const uint32_t disable_cdef_th[4][INPUT_SIZE_COUNT] = {{0, 0, 0, 0, 0, 0, 0},
+static const uint32_t disable_cdef_th[5][INPUT_SIZE_COUNT] = {{0, 0, 0, 0, 0, 0, 0},
                                                               {100, 200, 500, 800, 1000, 1000, 1000},
                                                               {900, 1000, 2000, 3000, 4000, 4000, 4000},
-                                                              {6000, 7000, 8000, 9000, 10000, 10000, 10000}};
+                                                              {6000, 7000, 8000, 9000, 10000, 10000, 10000},
+                                                              {12000, 14000, 16000, 18000, 20000, 20000, 20000}};
 
 // Return true if CDEF can be skipped, false if it should be performed
 static bool me_based_cdef_skip(PictureControlSet* pcs) {
