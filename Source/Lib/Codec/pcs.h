@@ -669,7 +669,7 @@ typedef struct CdefSearchControls {
 } CdefSearchControls;
 
 typedef struct CdefReconControls {
-    // Threshold used to disable based on ME distortion, there are four levels of thresholds [0..3], 0 = off
+    // Threshold used to disable based on ME distortion, there are five levels of thresholds [0..4], 0 = off
     uint8_t zero_filter_strength_lvl;
 } CdefReconControls;
 

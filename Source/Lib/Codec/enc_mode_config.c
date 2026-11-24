@@ -949,6 +949,9 @@ static void set_cdef_recon_controls(PictureParentControlSet* pcs, uint8_t cdef_r
     case 2:
         cdef_ctrls->zero_filter_strength_lvl = 3;
         break;
+    case 3: // level 2 with 2x the ME-distortion thresholds
+        cdef_ctrls->zero_filter_strength_lvl = 4;
+        break;
     default:
         assert(0);
         break;
@@ -1121,6 +1124,21 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->skip_top_layers                    = 4;
         ctrls->avm_use_ref_frame_filters          = 1;
         ctrls->avm_chroma_base_only               = 1;
+        ctrls->avm_stat_merge_eval                = 1;
+        ctrls->avm_stat_class_search              = 1;
+        break;
+    case 11: // level 10 without chroma restoration (no wiener_uv in the decoder)
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 0;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 256;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
+        ctrls->avm_skip_frame_filter_rounding     = 1;
+        ctrls->skip_top_layers                    = 4;
+        ctrls->avm_use_ref_frame_filters          = 1;
+        ctrls->avm_chroma_base_only               = 0;
         ctrls->avm_stat_merge_eval                = 1;
         ctrls->avm_stat_class_search              = 1;
         break;
@@ -1311,23 +1329,28 @@ uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
 }
 
 // Returns the level for Wiener restoration filter
-static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution, uint8_t is_base) {
+static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t fast_decode, uint8_t input_resolution,
+                                                   uint8_t is_base) {
     uint8_t wn_filter_lvl = 0;
 
-    if (enc_mode <= ENC_MR) {
-        wn_filter_lvl = 1;
-    } else if (enc_mode <= ENC_M0) {
-        wn_filter_lvl = 8;
-    } else if (enc_mode <= ENC_M2) {
-        wn_filter_lvl = 9;
-    } else if (enc_mode <= ENC_M4) {
-        wn_filter_lvl = is_base ? 9 : 6;
-    } else if (enc_mode <= ENC_M5) {
-        wn_filter_lvl = 7;
-    } else if (enc_mode <= ENC_M6) {
-        wn_filter_lvl = 10;
-    } else {
-        wn_filter_lvl = 0;
+    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        if (enc_mode <= ENC_MR) {
+            wn_filter_lvl = 1;
+        } else if (enc_mode <= ENC_M0) {
+            wn_filter_lvl = 8;
+        } else if (enc_mode <= ENC_M2) {
+            wn_filter_lvl = 9;
+        } else if (enc_mode <= ENC_M4) {
+            wn_filter_lvl = is_base ? 9 : 6;
+        } else if (enc_mode <= ENC_M5) {
+            wn_filter_lvl = 7;
+        } else if (enc_mode <= ENC_M6) {
+            wn_filter_lvl = 10;
+        } else {
+            wn_filter_lvl = 0;
+        }
+    } else { // fast-decode 2
+        wn_filter_lvl = 11;
     }
     // Disable wiener restoration for resolutions 8K and above, unless allintra coding is used (due to memory constraints)
     if (input_resolution >= INPUT_SIZE_8K_RANGE) {
@@ -1396,15 +1419,19 @@ static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, u
     uint8_t dlf_level       = 0;
     uint8_t modulation_mode = 0; // 0: off, 1: only towards bd-rate, 2: both sides; , 3: only towards speed
 
-    if (enc_mode <= ENC_M2) {
-        dlf_level = 1;
-    } else if (enc_mode <= ENC_M5) {
-        dlf_level = is_not_last_layer ? 2 : 4;
-    } else {
-        dlf_level = is_base ? 3 : 4;
+    if (pcs->scs->static_config.fast_decode <= 1 || pcs->ppcs->input_resolution <= INPUT_SIZE_360p_RANGE) {
+        if (enc_mode <= ENC_M2) {
+            dlf_level = 1;
+        } else if (enc_mode <= ENC_M5) {
+            dlf_level = is_not_last_layer ? 2 : 4;
+        } else {
+            dlf_level = is_base ? 3 : 4;
+        }
+    } else { // fast-decode 2: no deblocking on the highest temporal layer
+        dlf_level = is_not_last_layer ? 2 : 0;
     }
 
-    if (!is_base) {
+    if (!is_base && dlf_level) {
         dlf_level_modulation(pcs, &dlf_level, modulation_mode);
     }
 
@@ -1845,7 +1872,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
             cdef_recon_level = 2;
         }
     } else { // fast-decode 2
-        cdef_recon_level = 2;
+        cdef_recon_level = 3;
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
 
@@ -1860,7 +1887,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         svt_aom_derive_input_resolution(&init_input_resolution,
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
-        wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution, is_base);
+        wn = svt_aom_get_wn_filter_level_default(
+            enc_mode, scs->static_config.fast_decode, init_input_resolution, is_base);
     }
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
@@ -2378,13 +2406,13 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 * return true if restoration filtering is enabled; false otherwise
   Used by signal_derivation_pre_analysis_oq and memory allocation
 */
-uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_enable_restoration,
+uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, uint8_t fast_decode, int8_t config_enable_restoration,
                                                uint8_t input_resolution) {
     if (config_enable_restoration != DEFAULT) {
         return config_enable_restoration;
     }
 
-    return svt_aom_get_wn_filter_level_default(enc_mode, input_resolution, 1) > 0;
+    return svt_aom_get_wn_filter_level_default(enc_mode, fast_decode, input_resolution, 1) > 0;
 }
 
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
@@ -2511,8 +2539,10 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode
             ? svt_aom_get_enable_restoration_allintra(enc_mode, scs->static_config.enable_restoration_filtering)
             : rtc_tune ? svt_aom_get_enable_restoration_rtc(
                              enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution)
-                       : svt_aom_get_enable_restoration_default(
-                             enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution);
+                       : svt_aom_get_enable_restoration_default(enc_mode,
+                                                                scs->static_config.fast_decode,
+                                                                scs->static_config.enable_restoration_filtering,
+                                                                init_input_resolution);
     } else {
         ResolutionRange fr_res;
         svt_aom_derive_input_resolution(&fr_res,
@@ -2523,7 +2553,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode
         } else if (rtc_tune) {
             auto_en = svt_aom_get_enable_restoration_rtc(enc_mode, DEFAULT, fr_res);
         } else {
-            auto_en = svt_aom_get_enable_restoration_default(enc_mode, DEFAULT, fr_res);
+            auto_en = svt_aom_get_enable_restoration_default(enc_mode, scs->static_config.fast_decode, DEFAULT, fr_res);
         }
         scs->seq_header.enable_restoration = (scs->static_config.enable_restoration_filtering && auto_en) ? 1 : 0;
     }
@@ -3762,10 +3792,14 @@ void set_opfl_ctrls(OpflCtrls* ctrls, uint8_t opfl_level) {
     }
 }
 
-uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode) {
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
     (void)enc_mode;
-    (void)fast_decode;
-    uint8_t refinemv_level = 1;
+    uint8_t refinemv_level;
+    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        refinemv_level = 1;
+    } else { // fast-decode 2
+        refinemv_level = 2;
+    }
     return refinemv_level;
 }
 
@@ -6926,6 +6960,31 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
     return imp_msk_bld_level;
 }
 
+// CDEF on the blocks with skip_txfm = 1 (enable_cdef_on_skip_txfm); 0 never filters them, so the decoder skips CDEF
+// on every 8x8 without coefficients
+uint8_t svt_aom_get_cdef_on_skip_txfm_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
+    (void)enc_mode;
+    uint8_t cdef_on_skip_txfm_level;
+    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        cdef_on_skip_txfm_level = 1;
+    } else { // fast-decode 2
+        cdef_on_skip_txfm_level = 0;
+    }
+    return cdef_on_skip_txfm_level;
+}
+
+// MV trajectory tracking in the MFMV projection (enable_mv_traj); 0 cuts the decoder's MFMV projection time
+uint8_t svt_aom_get_mv_traj_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
+    (void)enc_mode;
+    uint8_t mv_traj_level;
+    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        mv_traj_level = 1;
+    } else { // fast-decode 2
+        mv_traj_level = 0;
+    }
+    return mv_traj_level;
+}
+
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     uint8_t avg_cdf_level;
     if (enc_mode <= ENC_M5) {
@@ -7134,10 +7193,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             } else {
                 mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
             }
-        } else if (fast_decode == 1) {
+        } else { // fast-decode 1 && fast-decode 2
             mfmv_level = 5;
-        } else { // fast-decode 2
-            mfmv_level = 6;
         }
     }
     mfmv_controls(pcs, mfmv_level);

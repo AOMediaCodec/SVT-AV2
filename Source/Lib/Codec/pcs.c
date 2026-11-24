@@ -541,6 +541,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                                                         init_data_ptr->static_config.enable_restoration_filtering,
                                                         init_data_ptr->input_resolution)
                    : svt_aom_get_enable_restoration_default(init_data_ptr->enc_mode,
+                                                            init_data_ptr->static_config.fast_decode,
                                                             init_data_ptr->static_config.enable_restoration_filtering,
                                                             init_data_ptr->input_resolution);
     // GDF has its own seq-level flag and can run even when LR itself is off (see rest_process.c), but

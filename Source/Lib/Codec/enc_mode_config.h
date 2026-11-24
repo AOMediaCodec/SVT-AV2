@@ -23,7 +23,7 @@ uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_bawp_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_bawp_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_tip_level(EncMode enc_mode);
-uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode);
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution);
 uint8_t svt_aom_get_implicit_ref_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_allintra(EncMode enc_mode);
@@ -76,6 +76,8 @@ uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange i
 uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, uint8_t is_base);
 uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode);
+uint8_t svt_aom_get_mv_traj_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution);
+uint8_t svt_aom_get_cdef_on_skip_txfm_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution);
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode);
 uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_resolution);
 uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_depth);
@@ -113,7 +115,7 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode, uint8_t is_base);
 uint8_t svt_aom_get_ccso_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_ccso_level_allintra(EncMode enc_mode);
 
-uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_enable_restoration,
+uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, uint8_t fast_decode, int8_t config_enable_restoration,
                                                uint8_t input_resolution);
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
                                            uint8_t input_resolution);
