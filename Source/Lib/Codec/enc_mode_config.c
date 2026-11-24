@@ -1702,6 +1702,8 @@ uint16_t svt_aom_get_max_can_count(EncMode enc_mode) {
     uint16_t mem_max_can_count;
     if (enc_mode <= ENC_MRS) {
         mem_max_can_count = 4000;
+    } else if (enc_mode <= ENC_MR) {
+        mem_max_can_count = 2000;
     } else if (enc_mode <= ENC_M5) {
         mem_max_can_count = 1225;
     } else if (enc_mode <= ENC_M6) {
