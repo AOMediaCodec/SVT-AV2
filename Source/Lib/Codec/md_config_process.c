@@ -808,6 +808,13 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             pcs->cfl_level   = 0;
             pcs->mhccp_level = 0;
             pcs->cctx_level  = 0;
+            // Inter: translation only, average compound only
+            pcs->wm_level                                 = 0;
+            pcs->ppcs->av2_cm->features.allow_warpmv_mode = 0;
+            pcs->inter_compound_mode                      = 0;
+            pcs->inter_intra_level                        = 0;
+            pcs->cwp_level                                = 0;
+            pcs->bawp_level                               = 0;
         }
 #endif
 

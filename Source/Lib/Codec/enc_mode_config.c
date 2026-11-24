@@ -2226,6 +2226,12 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
 ******************************************************/
 void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
     GmControls* gm_ctrls = &pcs->gm_ctrls;
+#if CHKN_UV422_TEMP
+    // Global motion is not supported yet for 4:2:2 and 4:4:4
+    if (pcs->scs->static_config.encoder_color_format != SVT_YUV420) {
+        gm_level = 0;
+    }
+#endif
     switch (gm_level) {
     case 0:
         gm_ctrls->enabled    = 0;
