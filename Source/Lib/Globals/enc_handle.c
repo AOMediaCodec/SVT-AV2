@@ -4388,7 +4388,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     // 4:2:2 and 4:4:4 start from a minimal tool set; each tool is re-enabled here once it supports them
     if (scs->static_config.encoder_color_format != SVT_YUV420) {
         SVT_WARN("4:2:2 / 4:4:4: only a minimal set of coding tools is used for now\n");
-        scs->static_config.enable_dlf_flag              = 0;
         scs->static_config.cdef_level                   = 0;
         scs->static_config.enable_restoration_filtering = 0;
         scs->static_config.enable_gdf                   = 0;
