@@ -208,7 +208,7 @@ uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode, uint8_t sc_cla
     uint8_t tpl_group_level;
     if (!tpl) {
         tpl_group_level = 0;
-    } else if (enc_mode <= ENC_MR) {
+    } else if (enc_mode <= ENC_MRS) {
         tpl_group_level = 1;
     } else if (enc_mode <= ENC_M4) {
         tpl_group_level = sc_class1 ? 2 : 1;
@@ -327,7 +327,7 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
 
 static uint8_t get_tpl_params_level(int8_t enc_mode, uint8_t is_base, uint8_t temporal_layer_index, uint8_t sc_class1) {
     uint8_t tpl_params_level;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M4) {
         tpl_params_level = sc_class1 ? 3 : 2;
