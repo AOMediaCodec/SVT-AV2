@@ -100,14 +100,17 @@ if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
     add_definitions(-DARCH_X86_64=1)
 elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
     enable_language(ASM) # needed for .S files
-    set(ARM64_FLAVORS "NEON;ARM_CRC32;NEON_DOTPROD;NEON_I8MM;SVE;SVE2")
+    set(ARM64_FLAVORS "NEON;ARM_CRC32;NEON_RDM;NEON_DOTPROD;NEON_I8MM;SVE;SVE2")
     set(ARM_CRC32_DEFAULT_FLAG "-march=armv8-a+crc")
+    set(NEON_RDM_DEFAULT_FLAG "-march=armv8.1-a")
     set(NEON_DOTPROD_DEFAULT_FLAG "-march=armv8.2-a+dotprod")
     set(NEON_I8MM_DEFAULT_FLAG "-march=armv8.2-a+dotprod+i8mm")
     set(SVE_DEFAULT_FLAG "-march=armv8.2-a+dotprod+i8mm+sve")
     set(SVE2_DEFAULT_FLAG "-march=armv9-a+i8mm+sve2") # SVE2 is a v9-only feature
 
     option(ENABLE_NEON "Enables Neon optimizations on AArch64 targets." ON)
+    option(ENABLE_NEON_RDM
+      "Enables Armv8.1-A Neon RDM optimizations on AArch64 targets." ON)
     option(ENABLE_NEON_DOTPROD
       "Enables Armv8.2-A Neon DotProd optimizations on AArch64 targets." ON)
     option(ENABLE_NEON_I8MM

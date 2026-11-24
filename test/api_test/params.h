@@ -796,6 +796,7 @@ static const vector<SvtCpuFlags> valid_use_cpu_flags = {
 #elif defined(ARCH_AARCH64)
     SVT_CPU_FLAGS_NEON,
     SVT_CPU_FLAGS_ARM_CRC32,
+    SVT_CPU_FLAGS_NEON_RDM,
     SVT_CPU_FLAGS_NEON_DOTPROD,
     SVT_CPU_FLAGS_NEON_I8MM,
     SVT_CPU_FLAGS_SVE,

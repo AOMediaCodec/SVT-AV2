@@ -61,6 +61,9 @@ int main(int argc, char **argv) {
     // and SVE.
     if (!(caps & SVT_CPU_FLAGS_ARM_CRC32))
         append_negative_gtest_filter("ARM_CRC32");
+    if (!(caps & SVT_CPU_FLAGS_NEON_RDM)) {
+        append_negative_gtest_filter("NEON_RDM");
+    }
     if (!(caps & SVT_CPU_FLAGS_NEON_DOTPROD)) {
         append_negative_gtest_filter("NEON_DOTPROD");
         append_negative_gtest_filter("NEOVERSE_V2");
