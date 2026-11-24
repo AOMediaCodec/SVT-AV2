@@ -152,7 +152,7 @@ int64_t av2_interpolation_filter_search(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BUFFER_SET *const tmp_dst, const BUFFER_SET *const orig_dst,
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
-    HandleInterModeArgs *args, int64_t ref_best_rd);
+    HandleInterModeArgs *args, int64_t ref_best_rd, int num_planes);
 
 // 8-bit version of av2_interpolation_filter_search(), with the same filter choice at bd = 8: the 8-bit views of x and
 // xd instead of their 16-bit buffers
@@ -160,7 +160,7 @@ int64_t av2_interpolation_filter_search_lbd(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
-    HandleInterModeArgs *args, int64_t ref_best_rd);
+    HandleInterModeArgs *args, int64_t ref_best_rd, int num_planes);
 
 /*!\endcond */
 #ifdef __cplusplus

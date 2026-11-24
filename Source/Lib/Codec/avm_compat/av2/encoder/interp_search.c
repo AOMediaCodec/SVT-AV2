@@ -167,8 +167,7 @@ static INLINE int64_t interpolation_filter_rd(
     const BUFFER_SET *const orig_dst, int64_t *const rd,
     RD_STATS *rd_stats_luma, RD_STATS *rd_stats, int *const switchable_rate,
     const BUFFER_SET *dst_bufs[2], int filter_idx, const int switchable_ctx[2],
-    const int skip_pred, const int default_interp_skip_flags) {
-  const int num_planes = av2_num_planes(cm);
+    const int skip_pred, const int default_interp_skip_flags, const int num_planes) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   RD_STATS this_rd_stats_luma, this_rd_stats;
@@ -281,21 +280,19 @@ static INLINE void find_best_non_dual_interp_filter(
     const BUFFER_SET *const orig_dst, int64_t *const rd, RD_STATS *rd_stats_y,
     RD_STATS *rd_stats, int *const switchable_rate,
     const BUFFER_SET *dst_bufs[2], const int switchable_ctx[2], const int skip_ver,
-    const int skip_hor, const int default_interp_skip_flags) {
+    const int skip_hor, const int default_interp_skip_flags, const int num_planes) {
   const int skip_pred = (skip_hor & skip_ver);
   for (int i = EIGHTTAP_REGULAR + 1; i < SWITCHABLE_FILTERS; ++i) {
     interpolation_filter_rd(x, cm, bsize, orig_dst, rd, rd_stats_y, rd_stats,
                             switchable_rate, dst_bufs, i, switchable_ctx,
-                            skip_pred, default_interp_skip_flags);
+                            skip_pred, default_interp_skip_flags, num_planes);
   }
 }
 
 static INLINE void calc_interp_skip_pred_flag(MACROBLOCK *const x,
-                                              const AV2_COMMON *const cm,
-                                              int *skip_hor, int *skip_ver) {
+                                              const int num_planes, int *skip_hor, int *skip_ver) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
-  const int num_planes = av2_num_planes(cm);
   const int is_compound = has_second_ref(mbmi);
   assert(is_intrabc_block(mbmi, xd->tree_type) == 0);
   for (int ref = 0; ref < 1 + is_compound; ++ref) {
@@ -381,8 +378,8 @@ int64_t av2_interpolation_filter_search(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BUFFER_SET *const tmp_dst, const BUFFER_SET *const orig_dst,
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
-    HandleInterModeArgs *args, int64_t ref_best_rd) {
-  const int num_planes = av2_num_planes(cm);
+    HandleInterModeArgs *args, int64_t ref_best_rd, const int num_planes) {
+  assert(num_planes >= 1 && num_planes <= av2_num_planes(cm));
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const int need_search = av2_is_interp_needed(cm, xd);
@@ -487,7 +484,7 @@ int64_t av2_interpolation_filter_search(
   // skip_flag=3 corresponds to "Skip both luma and chroma MC"
   int skip_hor = default_interp_skip_flags;
   int skip_ver = default_interp_skip_flags;
-  calc_interp_skip_pred_flag(x, cm, &skip_hor, &skip_ver);
+  calc_interp_skip_pred_flag(x, num_planes, &skip_hor, &skip_ver);
 
   // do interp_filter search
   restore_dst_buf(xd, *tmp_dst, num_planes);
@@ -495,7 +492,7 @@ int64_t av2_interpolation_filter_search(
   find_best_non_dual_interp_filter(x, cm, bsize, orig_dst, rd, &rd_stats_luma,
                                    &rd_stats, switchable_rate, dst_bufs,
                                    switchable_ctx, skip_ver, skip_hor,
-                                   default_interp_skip_flags);
+                                   default_interp_skip_flags, num_planes);
   swap_dst_buf(xd, dst_bufs, num_planes);
   // Recompute final MC data if required
   if (x->recalc_luma_mc_data == 1) {
@@ -565,8 +562,7 @@ static INLINE int64_t interpolation_filter_rd_lbd(
     const BufferSetLbd *const orig_dst, int64_t *const rd,
     RD_STATS *rd_stats_luma, RD_STATS *rd_stats, int *const switchable_rate,
     const BufferSetLbd *dst_bufs[2], int filter_idx, const int switchable_ctx[2],
-    const int skip_pred, const int default_interp_skip_flags) {
-  const int num_planes = av2_num_planes(cm);
+    const int skip_pred, const int default_interp_skip_flags, const int num_planes) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   RD_STATS this_rd_stats_luma, this_rd_stats;
@@ -679,12 +675,12 @@ static INLINE void find_best_non_dual_interp_filter_lbd(
     const BufferSetLbd *const orig_dst, int64_t *const rd, RD_STATS *rd_stats_y,
     RD_STATS *rd_stats, int *const switchable_rate,
     const BufferSetLbd *dst_bufs[2], const int switchable_ctx[2], const int skip_ver,
-    const int skip_hor, const int default_interp_skip_flags) {
+    const int skip_hor, const int default_interp_skip_flags, const int num_planes) {
   const int skip_pred = (skip_hor & skip_ver);
   for (int i = EIGHTTAP_REGULAR + 1; i < SWITCHABLE_FILTERS; ++i) {
     interpolation_filter_rd_lbd(x, cm, bsize, orig_dst, rd, rd_stats_y, rd_stats,
                             switchable_rate, dst_bufs, i, switchable_ctx,
-                            skip_pred, default_interp_skip_flags);
+                            skip_pred, default_interp_skip_flags, num_planes);
   }
 }
 
@@ -694,8 +690,8 @@ int64_t av2_interpolation_filter_search_lbd(
     MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
     const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,
     int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
-    HandleInterModeArgs *args, int64_t ref_best_rd) {
-  const int num_planes = av2_num_planes(cm);
+    HandleInterModeArgs *args, int64_t ref_best_rd, const int num_planes) {
+  assert(num_planes >= 1 && num_planes <= av2_num_planes(cm));
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const int need_search = av2_is_interp_needed(cm, xd);
@@ -800,7 +796,7 @@ int64_t av2_interpolation_filter_search_lbd(
   // skip_flag=3 corresponds to "Skip both luma and chroma MC"
   int skip_hor = default_interp_skip_flags;
   int skip_ver = default_interp_skip_flags;
-  calc_interp_skip_pred_flag(x, cm, &skip_hor, &skip_ver);
+  calc_interp_skip_pred_flag(x, num_planes, &skip_hor, &skip_ver);
 
   // do interp_filter search
   restore_dst_buf_lbd(xd, *tmp_dst, num_planes);
@@ -808,7 +804,7 @@ int64_t av2_interpolation_filter_search_lbd(
   find_best_non_dual_interp_filter_lbd(x, cm, bsize, orig_dst, rd, &rd_stats_luma,
                                    &rd_stats, switchable_rate, dst_bufs,
                                    switchable_ctx, skip_ver, skip_hor,
-                                   default_interp_skip_flags);
+                                   default_interp_skip_flags, num_planes);
   swap_dst_buf_lbd(xd, dst_bufs, num_planes);
   // Recompute final MC data if required
   if (x->recalc_luma_mc_data == 1) {

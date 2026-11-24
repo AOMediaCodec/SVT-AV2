@@ -1016,6 +1016,7 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
         int64_t ifs_rd                   = INT64_MAX;
         int     ifs_switchable_rate      = 0;
         int     ifs_skip_build_pred      = 0;
+        assert(pu->plane_from == AVM_PLANE_Y);
         av2_interpolation_filter_search_lbd(x,
                                             pcs->ppcs->av2_cm,
                                             pu->bsize,
@@ -1025,7 +1026,8 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
                                             &ifs_switchable_rate,
                                             &ifs_skip_build_pred,
                                             &ifs_args,
-                                            INT64_MAX);
+                                            INT64_MAX,
+                                            pu->plane_to + 1);
         const InterpFilter ifs_best = xd->mi[0]->interp_fltr;
         cand->mbmi.interp_fltr      = ifs_best;
         cand_bf->fast_luma_rate += ifs_switchable_rate;
@@ -1174,6 +1176,7 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         int64_t ifs_rd                   = INT64_MAX;
         int     ifs_switchable_rate      = 0;
         int     ifs_skip_build_pred      = 0;
+        assert(pu->plane_from == AVM_PLANE_Y);
         av2_interpolation_filter_search(x,
                                         pcs->ppcs->av2_cm,
                                         pu->bsize,
@@ -1183,7 +1186,8 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
                                         &ifs_switchable_rate,
                                         &ifs_skip_build_pred,
                                         &ifs_args,
-                                        INT64_MAX);
+                                        INT64_MAX,
+                                        pu->plane_to + 1);
         const InterpFilter ifs_best = xd->mi[0]->interp_fltr;
         cand->mbmi.interp_fltr      = ifs_best;
         cand_bf->fast_luma_rate += ifs_switchable_rate;
