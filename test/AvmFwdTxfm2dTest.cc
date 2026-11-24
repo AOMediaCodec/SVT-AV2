@@ -249,6 +249,14 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values((uint64_t)SVT_CPU_FLAGS_NEON),
                        ::testing::Values(fwd_txfm_neon),
                        ::testing::Values(8, 10)));
+
+#if HAVE_NEON_RDM
+INSTANTIATE_TEST_SUITE_P(
+    NEON_RDM, AvmFwdTxfm2dTest,
+    ::testing::Combine(::testing::Values((uint64_t)SVT_CPU_FLAGS_NEON_RDM),
+                       ::testing::Values(fwd_txfm_neon_rdm),
+                       ::testing::Values(8, 10)));
+#endif  // HAVE_NEON_RDM
 #endif  // ARCH_AARCH64
 
 }  // namespace

@@ -2357,6 +2357,7 @@ void svt_enc_msb_pack2d_neon(uint8_t *in8_bit_buffer, uint32_t in8_stride, uint8
                                 uint32_t height);
 
 void fwd_txfm_neon(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
+void fwd_txfm_neon_rdm(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 
 #endif
 
