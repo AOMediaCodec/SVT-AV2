@@ -3705,9 +3705,10 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->super_block_size = 64;
     }
 #if CHKN_UV422_TEMP
-    // 4:2:2 and 4:4:4 use 64x64 SBs until the coefficient order and partition rules of larger blocks are supported
-    if (scs->static_config.encoder_color_format != SVT_YUV420) {
-        scs->super_block_size = 64;
+    // 4:2:2 and 4:4:4 use at most 128x128 SBs: the chroma arrays of mode decision are sized for the 4:2:0 256x256
+    // block, which holds the chroma of a 4:4:4 128x128 block
+    if (scs->static_config.encoder_color_format != SVT_YUV420 && scs->super_block_size > 128) {
+        scs->super_block_size = 128;
     }
 #endif
 
