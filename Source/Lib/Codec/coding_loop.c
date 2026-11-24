@@ -534,14 +534,16 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
             xd, mbmi, AVM_PLANE_U, pcs->scs->subsampling_x, pcs->scs->subsampling_y);
         TxbBlockInfo     uv_txbs[MAX_TXBS_PER_BLOCK];
         const int        uv_txb_cnt = svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_U, uv_txbs, MAX_TXBS_PER_BLOCK);
-        // Chroma is a quarter of the luma area, so a quarter of the luma block index range
-        uint16_t eobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX >> 2];
-        uint16_t bobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX >> 2];
+        // The chroma block index range is the luma one scaled by the chroma area: sized for 4:4:4, cleared over the
+        // range of the color format
+        const uint32_t n_uv = MAX_TXB_BLOCK_INDEX_UV(pcs->scs->subsampling_x, pcs->scs->subsampling_y);
+        uint16_t       eobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX];
+        uint16_t       bobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX];
         for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
-            memset(eobs_uv[plane], 0, sizeof(eobs_uv[plane]));
-            memset(bobs_uv[plane], 0, sizeof(bobs_uv[plane]));
+            memset(eobs_uv[plane], 0, n_uv * sizeof(eobs_uv[plane][0]));
+            memset(bobs_uv[plane], 0, n_uv * sizeof(bobs_uv[plane][0]));
             for (int i = 0; i < uv_txb_cnt; ++i) {
-                assert(uv_txbs[i].block < (MAX_TXB_BLOCK_INDEX >> 2));
+                assert(uv_txbs[i].block < (int)n_uv);
                 eobs_uv[plane][uv_txbs[i].block] = blk_ptr->eob_per_tx[plane][i];
             }
             x->plane[plane].qcoeff = (tran_low_t*)((plane == AVM_PLANE_U) ? md_coeff->u_buffer : md_coeff->v_buffer);
