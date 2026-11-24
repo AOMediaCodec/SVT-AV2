@@ -542,11 +542,15 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
 
         double qstep_ratio = sqrt(ppcs->r0) * weight *
             svt_av2_qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
-        // Key frames: lower qstep at low qindex (8-bit scale) for all content;
+        // Key frames: lower qstep at low qindex (8-bit scale) for all content, ramped back to the regular ratio;
         // screen content keeps its stronger boost at higher qindex (static content is copied from the key frame)
         if (SV1_frame_is_intra_only(ppcs)) {
-            if (qp - svt_av2_get_qindex_bit_depth_offset(bit_depth) <= 135) {
+            const int    q8     = qp - svt_av2_get_qindex_bit_depth_offset(bit_depth);
+            const double target = ppcs->sc_class1 ? 0.85 : 1.0;
+            if (q8 <= 135) {
                 qstep_ratio *= 0.80;
+            } else if (q8 < 160) {
+                qstep_ratio *= 0.80 + (target - 0.80) * (q8 - 135) / 25;
             } else if (ppcs->sc_class1) {
                 qstep_ratio *= 0.85;
             }
