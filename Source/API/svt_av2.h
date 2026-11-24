@@ -402,16 +402,18 @@ typedef uint64_t SvtCpuFlags;
 #define SVT_CPU_FLAGS_NEON (1 << 0)
 // Armv8.0-A optional CRC32 instructions, mandatory from Armv8.1-A.
 #define SVT_CPU_FLAGS_ARM_CRC32 (1 << 1)
+// Armv8.0-A optional Neon rounding doubling multiply accumulate instructions, mandatory from Armv8.1-A.
+#define SVT_CPU_FLAGS_NEON_RDM (1 << 2)
 // Armv8.2-A optional Neon dot-product instructions, mandatory from Armv8.4-A.
-#define SVT_CPU_FLAGS_NEON_DOTPROD (1 << 2)
+#define SVT_CPU_FLAGS_NEON_DOTPROD (1 << 3)
 // Armv8.2-A optional Neon i8mm instructions, mandatory from Armv8.6-A.
-#define SVT_CPU_FLAGS_NEON_I8MM (1 << 3)
+#define SVT_CPU_FLAGS_NEON_I8MM (1 << 4)
 // Armv8.2-A optional SVE instructions, mandatory from Armv9.0-A.
-#define SVT_CPU_FLAGS_SVE (1 << 4)
+#define SVT_CPU_FLAGS_SVE (1 << 5)
 // Armv9.0-A SVE2 instructions.
-#define SVT_CPU_FLAGS_SVE2 (1 << 5)
+#define SVT_CPU_FLAGS_SVE2 (1 << 6)
 // sad_loop_kernel has special code for this core.
-#define SVT_CPU_FLAGS_NEOVERSE_V2 (1 << 6)
+#define SVT_CPU_FLAGS_NEOVERSE_V2 (1 << 7)
 
 #endif
 #define SVT_CPU_FLAGS_INVALID (1ULL << (sizeof(SvtCpuFlags) * 8ULL - 1ULL))

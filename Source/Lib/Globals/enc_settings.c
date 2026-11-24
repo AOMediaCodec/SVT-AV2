@@ -470,7 +470,7 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 #ifdef ARCH_AARCH64
         SVT_ERROR(
             "param '--asm' have invalid value.\n"
-            "Value should be [0 - 6] or [c, neon, crc32, neon_dotprod, neon_i8mm, sve, sve2, max]\n");
+            "Value should be [0 - 7] or [c, neon, crc32, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2, max]\n");
 #else
         SVT_ERROR(
             "param '--asm' have invalid value.\n"
@@ -1570,14 +1570,16 @@ static SvtErrorType str_to_asm(const char* nptr, SvtCpuFlags* out) {
         {"1", (SVT_CPU_FLAGS_NEON << 1) - 1},
         {"crc32", (SVT_CPU_FLAGS_ARM_CRC32 << 1) - 1},
         {"2", (SVT_CPU_FLAGS_ARM_CRC32 << 1) - 1},
+        {"neon_rdm", (SVT_CPU_FLAGS_NEON_RDM << 1) - 1},
+        {"3", (SVT_CPU_FLAGS_NEON_RDM << 1) - 1},
         {"neon_dotprod", (SVT_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
-        {"3", (SVT_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
+        {"4", (SVT_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
         {"neon_i8mm", (SVT_CPU_FLAGS_NEON_I8MM << 1) - 1},
-        {"4", (SVT_CPU_FLAGS_NEON_I8MM << 1) - 1},
+        {"5", (SVT_CPU_FLAGS_NEON_I8MM << 1) - 1},
         {"sve", (SVT_CPU_FLAGS_SVE << 1) - 1},
-        {"5", (SVT_CPU_FLAGS_SVE << 1) - 1},
+        {"6", (SVT_CPU_FLAGS_SVE << 1) - 1},
         {"sve2", (SVT_CPU_FLAGS_SVE2 << 1) - 1},
-        {"6", (SVT_CPU_FLAGS_SVE2 << 1) - 1},
+        {"7", (SVT_CPU_FLAGS_SVE2 << 1) - 1},
 #endif
         {"max", SVT_CPU_FLAGS_ALL},
         {"100", SVT_CPU_FLAGS_ALL},

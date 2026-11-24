@@ -144,6 +144,7 @@ static const char* get_asm_level_name_str(SvtCpuFlags cpu_flags) {
 #elif defined(ARCH_AARCH64)
         {"neon",         SVT_CPU_FLAGS_NEON},
         {"crc32",        SVT_CPU_FLAGS_ARM_CRC32},
+        {"neon_rdm",     SVT_CPU_FLAGS_NEON_RDM},
         {"neon_dotprod", SVT_CPU_FLAGS_NEON_DOTPROD},
         {"neon_i8mm",    SVT_CPU_FLAGS_NEON_I8MM},
         {"sve",          SVT_CPU_FLAGS_SVE},

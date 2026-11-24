@@ -113,13 +113,14 @@ static inline uint64_t read_midr_el1(void) {
 // hwcap values are not defined should not prevent features from being enabled.
 #define AOM_AARCH64_HWCAP_NEON (1 << 1)
 #define AOM_AARCH64_HWCAP_CRC32 (1 << 7)
+#define AOM_AARCH64_HWCAP_ASIMDRDM (1 << 12)
 #define AOM_AARCH64_HWCAP_ASIMDDP (1 << 20)
 #define AOM_AARCH64_HWCAP_SVE (1 << 22)
 #define AOM_AARCH64_HWCAP2_SVE2 (1 << 1)
 #define AOM_AARCH64_HWCAP2_I8MM (1 << 13)
 
 SvtCpuFlags svt_aom_get_cpu_flags(void) {
-#if HAVE_ARM_CRC32 || HAVE_NEON_DOTPROD || HAVE_SVE
+#if HAVE_ARM_CRC32 || HAVE_NEON_RDM || HAVE_NEON_DOTPROD || HAVE_SVE
 #if HAVE_ELF_AUX_INFO
     unsigned long hwcap = 0;
     elf_aux_info(AT_HWCAP, &hwcap, sizeof(hwcap));
@@ -148,6 +149,11 @@ SvtCpuFlags svt_aom_get_cpu_flags(void) {
     if (hwcap & AOM_AARCH64_HWCAP_CRC32)
         flags |= SVT_CPU_FLAGS_ARM_CRC32;
 #endif // HAVE_ARM_CRC32
+#if HAVE_NEON_RDM
+    if (hwcap & AOM_AARCH64_HWCAP_ASIMDRDM) {
+        flags |= SVT_CPU_FLAGS_NEON_RDM;
+    }
+#endif // HAVE_NEON_RDM
 #if HAVE_NEON_DOTPROD
     if (hwcap & AOM_AARCH64_HWCAP_ASIMDDP)
         flags |= SVT_CPU_FLAGS_NEON_DOTPROD;
@@ -180,7 +186,7 @@ SvtCpuFlags svt_aom_get_cpu_flags(void) {
 
 // sysctlbyname() parameter documentation for instruction set characteristics:
 // https://developer.apple.com/documentation/kernel/1387446-sysctlbyname/determining_instruction_set_characteristics
-#if HAVE_ARM_CRC32 || HAVE_NEON_DOTPROD || HAVE_NEON_I8MM
+#if HAVE_ARM_CRC32 || HAVE_NEON_RDM || HAVE_NEON_DOTPROD || HAVE_NEON_I8MM
 static INLINE bool have_feature(const char *feature) {
     int64_t feature_present = 0;
     size_t  size            = sizeof(feature_present);
@@ -203,6 +209,11 @@ SvtCpuFlags svt_aom_get_cpu_flags(void) {
     if (have_feature("hw.optional.armv8_crc32"))
         flags |= SVT_CPU_FLAGS_ARM_CRC32;
 #endif // HAVE_ARM_CRC32
+#if HAVE_NEON_RDM
+    if (have_feature("hw.optional.arm.FEAT_RDM")) {
+        flags |= SVT_CPU_FLAGS_NEON_RDM;
+    }
+#endif // HAVE_NEON_RDM
 #if HAVE_NEON_DOTPROD
     if (have_feature("hw.optional.arm.FEAT_DotProd"))
         flags |= SVT_CPU_FLAGS_NEON_DOTPROD;
@@ -232,6 +243,17 @@ SvtCpuFlags svt_aom_get_cpu_flags(void) {
         flags |= SVT_CPU_FLAGS_ARM_CRC32;
     }
 #endif // HAVE_ARM_CRC32
+    // There is no flag to detect the Neon RDM feature at time of writing, so
+    // check PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE instead. This is fine since
+    // FEAT_RDM is a mandatory feature from Armv8.1-A and FEAT_DotProd is
+    // only available from Armv8.1-A or later (originally it was available from
+    // Armv8.2-A or later, hence the unfortunate "V82" in the macro name).
+    // Transitively, if FEAT_DotProd is available then FEAT_RDM must also be.
+#if HAVE_NEON_RDM && defined(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)
+    if (IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)) {
+        flags |= SVT_CPU_FLAGS_NEON_RDM;
+    }
+#endif // HAVE_NEON_RDM && defined(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)
 #if HAVE_NEON_DOTPROD
 // Support for PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE was added in Windows SDK
 // 20348, supported by Windows 11 and Windows Server 2022.
@@ -319,6 +341,12 @@ int svt_aom_library_built_for_unit_tests(void) {
     SET_FUNCTION_AVX512(ptr, avx512)
 #elif defined ARCH_AARCH64
 
+#if HAVE_NEON_RDM
+#define SET_FUNCTION_NEON_RDM(ptr, neon_rdm) SET_FUNCTION(ptr, neon_rdm, SVT_CPU_FLAGS_NEON_RDM)
+#else // HAVE_NEON_RDM
+#define SET_FUNCTION_NEON_RDM(ptr, neon_rdm)
+#endif // HAVE_NEON_RDM
+
 #if HAVE_NEON_DOTPROD
 #define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod) SET_FUNCTION(ptr, neon_dotprod, SVT_CPU_FLAGS_NEON_DOTPROD)
 #else // HAVE_NEON_DOTPROD
@@ -343,11 +371,12 @@ int svt_aom_library_built_for_unit_tests(void) {
 #define SET_FUNCTION_SVE2(ptr, sve2)
 #endif // HAVE_SVE2
 
-#define SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                               \
-    SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                             \
-    SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)                                   \
-    SET_FUNCTION_SVE(ptr, sve)                                               \
+#define SET_FUNCTIONS_AARCH64(ptr, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2) \
+    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                                        \
+    SET_FUNCTION_NEON_RDM(ptr, neon_rdm)                                               \
+    SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                                       \
+    SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)                                             \
+    SET_FUNCTION_SVE(ptr, sve)                                                         \
     SET_FUNCTION_SVE2(ptr, sve2)
 #endif
 
@@ -398,27 +427,27 @@ int svt_aom_library_built_for_unit_tests(void) {
 #elif defined ARCH_AARCH64
 
 // general function dispatcher
-#define SET_FUNCTIONS(ptr, c, neon, neon_dotprod, neon_i8mm, sve, sve2)      \
-    do {                                                                     \
-        CHECK_PTR_IS_NOT_SET(ptr)                                            \
-        SET_FUNCTION_C(ptr, c)                                               \
-        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-        CHECK_PTR_IS_SET(ptr)                                                \
+#define SET_FUNCTIONS(ptr, c, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2)      \
+    do {                                                                               \
+        CHECK_PTR_IS_NOT_SET(ptr)                                                      \
+        SET_FUNCTION_C(ptr, c)                                                         \
+        SET_FUNCTIONS_AARCH64(ptr, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2) \
+        CHECK_PTR_IS_SET(ptr)                                                          \
     } while (0)
 
 // special case when Neon optimization is available
 #if CONFIG_ARM_NEON_IS_GUARANTEED
 // when Neon is guaranteed to be available - we can skip C function assignment
 // and thus allow linker to strip C code from final binary to reduce size.
-#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-    do {                                                                     \
-        CHECK_PTR_IS_NOT_SET(ptr)                                            \
-        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-        CHECK_PTR_IS_SET(ptr)                                                \
+#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2) \
+    do {                                                                               \
+        CHECK_PTR_IS_NOT_SET(ptr)                                                      \
+        SET_FUNCTIONS_AARCH64(ptr, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2) \
+        CHECK_PTR_IS_SET(ptr)                                                          \
     } while (0)
 #else
-#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-    SET_FUNCTIONS(ptr, c, neon, neon_dotprod, neon_i8mm, sve, sve2)
+#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2) \
+    SET_FUNCTIONS(ptr, c, neon, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2)
 #endif
 #endif
 
@@ -444,13 +473,14 @@ int svt_aom_library_built_for_unit_tests(void) {
 #define SET_SSE2_SSSE3_AVX2_AVX512(ptr, c, sse2, ssse3, avx2, avx512) SET_FUNCTIONS_AVX2(ptr, c, 0, 0, sse2, 0, ssse3, 0, 0, 0, avx2, avx512)
 #define SET_SSSE3_AVX2(ptr, c, ssse3, avx2)                     SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, ssse3, 0, 0, 0, avx2, 0)
 #elif defined ARCH_AARCH64
-#define SET_NEON(ptr, c, neon)                                  SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, 0)
-#define SET_NEON_NEON_DOTPROD(ptr, c, neon, neon_dotprod)       SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, 0, 0, 0)
-#define SET_NEON_NEON_DOTPROD_NEON_I8MM(ptr, c, neon, neon_dotprod, neon_i8mm) SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, 0, 0)
-#define SET_NEON_NEON_I8MM(ptr, c, neon, neon_i8mm)             SET_FUNCTIONS_NEON(ptr, c, neon, 0, neon_i8mm, 0, 0)
-#define SET_NEON_NEON_I8MM_SVE(ptr, c, neon, neon_i8mm, sve)    SET_FUNCTIONS_NEON(ptr, c, neon, 0, neon_i8mm, sve, 0)
-#define SET_NEON_SVE(ptr, c, neon, sve)                         SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, sve, 0)
-#define SET_NEON_SVE2(ptr, c, neon, sve2)                       SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, sve2)
+#define SET_NEON(ptr, c, neon)                                  SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, 0, 0)
+#define SET_NEON_NEON_RDM(ptr, c, neon, neon_rdm)               SET_FUNCTIONS_NEON(ptr, c, neon, neon_rdm, 0, 0, 0, 0)
+#define SET_NEON_NEON_DOTPROD(ptr, c, neon, neon_dotprod)       SET_FUNCTIONS_NEON(ptr, c, neon, 0, neon_dotprod, 0, 0, 0)
+#define SET_NEON_NEON_DOTPROD_NEON_I8MM(ptr, c, neon, neon_dotprod, neon_i8mm) SET_FUNCTIONS_NEON(ptr, c, neon, 0, neon_dotprod, neon_i8mm, 0, 0)
+#define SET_NEON_NEON_I8MM(ptr, c, neon, neon_i8mm)             SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, neon_i8mm, 0, 0)
+#define SET_NEON_NEON_I8MM_SVE(ptr, c, neon, neon_i8mm, sve)    SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, neon_i8mm, sve, 0)
+#define SET_NEON_SVE(ptr, c, neon, sve)                         SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, sve, 0)
+#define SET_NEON_SVE2(ptr, c, neon, sve2)                       SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, 0, sve2)
 #endif
 
 // Thread-safe RTCD initialization using lazily-initialized mutex
