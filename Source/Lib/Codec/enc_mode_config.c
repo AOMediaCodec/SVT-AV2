@@ -4004,7 +4004,7 @@ static void set_bawp_pic_controls(PictureControlSet* pcs, uint8_t bawp_level) {
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     uint8_t mrls_level;
 
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         mrls_level = 2;
     } else if (enc_mode <= ENC_M5) {
         mrls_level = 3;
@@ -6587,7 +6587,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MRS) ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M0);
-    ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MRS);
+    ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
     if (pd_pass == PD_PASS_1 && enc_mode >= ENC_M5) {
         ctx->near_drl_cap      = 3;
         ctx->near_near_drl_cap = 2;
@@ -6703,7 +6703,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
-    ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MRS);
+    ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
     ctx->near_drl_cap               = 0;
     ctx->near_near_drl_cap          = 0;
 
