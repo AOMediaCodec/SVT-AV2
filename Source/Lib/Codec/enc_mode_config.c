@@ -6095,7 +6095,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
 
 int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer) {
     int part_level = 0;
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         part_level = 2;
     } else if (enc_mode <= ENC_M0) {
         part_level = input_resolution <= INPUT_SIZE_240p_RANGE ? 3 : 4;
@@ -6115,7 +6115,7 @@ int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resoluti
 
 int get_partition_level_rtc(EncMode enc_mode) {
     int part_level = 0;
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
@@ -6129,7 +6129,7 @@ int get_partition_level_rtc(EncMode enc_mode) {
 
 int get_partition_level_allintra(EncMode enc_mode) {
     int part_level = 0;
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
@@ -7310,7 +7310,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->rdoq_level = 1;
 
     // Set TCQ level
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->tcq_level = 1;
     } else if (enc_mode <= ENC_M4) {
         pcs->tcq_level = is_base ? 1 : 2;
@@ -7409,7 +7409,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->md_me_refinement_level = 3;
     }
     // Set the level for PME search
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
     } else if (enc_mode <= ENC_M1) {
         pcs->md_pme_level = 2;
@@ -7728,7 +7728,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->md_me_refinement_level = 3;
     }
     // Set the level for PME search
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
     } else if (enc_mode <= ENC_M0) {
         pcs->md_pme_level = 2;
