@@ -782,7 +782,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_cfl_intra = 0;
         p->enable_mhccp     = 0;
         p->enable_cctx      = 0;
-        p->enable_ccso      = 0;
         // Inter: translation only, average compound only
         p->seq_enabled_motion_modes    = (1 << SIMPLE_TRANSLATION);
         p->enable_six_param_warp_delta = 0;
