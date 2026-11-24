@@ -597,7 +597,7 @@ static INLINE void dct_core1_s32(int32x4_t s0, int32x4_t s1, int32x4_t s2, int32
     *r3 = vrshlq_s32(*r3, shift);
 }
 
-static NOINLINE void fwd_txfm_dct2_size4_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size4_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     do {
         int32x4_t s[4];
         load_s32_4x4(src, 4, &s[0], &s[1], &s[2], &s[3]);
@@ -620,7 +620,7 @@ static NOINLINE void fwd_txfm_dct2_size4_row_neon(const int* src, int* dst, int 
     } while (line != 0);
 }
 
-static NOINLINE void fwd_txfm_dct2_size8_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size8_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     do {
@@ -687,7 +687,7 @@ static AOM_FORCE_INLINE void dct2_size16_core(const int32x4_t a[8], const int32x
     }
 }
 
-static NOINLINE void fwd_txfm_dct2_size16_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size16_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     const int* tx_mat = tx_kernel_dct2_size16[FWD_TXFM][0];
 
     do {
@@ -787,8 +787,8 @@ static NOINLINE void fwd_txfm_dct2_size32_row_neon(const int* src, int* dst, int
     } while (line != 0);
 }
 
-static INLINE void fwd_txfm_matmul_size4_row_neon(const int* src, int* dst, int shift, int line, const int32_t* tx_mat,
-                                                  bool flip, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_matmul_size4_row_neon(const int* src, int* dst, int shift, int line,
+                                                            const int32_t* tx_mat, bool flip, int scale) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
     // Read backward for flipped transforms.
     const int m_start  = flip ? 3 * 4 : 0;
@@ -816,8 +816,8 @@ static INLINE void fwd_txfm_matmul_size4_row_neon(const int* src, int* dst, int 
     } while (line != 0);
 }
 
-static INLINE void fwd_txfm_matmul_size8_row_neon(const int* src, int* dst, int shift, int line, const int32_t* tx_mat,
-                                                  bool flip, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_matmul_size8_row_neon(const int* src, int* dst, int shift, int line,
+                                                            const int32_t* tx_mat, bool flip, int scale) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
     // Read backward for flipped transforms.
     const int m_start  = flip ? 7 * 8 : 0;
@@ -855,8 +855,8 @@ static INLINE void fwd_txfm_matmul_size8_row_neon(const int* src, int* dst, int 
     } while (line != 0);
 }
 
-static INLINE void fwd_txfm_matmul_size16_row_neon(const int* src, int* dst, int shift, int line, const int32_t* tx_mat,
-                                                   bool flip, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_matmul_size16_row_neon(const int* src, int* dst, int shift, int line,
+                                                             const int32_t* tx_mat, bool flip, int scale) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
     // Read backward for flipped transforms.
     const int m_start  = flip ? 15 * 16 : 0;
@@ -898,8 +898,8 @@ static INLINE void fwd_txfm_matmul_size16_row_neon(const int* src, int* dst, int
     } while (line != 0);
 }
 
-static void fwd_txfm_idtx_row_neon(const int* src, int* dst, int shift, int line, int tx1d_size, int tx_scale,
-                                   int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_row_neon(const int* src, int* dst, int shift, int line, int tx1d_size,
+                                                    int tx_scale, int scale) {
     const int32x4_t v_scale = vdupq_n_s32(tx_scale);
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
@@ -929,7 +929,7 @@ static void fwd_txfm_idtx_row_neon(const int* src, int* dst, int shift, int line
     } while (line != 0);
 }
 
-static void fwd_txfm_idtx_size4_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size4_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     // Scale 128 = 2^7; Combine multiplication and rounded right shift into one shift.
     const int32x4_t v_shift = vdupq_n_s32(7 - shift);
 
@@ -950,11 +950,11 @@ static void fwd_txfm_idtx_size4_row_neon(const int* src, int* dst, int shift, in
     } while (line != 0);
 }
 
-static void fwd_txfm_idtx_size8_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size8_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     fwd_txfm_idtx_row_neon(src, dst, shift, line, 8, 181, scale);
 }
 
-static void fwd_txfm_idtx_size16_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size16_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     // Scale 256 = 2^8; Combine multiplication and rounded right shift into one shift.
     const int32x4_t v_shift = vdupq_n_s32(8 - shift);
 
@@ -982,11 +982,12 @@ static void fwd_txfm_idtx_size16_row_neon(const int* src, int* dst, int shift, i
     } while (line != 0);
 }
 
-static void fwd_txfm_idtx_size32_row_neon(const int* src, int* dst, int shift, int line, int scale) {
+static NOINLINE void fwd_txfm_idtx_size32_row_neon(const int* src, int* dst, int shift, int line, int scale) {
     fwd_txfm_idtx_row_neon(src, dst, shift, line, 32, 362, scale);
 }
 
-static NOINLINE void fwd_txfm_dct2_size4_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size4_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                          int stride) {
     int nz = line;
     do {
         int16x4_t s[4];
@@ -1009,7 +1010,8 @@ static NOINLINE void fwd_txfm_dct2_size4_col_neon(const int16_t* src, int* dst, 
     } while (nz != 0);
 }
 
-static NOINLINE void fwd_txfm_dct2_size8_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size8_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                          int stride) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     int j = 0;
@@ -1040,7 +1042,8 @@ static NOINLINE void fwd_txfm_dct2_size8_col_neon(const int16_t* src, int* dst, 
     } while (j < line);
 }
 
-static NOINLINE void fwd_txfm_dct2_size16_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_dct2_size16_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                           int stride) {
     const int* tx_mat = tx_kernel_dct2_size16[FWD_TXFM][0];
 
     int nz = line;
@@ -1090,8 +1093,8 @@ static NOINLINE void fwd_txfm_dct2_size32_col_neon(const int16_t* src, int* dst,
     } while (nz != 0);
 }
 
-static void fwd_txfm_matmul_size4_col_neon(const int16_t* src, int* dst, int shift, int line, int stride,
-                                           const int16_t* tx_mat, bool flip) {
+static AOM_FORCE_INLINE void fwd_txfm_matmul_size4_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                            int stride, const int16_t* tx_mat, bool flip) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     // Read backward for flipped transform.
@@ -1120,8 +1123,8 @@ static void fwd_txfm_matmul_size4_col_neon(const int16_t* src, int* dst, int shi
     } while (w != 0);
 }
 
-static void fwd_txfm_matmul_size8_col_neon(const int16_t* src, int* dst, int shift, int line, int stride,
-                                           const int16_t* tx_mat, bool flip) {
+static AOM_FORCE_INLINE void fwd_txfm_matmul_size8_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                            int stride, const int16_t* tx_mat, bool flip) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     // Read backward for flipped transform.
@@ -1157,8 +1160,8 @@ static void fwd_txfm_matmul_size8_col_neon(const int16_t* src, int* dst, int shi
     } while (w != 0);
 }
 
-static void fwd_txfm_matmul_size16_col_neon(const int16_t* src, int* dst, int shift, int line, int stride,
-                                            const int16_t* tx_mat, bool flip) {
+static INLINE void fwd_txfm_matmul_size16_col_neon(const int16_t* src, int* dst, int shift, int line, int stride,
+                                                   const int16_t* tx_mat, bool flip) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     // Read backward for flipped transform.
@@ -1201,8 +1204,8 @@ static void fwd_txfm_matmul_size16_col_neon(const int16_t* src, int* dst, int sh
     } while (w != 0);
 }
 
-static void fwd_txfm_idtx_col_neon(const int16_t* src, int* dst, int shift, int line, int stride, int tx1d_size,
-                                   int scale) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_col_neon(const int16_t* src, int* dst, int shift, int line, int stride,
+                                                    int tx1d_size, int scale) {
     const int32x4_t v_shift = vdupq_n_s32(-shift);
 
     int w = line;
@@ -1237,7 +1240,8 @@ static void fwd_txfm_idtx_col_neon(const int16_t* src, int* dst, int shift, int 
     } while (w != 0);
 }
 
-static void fwd_txfm_idtx_size4_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size4_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                          int stride) {
     (void)shift;
     assert(shift == 1);
 
@@ -1260,27 +1264,30 @@ static void fwd_txfm_idtx_size4_col_neon(const int16_t* src, int* dst, int shift
     } while (w != 0);
 }
 
-static void fwd_txfm_idtx_size8_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size8_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                          int stride) {
     fwd_txfm_idtx_col_neon(src, dst, shift, line, stride, 8, 181);
 }
 
-static void fwd_txfm_idtx_size16_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static AOM_FORCE_INLINE void fwd_txfm_idtx_size16_col_neon(const int16_t* src, int* dst, int shift, int line,
+                                                           int stride) {
     fwd_txfm_idtx_col_neon(src, dst, shift, line, stride, 16, 256);
 }
 
-static void fwd_txfm_idtx_size32_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
+static NOINLINE void fwd_txfm_idtx_size32_col_neon(const int16_t* src, int* dst, int shift, int line, int stride) {
     fwd_txfm_idtx_col_neon(src, dst, shift, line, stride, 32, 362);
 }
 
-#define FWD_MATMUL(name, matrix, size, flip)                                                                        \
-    static void fwd_txfm_##name##_size##size##_col_neon(                                                            \
-        const int16_t* src, int* dst, int shift, int line, int stride) {                                            \
-        fwd_txfm_matmul_size##size##_col_neon(                                                                      \
-            src, dst, shift, line, stride, tx_kernel_##matrix##_size##size##_col_s16[0], flip);                     \
-    }                                                                                                               \
-    static void fwd_txfm_##name##_size##size##_row_neon(const int* src, int* dst, int shift, int line, int scale) { \
-        fwd_txfm_matmul_size##size##_row_neon(                                                                      \
-            src, dst, shift, line, tx_kernel_##matrix##_size##size##_row_s32[0], flip, scale);                      \
+#define FWD_MATMUL(name, matrix, size, flip)                                                    \
+    static AOM_FORCE_INLINE void fwd_txfm_##name##_size##size##_col_neon(                       \
+        const int16_t* src, int* dst, int shift, int line, int stride) {                        \
+        fwd_txfm_matmul_size##size##_col_neon(                                                  \
+            src, dst, shift, line, stride, tx_kernel_##matrix##_size##size##_col_s16[0], flip); \
+    }                                                                                           \
+    static AOM_FORCE_INLINE void fwd_txfm_##name##_size##size##_row_neon(                       \
+        const int* src, int* dst, int shift, int line, int scale) {                             \
+        fwd_txfm_matmul_size##size##_row_neon(                                                  \
+            src, dst, shift, line, tx_kernel_##matrix##_size##size##_row_s32[0], flip, scale);  \
     }
 
 FWD_MATMUL(adst, adst, 4, false)
@@ -1298,99 +1305,13 @@ FWD_MATMUL(fddt, ddtx, 16, true)
 
 #undef FWD_MATMUL
 
-typedef void (*FwdTxfmCol)(const int16_t* src, int* dst, int shift, int line, int stride);
-typedef void (*FwdTxfmRow)(const int* src, int* dst, int shift, int line, int scale);
-
-// clang-format off
-static const FwdTxfmCol fwd_txfm_col_funcs[6][4] = {
-    {
-        fwd_txfm_dct2_size4_col_neon,
-        fwd_txfm_dct2_size8_col_neon,
-        fwd_txfm_dct2_size16_col_neon,
-        fwd_txfm_dct2_size32_col_neon
-    },
-    {
-        fwd_txfm_idtx_size4_col_neon,
-        fwd_txfm_idtx_size8_col_neon,
-        fwd_txfm_idtx_size16_col_neon,
-        fwd_txfm_idtx_size32_col_neon
-    },
-    {
-        fwd_txfm_adst_size4_col_neon,
-        fwd_txfm_adst_size8_col_neon,
-        fwd_txfm_adst_size16_col_neon,
-        NULL
-    },
-    {
-        fwd_txfm_fdst_size4_col_neon,
-        fwd_txfm_fdst_size8_col_neon,
-        fwd_txfm_fdst_size16_col_neon,
-        NULL
-    },
-    {
-        fwd_txfm_ddtx_size4_col_neon,
-        fwd_txfm_ddtx_size8_col_neon,
-        fwd_txfm_ddtx_size16_col_neon,
-        NULL
-    },
-    {
-        fwd_txfm_fddt_size4_col_neon,
-        fwd_txfm_fddt_size8_col_neon,
-        fwd_txfm_fddt_size16_col_neon,
-        NULL
-    },
-};
-
-static const FwdTxfmRow fwd_txfm_row_funcs[6][4] = {
-    {
-        fwd_txfm_dct2_size4_row_neon,
-        fwd_txfm_dct2_size8_row_neon,
-        fwd_txfm_dct2_size16_row_neon,
-        fwd_txfm_dct2_size32_row_neon
-    },
-    {
-        fwd_txfm_idtx_size4_row_neon,
-        fwd_txfm_idtx_size8_row_neon,
-        fwd_txfm_idtx_size16_row_neon,
-        fwd_txfm_idtx_size32_row_neon
-    },
-    {
-        fwd_txfm_adst_size4_row_neon,
-        fwd_txfm_adst_size8_row_neon,
-        fwd_txfm_adst_size16_row_neon,
-        NULL
-    },
-    {
-        fwd_txfm_fdst_size4_row_neon,
-        fwd_txfm_fdst_size8_row_neon,
-        fwd_txfm_fdst_size16_row_neon,
-        NULL
-    },
-    {
-        fwd_txfm_ddtx_size4_row_neon,
-        fwd_txfm_ddtx_size8_row_neon,
-        fwd_txfm_ddtx_size16_row_neon,
-        NULL
-    },
-    {
-        fwd_txfm_fddt_size4_row_neon,
-        fwd_txfm_fddt_size8_row_neon,
-        fwd_txfm_fddt_size16_row_neon,
-        NULL
-    },
-};
-// clang-format on
-
 static INLINE void av2_fwd_txfm_downsample_input_neon(const int16_t* resi, int stride, TX_SIZE tx_size,
-                                                      int16_t* downsampled, int* out_w, int* out_h) {
+                                                      int16_t* downsampled) {
     int        width      = tx_size_wide[tx_size];
     int        height     = tx_size_high[tx_size];
     const bool ds_x       = width > 32;
     const bool ds_y       = height > 32;
     const int  dst_stride = ds_x ? 32 : width;
-
-    *out_h = ds_y ? 32 : height;
-    *out_w = dst_stride;
 
     if (ds_x && ds_y) {
         do {
@@ -1498,6 +1419,148 @@ static INLINE void av2_fwd_txfm_downsample_input_neon(const int16_t* resi, int s
     }
 }
 
+// Placeholder for nonexistent implementations.
+#define fwd_txfm_adst_size32_col_neon(...)
+#define fwd_txfm_fdst_size32_col_neon(...)
+#define fwd_txfm_ddtx_size32_col_neon(...)
+#define fwd_txfm_fddt_size32_col_neon(...)
+#define fwd_txfm_adst_size32_row_neon(...)
+#define fwd_txfm_fdst_size32_row_neon(...)
+#define fwd_txfm_ddtx_size32_row_neon(...)
+#define fwd_txfm_fddt_size32_row_neon(...)
+
+#define FWD_TXFM_2D(width, height, col_size, row_size)                                            \
+    static void fwd_txfm_2d_##width##x##height##_neon(                                            \
+        const int16_t* resi, int* coeff, int diff_stride, int tx_type_col, int tx_type_row) {     \
+        const TX_SIZE tx_size   = TX_##width##X##height;                                          \
+        const int     shift_1st = fwd_tx_shift[tx_size][0];                                       \
+        const int     shift_2nd = fwd_tx_shift[tx_size][1];                                       \
+        const int     scale     = ((tx_size_wide_log2[tx_size] + tx_size_high_log2[tx_size]) & 1) \
+            ? (NewSqrt2 - (1 << NewSqrt2Bits)) << (31 - NewSqrt2Bits)                             \
+            : 0;                                                                                  \
+        int           buf[col_size * row_size];                                                   \
+        int16_t       downsampled[col_size * row_size];                                           \
+        if (width > 32 || height > 32) {                                                          \
+            av2_fwd_txfm_downsample_input_neon(resi, diff_stride, tx_size, downsampled);          \
+            resi        = downsampled;                                                            \
+            diff_stride = row_size;                                                               \
+        }                                                                                         \
+        switch (tx_type_col) {                                                                    \
+        case DCT2:                                                                                \
+            fwd_txfm_dct2_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        case IDT:                                                                                 \
+            fwd_txfm_idtx_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        case DST7:                                                                                \
+            fwd_txfm_adst_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        case DCT8:                                                                                \
+            fwd_txfm_fdst_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        case DDTX:                                                                                \
+            fwd_txfm_ddtx_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        case FDDT:                                                                                \
+            fwd_txfm_fddt_size##col_size##_col_neon(resi, buf, shift_1st, row_size, diff_stride); \
+            break;                                                                                \
+        default:                                                                                  \
+            assert(0);                                                                            \
+            return;                                                                               \
+        }                                                                                         \
+        switch (tx_type_row) {                                                                    \
+        case DCT2:                                                                                \
+            fwd_txfm_dct2_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        case IDT:                                                                                 \
+            fwd_txfm_idtx_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        case DST7:                                                                                \
+            fwd_txfm_adst_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        case DCT8:                                                                                \
+            fwd_txfm_fdst_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        case DDTX:                                                                                \
+            fwd_txfm_ddtx_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        case FDDT:                                                                                \
+            fwd_txfm_fddt_size##row_size##_row_neon(buf, coeff, shift_2nd, col_size, scale);      \
+            break;                                                                                \
+        default:                                                                                  \
+            assert(0);                                                                            \
+            return;                                                                               \
+        }                                                                                         \
+    }
+
+FWD_TXFM_2D(4, 4, 4, 4)
+FWD_TXFM_2D(8, 8, 8, 8)
+FWD_TXFM_2D(16, 16, 16, 16)
+FWD_TXFM_2D(32, 32, 32, 32)
+FWD_TXFM_2D(64, 64, 32, 32)
+FWD_TXFM_2D(4, 8, 8, 4)
+FWD_TXFM_2D(8, 4, 4, 8)
+FWD_TXFM_2D(8, 16, 16, 8)
+FWD_TXFM_2D(16, 8, 8, 16)
+FWD_TXFM_2D(16, 32, 32, 16)
+FWD_TXFM_2D(32, 16, 16, 32)
+FWD_TXFM_2D(32, 64, 32, 32)
+FWD_TXFM_2D(64, 32, 32, 32)
+FWD_TXFM_2D(4, 16, 16, 4)
+FWD_TXFM_2D(16, 4, 4, 16)
+FWD_TXFM_2D(8, 32, 32, 8)
+FWD_TXFM_2D(32, 8, 8, 32)
+FWD_TXFM_2D(16, 64, 32, 16)
+FWD_TXFM_2D(64, 16, 16, 32)
+FWD_TXFM_2D(4, 32, 32, 4)
+FWD_TXFM_2D(32, 4, 4, 32)
+FWD_TXFM_2D(8, 64, 32, 8)
+FWD_TXFM_2D(64, 8, 8, 32)
+FWD_TXFM_2D(4, 64, 32, 4)
+FWD_TXFM_2D(64, 4, 4, 32)
+
+#undef FWD_TXFM_2D
+#undef fwd_txfm_adst_size32_col_neon
+#undef fwd_txfm_fdst_size32_col_neon
+#undef fwd_txfm_ddtx_size32_col_neon
+#undef fwd_txfm_fddt_size32_col_neon
+#undef fwd_txfm_adst_size32_row_neon
+#undef fwd_txfm_fdst_size32_row_neon
+#undef fwd_txfm_ddtx_size32_row_neon
+#undef fwd_txfm_fddt_size32_row_neon
+
+typedef void (*FwdTxfm2d)(const int16_t* resi, int* coeff, int diff_stride, int tx_type_col, int tx_type_row);
+
+// clang-format off
+static const FwdTxfm2d fwd_txfm_2d_funcs[TX_SIZES_ALL] = {
+    [TX_4X4]   = fwd_txfm_2d_4x4_neon,
+    [TX_8X8]   = fwd_txfm_2d_8x8_neon,
+    [TX_16X16] = fwd_txfm_2d_16x16_neon,
+    [TX_32X32] = fwd_txfm_2d_32x32_neon,
+    [TX_64X64] = fwd_txfm_2d_64x64_neon,
+    [TX_4X8]   = fwd_txfm_2d_4x8_neon,
+    [TX_8X4]   = fwd_txfm_2d_8x4_neon,
+    [TX_8X16]  = fwd_txfm_2d_8x16_neon,
+    [TX_16X8]  = fwd_txfm_2d_16x8_neon,
+    [TX_16X32] = fwd_txfm_2d_16x32_neon,
+    [TX_32X16] = fwd_txfm_2d_32x16_neon,
+    [TX_32X64] = fwd_txfm_2d_32x64_neon,
+    [TX_64X32] = fwd_txfm_2d_64x32_neon,
+    [TX_4X16]  = fwd_txfm_2d_4x16_neon,
+    [TX_16X4]  = fwd_txfm_2d_16x4_neon,
+    [TX_8X32]  = fwd_txfm_2d_8x32_neon,
+    [TX_32X8]  = fwd_txfm_2d_32x8_neon,
+    [TX_16X64] = fwd_txfm_2d_16x64_neon,
+    [TX_64X16] = fwd_txfm_2d_64x16_neon,
+    [TX_4X32]  = fwd_txfm_2d_4x32_neon,
+    [TX_32X4]  = fwd_txfm_2d_32x4_neon,
+    [TX_8X64]  = fwd_txfm_2d_8x64_neon,
+    [TX_64X8]  = fwd_txfm_2d_64x8_neon,
+    [TX_4X64]  = fwd_txfm_2d_4x64_neon,
+    [TX_64X4]  = fwd_txfm_2d_64x4_neon,
+};
+// clang-format on
+
 void fwd_txfm_neon(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param) {
     assert(txfm_param->bd == 8 || txfm_param->bd == 10);
     const TX_SIZE tx_size = txfm_param->tx_size;
@@ -1529,32 +1592,5 @@ void fwd_txfm_neon(const int16_t* resi, tran_low_t* coeff, int diff_stride, Txfm
         }
     }
 
-    int buf[MAX_TX_SQUARE];
-
-    const int shift_1st = fwd_tx_shift[tx_size][0];
-    const int shift_2nd = fwd_tx_shift[tx_size][1];
-
-    const uint32_t tx_wide_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_wide_log2[tx_size]) - 2;
-    const uint32_t tx_high_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_high_log2[tx_size]) - 2;
-
-    const FwdTxfmCol col_txfm = fwd_txfm_col_funcs[tx_type_col][tx_high_index];
-    const FwdTxfmRow row_txfm = fwd_txfm_row_funcs[tx_type_row][tx_wide_index];
-    assert(col_txfm != NULL && row_txfm != NULL);
-
-    const int log2width  = tx_size_wide_log2[tx_size];
-    const int log2height = tx_size_high_log2[tx_size];
-    // 1697 * 2^19, or zero when sqrt(2) scaling is not needed.
-    const int scale = ((log2width + log2height) & 1) ? (NewSqrt2 - (1 << NewSqrt2Bits)) << (31 - NewSqrt2Bits) : 0;
-
-    if (width > 32 || height > 32) {
-        int16_t downsampled[MAX_TX_SQUARE / 4];
-        int     w, h;
-        av2_fwd_txfm_downsample_input_neon(resi, diff_stride, tx_size, downsampled, &w, &h);
-
-        col_txfm(downsampled, buf, shift_1st, w, w);
-        row_txfm(buf, coeff, shift_2nd, h, scale);
-    } else {
-        col_txfm(resi, buf, shift_1st, width, diff_stride);
-        row_txfm(buf, coeff, shift_2nd, height, scale);
-    }
+    fwd_txfm_2d_funcs[tx_size](resi, coeff, diff_stride, tx_type_col, tx_type_row);
 }
