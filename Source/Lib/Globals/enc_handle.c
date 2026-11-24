@@ -4390,7 +4390,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         SVT_WARN("4:2:2 / 4:4:4: only a minimal set of coding tools is used for now\n");
         scs->static_config.cdef_level                   = 0;
         scs->static_config.enable_restoration_filtering = 0;
-        scs->static_config.enable_gdf                   = 0;
         scs->static_config.enable_tf                    = 0;
         scs->static_config.enable_tf_key                = 0;
         scs->static_config.film_grain_denoise_strength  = 0;
