@@ -524,6 +524,7 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
         }
     }
 }
+
 static const uint32_t disable_cdef_th[5][INPUT_SIZE_COUNT] = {{0, 0, 0, 0, 0, 0, 0},
                                                               {100, 200, 500, 800, 1000, 1000, 1000},
                                                               {900, 1000, 2000, 3000, 4000, 4000, 4000},

@@ -603,10 +603,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->lr_tools_disable_mask[0]         = 0;
     p->lr_tools_disable_mask[1]         = DEF_UV_LR_TOOLS_DISABLE_MASK;
     p->enable_cdef_on_skip_txfm         = svt_aom_get_cdef_on_skip_txfm_level((EncMode)scs->static_config.enc_mode,
-                                                                          scs->static_config.fast_decode,
-                                                                          scs->input_resolution)
-                ? (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON
-                : (uint8_t)CDEF_ON_SKIP_TXFM_DISABLED;
+                                                                              scs->static_config.fast_decode,
+                                                                              scs->input_resolution)
+        ? (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON
+        : (uint8_t)CDEF_ON_SKIP_TXFM_DISABLED;
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;
     p->enable_short_refresh_frame_flags = scs->static_config.pred_structure == RANDOM_ACCESS && !scs->use_flat_ipp &&

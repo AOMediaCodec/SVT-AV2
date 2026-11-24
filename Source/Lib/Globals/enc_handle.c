@@ -3825,10 +3825,9 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     set_opfl_ctrls(
         &scs->opfl_ctrls,
         svt_aom_get_opfl_level(scs->static_config.enc_mode, scs->static_config.fast_decode, scs->input_resolution));
-    set_refinemv_ctrls(&scs->refinemv_ctrls,
-                       svt_aom_get_refinemv_level(scs->static_config.enc_mode,
-                                                  scs->static_config.fast_decode,
-                                                  scs->input_resolution));
+    set_refinemv_ctrls(
+        &scs->refinemv_ctrls,
+        svt_aom_get_refinemv_level(scs->static_config.enc_mode, scs->static_config.fast_decode, scs->input_resolution));
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
     set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
