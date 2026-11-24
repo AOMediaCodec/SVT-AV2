@@ -3422,7 +3422,7 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
     QpBasedThScaling* qp_ctrls = &scs->qp_based_th_scaling_ctrls;
     const EncMode     enc_mode = scs->static_config.enc_mode;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         qp_ctrls->tf_me_qp_based_th_scaling        = 0;
         qp_ctrls->tf_ref_qp_based_th_scaling       = 0;
         qp_ctrls->depths_qp_based_th_scaling       = 0;
@@ -3459,7 +3459,7 @@ void set_qp_based_th_scaling_ctrls_rtc(SequenceControlSet* scs) {
     QpBasedThScaling* qp_ctrls = &scs->qp_based_th_scaling_ctrls;
     const EncMode     enc_mode = scs->static_config.enc_mode;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         qp_ctrls->tf_me_qp_based_th_scaling        = 0;
         qp_ctrls->tf_ref_qp_based_th_scaling       = 0;
         qp_ctrls->depths_qp_based_th_scaling       = 0;
@@ -3795,7 +3795,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             mrp_level = 0;
         }
     } else {
-        if (scs->static_config.enc_mode <= ENC_MR) {
+        if (scs->static_config.enc_mode <= ENC_MRS) {
             mrp_level = 1;
         } else if (scs->static_config.enc_mode <= ENC_M5) {
             mrp_level = 2;
