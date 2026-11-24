@@ -22,6 +22,7 @@
 #include "svt_av2_enc.h"
 #include <stdbool.h>
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
+#include "avm_compat/avm_dsp/txfm_common.h"
 #include "avm_compat/av2/common/blockd.h"
 #include "avm_compat/av2/common/enums.h"
 #include "avm_compat/av2/common/quant_common.h"

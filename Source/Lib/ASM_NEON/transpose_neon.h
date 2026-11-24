@@ -529,6 +529,19 @@ static inline void transpose_elems_inplace_s16_4x4(int16x4_t* a0, int16x4_t* a1,
     *a3 = vreinterpret_s16_s32(c1.val[1]);
 }
 
+static inline void transpose_elems_inplace_s32_4x4(int32x4_t* a0, int32x4_t* a1, int32x4_t* a2, int32x4_t* a3) {
+    const int32x4x2_t b0 = vzipq_s32(*a0, *a2);
+    const int32x4x2_t b1 = vzipq_s32(*a1, *a3);
+
+    const int32x4x2_t c0 = vzipq_s32(b0.val[0], b1.val[0]);
+    const int32x4x2_t c1 = vzipq_s32(b0.val[1], b1.val[1]);
+
+    *a0 = c0.val[0];
+    *a1 = c0.val[1];
+    *a2 = c1.val[0];
+    *a3 = c1.val[1];
+}
+
 static inline int64x2_t aom_vtrn1q_s64(int64x2_t a, int64x2_t b) {
     return vtrn1q_s64(a, b);
 }
