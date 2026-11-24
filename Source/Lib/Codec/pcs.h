@@ -319,7 +319,7 @@ typedef struct PictureControlSet {
     uint8_t interpolation_search_level;
     uint8_t cfl_level;
     uint8_t mhccp_level;
-#if 0
+#if EN_3X3_INJECTION
     uint8_t unipred3x3_injection;
     uint8_t bipred3x3_injection;
 #endif
