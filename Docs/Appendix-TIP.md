@@ -344,7 +344,7 @@ TIP has no command line token. The TIP level depends only on the preset.
 | **Preset** | **TIP level** | **TIP in PD_PASS_0** | **Partition level (last pass): TIP breakouts**                                                                            |
 | ---------- | ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | MR         | 2             | - (no PD_PASS_0)     | 2: `skip_breakout` = 2                                                                                                    |
-| M0         | 3             | No                   | 3 (≤240p) or 4: `skip_breakout` = 2                                                                                       |
+| M0         | 3             | - (no PD_PASS_0)     | 3 (≤240p) or 4: `skip_breakout` = 2                                                                                       |
 | M1, M2     | 3             | No                   | 5 (6 on the highest temporal layer): `skip_breakout` = 2, `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15 |
 | M3         | 3             | No                   | 6: same as level 5                                                                                                        |
 | M4         | 4             | No                   | 6: same as level 5                                                                                                        |

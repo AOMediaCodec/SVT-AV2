@@ -1750,7 +1750,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         break;
     }
     // Set the Multi-Pass PD level
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         pcs->multi_pass_pd_level = MULTI_PASS_PD_OFF;
     } else {
         pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
