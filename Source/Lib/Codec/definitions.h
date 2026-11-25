@@ -147,8 +147,6 @@ typedef struct TipCtrls {
     // Try TIP on every frame with refs on one side only (and >= 2 past refs); 0: only those with a display order hint
     // below INTER_REFS_PER_FRAME
     uint8_t one_sided_all;
-    // MD stage 3 TIP predictions without MV delta copy the TIP frame
-    uint8_t md_tip_frame_copy;
     // MD stage 0 TIP predictions take the TIP frame as luma: 0: off, 1: without MV delta, 2: also with an MV delta
     uint8_t md0_tip_frame_copy;
     // Max number of TIP candidates with an MV delta evaluated at MD stage 3, those with the lowest costs; 0: no limit

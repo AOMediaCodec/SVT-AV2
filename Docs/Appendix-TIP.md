@@ -149,19 +149,18 @@ The following encoder-only speedups apply to TIP blocks:
   `part_rate_vs_none_rate_th_tip` > 0, a partition is skipped when the rate of
   the TIP NONE block is below that percentage of the partition's signaling
   rate.
-- **TIP frame copy** (`tip_frame_copy()`, `enc_inter_prediction.c`). A TIP
-  block without MV delta (zero MV offset) that uses the TIP filter of the
-  frame has the prediction already built in `cm->tip_ref.tip_frame`. With
-  `md_tip_frame_copy` = 1 (M4 and M5), MD stage 3 copies the TIP frame (luma
-  and chroma) instead of predicting. The output does not change. With
+- **TIP frame copy** (`tip_frame_copy()`, `enc_inter_prediction.c`). The TIP
+  frame is not the TIP block prediction: the refinemv and optical-flow
+  refinements of a TIP block run per 16x16 sub-block with the reference
+  padding of the block, the TIP frame build per TIP unit, so a copy is never
+  the final prediction. With
   `md0_tip_frame_copy` (M5), MD stage 0 takes the luma of the TIP frame for
   the TIP candidates without MV delta (1), and also for the ones with an MV
   delta (2): the TIP frame is then shifted by the delta with the TIP frame
   filter (`tip_frame_shift()`). Near a frame edge, the TIP frame is read at
   coordinates clamped to the visible frame (`tip_frame_clamped_read()`). The
-  shifted and clamped copies approximate the TIP prediction. They are marked
-  `pred_without_opfl` and predicted again by the later MD stages. The exact
-  copies (no MV delta) are kept.
+  shifted and clamped copies approximate the TIP prediction. All copies are
+  marked `pred_without_opfl` and predicted again by the later MD stages.
 - **MD stage 3 TIP cap.** With `mds3_max_tip_delta` = N > 0 (1 at M5), MD
   stage 3 evaluates only the N TIP candidates with an MV delta that have the
   lowest costs so far (`product_coding_loop.c`). The others are dropped.
@@ -311,7 +310,6 @@ TIP has no command line token. The TIP level depends only on the preset.
 | `unit_memo`                | Memoize TIP unit predictions within a superblock (output unchanged).                                                                                                                                                                                                                                                                                                                                 |
 | `part_breakout`            | 0: the TIP partition breakouts (`skip_breakout`, `part_rate_vs_none_rate_th_tip`) are forced off. 1: as set by the partition level.                                                                                                                                                                                                                                                                  |
 | `one_sided_all`            | 1: try TIP on every frame whose references are all on one side (with at least two past references). 0: only on such frames with a display order hint below 7.                                                                                                                                                                                                                                        |
-| `md_tip_frame_copy`        | MD stage 3 TIP predictions without MV delta copy the TIP frame (same output).                                                                                                                                                                                                                                                                                                                        |
 | `md0_tip_frame_copy`       | MD stage 0 TIP luma predictions take the TIP frame. 0: off. 1: without MV delta. 2: also with an MV delta (shifted TIP frame).                                                                                                                                                                                                                                                                       |
 | `mds3_max_tip_delta`       | Maximum number of TIP candidates with an MV delta evaluated at MD stage 3, the lowest-cost ones. 0: no limit.                                                                                                                                                                                                                                                                                        |
 
@@ -329,15 +327,15 @@ TIP has no command line token. The TIP level depends only on the preset.
 
 ##### Table 4. TIP levels: TIP-first and MD controls.
 
-| **Level** | **tip_first_max_run** | **tip_first_zero_offset** | **tip_first_margin_pct** | **tip_first_follow_parent** | **md_tip_frame_copy** | **md0_tip_frame_copy** | **mds3_max_tip_delta** |
-| --------- | --------------------- | ------------------------- | ------------------------ | --------------------------- | --------------------- | ---------------------- | ---------------------- |
-| 0         | 0                     | 0                         | 0                        | 0                           | 0                     | 0                      | 0                      |
-| 1         | 99                    | 0                         | 1                        | 1                           | 0                     | 0                      | 0                      |
-| 2         | 99                    | 0                         | 1                        | 1                           | 0                     | 0                      | 0                      |
-| 3         | 99                    | 0                         | 1                        | 1                           | 0                     | 0                      | 0                      |
-| 4         | 99                    | 1                         | 1                        | 1                           | 1                     | 0                      | 0                      |
-| 5         | 99                    | 1                         | -40                      | 1                           | 1                     | 2                      | 1                      |
-| 6         | 99                    | 1                         | -40                      | 1                           | 1                     | 2                      | 1                      |
+| **Level** | **tip_first_max_run** | **tip_first_zero_offset** | **tip_first_margin_pct** | **tip_first_follow_parent** | **md0_tip_frame_copy** | **mds3_max_tip_delta** |
+| --------- | --------------------- | ------------------------- | ------------------------ | --------------------------- | ---------------------- | ---------------------- |
+| 0         | 0                     | 0                         | 0                        | 0                           | 0                      | 0                      |
+| 1         | 99                    | 0                         | 1                        | 1                           | 0                      | 0                      |
+| 2         | 99                    | 0                         | 1                        | 1                           | 0                      | 0                      |
+| 3         | 99                    | 0                         | 1                        | 1                           | 0                      | 0                      |
+| 4         | 99                    | 1                         | 1                        | 1                           | 0                      | 0                      |
+| 5         | 99                    | 1                         | -40                      | 1                           | 2                      | 1                      |
+| 6         | 99                    | 1                         | -40                      | 1                           | 2                      | 1                      |
 
 ##### Table 5. TIP settings per supported preset (random access).
 
