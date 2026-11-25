@@ -786,7 +786,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 #if CHKN_UV422_TEMP
     // 4:2:2 and 4:4:4 start from a minimal tool set; the per-picture side is in the PD and MD signal derivation
     if (scs->static_config.encoder_color_format != SVT_YUV420) {
-        p->enable_mhccp     = 0;
         p->enable_cctx      = 0;
         // Inter: translation only, average compound only
         p->seq_enabled_motion_modes    = (1 << SIMPLE_TRANSLATION);
