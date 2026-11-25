@@ -876,11 +876,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
-    SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * (sb_square >> 2));
     {
-        // 2 x dqcoeff of a chroma plane, 2 x original coefficients, 2 x dqcoeff and 2 x 16-bit recon of a transform block
+        // Chroma area of the SB for the color format: 2 x qcoeff and 2 x dqcoeff of a chroma plane, then 2 x original
+        // coefficients, 2 x dqcoeff and 2 x 16-bit recon of a transform block
         MACROBLOCK* const x      = ctx->av2x;
-        const uint32_t    uv_cap = sb_square >> 2;
+        const uint32_t    uv_cap = sb_square >> (get_chroma_ssx(color_format) + get_chroma_ssy(color_format));
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * uv_cap);
+        x->svt_cctx_scratch_qcoeff_cap = (int)uv_cap;
         SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_search, 2 * uv_cap + 5 * MAX_TX_SQUARE);
         tran_low_t* buf                 = ctx->cctx_scratch_search;
         x->svt_cctx_scratch_dqcoeff[0]  = buf;

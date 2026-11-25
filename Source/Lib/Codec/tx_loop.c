@@ -429,7 +429,7 @@ static void set_cctx_coeff_buffers(ModeDecisionContext* ctx, MACROBLOCK* x, Mode
     x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
     x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
     x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
-    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + (((uint32_t)ctx->sb_size * ctx->sb_size) >> 2);
+    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + x->svt_cctx_scratch_qcoeff_cap;
 }
 
 // Can't use av2_cfl_predict_block in the per-alpha search: it recomputes the AC params every call,

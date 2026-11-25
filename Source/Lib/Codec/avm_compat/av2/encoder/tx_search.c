@@ -3153,7 +3153,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   uint16_t svt_best_bob[2] = { p_c1->bobs[block], p_c2->bobs[block] };
   int svt_best_rate[2] = { cctx_none_rate[0], cctx_none_rate[1] };
   if (svt_hand_over) {
-    assert(max_sb_square_uv <= CCTX_SCRATCH_COEFF_PER_PLANE);
+    assert(max_sb_square_uv <= x->svt_cctx_scratch_qcoeff_cap);
     this_qcoeff_c1 = x->svt_cctx_scratch_qcoeff[0];
     this_qcoeff_c2 = x->svt_cctx_scratch_qcoeff[1];
     memcpy(this_qcoeff_c1 + BLOCK_OFFSET(block),

@@ -1112,6 +1112,8 @@ typedef struct macroblock {
     tran_low_t* svt_cctx_reuse_qcoeff[2];
     tran_low_t* svt_cctx_reuse_dqcoeff[2];
     tran_low_t* svt_cctx_scratch_qcoeff[2];
+    // coefficients per plane of svt_cctx_scratch_qcoeff: the chroma area of the SB (depends on the color format)
+    int svt_cctx_scratch_qcoeff_cap;
     // Scratch of the joint chroma (CCTX) search, owned by the mode decision context (no alloc/free per call):
     // dqcoeff of the tested CCTX type (svt_cctx_scratch_dqcoeff_cap coefficients per plane), the original
     // coefficients, and the dqcoeff / recon of the joint U/V distortion (MAX_TX_SQUARE each)
@@ -1136,8 +1138,6 @@ typedef struct macroblock {
 
 } MACROBLOCK;
 
-// scs->super_block_size, which is 64, 128, or 256 (resource_coordination_process.c), and the format is
-#define CCTX_SCRATCH_COEFF_PER_PLANE (((MAX_SB_SIZE) * (MAX_SB_SIZE)) >> 2)
 
 static INLINE int is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
     static const char LUT[BLOCK_SIZES_ALL] = {
