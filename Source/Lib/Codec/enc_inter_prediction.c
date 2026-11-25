@@ -820,13 +820,10 @@ static void tip_frame_clamped_read(const YV12_BUFFER_CONFIG* tip, int lbd_tip, i
 
 static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            MACROBLOCKD* xd, const InterPuParams* pu) {
-    const MB_MODE_INFO* const mi  = xd->mi[0];
-    const AV2_COMMON* const   cm  = pcs->ppcs->av2_cm;
-    const TipCtrls* const     tc  = &pcs->scs->tip_ctrls;
-    const bool                md0 = ctx->md_stage == MD_STAGE_0;
-    if (md0 ? !tc->md0_tip_frame_copy || pu->plane_to != AVM_PLANE_Y
-            : !tc->md_tip_frame_copy || ctx->md_stage != MD_STAGE_3 || ctx->mds_skip_opfl || xd->svt_skip_opfl ||
-                mi->mv[0].as_int) {
+    const MB_MODE_INFO* const mi = xd->mi[0];
+    const AV2_COMMON* const   cm = pcs->ppcs->av2_cm;
+    const TipCtrls* const     tc = &pcs->scs->tip_ctrls;
+    if (ctx->md_stage != MD_STAGE_0 || !tc->md0_tip_frame_copy || pu->plane_to != AVM_PLANE_Y) {
         return false;
     }
     if (!pu->is_tip_pred || pu->plane_from != AVM_PLANE_Y || pu->ifs_runs || pu->bawp_stage || pu->ibc_pred ||
@@ -852,7 +849,7 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     const int        by    = sub_y ? SUBPEL_TAPS / 2 - 1 : 0;
     const bool outside     = x - bx < 0 || y - by < 0 || x + bw + (sub_x ? SUBPEL_TAPS / 2 : 0) > tip->crop_widths[0] ||
         y + bh + (sub_y ? SUBPEL_TAPS / 2 : 0) > tip->crop_heights[0];
-    if ((outside && (!md0 || (!whole && (bw > TIP_EDGE_MAX || bh > TIP_EDGE_MAX)))) ||
+    if ((outside && !whole && (bw > TIP_EDGE_MAX || bh > TIP_EDGE_MAX)) ||
         (mi->mv[0].as_int && tc->md0_tip_frame_copy < 2)) {
         return false;
     }
@@ -904,25 +901,9 @@ static bool tip_frame_copy(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
         ctx->tip_md0_approx = true;
         return true;
     }
-    const int with_chroma = pu->plane_to == AVM_PLANE_V;
-    int       cx = 0, cy = 0, cw = 0, ch = 0;
-    if (with_chroma) {
-        const CHROMA_REF_INFO* const cri = &mi->chroma_ref_info;
-        cx = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> xd->plane[AVM_PLANE_U].subsampling_x;
-        cy = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> xd->plane[AVM_PLANE_U].subsampling_y;
-        cw = xd->plane[AVM_PLANE_U].width;
-        ch = xd->plane[AVM_PLANE_U].height;
-        if (cx + cw > tip->crop_widths[1] || cy + ch > tip->crop_heights[1]) {
-            return false;
-        }
-    }
     PictureBufferDesc* const pred = cand_bf->pred;
     tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_Y, x, y, bw, bh, pred->buffer[0], pred->stride[0], ctx->hbd_md);
-    if (with_chroma) {
-        tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_U, cx, cy, cw, ch, pred->buffer[1], pred->stride[1], ctx->hbd_md);
-        tip_frame_copy_plane(tip, lbd_tip, AVM_PLANE_V, cx, cy, cw, ch, pred->buffer[2], pred->stride[2], ctx->hbd_md);
-    }
-    ctx->tip_md0_approx = md0 && mi->mv[0].as_int;
+    ctx->tip_md0_approx = true;
     return true;
 }
 
