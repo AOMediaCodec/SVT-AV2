@@ -805,7 +805,6 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
 #if CHKN_UV422_TEMP
         // 4:2:2 and 4:4:4 start from a minimal tool set: no cross-component chroma prediction or transform yet
         if (scs->static_config.encoder_color_format != SVT_YUV420) {
-            pcs->mhccp_level = 0;
             pcs->cctx_level  = 0;
             // Inter: translation only, average compound only
             pcs->wm_level                                 = 0;
