@@ -268,8 +268,11 @@ void svt_aom_set_blk_cctx_types(MACROBLOCKD* xd, int row_offset, int col_offset,
     int              i     = 0;
     for (int r = 0; r < mi_size_high[uv_bs]; r += txh) {
         for (int c = 0; c < mi_size_wide[uv_bs]; c += txw) {
-            assert(i < MAX_TXB_COUNT_UV);
-            update_cctx_array(xd, r, c, row_offset, col_offset, uv_tx, cctx_types[i++]);
+            // More than MAX_TXB_COUNT_UV chroma TXs only in 4:2:2 / 4:4:4, for a chroma block of at least 64x64,
+            // which CCTX does not allow
+            update_cctx_array(
+                xd, r, c, row_offset, col_offset, uv_tx, i < MAX_TXB_COUNT_UV ? cctx_types[i] : CCTX_NONE);
+            ++i;
         }
     }
 }
