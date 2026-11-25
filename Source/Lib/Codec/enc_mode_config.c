@@ -1334,7 +1334,7 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t fas
     uint8_t wn_filter_lvl = 0;
 
     if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_MRS) {
             wn_filter_lvl = 1;
         } else if (enc_mode <= ENC_M0) {
             wn_filter_lvl = 8;
@@ -1697,7 +1697,6 @@ static void set_palette_level(PictureParentControlSet* pcs, uint8_t palette_leve
   Used by candidate injection and memory allocation
 */
 uint16_t svt_aom_get_max_can_count(EncMode enc_mode) {
-
     //NOTE: this is a memory feature and not a speed feature. it should not be have any speed/quality impact.
     uint16_t mem_max_can_count;
     if (enc_mode <= ENC_MRS) {
@@ -3383,13 +3382,13 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
     if (enc_mode <= ENC_MRS) {
         txs_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        txs_level = is_not_last_layer ? 2 : 3;
+        txs_level = is_not_last_layer ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
-        txs_level = is_base ? 2 : 3;
+        txs_level = is_base ? 3 : 4;
     } else if (enc_mode <= ENC_M2) {
-        txs_level = 5;
+        txs_level = 6;
     } else if (enc_mode <= ENC_M5) {
-        txs_level = sc_class1 ? 7 : 0;
+        txs_level = sc_class1 ? 8 : 0;
     } else {
         txs_level = 0;
     }
@@ -3399,9 +3398,9 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
         if (qp <= 120 + qp_bd_offset) {
             txs_level = 0;
         } else if (frame_qp <= 113 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+            txs_level = txs_level ? MAX(5, txs_level) : txs_level;
         } else if (frame_qp <= 135 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(3, txs_level) : txs_level;
+            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
         }
     }
 
@@ -3426,9 +3425,9 @@ uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode, int32_t qp, uint32_t en
     if (enc_mode <= ENC_MRS) {
         txs_level = 1;
     } else if (enc_mode <= ENC_M1) {
-        txs_level = 2;
+        txs_level = 3;
     } else if (enc_mode <= ENC_M2) {
-        txs_level = 5;
+        txs_level = 6;
     } else {
         txs_level = 0;
     }
@@ -3438,7 +3437,7 @@ uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode, int32_t qp, uint32_t en
         if (qp <= 120 + qp_bd_offset) {
             txs_level = 0;
         } else if (qp <= 135 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+            txs_level = txs_level ? MAX(5, txs_level) : txs_level;
         }
     }
 
@@ -3476,7 +3475,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
                                      int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t wm_level;
     if (sc_class1) {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_MRS) {
             wm_level = 1;
         } else if (enc_mode <= ENC_M0) {
             wm_level = is_not_last_layer ? 4 : 0;
@@ -3490,7 +3489,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
             wm_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_MRS) {
             wm_level = 1;
         } else if (enc_mode <= ENC_M0) {
             wm_level = is_not_last_layer ? 3 : 7;
@@ -4004,7 +4003,7 @@ static void set_bawp_pic_controls(PictureControlSet* pcs, uint8_t bawp_level) {
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     uint8_t mrls_level;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         mrls_level = 2;
     } else if (enc_mode <= ENC_M5) {
         mrls_level = 3;
@@ -5406,7 +5405,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 2:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 1;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 4;
@@ -5429,6 +5428,29 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 3:
         txs_ctrls->inter_enabled = 1;
+        intra_level              = 2;
+        // intra txs controls
+        txs_ctrls->intra_restrict_tx_partition_type_search = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 4;
+        txs_ctrls->intra_disable_multiway_tx_part          = 0;
+        txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
+        txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
+        // inter txs controls
+        txs_ctrls->restrict_tx_partition_type_search      = 0;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
+        txs_ctrls->prune_tx_part_stationarity             = 0;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
+        txs_ctrls->tx_part_reuse_level                    = 0;
+        txs_ctrls->early_mds_inter_level                  = 3;
+        txs_ctrls->early_mds_intra_level                  = 3;
+        break;
+    case 4:
+        txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
@@ -5438,29 +5460,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
         // inter txs controls
         txs_ctrls->restrict_tx_partition_type_search      = 0;
-        txs_ctrls->txb_split_cap                          = 0;
-        txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
-        txs_ctrls->prune_tx_part_stationarity             = 2;
-        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
-        txs_ctrls->model_based_prune_tx_search_level      = 0;
-        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
-        txs_ctrls->aspect_ratio_th                        = 4;
-        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->tx_part_reuse_level                    = 1;
-        txs_ctrls->early_mds_inter_level                  = 3;
-        txs_ctrls->early_mds_intra_level                  = 3;
-        break;
-    case 4:
-        txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
-        // intra txs controls
-        txs_ctrls->intra_restrict_tx_partition_type_search = 0;
-        txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
-        txs_ctrls->intra_disable_multiway_tx_part          = 0;
-        txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
-        txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
-        // inter txs controls
-        txs_ctrls->restrict_tx_partition_type_search      = 1;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
         txs_ctrls->prune_tx_part_stationarity             = 2;
@@ -5483,7 +5482,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
         // inter txs controls
-        txs_ctrls->restrict_tx_partition_type_search      = 2;
+        txs_ctrls->restrict_tx_partition_type_search      = 1;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
         txs_ctrls->prune_tx_part_stationarity             = 2;
@@ -5497,6 +5496,29 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 6:
+        txs_ctrls->inter_enabled = 1;
+        intra_level        = 2;
+        // intra txs controls
+        txs_ctrls->intra_restrict_tx_partition_type_search = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
+        txs_ctrls->intra_disable_multiway_tx_part          = 0;
+        txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
+        txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
+        // inter txs controls
+        txs_ctrls->restrict_tx_partition_type_search      = 2;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->aspect_ratio_th                        = 4;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
+        txs_ctrls->tx_part_reuse_level                    = 1;
+        txs_ctrls->early_mds_inter_level                  = 3;
+        txs_ctrls->early_mds_intra_level                  = 3;
+        break;
+    case 7:
         txs_ctrls->inter_enabled = 1;
         intra_level        = 0;
         // intra txs controls
@@ -5519,7 +5541,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->early_mds_inter_level                  = 3;
         txs_ctrls->early_mds_intra_level                  = 3;
         break;
-    case 7:
+    case 8:
         txs_ctrls->inter_enabled = 1;
         intra_level        = 2;
         // intra txs controls
@@ -6097,7 +6119,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
 
 int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer) {
     int part_level = 0;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         part_level = 2;
     } else if (enc_mode <= ENC_M0) {
         part_level = input_resolution <= INPUT_SIZE_240p_RANGE ? 3 : 4;
@@ -6117,7 +6139,7 @@ int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resoluti
 
 int get_partition_level_rtc(EncMode enc_mode) {
     int part_level = 0;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
@@ -6131,7 +6153,7 @@ int get_partition_level_rtc(EncMode enc_mode) {
 
 int get_partition_level_allintra(EncMode enc_mode) {
     int part_level = 0;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
@@ -7076,7 +7098,7 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool is_not_last_layer) {
     uint8_t ii_level = 0;
     if (sc_class1) {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_MRS) {
             ii_level = 1;
         } else if (enc_mode <= ENC_M1) {
             ii_level = 2;
@@ -7088,7 +7110,7 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool 
             ii_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_MR) {
+        if (enc_mode <= ENC_MRS) {
             ii_level = 1;
         } else if (enc_mode <= ENC_M1) {
             ii_level = 2;
