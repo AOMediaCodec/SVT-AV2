@@ -31,9 +31,11 @@
 #include <limits.h>
 #include <new>
 
+#include "av2/common/enums.h"
 #include "definitions.h"
 #include "pack_unpack_c.h"
 #include "enc_intra_prediction.h"
+#include "svt_malloc.h"
 #include "unit_test_utility.h"
 #include "utility.h"
 #include "random.h"
@@ -649,6 +651,103 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, UnPack2d16BitTest,
     ::testing::Combine(::testing::ValuesIn(TEST_COMMON_SIZES),
                        ::testing::Values(svt_enc_msb_un_pack2d_neon)));
+#endif  // ARCH_AARCH64
+
+using Convert16BitTo8BitFunc = void (*)(uint16_t *src, uint32_t src_stride,
+                                        uint8_t *dst, uint32_t dst_stride,
+                                        uint32_t width, uint32_t height);
+
+using Convert16BitTo8BitParam = std::tuple<AreaSize, Convert16BitTo8BitFunc>;
+
+class Convert16BitTo8BitTest
+    : public ::testing::TestWithParam<Convert16BitTo8BitParam> {
+  public:
+    Convert16BitTo8BitTest()
+        : area_width_(std::get<0>(TEST_GET_PARAM(0))),
+          area_height_(std::get<1>(TEST_GET_PARAM(0))),
+          test_func_(TEST_GET_PARAM(1)) {
+        in_stride_ = out_stride_ = area_width_;
+        test_size_ = area_width_ * area_height_;
+        in_16bit_buffer_ = nullptr;
+        out_8bit_buffer_ref_ = nullptr;
+        out_8bit_buffer_test_ = nullptr;
+    }
+
+    void SetUp() override {
+        in_16bit_buffer_ = reinterpret_cast<uint16_t *>(
+            svt_aom_memalign(32, sizeof(uint16_t) * test_size_));
+        out_8bit_buffer_ref_ =
+            reinterpret_cast<uint8_t *>(svt_aom_memalign(32, test_size_));
+        memset(out_8bit_buffer_ref_, 0, sizeof(uint8_t) * test_size_);
+        out_8bit_buffer_test_ =
+            reinterpret_cast<uint8_t *>(svt_aom_memalign(32, test_size_));
+        memset(out_8bit_buffer_test_, 0, sizeof(uint8_t) * test_size_);
+    }
+
+    void TearDown() override {
+        if (in_16bit_buffer_)
+            svt_aom_free(in_16bit_buffer_);
+        if (out_8bit_buffer_ref_)
+            svt_aom_free(out_8bit_buffer_ref_);
+        if (out_8bit_buffer_test_)
+            svt_aom_free(out_8bit_buffer_test_);
+    }
+
+  protected:
+    void run_test() {
+        for (int i = 0; i < RANDOM_TIME; i++) {
+            svt_buf_random_u16_with_bd(in_16bit_buffer_, test_size_, 8);
+
+            test_func_(in_16bit_buffer_,
+                       in_stride_,
+                       out_8bit_buffer_test_,
+                       out_stride_,
+                       area_width_,
+                       area_height_);
+
+            svt_convert_16bit_to_8bit_c(in_16bit_buffer_,
+                                        in_stride_,
+                                        out_8bit_buffer_ref_,
+                                        out_stride_,
+                                        area_width_,
+                                        area_height_);
+
+            for (uint32_t j = 0; j < area_height_; ++j) {
+                for (uint32_t k = 0; k < area_width_; ++k) {
+                    ASSERT_EQ(out_8bit_buffer_test_[j * out_stride_ + k],
+                              out_8bit_buffer_ref_[j * out_stride_ + k])
+                        << " Pixel mismatch at index "
+                        << "[" << k << "x" << j << "]";
+                }
+            }
+        }
+    }
+
+    uint16_t *in_16bit_buffer_;
+    uint32_t in_stride_, out_stride_;
+    uint8_t *out_8bit_buffer_ref_, *out_8bit_buffer_test_;
+
+    uint32_t area_width_, area_height_;
+    Convert16BitTo8BitFunc test_func_;
+    size_t test_size_;
+};
+
+TEST_P(Convert16BitTo8BitTest, Convert16BitTo8BitTest) {
+    run_test();
+};
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, Convert16BitTo8BitTest,
+    ::testing::Combine(::testing::ValuesIn(TEST_PACK_SIZES_EXTEND),
+                       ::testing::Values(svt_convert_16bit_to_8bit_avx2)));
+#endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, Convert16BitTo8BitTest,
+    ::testing::Combine(::testing::ValuesIn(TEST_PACK_SIZES_EXTEND),
+                       ::testing::Values(svt_convert_16bit_to_8bit_neon)));
 #endif  // ARCH_AARCH64
 
 }  // namespace
