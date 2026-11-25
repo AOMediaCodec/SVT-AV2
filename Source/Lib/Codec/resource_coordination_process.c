@@ -406,17 +406,21 @@ static void cfl_luma_subsampling_420_hbd_c(const uint16_t* input, int input_stri
 }
 
 static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
+    const int sub_x = pcs->scs->subsampling_x;
+    const int sub_y = pcs->scs->subsampling_y;
+    // 4:4:4 does not downsample the luma: the index is still signaled, as 0
+    if (!sub_x && !sub_y) {
+        return 0;
+    }
     if (SELECT_CFL_DS_FILTER < 3) {
         return (uint8_t)SELECT_CFL_DS_FILTER;
     }
     PictureBufferDesc* src_pic = pcs->enhanced_pic;
-    // The analysis covers the 4:2:0 path; otherwise fall back to the box filter (0).
     if (!src_pic || !src_pic->u_buffer) {
         return 0;
     }
     const int width  = (int)src_pic->width;
     const int height = (int)src_pic->height;
-    const int sub_x = 1, sub_y = 1; // 4:2:0
     const int chroma_width  = width >> sub_x;
     const int chroma_height = height >> sub_y;
     const int bd            = (int)pcs->scs->static_config.encoder_bit_depth;
@@ -487,7 +491,10 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
                     const uint16_t* this_src        = y16 + r * width + c;
                     const uint16_t* this_src_chroma = (comp ? v16 : u16) + (r >> sub_y) * chroma_width + (c >> sub_x);
                     int             alpha           = 0;
-                    if (filter_type == 1) {
+                    if (sub_x && !sub_y) {
+                        cfl_adaptive_luma_subsampling_422_hbd_c(
+                            this_src, width, recon_buf_q3, blk_w, blk_h, filter_type);
+                    } else if (filter_type == 1) {
                         cfl_luma_subsampling_420_hbd_121_c(this_src, width, recon_buf_q3, blk_w, blk_h);
                     } else if (filter_type == 2) {
                         cfl_luma_subsampling_420_hbd_colocated_c(this_src, width, recon_buf_q3, blk_w, blk_h);
@@ -779,7 +786,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 #if CHKN_UV422_TEMP
     // 4:2:2 and 4:4:4 start from a minimal tool set; the per-picture side is in the PD and MD signal derivation
     if (scs->static_config.encoder_color_format != SVT_YUV420) {
-        p->enable_cfl_intra = 0;
         p->enable_mhccp     = 0;
         p->enable_cctx      = 0;
         // Inter: translation only, average compound only
