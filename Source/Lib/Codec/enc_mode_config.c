@@ -1822,7 +1822,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M0)) {
+    if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M1)) {
         if (enc_mode <= ENC_M4) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M9) {
@@ -6062,7 +6062,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         }
     }
     // QP-banding
-    if (scs->seq_qp_mod && !(sc_class1 && enc_mode <= ENC_M0) && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 &&
+    if (scs->seq_qp_mod && !(sc_class1 && enc_mode <= ENC_M1) && !(enc_mode <= ENC_MR) && enc_mode <= ENC_M1 &&
         !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
@@ -6566,7 +6566,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
-    ctx->txt_ctrls.satd_early_exit_keep_idtx_1d = ppcs->sc_class1 && enc_mode <= ENC_M1;
+    ctx->txt_ctrls.satd_early_exit_keep_idtx_1d = ppcs->sc_class1 && enc_mode <= ENC_M0;
     ctx->av2x->svt_omvs_early_term_off          = ppcs->sc_class1 && enc_mode <= ENC_M1;
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
