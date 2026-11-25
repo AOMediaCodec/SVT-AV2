@@ -803,9 +803,8 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 #if CHKN_UV422_TEMP
-        // 4:2:2 and 4:4:4 start from a minimal tool set: no cross-component chroma prediction or transform yet
+        // 4:2:2 and 4:4:4 start from a minimal tool set; each tool is re-enabled here once it supports them
         if (scs->static_config.encoder_color_format != SVT_YUV420) {
-            pcs->cctx_level  = 0;
             // Inter: translation only, average compound only
             pcs->wm_level                                 = 0;
             pcs->ppcs->av2_cm->features.allow_warpmv_mode = 0;
