@@ -792,7 +792,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_global_motion        = 0;
         p->enable_masked_compound      = 0;
         p->enable_imp_msk_bld          = 0;
-        p->enable_cwp                  = 0;
         p->enable_bawp                 = 0;
         p->enable_inter_ddt            = 0;
         p->enable_inter_ist            = 0;
