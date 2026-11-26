@@ -10,6 +10,7 @@
  */
 
 #include <arm_neon.h>
+#include <assert.h>
 #include "definitions.h"
 #include "mem_neon.h"
 #include "transpose_neon.h"
@@ -940,28 +941,72 @@ void svt_convert_8bit_to_16bit_neon(uint8_t* src, uint32_t src_stride, uint16_t*
     } while (--height != 0);
 }
 
-// Function is created with assumption that src buffer stores values in range [0..255]
+// Assumes that src buffer stores values in range [0..255] and that width is a multiple of 4.
 void svt_convert_16bit_to_8bit_neon(uint16_t* src, uint32_t src_stride, uint8_t* dst, uint32_t dst_stride,
                                     uint32_t width, uint32_t height) {
+    assert(width % 4 == 0);
+
     do {
         uint32_t        w       = width;
         const uint16_t* src_ptr = src;
         uint8_t*        dst_ptr = dst;
-        while (w >= 16) {
-            vst1q_u8(dst_ptr, vmovn_high_u16(vmovn_u16(vld1q_u16(src_ptr)), vld1q_u16(src_ptr + 8)));
+
+        while (w >= 64) {
+            uint16x8_t s0, s1, s2, s3, s4, s5, s6, s7;
+            load_u16_8x8(src_ptr, 8, &s0, &s1, &s2, &s3, &s4, &s5, &s6, &s7);
+
+            uint8x16_t r0 = vcombine_u8(vmovn_u16(s0), vmovn_u16(s1));
+            uint8x16_t r1 = vcombine_u8(vmovn_u16(s2), vmovn_u16(s3));
+            uint8x16_t r2 = vcombine_u8(vmovn_u16(s4), vmovn_u16(s5));
+            uint8x16_t r3 = vcombine_u8(vmovn_u16(s6), vmovn_u16(s7));
+
+            store_u8_8x16(dst_ptr, 16, r0, r1, r2, r3);
+
+            w -= 64;
+            src_ptr += 64;
+            dst_ptr += 64;
+        }
+
+        if (w >= 32) {
+            uint16x8_t s0, s1, s2, s3;
+            load_u16_8x4(src_ptr, 8, &s0, &s1, &s2, &s3);
+
+            uint8x16_t r0 = vcombine_u8(vmovn_u16(s0), vmovn_u16(s1));
+            uint8x16_t r1 = vcombine_u8(vmovn_u16(s2), vmovn_u16(s3));
+
+            vst1q_u8(dst_ptr + 0, r0);
+            vst1q_u8(dst_ptr + 16, r1);
+
+            w -= 32;
+            src_ptr += 32;
+            dst_ptr += 32;
+        }
+
+        if (w >= 16) {
+            uint16x8_t s0, s1;
+            load_u16_8x2(src_ptr, 8, &s0, &s1);
+
+            uint8x16_t r0 = vcombine_u8(vmovn_u16(s0), vmovn_u16(s1));
+
+            vst1q_u8(dst_ptr, r0);
+
+            w -= 16;
             src_ptr += 16;
             dst_ptr += 16;
-            w -= 16;
         }
+
         if (w >= 8) {
             vst1_u8(dst_ptr, vmovn_u16(vld1q_u16(src_ptr)));
             src_ptr += 8;
             dst_ptr += 8;
             w -= 8;
         }
-        for (uint32_t i = 0; i < w; i++) {
-            dst_ptr[i] = (uint8_t)src_ptr[i];
+
+        if (w >= 4) {
+            const uint16x8_t s = vcombine_u16(vld1_u16(src_ptr), vdup_n_u16(0));
+            store_u8_4x1(dst_ptr, vmovn_u16(s));
         }
+
         src += src_stride;
         dst += dst_stride;
     } while (--height != 0);
