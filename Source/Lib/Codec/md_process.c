@@ -738,16 +738,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     } else {
         SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X(sb_size) * INTRA_WIN_DIM_Y(sb_size));
     }
-    // The BAWP window and the saved chroma prediction hold samples of the encode's size
+    // The BAWP window and the saved chroma prediction hold samples of the encode's size, the chroma ones the chroma of
+    // an SB of the color format
+    const uint32_t bawp_uv_w = (uint32_t)ctx->sb_size >> get_chroma_ssx(color_format);
+    const uint32_t bawp_uv_h = (uint32_t)ctx->sb_size >> get_chroma_ssy(color_format);
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-        const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
-        ctx->bawp_win_stride[plane] = dim + BAWP_WIN_LEFT_MARGIN;
+        const uint32_t w            = plane ? bawp_uv_w : (uint32_t)ctx->sb_size;
+        const uint32_t h            = plane ? bawp_uv_h : (uint32_t)ctx->sb_size;
+        ctx->bawp_win_stride[plane] = w + BAWP_WIN_LEFT_MARGIN;
         SVT_MALLOC_ALIGNED(ctx->bawp_win[plane],
-                           sample_bytes * ctx->bawp_win_stride[plane] * (dim + BAWP_WIN_TOP_MARGIN));
+                           sample_bytes * ctx->bawp_win_stride[plane] * (h + BAWP_WIN_TOP_MARGIN));
     }
     for (int i = 0; i < 2; ++i) {
-        const uint32_t dim = (uint32_t)ctx->sb_size >> 1;
-        SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sample_bytes * dim * dim);
+        SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sample_bytes * bawp_uv_w * bawp_uv_h);
     }
     {
         const uint32_t n = (uint32_t)ctx->sb_size * ctx->sb_size;
