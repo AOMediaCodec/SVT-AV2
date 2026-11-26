@@ -763,7 +763,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     }
 
     if (sc_class1) {
-        if (enc_mode <= ENC_M2) {
+        if (enc_mode <= ENC_M3) {
             me_ctx->sc_class_me_boost = 1;
         } else if (enc_mode <= ENC_M6) {
             me_ctx->sc_class_me_boost = 2;
@@ -1739,7 +1739,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     pcs->enable_hme_flag        = 1;
     pcs->enable_hme_level0_flag = 1;
     if (sc_class1) {
-        if (enc_mode <= ENC_M2) {
+        if (enc_mode <= ENC_M3) {
             pcs->enable_hme_level1_flag = 1;
             pcs->enable_hme_level2_flag = 1;
         } else {
@@ -3513,7 +3513,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t cwp_level;
 
     if (sc_class1) {
-        if (enc_mode <= ENC_M2) {
+        if (enc_mode <= ENC_M3) {
             cwp_level = 2;
         } else {
             cwp_level = 0;
