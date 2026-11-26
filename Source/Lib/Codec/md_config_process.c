@@ -808,7 +808,6 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             // Inter: translation only, average compound only
             pcs->wm_level                                 = 0;
             pcs->ppcs->av2_cm->features.allow_warpmv_mode = 0;
-            pcs->inter_compound_mode                      = 0;
             pcs->inter_intra_level                        = 0;
             pcs->bawp_level                               = 0;
             // Intra blocks up to 64x64: above it the 4:2:2 / 4:4:4 chroma has several TX units, each predicted from
