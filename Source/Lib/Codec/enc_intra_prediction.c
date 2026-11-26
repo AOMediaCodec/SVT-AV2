@@ -373,8 +373,8 @@ void svt_av2_copy_interintra_neighbors(ModeDecisionContext* ctx, const AV2_COMMO
             xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
         svt_av2_copy_recon_neighbors(ctx,
                                      plane,
-                                     plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x,
-                                     plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y,
+                                     plane ? ctx->round_origin_x >> pd->subsampling_x : ctx->blk_org_x,
+                                     plane ? ctx->round_origin_y >> pd->subsampling_y : ctx->blk_org_y,
                                      block_size_wide[plane_bsize],
                                      block_size_high[plane_bsize],
                                      xd->interintra_top_neigh[plane],
@@ -394,8 +394,8 @@ void svt_av2_copy_interintra_neighbors_lbd(ModeDecisionContext* ctx, const AV2_C
             xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
         copy_recon_neighbors_lbd(ctx,
                                  plane,
-                                 plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x,
-                                 plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y,
+                                 plane ? ctx->round_origin_x >> pd->subsampling_x : ctx->blk_org_x,
+                                 plane ? ctx->round_origin_y >> pd->subsampling_y : ctx->blk_org_y,
                                  block_size_wide[plane_bsize],
                                  block_size_high[plane_bsize],
                                  (uint8_t*)xd->interintra_top_neigh[plane],
