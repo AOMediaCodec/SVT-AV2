@@ -805,8 +805,6 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
 #if CHKN_UV422_TEMP
         // 4:2:2 and 4:4:4 start from a minimal tool set; each tool is re-enabled here once it supports them
         if (scs->static_config.encoder_color_format != SVT_YUV420) {
-            // Inter: no inter-intra
-            pcs->inter_intra_level = 0;
             // Intra blocks up to 64x64: above it the 4:2:2 / 4:4:4 chroma has several TX units, each predicted from
             // the recon of the previous ones, which only the luma intra path does yet
             pcs->intra_max_size_level = 0;
