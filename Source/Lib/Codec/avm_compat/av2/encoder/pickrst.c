@@ -3870,9 +3870,13 @@ static void find_optimal_num_classes_and_frame_filters(RestSearchCtxt* rsc) {
     }
 
     if (skip_class_search) {
-        // The stats collapse to a single class, as after the search
-        if (num_stats_classes > 1) {
-            collapse_all_stats(rsc, num_stats_classes, 1);
+        // The stats collapse to a single class, as after the search: through every class count of the list, since a
+        // converter only merges the classes of one count into those of the next count
+        for (int i = 0; i < num_try; ++i) {
+            if (num_stats_classes > num_classes_to_try[i]) {
+                collapse_all_stats(rsc, num_stats_classes, num_classes_to_try[i]);
+                num_stats_classes = num_classes_to_try[i];
+            }
         }
         best_num_classes = 1;
     }
