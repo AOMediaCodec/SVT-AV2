@@ -3842,10 +3842,9 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
     set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
 #if CHKN_UV422_TEMP
-    // Extended SDP, TIP, refine-MV (DMVR) and OPFL are not supported yet for 4:2:2 and 4:4:4 (intra SDP is)
+    // Extended SDP, refine-MV (DMVR) and OPFL are not supported yet for 4:2:2 and 4:4:4 (intra SDP is)
     if (scs->static_config.encoder_color_format != SVT_YUV420) {
         set_sdp_ctrls(&scs->sdp_ctrls, scs->sdp_ctrls.intra_sdp ? 1 : 0);
-        set_tip_ctrls(&scs->tip_ctrls, 0);
         set_opfl_ctrls(&scs->opfl_ctrls, 0);
         set_refinemv_ctrls(&scs->refinemv_ctrls, 0);
     }
