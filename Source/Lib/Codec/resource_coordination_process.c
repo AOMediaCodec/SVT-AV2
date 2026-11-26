@@ -788,7 +788,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     if (scs->static_config.encoder_color_format != SVT_YUV420) {
         // Inter: no inter-intra
         p->seq_enabled_motion_modes &= ~(1 << INTERINTRA);
-        p->enable_global_motion        = 0;
         p->enable_inter_ddt            = 0;
         p->enable_inter_ist            = 0;
     }
