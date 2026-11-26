@@ -809,7 +809,6 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             pcs->wm_level                                 = 0;
             pcs->ppcs->av2_cm->features.allow_warpmv_mode = 0;
             pcs->inter_intra_level                        = 0;
-            pcs->bawp_level                               = 0;
             // Intra blocks up to 64x64: above it the 4:2:2 / 4:4:4 chroma has several TX units, each predicted from
             // the recon of the previous ones, which only the luma intra path does yet
             pcs->intra_max_size_level = 0;
