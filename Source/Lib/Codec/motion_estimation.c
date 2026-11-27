@@ -400,6 +400,107 @@ void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8
     }
 }
 
+// SAD of one 8x8 at one position, ME convention
+static INLINE uint32_t me_sad8x8(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride, bool sub_sad) {
+    return sub_sad ? svt_aom_compute8x4_sad_kernel_c(src, src_stride << 1, ref, ref_stride << 1) << 1
+                   : compute8x8_sad_kernel_c(src, src_stride, ref, ref_stride);
+}
+
+void svt_ext_all_sad_calculation_8x8_16x16_cost_c(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
+                                                  uint32_t mv, uint32_t* p_best_sad_8x8, uint32_t* p_best_sad_16x16,
+                                                  uint32_t* p_best_mv8x8, uint32_t* p_best_mv16x16,
+                                                  uint32_t p_eight_sad16x16[16][8], const uint16_t cost[8],
+                                                  bool sub_sad) {
+    static const char offsets[16] = {0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15};
+    //---- 16x16 : 0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            const uint32_t pos16 = offsets[4 * y + x];
+            uint8_t*       s     = src + 16 * y * src_stride + 16 * x;
+            uint8_t*       r     = ref + 16 * y * ref_stride + 16 * x;
+            for (int k = 0; k < 8; k++) {
+                const uint32_t mv_k     = ((uint32_t)_MVYT(mv) << 16) | (uint16_t)(_MVXT(mv) + k);
+                uint32_t       sad16x16 = 0;
+                for (int b = 0; b < 4; b++) {
+                    const uint32_t row = (b >> 1) * 8;
+                    const uint32_t col = (b & 1) * 8;
+                    const uint32_t sad = me_sad8x8(
+                        s + row * src_stride + col, src_stride, r + row * ref_stride + col + k, ref_stride, sub_sad);
+                    // 16-bit saturation, as in the SIMD kernel
+                    const uint32_t c = MIN(sad + cost[k], 0xFFFF);
+                    if (c < p_best_sad_8x8[4 * pos16 + b]) {
+                        p_best_sad_8x8[4 * pos16 + b] = c;
+                        p_best_mv8x8[4 * pos16 + b]   = mv_k;
+                    }
+                    sad16x16 += sad;
+                }
+                p_eight_sad16x16[pos16][k] = sad16x16;
+                const uint32_t c           = MIN(sad16x16 + cost[k], 0xFFFF);
+                if (c < p_best_sad_16x16[pos16]) {
+                    p_best_sad_16x16[pos16] = c;
+                    p_best_mv16x16[pos16]   = mv_k;
+                }
+            }
+        }
+    }
+}
+
+// 32x32 and 64x64 bests on raw SAD + cost[position]
+static void eight_sad_calculation_32x32_64x64_cost(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
+                                                   uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
+                                                   uint32_t* p_best_mv64x64, uint32_t mv, const uint16_t cost[8]) {
+    for (int k = 0; k < 8; k++) {
+        const uint32_t mv_k     = ((uint32_t)_MVYT(mv) << 16) | (uint16_t)(_MVXT(mv) + k);
+        uint32_t       sad64x64 = 0;
+        for (int q = 0; q < 4; q++) {
+            const uint32_t sad32x32 = p_sad16x16[4 * q][k] + p_sad16x16[4 * q + 1][k] + p_sad16x16[4 * q + 2][k] +
+                p_sad16x16[4 * q + 3][k];
+            if (sad32x32 + cost[k] < p_best_sad_32x32[q]) {
+                p_best_sad_32x32[q] = sad32x32 + cost[k];
+                p_best_mv32x32[q]   = mv_k;
+            }
+            sad64x64 += sad32x32;
+        }
+        if (sad64x64 + cost[k] < p_best_sad_64x64[0]) {
+            p_best_sad_64x64[0] = sad64x64 + cost[k];
+            p_best_mv64x64[0]   = mv_k;
+        }
+    }
+}
+
+#define ME_MV_COST_MAX 4095
+
+// Approximate MV component bits, full-pel
+static INLINE uint32_t me_mv_bits(int32_t d) {
+    uint32_t a    = (uint32_t)ABS(d);
+    uint32_t bits = 0;
+    while (a) {
+        bits += 2;
+        a >>= 1;
+    }
+    return bits;
+}
+
+// MV cost in SAD units vs the cheaper of the search centre and (0,0)
+static INLINE uint16_t me_mv_cost(const MeContext* me_ctx, int32_t mv_x, int32_t mv_y) {
+    uint32_t bits = me_mv_bits(mv_x - me_ctx->mv_cost_pred_x) + me_mv_bits(mv_y - me_ctx->mv_cost_pred_y);
+    bits          = MIN(bits, me_mv_bits(mv_x) + me_mv_bits(mv_y));
+    return (uint16_t)MIN(ME_MV_COST_MAX, bits * me_ctx->me_mv_sad_per_bit);
+}
+
+// Back from SAD + MV cost to SAD for the ref bests
+static void me_mv_cost_remove(MeContext* me_ctx, int ref) {
+    uint32_t*       best = me_ctx->p_sb_best_sad[ref];
+    const uint32_t* mv   = me_ctx->p_sb_best_mv[ref];
+    for (int i = 0; i < ME_BLOCK_COUNT; i++) {
+        if (best[i] == MAX_SAD_VALUE) {
+            continue;
+        }
+        const uint32_t c = me_mv_cost(me_ctx, _MVXT(mv[i]), _MVYT(mv[i]));
+        best[i]          = best[i] > c ? best[i] - c : 0;
+    }
+}
+
 /*******************************************
  * open_loop_me_get_search_point_results_block
  *******************************************/
@@ -423,6 +524,33 @@ static void open_loop_me_get_eight_search_point_results_block(
     uint32_t curr_mv_1 = (((uint32_t)y_search_index) << 16);
     uint16_t curr_mv_2 = ((uint16_t)x_search_index);
     uint32_t curr_mv   = curr_mv_1 | curr_mv_2;
+
+    if (me_ctx->me_mv_sad_per_bit) {
+        uint16_t cost[8];
+        for (int k = 0; k < 8; k++) {
+            cost[k] = me_mv_cost(me_ctx, x_search_index + k, y_search_index);
+        }
+        svt_ext_all_sad_calculation_8x8_16x16_cost(me_ctx->b64_src_ptr,
+                                                   me_ctx->b64_src_stride,
+                                                   ref_ptr,
+                                                   ref_luma_stride,
+                                                   curr_mv,
+                                                   me_ctx->p_best_sad_8x8,
+                                                   me_ctx->p_best_sad_16x16,
+                                                   me_ctx->p_best_mv8x8,
+                                                   me_ctx->p_best_mv16x16,
+                                                   me_ctx->p_eight_sad16x16,
+                                                   cost,
+                                                   sub_sad);
+        eight_sad_calculation_32x32_64x64_cost(me_ctx->p_eight_sad16x16,
+                                               me_ctx->p_best_sad_32x32,
+                                               me_ctx->p_best_sad_64x64,
+                                               me_ctx->p_best_mv32x32,
+                                               me_ctx->p_best_mv64x64,
+                                               curr_mv,
+                                               cost);
+        return;
+    }
 
     svt_ext_all_sad_calculation_8x8_16x16(me_ctx->b64_src_ptr,
                                           me_ctx->b64_src_stride,
@@ -744,6 +872,23 @@ static void open_loop_me_get_search_point_results_block(
         p_sad16x16, p_best_sad_32x32, p_best_sad_64x64, p_best_mv32x32, p_best_mv64x64, curr_mv, &p_sad32x32[0]);
 }
 
+// One search point on SAD + MV cost: the bests are lowered by the cost, searched, then restored
+static void open_loop_me_get_search_point_results_block_cost(MeContext* me_ctx, int ref, int32_t search_region_index,
+                                                             int32_t x_search_index, int32_t y_search_index) {
+    uint32_t*      best = me_ctx->p_sb_best_sad[ref];
+    const uint32_t c    = me_mv_cost(me_ctx, x_search_index, y_search_index);
+    uint32_t       saved[ME_BLOCK_COUNT], shifted[ME_BLOCK_COUNT];
+    for (int i = 0; i < ME_BLOCK_COUNT; i++) {
+        saved[i]   = best[i];
+        shifted[i] = best[i] > c ? best[i] - c : 0;
+        best[i]    = shifted[i];
+    }
+    open_loop_me_get_search_point_results_block(me_ctx, ref, search_region_index, x_search_index, y_search_index);
+    for (int i = 0; i < ME_BLOCK_COUNT; i++) {
+        best[i] = best[i] != shifted[i] ? best[i] + c : saved[i];
+    }
+}
+
 /*******************************************
  * open_loop_me_fullpel_search_sblock
  *******************************************/
@@ -766,6 +911,15 @@ static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, int ref, int16
         }
 
         for (x_search_index = search_area_width_mult_8; x_search_index < search_area_width; x_search_index++) {
+            if (me_ctx->me_mv_sad_per_bit) {
+                open_loop_me_get_search_point_results_block_cost(
+                    me_ctx,
+                    ref,
+                    x_search_index + y_search_index * me_ctx->interpolated_full_stride[ref],
+                    (int32_t)x_search_index + x_search_area_origin,
+                    (int32_t)y_search_index + y_search_area_origin);
+                continue;
+            }
             open_loop_me_get_search_point_results_block(
                 me_ctx,
                 ref,
@@ -1269,6 +1423,8 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
                 }
             }
         }
+        me_ctx->mv_cost_pred_x = x_search_center;
+        me_ctx->mv_cost_pred_y = y_search_center;
         svt_initialize_buffer_32bits(me_ctx->p_sb_best_sad[ref], 21, 1, MAX_SAD_VALUE);
         me_ctx->p_best_sad_64x64 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_64x64]);
         me_ctx->p_best_sad_32x32 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_32x32_0]);
@@ -1372,6 +1528,10 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
         y_top_left_search_region = (int16_t)(b64_origin_y) + y_search_area_origin;
         open_loop_me_fullpel_search_sblock(
             me_ctx, ref, x_search_area_origin, y_search_area_origin, search_area_width, search_area_height);
+        // back to pure SAD for the ME consumers
+        if (me_ctx->me_mv_sad_per_bit) {
+            me_mv_cost_remove(me_ctx, ref);
+        }
     }
 }
 

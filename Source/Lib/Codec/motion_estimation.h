@@ -141,6 +141,13 @@ void     svt_ext_all_sad_calculation_8x8_16x16_c(uint8_t* src, uint32_t src_stri
                                                  uint32_t* p_best_mv8x8, uint32_t* p_best_mv16x16,
                                                  uint32_t p_eight_sad16x16[16][8], uint32_t p_eight_sad8x8[64][8],
                                                  bool sub_sad);
+// Same as svt_ext_all_sad_calculation_8x8_16x16_c, but the best is picked on SAD + cost[position];
+// p_eight_sad16x16 keeps the raw SAD
+void svt_ext_all_sad_calculation_8x8_16x16_cost_c(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
+                                                  uint32_t mv, uint32_t* p_best_sad_8x8, uint32_t* p_best_sad_16x16,
+                                                  uint32_t* p_best_mv8x8, uint32_t* p_best_mv16x16,
+                                                  uint32_t p_eight_sad16x16[16][8], const uint16_t cost[8],
+                                                  bool sub_sad);
 
 /*******************************************
     Calculate SAD for 32x32,64x64 from 16x16
