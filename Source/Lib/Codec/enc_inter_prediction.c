@@ -935,8 +935,8 @@ static void inter_pu_prediction_lbd(ModeDecisionContext* ctx, PictureControlSet*
         if (pu->ibc_pred) {
             uint8_t* const buf    = recon->buffer[plane];
             const int      stride = recon->stride[plane];
-            const int      pos_x  = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
-            const int      pos_y  = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
+            const int      pos_x  = plane ? (ctx->round_origin_x >> pd->subsampling_x) : (int)ctx->blk_org_x;
+            const int      pos_y  = plane ? (ctx->round_origin_y >> pd->subsampling_y) : (int)ctx->blk_org_y;
             uint8_t* const blk    = buf + (size_t)pos_y * stride + pos_x;
             for (int r = 0; r < pd->height; ++r) {
                 svt_memcpy(ibc_save[plane] + (size_t)r * pd->width, blk + (size_t)r * stride, pd->width);
@@ -1102,8 +1102,8 @@ static void inter_pu_prediction_hbd(ModeDecisionContext* ctx, PictureControlSet*
         if (pu->ibc_pred) {
             uint16_t* const buf    = (uint16_t*)recon->buffer[plane];
             const int       stride = recon->stride[plane];
-            const int       pos_x  = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
-            const int       pos_y  = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
+            const int       pos_x  = plane ? (ctx->round_origin_x >> pd->subsampling_x) : (int)ctx->blk_org_x;
+            const int       pos_y  = plane ? (ctx->round_origin_y >> pd->subsampling_y) : (int)ctx->blk_org_y;
             uint16_t* const blk    = buf + (size_t)pos_y * stride + pos_x;
             for (int r = 0; r < pd->height; ++r) {
                 svt_memcpy(
