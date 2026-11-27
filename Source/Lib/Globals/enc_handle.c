@@ -3841,12 +3841,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
                               svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
     set_sdp_ctrls(&scs->sdp_ctrls, svt_aom_get_sdp_level(scs->static_config.enc_mode));
-#if CHKN_UV422_TEMP
-    // Extended SDP is not supported yet for 4:2:2 and 4:4:4 (intra SDP is)
-    if (scs->static_config.encoder_color_format != SVT_YUV420) {
-        set_sdp_ctrls(&scs->sdp_ctrls, scs->sdp_ctrls.intra_sdp ? 1 : 0);
-    }
-#endif
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
