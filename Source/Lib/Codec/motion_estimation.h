@@ -157,6 +157,10 @@ void svt_ext_all_sad_calculation_8x8_16x16_cost_c(uint8_t* src, uint32_t src_str
 void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
                                                  uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
                                                  uint32_t* p_best_mv64x64, uint32_t mv, uint32_t p_sad32x32[4][8]);
+// Same as svt_ext_eight_sad_calculation_32x32_64x64_c, but the best is picked on SAD + cost[position]
+void svt_ext_eight_sad_calculation_32x32_64x64_cost_c(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
+                                                      uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
+                                                      uint32_t* p_best_mv64x64, uint32_t mv, const uint16_t cost[8]);
 
 // factor to slowdown the ME search region growth to MAX
 uint16_t svt_aom_get_scaled_picture_distance(uint16_t dist);

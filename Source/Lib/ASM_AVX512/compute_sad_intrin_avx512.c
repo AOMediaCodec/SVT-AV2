@@ -4877,4 +4877,79 @@ void svt_ext_all_sad_calculation_8x8_16x16_avx512(uint8_t* src, uint32_t src_str
     }
 }
 
+// Same as svt_ext_all_sad_calculation_8x8_16x16_cost_avx2(): the best of each 8x8 / 16x16 is picked on SAD +
+// cost[position] (16-bit saturated); p_eight_sad16x16 keeps the raw SAD
+void svt_ext_all_sad_calculation_8x8_16x16_cost_avx512(uint8_t* src, uint32_t src_stride, uint8_t* ref,
+                                                       uint32_t ref_stride, uint32_t mv, uint32_t* p_best_sad_8x8,
+                                                       uint32_t* p_best_sad_16x16, uint32_t* p_best_mv8x8,
+                                                       uint32_t* p_best_mv16x16, uint32_t p_eight_sad16x16[16][8],
+                                                       const uint16_t cost[8], bool sub_sad) {
+    static const char offsets[16] = {0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15};
+    const __m128i     mvs         = _mm_set1_epi32(mv);
+    const __m128i     cost8       = _mm_loadu_si128((const __m128i*)cost);
+
+    //---- 16x16 : 0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15
+    for (int y = 0; y < 4; y++) {
+        // sad[0] / sad[1]: top-left / top-right 8x8 of each of the four 16x16 blocks of the row, sad[2] / sad[3]:
+        // bottom-left / bottom-right, sad[4]: the 16x16 blocks
+        __m512i sad[5];
+        ext_sad_calculation_8x8_row_avx512(
+            src + 16 * y * src_stride, src_stride, ref + 16 * y * ref_stride, ref_stride, sub_sad, &sad[0], &sad[1]);
+        ext_sad_calculation_8x8_row_avx512(src + (16 * y + 8) * src_stride,
+                                           src_stride,
+                                           ref + (16 * y + 8) * ref_stride,
+                                           ref_stride,
+                                           sub_sad,
+                                           &sad[2],
+                                           &sad[3]);
+        sad[4] = _mm512_add_epi16(_mm512_add_epi16(sad[0], sad[1]), _mm512_add_epi16(sad[2], sad[3]));
+
+        for (int x = 0; x < 4; x++) {
+            const uint32_t start_16x16_pos = offsets[4 * y + x];
+            const uint32_t start_8x8_pos   = 4 * start_16x16_pos;
+            const __m128i  sad0            = _mm_loadu_si128((const __m128i*)&sad[0] + x);
+            const __m128i  sad1            = _mm_loadu_si128((const __m128i*)&sad[1] + x);
+            const __m128i  sad2            = _mm_loadu_si128((const __m128i*)&sad[2] + x);
+            const __m128i  sad3            = _mm_loadu_si128((const __m128i*)&sad[3] + x);
+            const __m128i  sad16x16_16     = _mm_loadu_si128((const __m128i*)&sad[4] + x);
+
+            // best on SAD + cost
+            const __m128i minpos0 = _mm_minpos_epu16(_mm_adds_epu16(sad0, cost8));
+            const __m128i minpos1 = _mm_minpos_epu16(_mm_adds_epu16(sad1, cost8));
+            const __m128i minpos2 = _mm_minpos_epu16(_mm_adds_epu16(sad2, cost8));
+            const __m128i minpos3 = _mm_minpos_epu16(_mm_adds_epu16(sad3, cost8));
+
+            const __m128i minpos01   = _mm_unpacklo_epi16(minpos0, minpos1);
+            const __m128i minpos23   = _mm_unpacklo_epi16(minpos2, minpos3);
+            const __m128i minpos0123 = _mm_unpacklo_epi32(minpos01, minpos23);
+            const __m128i sad8x8     = _mm_unpacklo_epi16(minpos0123, _mm_setzero_si128());
+            const __m128i pos8x8     = _mm_unpackhi_epi16(minpos0123, _mm_setzero_si128());
+
+            __m128i       best_sad8x8 = _mm_loadu_si128((__m128i*)(p_best_sad_8x8 + start_8x8_pos));
+            const __m128i mask        = _mm_cmplt_epi32(sad8x8, best_sad8x8);
+            best_sad8x8               = _mm_min_epi32(best_sad8x8, sad8x8);
+            _mm_storeu_si128((__m128i*)(p_best_sad_8x8 + start_8x8_pos), best_sad8x8);
+
+            __m128i       best_mv8x8 = _mm_loadu_si128((__m128i*)(p_best_mv8x8 + start_8x8_pos));
+            const __m128i mv8x8      = _mm_add_epi16(mvs, pos8x8);
+            best_mv8x8               = _mm_blendv_epi8(best_mv8x8, mv8x8, mask);
+            _mm_storeu_si128((__m128i*)(p_best_mv8x8 + start_8x8_pos), best_mv8x8);
+
+            // raw SAD for the 32x32/64x64 sums
+            _mm256_storeu_si256((__m256i*)(p_eight_sad16x16[start_16x16_pos]), _mm256_cvtepu16_epi32(sad16x16_16));
+
+            const __m128i  minpos16x16 = _mm_minpos_epu16(_mm_adds_epu16(sad16x16_16, cost8));
+            const uint32_t min16x16    = _mm_extract_epi16(minpos16x16, 0);
+
+            if (min16x16 < p_best_sad_16x16[start_16x16_pos]) {
+                p_best_sad_16x16[start_16x16_pos] = min16x16;
+
+                const __m128i pos16x16          = _mm_srli_si128(minpos16x16, 2);
+                const __m128i mv16x16           = _mm_add_epi16(mvs, pos16x16);
+                p_best_mv16x16[start_16x16_pos] = _mm_extract_epi32(mv16x16, 0);
+            }
+        }
+    }
+}
+
 #endif // EN_AVX512_SUPPORT

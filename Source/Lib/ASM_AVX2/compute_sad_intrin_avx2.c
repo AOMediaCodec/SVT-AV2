@@ -4631,6 +4631,49 @@ void svt_ext_eight_sad_calculation_32x32_64x64_avx2(const uint32_t p_sad16x16[16
     }
 }
 
+// Same as svt_ext_eight_sad_calculation_32x32_64x64_avx2(), but the best is picked on SAD + cost[position]
+void svt_ext_eight_sad_calculation_32x32_64x64_cost_avx2(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
+                                                         uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
+                                                         uint32_t* p_best_mv64x64, uint32_t mv,
+                                                         const uint16_t cost[8]) {
+    avx2_find_min_pos_init();
+    const __m256i cost8 = _mm256_cvtepu16_epi32(_mm_loadu_si128((const __m128i*)cost));
+
+    DECLARE_ALIGNED(32, uint32_t, computed_idx[8]);
+    const __m256i mv_avx2     = _mm256_set1_epi32(mv);
+    __m256i       new_mv_avx2 = _mm256_add_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), mv_avx2);
+    new_mv_avx2               = _mm256_and_si256(new_mv_avx2, _mm256_set1_epi32(0xffff));
+    *(__m256i*)computed_idx   = _mm256_or_si256(new_mv_avx2,
+                                              _mm256_and_si256(mv_avx2, _mm256_set1_epi32(0xffff0000)));
+
+    DECLARE_ALIGNED(32, uint32_t, sad_cost[8]);
+    __m256i sad64 = _mm256_setzero_si256();
+    for (int q = 0; q < 4; q++) {
+        const __m256i tmp0  = _mm256_add_epi32(_mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q]),
+                                              _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 1]));
+        const __m256i tmp1  = _mm256_add_epi32(_mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 2]),
+                                              _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 3]));
+        const __m256i sad32 = _mm256_add_epi32(tmp0, tmp1);
+        sad64               = _mm256_add_epi32(sad64, sad32);
+
+        uint32_t si;
+        *(__m256i*)sad_cost = _mm256_add_epi32(sad32, cost8);
+        avx2_find_min_pos(*(__m256i*)sad_cost, si);
+        if (sad_cost[si] < p_best_sad_32x32[q]) {
+            p_best_sad_32x32[q] = sad_cost[si];
+            p_best_mv32x32[q]   = computed_idx[si];
+        }
+    }
+
+    uint32_t si;
+    *(__m256i*)sad_cost = _mm256_add_epi32(sad64, cost8);
+    avx2_find_min_pos(*(__m256i*)sad_cost, si);
+    if (sad_cost[si] < p_best_sad_64x64[0]) {
+        p_best_sad_64x64[0] = sad_cost[si];
+        p_best_mv64x64[0]   = computed_idx[si];
+    }
+}
+
 uint32_t svt_nxm_sad_kernel_helper_avx2(const uint8_t* src, uint32_t src_stride, const uint8_t* ref,
                                         uint32_t ref_stride, uint32_t height, uint32_t width) {
     uint32_t nxm_sad = 0;
