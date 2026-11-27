@@ -295,23 +295,24 @@ static void svt_av2_apply_temporal_filter_planewise_medium_partial_avx2(
             y_src + y_src_stride * 16, y_src_stride, y_pre + y_pre_stride * 16, y_pre_stride, 16, 16);
         window_error_quad_fp8[3] = calculate_squared_errors_sum_no_div_avx2(
             y_src + y_src_stride * 16 + 16, y_src_stride, y_pre + y_pre_stride * 16 + 16, y_pre_stride, 16, 16);
-    } else { //block_width == 16
+    } else { // block_width == 16: 16x16 (4:2:0 chroma) or 16x32 (4:2:2 chroma)
         //(((sum<<4) /bw_half)<<4)/bh_half;
-        //(((sum<<4) /8)<<4)/8;
-        //sum<<2;
+        //16x16: (((sum<<4) /8)<<4)/8 = sum<<2; 16x32: (((sum<<4) /8)<<4)/16 = sum<<1
+        const unsigned int bh_half = block_height >> 1;
+        const int          shift   = block_height == 32 ? 1 : 2;
         calculate_squared_errors_sum_2x8xh_no_div_avx2(
-            y_src, y_src_stride, y_pre, y_pre_stride, 8, window_error_quad_fp8);
+            y_src, y_src_stride, y_pre, y_pre_stride, bh_half, window_error_quad_fp8);
 
-        calculate_squared_errors_sum_2x8xh_no_div_avx2(y_src + y_src_stride * 8,
+        calculate_squared_errors_sum_2x8xh_no_div_avx2(y_src + y_src_stride * bh_half,
                                                        y_src_stride,
-                                                       y_pre + y_pre_stride * 8,
+                                                       y_pre + y_pre_stride * bh_half,
                                                        y_pre_stride,
-                                                       8,
+                                                       bh_half,
                                                        &window_error_quad_fp8[2]);
-        window_error_quad_fp8[0] <<= 2;
-        window_error_quad_fp8[1] <<= 2;
-        window_error_quad_fp8[2] <<= 2;
-        window_error_quad_fp8[3] <<= 2;
+        window_error_quad_fp8[0] <<= shift;
+        window_error_quad_fp8[1] <<= shift;
+        window_error_quad_fp8[2] <<= shift;
+        window_error_quad_fp8[3] <<= shift;
     }
 
     if (is_chroma) {
@@ -564,24 +565,25 @@ static void svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_avx2(
                                                                                    16,
                                                                                    shift_factor);
 
-    } else { //block_width == 16
+    } else { // block_width == 16: 16x16 (4:2:0 chroma) or 16x32 (4:2:2 chroma)
         //(((sum<<4) /bw_half)<<4)/bh_half;
-        //(((sum<<4) /8)<<4)/8;
-        //sum<<2;
+        //16x16: (((sum<<4) /8)<<4)/8 = sum<<2; 16x32: (((sum<<4) /8)<<4)/16 = sum<<1
+        const unsigned int bh_half = block_height >> 1;
+        const int          shift   = block_height == 32 ? 1 : 2;
         calculate_squared_errors_sum_2x8xh_no_div_highbd_avx2(
-            y_src, y_src_stride, y_pre, y_pre_stride, 8, shift_factor, window_error_quad_fp8);
+            y_src, y_src_stride, y_pre, y_pre_stride, bh_half, shift_factor, window_error_quad_fp8);
 
-        calculate_squared_errors_sum_2x8xh_no_div_highbd_avx2(y_src + y_src_stride * 8,
+        calculate_squared_errors_sum_2x8xh_no_div_highbd_avx2(y_src + y_src_stride * bh_half,
                                                               y_src_stride,
-                                                              y_pre + y_pre_stride * 8,
+                                                              y_pre + y_pre_stride * bh_half,
                                                               y_pre_stride,
-                                                              8,
+                                                              bh_half,
                                                               shift_factor,
                                                               &window_error_quad_fp8[2]);
-        window_error_quad_fp8[0] <<= 2;
-        window_error_quad_fp8[1] <<= 2;
-        window_error_quad_fp8[2] <<= 2;
-        window_error_quad_fp8[3] <<= 2;
+        window_error_quad_fp8[0] <<= shift;
+        window_error_quad_fp8[1] <<= shift;
+        window_error_quad_fp8[2] <<= shift;
+        window_error_quad_fp8[3] <<= shift;
     }
 
     if (is_chroma) {
