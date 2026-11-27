@@ -754,7 +754,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M2) {
         me_ctx->prune_me_candidates_th = 0;
     } else if (enc_mode <= ENC_M4) {
         me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
@@ -2449,7 +2449,7 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
 
 uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode) {
     uint8_t gdf_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M1) {
         gdf_level = 1;
     } else if (enc_mode <= ENC_M6) {
         gdf_level = 2;
@@ -4285,7 +4285,7 @@ uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode) {
 uint8_t svt_aom_get_mvd_sign_derive_level(EncMode enc_mode) {
     uint8_t mvd_sign_derive_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M2) {
         mvd_sign_derive_level = 1;
     } else {
         mvd_sign_derive_level = 0;
@@ -5085,7 +5085,7 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool 
     if (enc_mode <= ENC_M0) {
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M2) {
         intra_level                = is_not_last_layer ? 1 : 2;
         dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
     } else if (enc_mode <= ENC_M3) {
@@ -6598,7 +6598,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     // M3-M5: NEW_NEARMV / NEAR_NEWMV candidates on base pictures only; M6+: off
     ctx->new_near_injection = pd_pass == PD_PASS_0
         ? 0
-        : (enc_mode <= ENC_M2 || (enc_mode <= ENC_M5 && pcs->temporal_layer_index == 0));
+        : (enc_mode <= ENC_M1 || (enc_mode <= ENC_M5 && pcs->temporal_layer_index == 0));
     // MR: TIP also in PD_PASS_0 (avm searches TIP in its partition dry pass)
     ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MRS) ? 0 : 1;
 
