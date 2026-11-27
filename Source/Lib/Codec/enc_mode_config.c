@@ -754,6 +754,9 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
+
+    me_ctx->me_mv_sad_per_bit = (uint16_t)svt_aom_get_sad_per_bit(
+        normalize_qindex_to_8bit(scs->static_config.qp, scs->static_config.encoder_bit_depth), 0);
     if (sc_class1) {
         if (enc_mode <= ENC_M5) {
             me_ctx->prune_me_candidates_th = 0;
@@ -842,6 +845,8 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx) {
     svt_aom_set_mv_based_sa_ctrls(me_ctx, 0);
 
     svt_aom_set_me_8x8_var_ctrls(me_ctx, 0);
+
+    me_ctx->me_mv_sad_per_bit = 0;
 
     me_ctx->sc_class_me_boost           = 0;
     me_ctx->me_early_exit_th            = pcs->tf_ctrls.hme_me_level <= 1 ? 0 : BLOCK_SIZE_64 * BLOCK_SIZE_64 * 4;
