@@ -4365,18 +4365,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     allintra       ? svt_aom_sig_deriv_multi_processes_allintra(scs, pcs)
         : rtc_tune ? svt_aom_sig_deriv_multi_processes_rtc(scs, pcs)
                    : svt_aom_sig_deriv_multi_processes_default(scs, pcs);
-#if CHKN_UV422_TEMP
-    // 4:2:2 and 4:4:4 start from a minimal tool set: IntraBC is not supported yet (it is also searched on the
-    // I-frames of the content that is not screen content)
-    if (scs->static_config.encoder_color_format != SVT_YUV420) {
-        pcs->intrabc_ctrls.enabled                       = 0;
-        pcs->av2_cm->features.allow_intrabc              = 0;
-        pcs->av2_cm->features.allow_global_intrabc       = 0;
-        pcs->av2_cm->features.allow_local_intrabc        = 0;
-        pcs->av2_cm->features.enable_intra_bawp          = 0;
-        pcs->av2_cm->features.allow_screen_content_tools = pcs->palette_level != 0;
-    }
-#endif
 
     if (ctx->transition_detected == 1) {
         if (pcs->temporal_layer_index == 0) {
