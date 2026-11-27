@@ -4465,9 +4465,9 @@ void svt_ext_all_sad_calculation_8x8_16x16_cost_avx2(uint8_t* src, uint32_t src_
                 const __m256i ref02   = _mm256_insertf128_si256(_mm256_castsi128_si256(ref0), ref2, 1);
                 const __m256i ref13   = _mm256_insertf128_si256(_mm256_castsi128_si256(ref1), ref3, 1);
                 sad02                 = _mm256_adds_epu16(sad02, _mm256_mpsadbw_epu8(ref02, src0123, 0)); // 000 000
-                sad02 = _mm256_adds_epu16(sad02, _mm256_mpsadbw_epu8(ref02, src0123, 45)); // 101 101
-                sad13 = _mm256_adds_epu16(sad13, _mm256_mpsadbw_epu8(ref13, src0123, 18)); // 010 010
-                sad13 = _mm256_adds_epu16(sad13, _mm256_mpsadbw_epu8(ref13, src0123, 63)); // 111 111
+                sad02                 = _mm256_adds_epu16(sad02, _mm256_mpsadbw_epu8(ref02, src0123, 45)); // 101 101
+                sad13                 = _mm256_adds_epu16(sad13, _mm256_mpsadbw_epu8(ref13, src0123, 18)); // 010 010
+                sad13                 = _mm256_adds_epu16(sad13, _mm256_mpsadbw_epu8(ref13, src0123, 63)); // 111 111
                 s += s_step;
                 r += r_step;
             }
@@ -4643,16 +4643,15 @@ void svt_ext_eight_sad_calculation_32x32_64x64_cost_avx2(const uint32_t p_sad16x
     const __m256i mv_avx2     = _mm256_set1_epi32(mv);
     __m256i       new_mv_avx2 = _mm256_add_epi32(_mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7), mv_avx2);
     new_mv_avx2               = _mm256_and_si256(new_mv_avx2, _mm256_set1_epi32(0xffff));
-    *(__m256i*)computed_idx   = _mm256_or_si256(new_mv_avx2,
-                                              _mm256_and_si256(mv_avx2, _mm256_set1_epi32(0xffff0000)));
+    *(__m256i*)computed_idx   = _mm256_or_si256(new_mv_avx2, _mm256_and_si256(mv_avx2, _mm256_set1_epi32(0xffff0000)));
 
     DECLARE_ALIGNED(32, uint32_t, sad_cost[8]);
     __m256i sad64 = _mm256_setzero_si256();
     for (int q = 0; q < 4; q++) {
         const __m256i tmp0  = _mm256_add_epi32(_mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q]),
-                                              _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 1]));
+                                               _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 1]));
         const __m256i tmp1  = _mm256_add_epi32(_mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 2]),
-                                              _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 3]));
+                                               _mm256_loadu_si256((__m256i const*)p_sad16x16[4 * q + 3]));
         const __m256i sad32 = _mm256_add_epi32(tmp0, tmp1);
         sad64               = _mm256_add_epi32(sad64, sad32);
 
