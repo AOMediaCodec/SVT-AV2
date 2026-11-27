@@ -3388,6 +3388,8 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
 
     if (enc_mode <= ENC_MRS) {
         txs_level = 1;
+    } else if (enc_mode <= ENC_MR) {
+        txs_level = 2;
     } else if (enc_mode <= ENC_M0) {
         txs_level = is_not_last_layer ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
@@ -3408,6 +3410,16 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
             txs_level = txs_level ? MAX(5, txs_level) : txs_level;
         } else if (frame_qp <= 135 + qp_bd_offset) {
             txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+        }
+    } else if (seq_qp_mod && !sc_class1 && !(enc_mode <= ENC_MRS)) {
+        // MR floors 5/4/3 (M0: off/5/4)
+        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        if (qp <= 120 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(5, txs_level) : txs_level;
+        } else if (frame_qp <= 113 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+        } else if (frame_qp <= 135 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(3, txs_level) : txs_level;
         }
     }
 
@@ -3484,6 +3496,8 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     if (sc_class1) {
         if (enc_mode <= ENC_MRS) {
             wm_level = 1;
+        } else if (enc_mode <= ENC_MR) {
+            wm_level = 2;
         } else if (enc_mode <= ENC_M0) {
             wm_level = is_not_last_layer ? 4 : 0;
         } else if (enc_mode <= ENC_M1) {
@@ -3498,6 +3512,8 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     } else {
         if (enc_mode <= ENC_MRS) {
             wm_level = 1;
+        } else if (enc_mode <= ENC_MR) {
+            wm_level = 2;
         } else if (enc_mode <= ENC_M0) {
             wm_level = is_not_last_layer ? 3 : 7;
         } else if (enc_mode <= ENC_M1) {
@@ -4351,7 +4367,7 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
 uint8_t svt_aom_get_comp_mv_search_level_default(EncMode enc_mode) {
     uint8_t comp_mv_search_level;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         comp_mv_search_level = 1;
     } else if (enc_mode <= ENC_M1) {
         comp_mv_search_level = 2;
@@ -4537,7 +4553,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->warpmv_mvd_refinement_stage          = MD_STAGE_0;
         wm_ctrls->extend_refinement_stage              = MD_STAGE_0;
         wm_ctrls->delta_refinement_stage               = MD_STAGE_1;
-        wm_ctrls->delta_base_refinement_stage          = MD_STAGE_0;
+        wm_ctrls->delta_base_refinement_stage          = MD_STAGE_1;
         wm_ctrls->delta_winner_cands                   = 0;
         wm_ctrls->refinement_iterations                = 16;
         wm_ctrls->warp_search_method                   = WARP_SEARCH_SQUARE;
@@ -7363,7 +7379,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->rdoq_level = 1;
 
     // Set TCQ level
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_MRS) {
         pcs->tcq_level = 1;
     } else if (enc_mode <= ENC_M4) {
         pcs->tcq_level = is_base ? 1 : 2;
