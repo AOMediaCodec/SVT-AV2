@@ -18,6 +18,7 @@
 #include "sequence_control_set.h"
 #include "motion_estimation.h"
 #include "utility.h"
+#include "avm_compat/avm_ports/bitops.h"
 
 #include "compute_sad.h"
 #include "reference_object.h"
@@ -445,10 +446,9 @@ void svt_ext_all_sad_calculation_8x8_16x16_cost_c(uint8_t* src, uint32_t src_str
     }
 }
 
-// 32x32 and 64x64 bests on raw SAD + cost[position]
-static void eight_sad_calculation_32x32_64x64_cost(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
-                                                   uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                   uint32_t* p_best_mv64x64, uint32_t mv, const uint16_t cost[8]) {
+void svt_ext_eight_sad_calculation_32x32_64x64_cost_c(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
+                                                      uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
+                                                      uint32_t* p_best_mv64x64, uint32_t mv, const uint16_t cost[8]) {
     for (int k = 0; k < 8; k++) {
         const uint32_t mv_k     = ((uint32_t)_MVYT(mv) << 16) | (uint16_t)(_MVXT(mv) + k);
         uint32_t       sad64x64 = 0;
@@ -470,15 +470,10 @@ static void eight_sad_calculation_32x32_64x64_cost(const uint32_t p_sad16x16[16]
 
 #define ME_MV_COST_MAX 4095
 
-// Approximate MV component bits, full-pel
+// Approximate MV component bits, full-pel: 2 per bit of |d|
 static INLINE uint32_t me_mv_bits(int32_t d) {
-    uint32_t a    = (uint32_t)ABS(d);
-    uint32_t bits = 0;
-    while (a) {
-        bits += 2;
-        a >>= 1;
-    }
-    return bits;
+    const uint32_t a = (uint32_t)ABS(d);
+    return a ? 2 * (uint32_t)(get_msb(a) + 1) : 0;
 }
 
 // MV cost in SAD units vs the cheaper of the search centre and (0,0)
@@ -486,6 +481,17 @@ static INLINE uint16_t me_mv_cost(const MeContext* me_ctx, int32_t mv_x, int32_t
     uint32_t bits = me_mv_bits(mv_x - me_ctx->mv_cost_pred_x) + me_mv_bits(mv_y - me_ctx->mv_cost_pred_y);
     bits          = MIN(bits, me_mv_bits(mv_x) + me_mv_bits(mv_y));
     return (uint16_t)MIN(ME_MV_COST_MAX, bits * me_ctx->me_mv_sad_per_bit);
+}
+
+// me_mv_cost() of the 8 positions x .. x + 7 of row y
+static INLINE void me_mv_cost_row(const MeContext* me_ctx, int32_t x, int32_t y, uint16_t cost[8]) {
+    const uint32_t bits_y_pred = me_mv_bits(y - me_ctx->mv_cost_pred_y);
+    const uint32_t bits_y_zero = me_mv_bits(y);
+    for (int k = 0; k < 8; k++) {
+        const uint32_t bits = MIN(me_mv_bits(x + k - me_ctx->mv_cost_pred_x) + bits_y_pred,
+                                  me_mv_bits(x + k) + bits_y_zero);
+        cost[k]             = (uint16_t)MIN(ME_MV_COST_MAX, bits * me_ctx->me_mv_sad_per_bit);
+    }
 }
 
 // Back from SAD + MV cost to SAD for the ref bests
@@ -527,9 +533,7 @@ static void open_loop_me_get_eight_search_point_results_block(
 
     if (me_ctx->me_mv_sad_per_bit) {
         uint16_t cost[8];
-        for (int k = 0; k < 8; k++) {
-            cost[k] = me_mv_cost(me_ctx, x_search_index + k, y_search_index);
-        }
+        me_mv_cost_row(me_ctx, x_search_index, y_search_index, cost);
         svt_ext_all_sad_calculation_8x8_16x16_cost(me_ctx->b64_src_ptr,
                                                    me_ctx->b64_src_stride,
                                                    ref_ptr,
@@ -542,13 +546,13 @@ static void open_loop_me_get_eight_search_point_results_block(
                                                    me_ctx->p_eight_sad16x16,
                                                    cost,
                                                    sub_sad);
-        eight_sad_calculation_32x32_64x64_cost(me_ctx->p_eight_sad16x16,
-                                               me_ctx->p_best_sad_32x32,
-                                               me_ctx->p_best_sad_64x64,
-                                               me_ctx->p_best_mv32x32,
-                                               me_ctx->p_best_mv64x64,
-                                               curr_mv,
-                                               cost);
+        svt_ext_eight_sad_calculation_32x32_64x64_cost(me_ctx->p_eight_sad16x16,
+                                                       me_ctx->p_best_sad_32x32,
+                                                       me_ctx->p_best_sad_64x64,
+                                                       me_ctx->p_best_mv32x32,
+                                                       me_ctx->p_best_mv64x64,
+                                                       curr_mv,
+                                                       cost);
         return;
     }
 
