@@ -754,7 +754,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         me_ctx->prune_me_candidates_th = 0;
     } else if (enc_mode <= ENC_M4) {
         me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
@@ -1783,7 +1783,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         break;
     }
     // Set the Multi-Pass PD level
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         pcs->multi_pass_pd_level = MULTI_PASS_PD_OFF;
     } else {
         pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
@@ -3843,7 +3843,7 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
     if (enc_mode <= ENC_MRS) {
         sdp_level = 2;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         sdp_level = 4;
     } else if (enc_mode <= ENC_M6) {
         sdp_level = 1;
