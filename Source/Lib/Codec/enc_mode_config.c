@@ -754,7 +754,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         me_ctx->prune_me_candidates_th = 0;
     } else if (enc_mode <= ENC_M4) {
         me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
@@ -3935,7 +3935,7 @@ uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode) {
     uint8_t bawp_level = 0;
     if (enc_mode <= ENC_MRS) {
         bawp_level = 1;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M3) {
         bawp_level = 2;
     } else {
         bawp_level = 0;
@@ -6046,7 +6046,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (sc_class1) {
         if (enc_mode <= ENC_M1) {
             depth_refinement_level = is_not_last_layer ? 1 : 2;
-        } else if (enc_mode <= ENC_M2) {
+        } else if (enc_mode <= ENC_M3) {
             depth_refinement_level = 2;
         } else if (enc_mode <= ENC_M4) {
             depth_refinement_level = 4;
@@ -7028,7 +7028,7 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_reso
 
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         update_cdf_level = 1;
     } else if (enc_mode <= ENC_M5) {
         if (input_resolution >= INPUT_SIZE_4K_RANGE) {
@@ -7078,7 +7078,7 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         comp_level = 1;
     } else if (enc_mode <= ENC_M4) {
         comp_level = 2;
