@@ -663,6 +663,21 @@ jobs:
           cxx: clang++
           extra_cmake_flags: -DCMAKE_OSX_ARCHITECTURES=arm64 -DBUILD_TESTING=ON
           save_cache: false
+      - name: Extract input vectors
+        run: |
+          if [ ! -f ~/akiyo_cif.y4m.zst ]; then
+            curl -L -o akiyo_cif.y4m https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m
+            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o ~/akiyo_cif.y4m.zst
+          fi
+          if [ ! -f akiyo_cif.y4m ]; then
+            zstd -df ~/akiyo_cif.y4m.zst -o akiyo_cif.y4m
+          fi
+      # The Debug build keeps the asserts: encode with it so that they run
+      - name: Run debug encoding tests
+        run: |
+          ./Bin/Debug/svtav2 --preset 5 -i akiyo_cif.y4m -n 10 -b test-debug-m5.ivf
+          ./Bin/Debug/svtav2 --preset 2 -i akiyo_cif.y4m -n 10 -b test-debug-m2.ivf
+          ./Bin/Debug/svtav2 --preset 5 --keyint 1 -i akiyo_cif.y4m -n 3 -b test-debug-m5-intra.ivf
 
   macos-enc-test:
     name: macOS Enc Test
