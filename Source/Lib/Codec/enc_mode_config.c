@@ -7026,7 +7026,7 @@ uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     return avg_cdf_level;
 }
 
-uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_resolution) {
+uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
     uint8_t refmvbank_level;
     if (enc_mode <= ENC_M5) {
         refmvbank_level = 1;
