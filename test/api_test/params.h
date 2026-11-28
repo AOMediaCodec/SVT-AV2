@@ -60,11 +60,11 @@ namespace svt_av2_test_params {
  * encoding is to be performed at. 0 is the highest quality mode, 3 is
  * the highest density mode. <br>
  *
- * Default is defined as MAX_ENC_PRESET.
+ * Default is defined as SVT_AV2_MAX_SUPPORTED_PRESET.
  *
  */
 static const vector<uint8_t> default_enc_mode = {
-    MAX_ENC_PRESET,
+    SVT_AV2_MAX_SUPPORTED_PRESET,
 };
 static const vector<uint8_t> valid_enc_mode = {
     ENC_M0, /**< highest quality mode */
