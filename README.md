@@ -4,7 +4,7 @@ SVT-AV2 is an open-source software encoder for AV2, the video coding format of
 the Alliance for Open Media (AOMedia). It consists of the encoder library
 and the command-line application, both named `svtav2`.
 
-SVT-AV2 is derived from [SVT-AV1](https://gitlab.com/AOMediaCodec/SVT-AV1). The
+SVT-AV2 is derived from [SVT-AV1](https://github.com/AOMediaCodec/SVT-AV1). The
 encoder architecture, picture analysis, motion estimation and rate control come
 from SVT-AV1. The AV2 coding tools are ported from libavm, the AV2 reference
 software.
@@ -21,13 +21,14 @@ command-line options and the library API can change between commits.
 - **Bitstream:** AV2, checked against libavm `v1.0.0`, the AV2
   reference decoder. The decoder must reproduce the encoder reconstruction
   bit-exactly.
-- **Presets:** MR (-1), M0, M1, M2, M3, M4 and M5. The default is M3. Presets
-  above 5 are mapped to M5 with a warning.
+- **Presets:** MRS (-2), MR (-1), M0, M1, M2, M3, M4 and M5. The default is
+  M5. Presets above 5 are mapped to M5 with a warning.
 - **Prediction structures:** random access (the default) is supported. Low
   delay and all intra are experimental. Real-time mode (`--rtc`) is rejected.
 - **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two
   passes. CBR is only available with low delay.
-- **Input:** 8-bit or 10-bit 4:2:0, as raw YUV or Y4M.
+- **Input:** 8-bit or 10-bit, as raw YUV or Y4M. 4:2:0, and 4:2:2 and 4:4:4
+  with a reduced set of coding tools.
 - **Output:** IVF (default) or raw OBUs.
 - **Not supported yet:** film grain synthesis, HDR metadata, color description
   signaling, resize and reference scaling, switch frames, lossless coding and
@@ -53,7 +54,7 @@ build options.
 
 ## Quick start
 
-Encode a Y4M file with the default settings (preset M3, CRF at q-index 140 for
+Encode a Y4M file with the default settings (preset M5, CRF at q-index 140 for
 8-bit input):
 
 ```bash

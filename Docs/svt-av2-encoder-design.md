@@ -35,14 +35,18 @@ reference software (`v1.0.0`, whose codec code is the same as
 
 Current scope:
 
-- Presets MR (-1) and M0 to M5. The default is M3. Faster presets are mapped
-  to M5 with a warning (`SVT_AV2_MAX_SUPPORTED_PRESET` in
+- Presets MRS (-2), MR (-1) and M0 to M5. The default is M5. Faster presets
+  are mapped to M5 with a warning (`SVT_AV2_MAX_SUPPORTED_PRESET` in
   `Source/API/svt_av2_enc.h`). The speed presets M6 to M13 inherited from
   SVT-AV1 are still in the code, but they are not supported.
 - Random access is the supported prediction structure. Low delay and all intra
   work and are conformant but experimental. Real-time mode is not supported.
-- 8-bit and 10-bit 4:2:0 input. Mode decision runs at the input bit depth
-  ([bit depth](#bit-depth)).
+- 8-bit and 10-bit input, in 4:2:0, 4:2:2 or 4:4:4. Mode decision runs at the
+  input bit depth ([bit depth](#bit-depth)). 4:2:2 and 4:4:4 start from a
+  reduced tool set (`CHKN_UV422_TEMP` in `svt_av2_debug_macros.h`): temporal
+  filtering, screen content tools, IntraBC, extended SDP and inter IST are
+  off, and intra blocks are limited to 64x64
+  ([AV2 feature support](AV2-Feature-Support.md#24-formats-profiles-and-levels)).
 - The output is checked against libavm: the reference decoder must reproduce the
   encoder reconstruction bit-exactly (`test/param_check`).
 
@@ -51,22 +55,22 @@ the encoder uses.
 
 ## 2. Terminology
 
-| Term            | Meaning                                                                                                                                                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Superblock (SB) | The largest coding block: 256x256, 128x128 or 64x64 in AV2. SVT-AV2 uses 128x128 below 720p and 256x256 from 720p at presets MR to M3, and 128x128 below 4K and 256x256 from 4K at M4 and M5, reduced to fit the shorter frame side (`select_sb_size()` in `enc_handle.c`). |
-| B64             | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size.                                                                                                                                                                  |
-| Mini-GOP        | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures.                                                                                                                                                                   |
-| Temporal layer  | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer.                                                                                                                                                                                 |
-| Segment         | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5).                                                                                                                                                          |
-| SCS             | Sequence control set: sequence-wide state and the validated configuration.                                                                                                                                                                                                  |
-| PPCS            | Picture parent control set: per-picture state for the pre-analysis part of the pipeline.                                                                                                                                                                                    |
-| PCS             | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding).                                                                                                                                                               |
-| MD              | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms.                                                                                                                                                                           |
-| PD pass         | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1).                                                                                                                                          |
-| MDS0 to MDS3    | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages.                                                                                                                                |
-| TPL             | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer.                                                                                                                                                        |
-| TF              | Temporal filtering of the source of ALT-REF (base layer) and key pictures.                                                                                                                                                                                                  |
-| `lp`            | Level of parallelism, `--lp` (section 5).                                                                                                                                                                                                                                   |
+| Term            | Meaning                                                                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Superblock (SB) | The largest coding block: 256x256, 128x128 or 64x64 in AV2. SVT-AV2 uses 128x128 below 720p and 256x256 from 720p at presets MRS to M4, and 128x128 below 4K and 256x256 from 4K at M5, reduced to fit the shorter frame side (`select_sb_size()` in `enc_handle.c`). Variance boost uses 64x64. |
+| B64             | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size.                                                                                                                                                                                       |
+| Mini-GOP        | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures.                                                                                                                                                                                        |
+| Temporal layer  | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer.                                                                                                                                                                                                      |
+| Segment         | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5).                                                                                                                                                                               |
+| SCS             | Sequence control set: sequence-wide state and the validated configuration.                                                                                                                                                                                                                       |
+| PPCS            | Picture parent control set: per-picture state for the pre-analysis part of the pipeline.                                                                                                                                                                                                         |
+| PCS             | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding).                                                                                                                                                                                    |
+| MD              | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms.                                                                                                                                                                                                |
+| PD pass         | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1).                                                                                                                                                               |
+| MDS0 to MDS3    | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages.                                                                                                                                                     |
+| TPL             | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer.                                                                                                                                                                             |
+| TF              | Temporal filtering of the source of ALT-REF (base layer) and key pictures.                                                                                                                                                                                                                       |
+| `lp`            | Level of parallelism, `--lp` (section 5).                                                                                                                                                                                                                                                        |
 
 ## 3. Library API and configuration flow
 
@@ -90,11 +94,13 @@ parameters, their ranges and their validation are documented in
 [Parameters](Parameters.md).
 
 `copy_api_from_app()` also applies forced settings, for example the mapping of
-presets above M5 to M5, the all intra switch when `--keyint 1` or `--avif 1` is
-given, and the overrides of the IQ and MS-SSIM tunes. `set_param_based_on_input()`
-pads the frame size to a multiple of 8 internally, picks the superblock size,
-and derives the lookahead, temporal filtering, TPL, and the sequence-level tool
-controls (TIP, optical flow, MV refinement, SDP, reference counts).
+presets above M5 to M5 (all intra coding maps MRS and MR to M0 and presets
+above M9 to M9), the all intra switch when `--keyint 1` or `--avif 1` is
+given, the overrides of the IQ and MS-SSIM tunes, and the reduced tool set of
+4:2:2 and 4:4:4. `set_param_based_on_input()` pads the frame size to a
+multiple of 8 internally, picks the superblock size, and derives the
+lookahead, temporal filtering, TPL, and the sequence-level tool controls (TIP,
+optical flow, MV refinement, SDP, reference counts).
 
 ## 4. Process pipeline
 
@@ -129,24 +135,24 @@ flowchart TD
     EC -. reference release .-> PM
 ```
 
-| Process                     | Kernel / file                                                                                  | Threads      | Role                                                                                                                                                                 |
-| --------------------------- | ---------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Resource coordination       | `svt_aom_resource_coordination_kernel()`, `resource_coordination_process.c`                    | 1            | Takes input pictures, allocates the PPCS, applies configuration changes, and fills the AV2 sequence header (`av2_fill_sequence_header_defaults()`).                  |
-| Picture analysis            | `svt_aom_picture_analysis_kernel()`, `pic_analysis_process.c`                                  | N            | Pads the source, builds the 1/4 and 1/16 downsampled pictures, computes statistics (variance, histograms) and detects screen content.                                |
-| Picture decision            | `svt_aom_picture_decision_kernel()`, `pd_process.c`                                            | 1            | Reorders pictures into mini-GOPs, decides frame types, temporal layers and reference lists, and runs temporal filtering of the base layer and key pictures.          |
-| Motion estimation           | `svt_aom_motion_estimation_kernel()`, `me_process.c`                                           | N (segments) | Hierarchical and integer open-loop motion estimation on B64s; global motion estimation.                                                                              |
-| Initial rate control        | `svt_aom_initial_rate_control_kernel()`, `initial_rc_process.c`                                | 1            | Gathers the motion estimation statistics in lookahead order.                                                                                                         |
-| Source-based operations     | `svt_aom_source_based_operations_kernel()`, `src_ops_process.c`                                | N            | Per-picture source statistics and TPL setup.                                                                                                                         |
-| TPL dispenser               | `svt_aom_tpl_disp_kernel()`, `src_ops_process.c`                                               | N (segments) | Runs the TPL model on 64x64 units in a wavefront.                                                                                                                    |
-| Picture manager             | `svt_aom_picture_manager_kernel()`, `pic_manager_process.c`                                    | 1            | Keeps the decoded picture buffer, starts a picture once its references are available, and releases references.                                                       |
-| Rate control                | `svt_aom_rate_control_kernel()`, `rc_process.c`                                                | 1            | Picks the picture q-index (CRF/CQP, VBR, CBR) and updates the model with the actual size from packetization.                                                         |
-| Mode decision configuration | `svt_aom_mode_decision_configuration_kernel()`, `md_config_process.c`                          | N            | Picture-level setup for MD: superblock q-indexes, CDF and rate tables, TIP frame build, picture-level tool decisions.                                                |
-| Mode decision / EncDec      | `svt_aom_mode_decision_kernel()`, `enc_dec_process.c`, `md_process.c`, `product_coding_loop.c` | N (segments) | Partition and mode search, transform and quantization, reconstruction, in superblock waves.                                                                          |
-| Deblocking filter           | `svt_aom_dlf_kernel()`, `dlf_process.c`                                                        | N            | Deblocking filter level search and filtering.                                                                                                                        |
-| CDEF                        | `svt_aom_cdef_kernel()`, `cdef_process.c`                                                      | N (segments) | CDEF search and filtering, then the CCSO search.                                                                                                                     |
-| Restoration                 | `svt_aom_rest_kernel()`, `rest_process.c`                                                      | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost at MR.                                                                              |
-| Entropy coding              | `svt_aom_entropy_coding_kernel()`, `ec_process.c`                                              | N (tiles)    | Writes the tile data with the AV2 entropy coder, searches the primary reference frame (MR to M3), and decides TIP output (with the TIP output cost search at M0-M5). |
-| Packetization               | `svt_aom_packetization_kernel()`, `packetization_process.c`                                    | 1            | Writes the frame headers and OBUs, restores display order, and outputs packets.                                                                                      |
+| Process                     | Kernel / file                                                                                  | Threads      | Role                                                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resource coordination       | `svt_aom_resource_coordination_kernel()`, `resource_coordination_process.c`                    | 1            | Takes input pictures, allocates the PPCS, applies configuration changes, and fills the AV2 sequence header (`av2_fill_sequence_header_defaults()`).                   |
+| Picture analysis            | `svt_aom_picture_analysis_kernel()`, `pic_analysis_process.c`                                  | N            | Pads the source, builds the 1/4 and 1/16 downsampled pictures, computes statistics (variance, histograms) and detects screen content.                                 |
+| Picture decision            | `svt_aom_picture_decision_kernel()`, `pd_process.c`                                            | 1            | Reorders pictures into mini-GOPs, decides frame types, temporal layers and reference lists, and runs temporal filtering of the base layer and key pictures.           |
+| Motion estimation           | `svt_aom_motion_estimation_kernel()`, `me_process.c`                                           | N (segments) | Hierarchical and integer open-loop motion estimation on B64s; global motion estimation.                                                                               |
+| Initial rate control        | `svt_aom_initial_rate_control_kernel()`, `initial_rc_process.c`                                | 1            | Gathers the motion estimation statistics in lookahead order.                                                                                                          |
+| Source-based operations     | `svt_aom_source_based_operations_kernel()`, `src_ops_process.c`                                | N            | Per-picture source statistics and TPL setup.                                                                                                                          |
+| TPL dispenser               | `svt_aom_tpl_disp_kernel()`, `src_ops_process.c`                                               | N (segments) | Runs the TPL model on 64x64 units in a wavefront.                                                                                                                     |
+| Picture manager             | `svt_aom_picture_manager_kernel()`, `pic_manager_process.c`                                    | 1            | Keeps the decoded picture buffer, starts a picture once its references are available, and releases references.                                                        |
+| Rate control                | `svt_aom_rate_control_kernel()`, `rc_process.c`                                                | 1            | Picks the picture q-index (CRF/CQP, VBR, CBR) and updates the model with the actual size from packetization.                                                          |
+| Mode decision configuration | `svt_aom_mode_decision_configuration_kernel()`, `md_config_process.c`                          | N            | Picture-level setup for MD: superblock q-indexes, CDF and rate tables, TIP frame build, picture-level tool decisions.                                                 |
+| Mode decision / EncDec      | `svt_aom_mode_decision_kernel()`, `enc_dec_process.c`, `md_process.c`, `product_coding_loop.c` | N (segments) | Partition and mode search, transform and quantization, reconstruction, in superblock waves.                                                                           |
+| Deblocking filter           | `svt_aom_dlf_kernel()`, `dlf_process.c`                                                        | N            | Deblocking filter level search and filtering.                                                                                                                         |
+| CDEF                        | `svt_aom_cdef_kernel()`, `cdef_process.c`                                                      | N (segments) | CDEF search and filtering, then the CCSO search.                                                                                                                      |
+| Restoration                 | `svt_aom_rest_kernel()`, `rest_process.c`                                                      | N (segments) | Loop restoration search and filtering, GDF search, and the TIP output frame cost at MRS, MR and M0.                                                                   |
+| Entropy coding              | `svt_aom_entropy_coding_kernel()`, `ec_process.c`                                              | N (tiles)    | Writes the tile data with the AV2 entropy coder, searches the primary reference frame (MRS to M2), and decides TIP output (with the TIP output cost search at M1-M5). |
+| Packetization               | `svt_aom_packetization_kernel()`, `packetization_process.c`                                    | 1            | Writes the frame headers and OBUs, restores display order, and outputs packets.                                                                                       |
 
 The thread and buffer counts are set in
 `load_default_buffer_configuration_settings()` (`enc_handle.c`). The processes
@@ -198,7 +204,7 @@ instead of separate threads (`CONFIG_SINGLE_THREAD_KERNEL`, on by default in
 `Source/API/svt_av2_config_macros.h`). The output is the same.
 
 Memory scales with the number of pictures in flight, which grows with the
-lookahead and the level of parallelism. At presets MR and M0 an encode of a small
+lookahead and the level of parallelism. At presets MRS to M0 an encode of a small
 clip can use more than 1 GB.
 
 Each mode decision thread has a mode decision context
@@ -262,9 +268,9 @@ reference list.
 
 ### References
 
-- The decoder picture buffer has 8 slots. At presets MR to M4 a picture uses up
-  to 7 references, in both the base and the other layers (`set_mrp_ctrl()` in
-  `enc_handle.c`, levels 1 and 2). At M5 it uses up to 5 references (level 6).
+- The decoder picture buffer has 8 slots. At every supported preset a picture
+  uses up to 7 references, in both the base and the other layers
+  (`set_mrp_ctrl()` in `enc_handle.c`, level 1 at MRS, level 2 at MR to M5).
 - SVT-AV2 signals the reference indices explicitly
   (`explicit_ref_frame_map` = 1 in the sequence header).
 - The TIP frame, built from two references, can be used as an extra reference
@@ -321,10 +327,10 @@ intra, and with `--aq-mode 0` (`get_tpl()`).
     ([CDEF](Appendix-CDEF.md)) followed by CCSO ([CCSO](Appendix-CCSO.md)) in the
     CDEF process, then loop restoration
     ([restoration](Appendix-Restoration-Filter.md)) and GDF ([GDF](Appendix-GDF.md))
-    in the restoration process. At MR the restoration process also computes the
-    cost of coding the picture as a TIP output frame; at M0-M5 that search runs
-    at entropy coding, with early termination. The filtered picture becomes the
-    reference.
+    in the restoration process. At MRS, MR and M0 the restoration process also
+    computes the cost of coding the picture as a TIP output frame; at M1-M5 that
+    search runs at entropy coding, with early termination. The filtered
+    picture becomes the reference.
 11. **Entropy coding.** The tile data is written with the AV2 multi-symbol
     arithmetic coder ([entropy coding](Appendix-Entropy-Coding.md)).
 12. **Packetization.** The frame header and OBUs are written
@@ -377,7 +383,7 @@ depth:
 | Inter-intra and CWP searches                                                                                                | 8-bit                                                                                                                                                                                                                                 | 16-bit                                                                                                                   |
 | Masked compound search                                                                                                      | 8-bit (`use_8bit_search`)                                                                                                                                                                                                             | 16-bit                                                                                                                   |
 | Transform, quantization and distortion                                                                                      | 8-bit (`xd->bd` = 8)                                                                                                                                                                                                                  | 16-bit                                                                                                                   |
-| Palette                                                                                                                     | Searched (I pictures only at M4 and M5), `svt_av2_search_palette_luma()`                                                                                                                                                              | Searched at MR and M0 only, `svt_av2_search_palette_luma_hbd()`                                                          |
+| Palette                                                                                                                     | Searched (I pictures only at M5), `svt_av2_search_palette_luma()`                                                                                                                                                                     | Searched at MRS to M1 only, `svt_av2_search_palette_luma_hbd()`                                                          |
 
 The AVM motion searches that MD sets up with `svt2_setup_subpel_ms_params()`
 (`mode_decision.c`) read the 8-bit source (`enhanced_pic`) and references
@@ -463,8 +469,17 @@ in `Source/Lib/Codec/enc_mode_config.c`, at three scopes:
 Each `*_default` function has `*_allintra` and `*_rtc` variants, used for all
 intra coding and for the (unsupported) real-time mode. The level-to-setting
 tables are in the `set_*_ctrls()` functions of the same file. The appendices give
-the levels each tool uses at MR to M5. The levels of M6 and faster presets
+the levels each tool uses at MRS to M5. The levels of M6 and faster presets
 are still in the code but are not used, because these presets are mapped to M5.
+All intra coding is the exception: it runs MRS and MR as M0, and uses the
+`*_allintra` levels of M6 to M9 as they are.
+
+MRS (-2) and MR (-1) are research presets. MRS has the most thorough level of
+each search; MR uses the M0 levels except for a few features where it keeps
+the MRS level or has its own (for example AMVD, TCQ, PME, the CDEF search, the
+compound MV search and the MV search method), and its mode decision keeps up
+to 2000 candidates (4000 at MRS, 1225 at M0 to M5,
+`svt_aom_get_max_can_count()`).
 
 ## 10. Source code organization and provenance
 

@@ -83,13 +83,19 @@ intra) sets `palette_level` and the frame flag
 entropy coder may later clear `allow_intrabc` when no block uses IntraBC
 (see the [IntraBC appendix](Appendix-Intra-Block-Copy.md)), but it does not
 change `allow_screen_content_tools`. In 8-bit encodes, and in 10-bit encodes
-at MR and M0, the palette level is nonzero in every screen content picture at
-MR to M3. At M4 and M5 (random access and low delay), it is nonzero only in
-the I pictures. In 10-bit encodes at M1 to M5, `palette_level` is 0 and the
-flag follows `allow_intrabc`. The flag is also 1 in the I pictures of
-natural content at MR to M2 (all intra: MR to M1), where IntraBC is on (see the
+at MRS to M1, the palette level is nonzero in every screen content picture at
+MRS to M4. At M5 (random access and low delay), it is nonzero only in the I
+pictures. In 10-bit encodes at M2 to M5 (all intra: M1 to M5),
+`palette_level` is 0 and the flag follows `allow_intrabc`. The flag is also 1
+in the I pictures of natural content at MRS to M2 (all intra: M0 and M1),
+where IntraBC is on (see the
 [IntraBC appendix](Appendix-Intra-Block-Copy.md)) but palette is not
 searched.
+
+4:2:2 and 4:4:4 encodes do not use the screen content tools yet: the encoder
+forces `--scm 0` (`copy_api_from_app()` in `enc_handle.c`) and turns IntraBC
+off, so `palette_level` and `allow_screen_content_tools` are 0
+(`CHKN_UV422_TEMP` in `pd_process.c`).
 
 ### Candidate injection
 
@@ -161,14 +167,14 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 
 ##### Table 1. Control tokens and flags for palette prediction.
 
-| **Signal**                   | **Level / values**   | **Description**                                                               | **Where set**                                                                           |
-| ---------------------------- | -------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `--scm`                      | Command line, 0 to 2 | Screen content mode (see above). Default 2.                                   | `enc_settings.c`, `enc_handle.c`                                                        |
-| `sc_class1`                  | Picture, 0/1         | Screen content class of the picture.                                          | `pic_analysis_process.c`, `pd_process.c`                                                |
-| `palette_level`              | Picture, 0 to 4      | Sets `PaletteCtrls`. 0 when `sc_class1` is 0, and in 10-bit encodes above M0. | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
-| `allow_screen_content_tools` | Frame, 0/1           | `palette_level != 0` or `allow_intrabc`.                                      | same as above                                                                           |
-| `md_palette_level`           | Block (MD context)   | `palette_level`, or 0 in PD pass 0.                                           | `svt_aom_sig_deriv_enc_dec_default()`                                                   |
-| `force_screen_content_tools` | Sequence, 2          | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame.  | `resource_coordination_process.c: av2_fill_sequence_header_defaults()`                  |
+| **Signal**                   | **Level / values**   | **Description**                                                                                     | **Where set**                                                                           |
+| ---------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `--scm`                      | Command line, 0 to 2 | Screen content mode (see above). Default 2.                                                         | `enc_settings.c`, `enc_handle.c`                                                        |
+| `sc_class1`                  | Picture, 0/1         | Screen content class of the picture.                                                                | `pic_analysis_process.c`, `pd_process.c`                                                |
+| `palette_level`              | Picture, 0 to 4      | Sets `PaletteCtrls`. 0 when `sc_class1` is 0, and in 10-bit encodes above M1 (all intra: above M0). | `enc_mode_config.c: svt_aom_sig_deriv_multi_processes_default()`, `set_palette_level()` |
+| `allow_screen_content_tools` | Frame, 0/1           | `palette_level != 0` or `allow_intrabc`.                                                            | same as above                                                                           |
+| `md_palette_level`           | Block (MD context)   | `palette_level`, or 0 in PD pass 0.                                                                 | `svt_aom_sig_deriv_enc_dec_default()`                                                   |
+| `force_screen_content_tools` | Sequence, 2          | `seq_choose_screen_content_tools` = 1: the frame flag is signaled per frame.                        | `resource_coordination_process.c: av2_fill_sequence_header_defaults()`                  |
 
 ## 3. Optimization of the algorithm
 
@@ -184,23 +190,23 @@ into the per-block map array `ctx->palette_cand_map`. Palette candidates form
 
 ##### Table 3. Palette level per supported preset (screen content pictures).
 
-| **Mode**                          | **MR** | **M0** | **M1** | **M2** | **M3** | **M4**                             | **M5**                             |
-| --------------------------------- | ------ | ------ | ------ | ------ | ------ | ---------------------------------- | ---------------------------------- |
-| Random access / low delay, 8-bit  | 1      | 1      | 1      | 1      | 1      | 2 (I pictures), 0 (other pictures) | 2 (I pictures), 0 (other pictures) |
-| Random access / low delay, 10-bit | 1      | 1      | 0      | 0      | 0      | 0                                  | 0                                  |
-| All intra (experimental), 8-bit   | 1      | 1      | 1      | 1      | 1      | 1                                  | 1                                  |
-| All intra (experimental), 10-bit  | 1      | 1      | 0      | 0      | 0      | 0                                  | 0                                  |
+| **Mode**                          | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5**                             |
+| --------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ---------------------------------- |
+| Random access / low delay, 8-bit  | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 2 (I pictures), 0 (other pictures) |
+| Random access / low delay, 10-bit | 1       | 1      | 1      | 1      | 0      | 0      | 0      | 0                                  |
+| All intra (experimental), 8-bit   | as M0   | as M0  | 1      | 1      | 1      | 1      | 1      | 1                                  |
+| All intra (experimental), 10-bit  | as M0   | as M0  | 1      | 0      | 0      | 0      | 0      | 0                                  |
 
-At MR to M3 the level is the same for all picture types. Pictures with `sc_class1` = 0
-use level 0.
+At MRS to M4 the level is the same for all picture types. Pictures with
+`sc_class1` = 0 use level 0. In all intra, MRS and MR are mapped to M0.
 
 ### Bit depth
 
-In 10-bit encodes, palette is only searched at MR and M0: the palette level is
-0 above M0 (`svt_aom_sig_deriv_multi_processes_default()` and
-`svt_aom_sig_deriv_multi_processes_allintra()`). At MR and M0, the search runs
-on the 16-bit source (`svt_av2_search_palette_luma_hbd()`) and uses the same
-levels as in 8-bit. At M1 to M5, a 10-bit screen content picture that uses
+In 10-bit encodes, palette is only searched at MRS to M1: the palette level is
+0 above M1 (`svt_aom_sig_deriv_multi_processes_default()`), and above M0 in
+all intra (`svt_aom_sig_deriv_multi_processes_allintra()`). Where it is on, the
+search runs on the 16-bit source (`svt_av2_search_palette_luma_hbd()`) and
+uses the same levels as in 8-bit. At M2 to M5, a 10-bit screen content picture that uses
 IntraBC still has `allow_screen_content_tools` = 1, so `has_palette_y` = 0 is
 coded for every eligible `DC_PRED` block.
 
@@ -235,7 +241,8 @@ coded for every eligible `DC_PRED` block.
 
 ## Notes
 
-- 10-bit encodes use palette at MR and M0 only (section 3).
+- 10-bit encodes use palette at MRS to M1 only (all intra: M0; section 3).
+- 4:2:2 and 4:4:4 encodes do not use palette yet (section 2).
 - The palette search uses the source samples and does not run RD inside the
   search. The RD decision is made by MD.
 - The figures of the AV1-era version of this appendix (wavefront scan) do not

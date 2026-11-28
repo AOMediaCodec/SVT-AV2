@@ -45,7 +45,9 @@ Picture Analysis process; with `--lp 1`, it runs in Picture Decision.
 
 `copy_api_from_app()` keeps `--scm` for presets up to M8 (all supported
 presets); at M9 and above it forces `--scm 0`. In all intra coding, `--scm 2`
-is kept up to M7. `--tune 3` (IQ) forces `--scm 2`. The detector works on
+is kept up to M7. `--tune 3` (IQ) forces `--scm 2`. 4:2:2 and 4:4:4 input
+forces `--scm 0`: the screen content tools do not support these formats yet
+(`copy_api_from_app()`). The detector works on
 8-bit samples; for 10-bit input it uses the 8 most significant bits
 (`enhanced_pic`).
 
@@ -142,48 +144,58 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   section 3. `allow_screen_content_tools` is set when palette or IntraBC is
   on for the frame. IntraBC in inter frames is local only
   (`allow_global_intrabc` = 0). Natural content I pictures also use IntraBC
-  at MR to M2 (all intra: MR to M1, level 3), without palette.
+  at MRS to M2 (level 2 at MRS to M0, level 3 at M1 and M2; all intra: M0 and
+  M1, level 3), without palette. 4:2:2 and 4:4:4 encodes use no IntraBC
+  (`pd_process.c`).
 - **Optical flow MV search**: with `allow_screen_content_tools`, the AVM
   full-pel search adds optical flow iterations for `NEWMV`, `WARP_NEWMV` and
   `WARPMV` (see the
   [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
 - **Frame MV precision**: with `allow_screen_content_tools` and flexible MV
   resolution, eighth-pel is not used from 1080p (`set_frame_mv_precision()`).
-- **Motion estimation**: HME level 2 is enabled up to M2 (instead of MR
-  only), and `sc_class_me_boost` is set: 1 at MR to M2, 2 at M3 to M5
+- **Motion estimation**: HME level 2 is enabled up to M3 (instead of MRS
+  only), and `sc_class_me_boost` is set: 1 at MRS to M3, 2 at M4 and M5
   (`svt_aom_sig_deriv_me()`). The AVM full-pel MV search keeps the NSTEP
-  search: `fast_mv_search` (diamond search) is used at M0 to M4 for natural
+  search: `fast_mv_search` (diamond search) is used at M0 to M5 for natural
   content only (`svt_aom_sig_deriv_mode_decision_config_default()`).
-- **Partition search**: the multi-pass PD depth refinement level is 1 (2 on
-  the highest temporal layer) at MR to M1, 2 at M2, 4 at M3 and 6 at M4 and
-  M5, instead of the natural content levels (see the
-  [mode decision appendix](Appendix-Mode-Decision.md)). The low-QP banding
-  of that level is not applied at MR and M0
-  (`svt_aom_sig_deriv_enc_dec_common()`). At MR and M0 the extended
+- **Partition search**: the multi-pass PD depth refinement level is 2 at M2
+  and M3, 4 at M4 and 6 at M5 (Multi-Pass PD is off at MRS to M1), instead of
+  the natural content levels (see the
+  [mode decision appendix](Appendix-Mode-Decision.md),
+  `svt_aom_sig_deriv_enc_dec_common()`). At MRS, MR and M0 the extended
   recursive depth is off (`ext_recur_depth_level` = 0,
   `svt_aom_sig_deriv_enc_dec_default()`). The deblocking-aware partition
   search is not used (`dlk_rd_allowed()`, `product_coding_loop.c`).
 - **Transform partition search**: the QP banding of the TXS level is not
-  applied, and M3 and M4 use TXS level 7 (square transform partitions only)
-  instead of no TXS search (`svt_aom_get_txs_level_default()`).
-- **Transform type search**: at MR to M1, IDTX and the 1D DCTs are still
+  applied, M3 to M5 use TXS level 8 (square transform partitions only)
+  instead of no TXS search (`svt_aom_get_txs_level_default()`), and blocks
+  with a 4:1 or larger aspect ratio keep the inter TX partition search
+  (`aspect_ratio_th`, see the [TX search appendix](Appendix-TX-Search.md)).
+- **Transform type search**: at MRS to M0, IDTX and the 1D DCTs are still
   tested after the SATD early exit (`satd_early_exit_keep_idtx_1d`).
-- **Inter tools**: a separate warp level ladder at M0 to M5
-  (`svt_aom_get_wm_level_default()`), CWP at MR to M2 instead of MR and M0
-  (`svt_aom_get_cwp_level_default()`), inter-intra at MR to M4 instead of
-  MR to M2 (`svt_aom_get_inter_intra_level()`), and no SAD early
-  termination in the one-sided optical flow MV refinement at MR to M1
+- **Inter tools**: a separate warp level ladder at MR to M5
+  (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 instead of MRS to M0
+  (`svt_aom_get_cwp_level_default()`), inter-intra at MRS to M5 instead of
+  MRS to M2 (`svt_aom_get_inter_intra_level()`), and no SAD early
+  termination in the one-sided optical flow MV refinement at MRS to M1
   (`svt_omvs_early_term_off`).
-- **Reference pruning**: the distance-based reference pruning is off at M0
-  and level 2 at M1, except on the highest temporal layer (level 3)
+- **Reference pruning**: the distance-based reference pruning is off at MR
+  and M0 and level 2 at M1, except on the highest temporal layer (level 3)
   (`svt_aom_sig_deriv_mode_decision_config_default()`).
+- **TPL**: lighter TPL group and parameter levels at MR to M4 (group level 2,
+  parameter level 3; `svt_aom_get_tpl_group_level()`,
+  `get_tpl_params_level()`), the TPL superblock q-index offset clamped to
+  ±16 (`svt_aom_sb_qp_derivation_tpl_la()`), and the TPL lambda scaling
+  dependency term capped at 2 (`generate_lambda_scaling_factor()`).
 - **Rate control**: screen content rate model in `svt_av2_rc_bits_per_mb()`
-  (lower bits per block), lower key frame q-index in CQP
+  (lower bits per block), lower key frame q-index in CRF (above q-index 135,
+  the key-frame qstep ratio ramps to 0.85 instead of 1.0, `crf_qindex_calc()`),
+  in CQP
   (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
   and a larger cyclic refresh in CBR (`svt_aom_cyclic_refresh_init()`).
 
 `--scm` 1 or 2 also has one effect that does not depend on `sc_class1`: at
-M1 to M3 in random access and low delay, the sequence header allows 8:1
+M1 to M4 in random access and low delay, the sequence header allows 8:1
 partitions (`max_pb_aspect_ratio_log2_m1` = 2,
 `av2_fill_sequence_header_defaults()`) instead of 4:1.
 
@@ -204,17 +216,18 @@ partitions (`max_pb_aspect_ratio_log2_m1` = 2,
 
 | **Preset** | **Detection** | **Palette level**     | **IntraBC level, intra frames** | **IntraBC level, base layer inter frames** | **IntraBC level, other inter frames** |
 | ---------- | ------------- | --------------------- | ------------------------------- | ------------------------------------------ | ------------------------------------- |
-| MR         | Full          | 1                     | 1                               | 1                                          | 1                                     |
+| MRS        | Full          | 1                     | 1                               | 1                                          | 1                                     |
+| MR         | Full          | 1                     | 2                               | 4                                          | 5                                     |
 | M0         | Full          | 1                     | 2                               | 4                                          | 5                                     |
 | M1         | Full          | 1                     | 2                               | 4                                          | Off                                   |
 | M2         | Full          | 1                     | 2                               | 4                                          | Off                                   |
 | M3         | Fast          | 1                     | 3                               | 5                                          | Off                                   |
-| M4         | Fast          | 2 (intra frames only) | 3                               | Off                                        | Off                                   |
+| M4         | Fast          | 1                     | 3                               | 5                                          | Off                                   |
 | M5         | Fast          | 2 (intra frames only) | 3                               | Off                                        | Off                                   |
 
 Palette level 1 is the most thorough palette search (all frames). Level 2
 uses every second palette size for the dominant colors. In 10-bit
-encodes, the palette level is 0 above M0. IntraBC
+encodes, the palette level is 0 above M1. IntraBC
 levels (`set_intrabc_level()`): the mesh range is 256 at level 1, 128 at
 level 2 and 64 at levels 3 to 5; level 1 also runs the diamond and mesh
 search after a hash hit; levels 4 and 5 skip IntraBC in inter frames when
@@ -223,8 +236,8 @@ the per-pixel ME distortion of the block is below 64 and 96
 and [Appendix-Intra-Block-Copy.md](Appendix-Intra-Block-Copy.md).
 
 In all intra coding (experimental): IntraBC level 2 at M0 and 3 at M1 to M5,
-palette level 1 (0 above M0 in 10-bit encodes; MR is mapped to M0 in all
-intra).
+palette level 1 (0 above M0 in 10-bit encodes; MRS and MR are mapped to M0
+in all intra).
 
 ## 4. Signaling
 

@@ -153,7 +153,8 @@ same steps in the recode path of `enc_dec_process.c`) sets every SB q-index to
   [Appendix-Variance-Boost.md](Appendix-Variance-Boost.md)).
 - **TPL** (`--aq-mode 2`, the default with CRF): `svt_aom_sb_qp_derivation_tpl_la()`
   scales the quantizer of each SB by `1 / sqrt(tpl_beta)`
-  (`svt_av2_get_deltaq_offset()`), clips the offset to ±35 and the q-index to
+  (`svt_av2_get_deltaq_offset()`), clips the offset to ±35 (±16 in screen
+  content pictures) and the q-index to
   [1, MAXQ], and updates the SB lambda scaling (`sb_setup_lambda()`).
   `delta_q_present_flag` is set only when `r0_delta_qp_quant` is set (the base
   layer with 5 or 6 temporal layers, I-slices with 4 or fewer). On the other
@@ -224,7 +225,8 @@ otherwise; `--use-fixed-qindex-offsets` with `--qindex-offsets` and
 
 ## 3. Optimization of the algorithm
 
-Only presets MR (-1) to M5 are supported; higher presets are mapped to M5.
+Only presets MRS (-2), MR (-1) and M0 to M5 are supported; higher presets are
+mapped to M5.
 
 ##### Table 2. RDOQ and TCQ levels.
 
@@ -238,13 +240,14 @@ Only presets MR (-1) to M5 are supported; higher presets are mapped to M5.
 
 ##### Table 3. Levels per preset (random access and low delay).
 
-| **Level**  | **MR** | **M0**                     | **M1**                     | **M2**                     | **M3**                     | **M4** | **M5** |
-| ---------- | ------ | -------------------------- | -------------------------- | -------------------------- | -------------------------- | ------ | ------ |
-| rdoq_level | 1      | 1                          | 1                          | 1                          | 1                          | 1      | 1      |
-| tcq_level  | 1      | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 2      | 2      |
+| **Level**  | **MRS** | **MR** | **M0**                     | **M1**                     | **M2**                     | **M3**                     | **M4**                     | **M5** |
+| ---------- | ------- | ------ | -------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- | ------ |
+| rdoq_level | 1       | 1      | 1                          | 1                          | 1                          | 1                          | 1                          | 1      |
+| tcq_level  | 1       | 1      | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 2      |
 
-All intra (experimental) uses rdoq_level 1 and tcq_level 1 at MR and M0, 2 at
-M1 to M5. TCQ is enabled in the sequence header for every preset and bit depth.
+All intra (experimental) maps MRS and MR to M0 and runs presets M6 to M9
+without mapping them to M5. It uses tcq_level 1 at M0 and 2 at M1 to M9, and
+rdoq_level 1 (at M8 and M9, 0 for pictures with a high coefficient level). TCQ is enabled in the sequence header for every preset and bit depth.
 
 ## 4. Signaling
 

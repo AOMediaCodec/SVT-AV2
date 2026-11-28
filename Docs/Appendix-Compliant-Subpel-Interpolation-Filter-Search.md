@@ -165,6 +165,11 @@ The search:
    early when its filter rate alone, or its luma cost before chroma, already
    exceeds the best cost. The filter with the lowest model RD cost is kept.
 
+The search covers only the planes that the candidate predicts at that stage
+(`num_planes` = `pu->plane_to + 1`, passed by `svt_aom_inter_pu_prediction_av2()`).
+At MRS, IFS runs at MD stage 1, where the candidates are predicted in luma
+only, so the search models the luma cost only.
+
 The best filter is written to `cand->mbmi.interp_fltr`, and its switchable
 rate is added to
 `fast_luma_rate`. The prediction is then rebuilt with this filter. The filter
@@ -270,25 +275,33 @@ experimental). Presets above M5 are mapped to M5.
 
 ##### Table 5. Levels used by the supported presets.
 
-| **Signal**                   | **MR (-1)** | **M0**   | **M1**   | **M2**   | **M3**   | **M4**   | **M5**   | **Set in**                                         |
-| ---------------------------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------------------------------------------------- |
-| ME sub-pel level, PD_PASS_1  | 1           | 1        | 1        | 1        | 1        | 1        | 2        | `svt_aom_sig_deriv_enc_dec_default()`              |
-| ME sub-pel level, PD_PASS_0  | 1           | 1        | 6        | 6        | 6        | 6        | 0 (off)  | `svt_aom_sig_deriv_enc_dec_default()`              |
-| PME sub-pel level            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
-| `interpolation_search_level` | 2 (MDS1)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| IFS in PD_PASS_0             | off         | off      | off      | off      | off      | off      | off      | `svt_aom_sig_deriv_enc_dec_default()`              |
+| **Signal**                   | **MRS (-2)** | **MR (-1)** | **M0**   | **M1**   | **M2**   | **M3**   | **M4**   | **M5**   | **Set in**                                         |
+| ---------------------------- | ------------ | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------------------------------------------------- |
+| ME sub-pel level, PD_PASS_1  | 1            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| ME sub-pel level, PD_PASS_0  | -            | -           | -        | -        | 6        | 6        | 6        | 6        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| PME sub-pel level            | 1            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| `interpolation_search_level` | 2 (MDS1)     | 4 (MDS3)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| IFS in PD_PASS_0             | -            | -           | -        | -        | off      | off      | off      | off      | `svt_aom_sig_deriv_enc_dec_default()`              |
+
+"-": MRS to M1 run a single partitioning pass (multi-pass PD is off,
+`multi_pass_pd_level` in `svt_aom_sig_deriv_multi_processes_default()`), so
+they have no PD_PASS_0.
 
 The PME sub-pel level only matters when PME is enabled (`md_pme_level`, set
 in the same function). All intra: `interpolation_search_level` is 0
 (`svt_aom_sig_deriv_mode_decision_config_allintra()`).
 
-8-bit and 10-bit encodes use the same levels. They differ only in the IFS
-prediction path (section 2.3).
+8-bit and 10-bit encodes, and the 4:2:0, 4:2:2 and 4:4:4 chroma formats, use
+the same levels. The bit depths differ only in the IFS prediction path
+(section 2.3).
 
 The final sub-pel precision is also bounded by the frame MV precision,
 `fr_mv_precision` (`set_frame_mv_precision()` in `md_config_process.c`). It
-is 1/8 pel only with a low `base_q_idx`, and never with flexible MV resolution
-at 4K and above (1080p and above with screen content tools); otherwise it is
+is 1/8 pel only when the q-index on the 8-bit scale (`base_q_idx` minus the
+10-bit offset, so 8-bit and 10-bit encodes use the same thresholds) is below
+128, or below 196 when more than 50 % of the coded area of the two nearest
+references used 1/8 pel (`ref_hp_percentage`, `rc_process.c`). It is never 1/8 pel with flexible MV resolution at 4K
+and above (1080p and above with screen content tools). Otherwise it is
 1/4 pel, which removes the 1/8-pel round.
 
 ## 4. Signaling

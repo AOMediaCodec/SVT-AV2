@@ -156,21 +156,22 @@ the signals of Table 2. Presets above M5 are mapped to M5.
 
 ##### Table 3. GDF level per preset.
 
-| **Configuration**                                              | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| -------------------------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, `--fast-decode` 0, or input <= 360p | 1      | 1      | 1      | 1      | 2      | 2      | 2      |
-| All intra, `--fast-decode` 0, or input <= 360p                 | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
-| `--fast-decode` 1-2 and input > 360p                           | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
+| **Configuration**                                              | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| -------------------------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| Random access / low delay, `--fast-decode` 0, or input <= 360p | 1       | 1      | 1      | 1      | 2      | 2      | 2      | 2      |
+| All intra, `--fast-decode` 0, or input <= 360p                 | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
+| `--fast-decode` 1-2 and input > 360p                           | 0       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 Other rules:
 
 - `--enable-gdf 0/1` overrides the table.
 - With `--tune 5` (VMAF), GDF is off on the highest temporal layer (random
   access path).
-- In all intra (experimental), every picture is on temporal layer 0, so
-  level 1 always evaluates the 4 `qp_idx` candidates. GDF is off in all intra
-  at M5.
-- The level does not depend on the bit depth. The model handles the bit depth
+- In all intra (experimental), MRS and MR are mapped to M0, and every picture
+  is on temporal layer 0, so level 1 always evaluates the 4 `qp_idx`
+  candidates. GDF is off in all intra at M5.
+- The level does not depend on the bit depth or the chroma format (4:2:0,
+  4:2:2 and 4:4:4 use the same levels). The model handles the bit depth
   through `qpIdx` and the sample shifts of the spec.
 
 ## 4. Signaling

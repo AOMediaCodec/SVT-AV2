@@ -48,7 +48,8 @@ BAWP is allowed when all of the following hold:
 A BAWP block cannot be inter-intra or use another motion mode. The same
 process with the current frame as reference is used by IntraBC morphological
 prediction (`morph_pred`), enabled per frame with `enable_intra_bawp`. That
-tool is not covered here.
+tool is not covered here. 4:2:2 and 4:4:4 encodes turn it off, with IntraBC
+(`pd_process.c`).
 
 ## 2. Implementation of the algorithm
 
@@ -151,13 +152,14 @@ BAWP has no command line token.
 
 ##### Table 3. BAWP level per supported preset (random access).
 
-| **Preset** | **BAWP level** | **Sequence `enable_bawp`** |
-| ---------- | -------------- | -------------------------- |
-| MR         | 1              | 1                          |
-| M0, M1, M2 | 2              | 1                          |
-| M3, M4, M5 | 0              | 0                          |
+| **Preset**         | **BAWP level** | **Sequence `enable_bawp`** |
+| ------------------ | -------------- | -------------------------- |
+| MRS                | 1              | 1                          |
+| MR, M0, M1, M2, M3 | 2              | 1                          |
+| M4, M5             | 0              | 0                          |
 
-The level does not depend on the bit depth or the resolution. 8-bit encodes
+The level does not depend on the bit depth, the resolution or the chroma
+format: 4:2:2 and 4:4:4 use the same levels as 4:2:0. 8-bit encodes
 predict BAWP candidates at 8 bits (`stage_bawp_window_lbd()` and the
 `_lbd()` AVM prediction functions). Low delay uses the same level.
 All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
@@ -166,8 +168,8 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 
 - **Sequence header** (5.4.6,
   [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
-  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MR to M2, and 0 at
-  M3 to M5.
+  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MRS to M3, and 0
+  at M4 and M5.
 - **Frame header** (5.18.2,
   [Frame header info syntax](https://av2.aomedia.org/v1.0.0/index.html#frame_header_info_syntax)):
   `allow_bawp` on inter frames when `enable_bawp` = 1. SVT-AV2 writes 0 on

@@ -33,19 +33,19 @@ not supported yet (see [Not supported yet](Parameters.md#not-supported-yet)).
 svtav2 -i input.y4m -b output.ivf
 ```
 
-This encodes the whole input at the default settings: preset M3, random access,
+This encodes the whole input at the default settings: preset M5, random access,
 CRF rate control at q-index 140 (8-bit input). The encoder prints a progress
 line and a summary at the end. Run `svtav2 --help` for the list of
 options.
 
 ## Input
 
-SVT-AV2 encodes 8-bit and 10-bit 4:2:0 video.
+SVT-AV2 encodes 8-bit and 10-bit video in 4:2:0, 4:2:2 or 4:4:4.
 
-| Input             | What the encoder needs                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Y4M file (`.y4m`) | Nothing else: the frame size, frame rate and bit depth are read from the header.                                                 |
-| Raw YUV file      | `-w` and `-h` (frame size), `--fps-num` and `--fps-denom` (frame rate, default 60 fps), and `--input-depth 10` for 10-bit input. |
+| Input             | What the encoder needs                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Y4M file (`.y4m`) | Nothing else: the frame size, frame rate, bit depth and chroma format are read from the header.                                                                                               |
+| Raw YUV file      | `-w` and `-h` (frame size), `--fps-num` and `--fps-denom` (frame rate, default 60 fps), `--input-depth 10` for 10-bit input, and `--color-format 2` (4:2:2) or `3` (4:4:4) for those formats. |
 
 Raw YUV files are planar 4:2:0: the Y plane, then the U plane, then the V plane,
 for each frame. 8-bit input uses one byte per sample (`yuv420p`):
@@ -59,7 +59,14 @@ low 10 bits (`yuv420p10le`):
 _10-bit yuv420p10le_\
 ![10-bit yuv420p10le](img/10bit_yuv420p.svg "10-bit yuv420p10le")
 
-The output has the same bit depth as the input.
+The output has the same bit depth and chroma format as the input. 4:2:2 and
+4:4:4 raw files have the same plane layout, with chroma planes of half width
+and full height (4:2:2) or full size (4:4:4). For 4:2:2 and 4:4:4 the encoder
+uses a reduced set of coding tools for now (no temporal filtering and no
+screen content tools; see
+[AV2 Feature Support](AV2-Feature-Support.md#24-formats-profiles-and-levels)),
+and the stream uses profile 3 (4:2:2) or 4 (4:4:4): if `--profile` does not
+allow the chroma format, `svtav2` changes it with a warning.
 
 Related options:
 
@@ -96,17 +103,18 @@ Related options:
 `--preset` trades encoding speed against compression efficiency. Lower presets
 are slower and give smaller files at the same quality.
 
-| Preset        | Notes                                      |
-| ------------- | ------------------------------------------ |
-| `-1` (MR)     | Research preset, slowest, highest quality. |
-| `0` to `2`    | M0 to M2.                                  |
-| `3`           | M3, the default.                           |
-| `4`           | M4.                                        |
-| `5`           | M5, the fastest supported preset.          |
-| `6` and above | Mapped to M5 with a warning.               |
+| Preset        | Notes                                             |
+| ------------- | ------------------------------------------------- |
+| `-2` (MRS)    | Research preset, slowest, highest quality.        |
+| `-1` (MR)     | Research preset, faster than MRS.                 |
+| `0` to `4`    | M0 to M4.                                         |
+| `5`           | M5, the default and the fastest supported preset. |
+| `6` and above | Mapped to M5 with a warning.                      |
 
-With all intra coding, preset MR is mapped to M0. The coding tools used at each
-preset are listed in [AV2 Feature Support](AV2-Feature-Support.md).
+With all intra coding (experimental), presets MRS and MR are mapped to M0,
+presets 6 to 9 are used as they are, and presets above 9 are mapped to M9. The
+coding tools used at each preset are listed in
+[AV2 Feature Support](AV2-Feature-Support.md).
 
 ## Rate control
 

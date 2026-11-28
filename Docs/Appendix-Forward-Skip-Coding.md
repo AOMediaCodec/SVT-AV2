@@ -84,9 +84,9 @@ the C reference.
 
 ### Control tokens/flags
 
-FSC has no command line token. In random access and low delay it is on at
-MR to M4 and off at M5 (`svt_aom_get_fsc_level_default()`). In all intra it is
-on at every preset.
+FSC has no command line token. It is on at every supported preset (MRS, MR
+and M0 to M5) in random access, low delay and all intra
+(`svt_aom_get_fsc_level_default()`, `svt_aom_get_fsc_level_allintra()`).
 
 ##### Table 1. Control flags for the FSC feature.
 
@@ -113,17 +113,16 @@ The FSC level is set per preset by `svt_aom_get_fsc_level_default()`,
 
 ##### Table 3. FSC levels and presets.
 
-| **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                                   |
-| --------- | ----------- | --------------------- | --------------------------------------------- |
-| 0         | 0           | 0                     | M5 (RA, LD); every preset with `SHUT_FSC` = 1 |
-| 1         | 1           | 1                     | MR to M4 (RA, LD); MR to M5 (AI)              |
-| 2         | 1           | 0                     |                                               |
+| **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                       |
+| --------- | ----------- | --------------------- | --------------------------------- |
+| 0         | 0           | 0                     | Every preset with `SHUT_FSC` = 1  |
+| 1         | 1           | 1                     | MRS, MR and M0 to M5 (RA, LD, AI) |
+| 2         | 1           | 0                     |                                   |
 
 Level 1 gains more than level 2 because more candidates that benefit from FSC
 survive the pruning between MD stage 1 and MD stage 3. It costs one more luma
-coding per intra candidate in MD stage 1. At M5 (random access and low delay)
-the level is 0: `enable_fsc` and `enable_idtx_intra` are 0 in the sequence
-header.
+coding per intra candidate in MD stage 1. `enable_fsc` and `enable_idtx_intra`
+are 1 in the sequence header at every supported preset.
 
 ## 4. Signaling
 

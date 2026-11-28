@@ -147,7 +147,7 @@ plane and minimizes an RD cost:
 
 ### Deblocking-aware partition search
 
-At MR to M2, the partition search accounts for deblocking:
+At MRS to M2, the partition search accounts for deblocking:
 
 - `md_config_process.c` sets `pcs->md_dlk_rd` from
   `enc_mode_config.c: svt_av2_get_md_dlk_rd()` when DLF is enabled. It then
@@ -179,13 +179,13 @@ At MR to M2, the partition search accounts for deblocking:
 
 ##### Table 1. Control flags for the deblocking filter.
 
-| **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                                      |
-| -------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives level 1 (full search) at MR-M5. |
-| `dlf_ctrls`                      | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: `enabled`, `early_exit_convergence`, `fast_search` and `pick_from_q` (section 3).            |
-| `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                                       |
-| `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                              |
-| `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                                     |
+| **Flag**                         | **Level (Sequence/Picture)** | **Description**                                                                                                                                                                                    |
+| -------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| --enable-dlf (`enable_dlf_flag`) | Sequence                     | 0: off. 1: on (default). 2: "more accurate" mode, which takes the DLF level of the preset 3 steps slower. This gives level 1 (full search) at MRS-M5, unless `--fast-decode 2` applies above 360p. |
+| `dlf_ctrls`                      | Picture                      | Set from the DLF level by `svt_aom_set_dlf_controls()`: `enabled`, `early_exit_convergence`, `fast_search` and `pick_from_q` (section 3).                                                          |
+| `md_dlk_rd`                      | Picture                      | Deblocking-aware partition search (section 2).                                                                                                                                                     |
+| `df_par_bits_minus2`             | Sequence                     | Set to 1: offsets are coded in 3 bits, range `[-4, 3]`.                                                                                                                                            |
+| `SHUT_DLF`                       | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the DLF level to 0.                                                                                                                   |
 
 ## 3. Optimization of the algorithm
 
@@ -207,25 +207,29 @@ search controls. Presets above M5 are mapped to M5.
 
 ##### Table 3. DLF levels for the supported presets.
 
-| **Configuration**                                 | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ------------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, temporal layer 0       | 1      | 1      | 1      | 1      | 2      | 2      | 3      |
-| Random access / low delay, middle temporal layers | 1      | 1      | 1      | 1      | 2      | 2      | 4      |
-| Random access / low delay, highest temporal layer | 1      | 1      | 1      | 1      | 4      | 4      | 4      |
-| All intra, `--fast-decode` 0-1 or <= 360p         | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
-| All intra, `--fast-decode` 2 and > 360p           | off    | off    | off    | off    | off    | off    | off    |
-| Deblocking-aware partition search (`md_dlk_rd`)   | on     | on     | on     | on     | off    | off    | off    |
+| **Configuration**                                                                           | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ------------------------------------------------------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, temporal layer 0                 | 1       | 1      | 1      | 1      | 1      | 1      | 2      | 2      |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, middle temporal layers           | 1       | 1      | 1      | 1      | 1      | 1      | 2      | 2      |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, highest temporal layer           | 1       | 1      | 1      | 1      | 1      | 1      | 4      | 4      |
+| Random access / low delay, `--fast-decode` 2 and > 360p, all but the highest temporal layer | 2       | 2      | 2      | 2      | 2      | 2      | 2      | 2      |
+| Random access / low delay, `--fast-decode` 2 and > 360p, highest temporal layer             | off     | off    | off    | off    | off    | off    | off    | off    |
+| All intra, `--fast-decode` 0-1 or <= 360p                                                   | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| All intra, `--fast-decode` 2 and > 360p                                                     | off     | off    | off    | off    | off    | off    | off    | off    |
+| Deblocking-aware partition search (`md_dlk_rd`)                                             | on      | on     | on     | on     | on     | off    | off    | off    |
 
 Other rules:
 
-- In random access and low delay, the level does not depend on
-  `--fast-decode`.
-- In all intra, `get_dlf_level_allintra()` returns a non-zero level, and the
-  caller maps any non-zero level to level 1.
+- With `--fast-decode 2` above 360p, the level does not depend on the preset:
+  the highest temporal layer is not deblocked, so the decoder skips the
+  filter on it.
+- In all intra, MRS and MR are mapped to M0. `get_dlf_level_allintra()`
+  returns a non-zero level, and the caller maps any non-zero level to level 1.
 - The modulation by the skip area of the references (`dlf_level_modulation()`)
   is not active (`modulation_mode` 0).
-- DLF does not depend on the bit depth. The thresholds themselves depend on
-  the bit depth through the spec formulas.
+- DLF does not depend on the bit depth or the chroma format (4:2:0, 4:2:2 and
+  4:4:4 use the same levels). The thresholds themselves depend on the bit
+  depth through the spec formulas.
 
 ## 4. Signaling
 

@@ -104,7 +104,10 @@ With TPL on (`ppcs->tpl_ctrls.enable`), the frame q-index comes from
 `crf_qindex_calc()`: the r0-based QP scaling described in
 [Appendix-TPL.md](Appendix-TPL.md) (section 2.7), then
 `adjust_active_best_and_worst_quality()`. The CRF value is the input q-index
-(`--crf` / `--qp` / `-q`).
+(`--crf` / `--qp` / `-q`). Intra pictures get a stronger boost at low
+q-index: their qstep ratio is multiplied by 0.80 up to input q-index 135 (on
+the 8-bit scale), by a factor ramped to 1.0 between 135 and 160, and screen
+content intra pictures keep a factor of 0.85 above that.
 
 The following options modify the frame q-index in both CRF and CQP
 (`svt_av2_rc_calc_qindex_crf_cqp()`):
@@ -171,8 +174,9 @@ The first pass (`--pass 1`) is a CRF encode (`set_multi_pass_params()`):
   (`set_param_based_on_input()`): 220, 200, 180, 160, 140 or 120 (plus the
   10-bit offset).
 - The first pass input is not downscaled and non-reference pictures are not
-  skipped with the supported presets: both speed-ups (`first_pass_downsample`,
-  `rc_stat_gen_pass_mode`) only apply when the final preset is above M8 or M6.
+  skipped with the supported presets: the speed-ups only apply when the final
+  preset is above M8 (`first_pass_downsample`) or above M7
+  (`rc_stat_gen_pass_mode`).
 - Per frame it stores the picture number, temporal layer, q-index, worst
   q-index and the actual number of bits (`firstpass.c:
   update_firstpass_stats()`).
@@ -315,7 +319,7 @@ q-index (`recode_loop_test()`). Only mode decision and EncDec run again
 | 1           | Recode key frames, and frames over the maximum frame size.  |
 | 2           | Recode key, golden and ARF frames (`ALLOW_RECODE_KFARFGF`). |
 | 3           | Rejected (not supported yet).                               |
-| 4 (default) | Capped CRF: 2. VBR: 2 at MR to M3, 1 at M4 and M5.          |
+| 4 (default) | Capped CRF: 2. VBR: 2 at MRS to M4, 1 at M5.                |
 
 Recode is forced off for CQP/CRF without `--mbr` and for CBR.
 
@@ -361,11 +365,12 @@ are not carried to the next GOP. Overshoot and undershoot are set to 0
 
 RC has no preset levels of its own. The preset-dependent parts are:
 
-| **Item**                                       | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5**                                              |
-| ---------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | --------------------------------------------------- |
-| `--recode-loop 4` resolution (VBR)             | 2      | 2      | 2      | 2      | 2      | 1      | 1                                                   |
-| TPL group / dispenser level                    | 1 / 1  | 1 / 2  | 1 / 2  | 1 / 2  | 1 / 2  | 2 / 3  | 2 / 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) |
-| Default hierarchical levels (RA CRF, below 8K) | 5      | 5      | 5      | 5      | 5      | 5      | 5                                                   |
+| **Item**                                       | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ---------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| `--recode-loop 4` resolution (VBR)             | 2       | 2      | 2      | 2      | 2      | 2      | 2      | 1      |
+| TPL group / dispenser level                    | 1 / 1   | 1 / 2  | 1 / 2  | 1 / 2  | 1 / 2  | 1 / 2  | 1 / 2  | 2 / 3  |
+| TPL group / dispenser level, screen content    | 1 / 1   | 2 / 3  | 2 / 3  | 2 / 3  | 2 / 3  | 2 / 3  | 2 / 3  | 2 / 3  |
+| Default hierarchical levels (RA CRF, below 8K) | 5       | 5      | 5      | 5      | 5      | 5      | 5      | 5      |
 
 VBR uses 4 hierarchical levels (5 layers) by default, and the 2-pass first
 pass runs at the internal preset M9.

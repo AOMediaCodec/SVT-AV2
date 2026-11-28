@@ -39,8 +39,9 @@ Presets control which coding tools the encoder searches and how thoroughly.
 Lower presets use more tools and produce smaller files at the same quality, at
 the cost of more encoding time.
 
-SVT-AV2 supports presets MR (-1) and M0 to M5. The default is M3; faster
-presets are mapped to M5 with a warning. The tools enabled at each preset are
+SVT-AV2 supports presets MRS (-2), MR (-1) and M0 to M5. The default is M5,
+the fastest; faster presets are mapped to M5 with a warning. MRS and MR are
+research presets, slower than M0. The tools enabled at each preset are
 listed in [AV2 Feature Support](AV2-Feature-Support.md), and the search levels
 of each tool in its appendix.
 

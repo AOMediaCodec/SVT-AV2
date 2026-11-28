@@ -87,12 +87,12 @@ The TIP frame buffer is allocated per picture in `pcs.c` with
 `avm_realloc_tip_frame_buffer()` (`enc_rest.c`) when the TIP level is
 nonzero.
 
-TMVP gating matters for TIP. TMVP is on for every inter frame at MR to M4,
-and at M5 at 360p and below (MFMV level 1, `mfmv_controls()`). Above 360p, M5
-(MFMV level 4) and `--fast-decode` 1 and 2 (MFMV levels 5 and 6) turn TMVP on
-adaptively: on base-layer frames whose TPL `r0` is below a threshold (0.10,
-0.07 and 0.05), and on frames whose closest reference used TMVP. Without TPL,
-these levels keep TMVP on. TIP is off on frames without TMVP.
+TMVP gating matters for TIP. TMVP is on for every inter frame at MRS to M3,
+and at M4 and M5 at 360p and below (MFMV level 1, `mfmv_controls()`). Above
+360p, M4 and M5 (MFMV level 4) and `--fast-decode` 1 and 2 (MFMV level 5) turn
+TMVP on adaptively: on base-layer frames whose TPL `r0` is below a threshold
+(0.10 and 0.07), and on frames whose closest reference used TMVP. Without
+TPL, these levels keep TMVP on. TIP is off on frames without TMVP.
 
 ### Mode decision (TIP as reference)
 
@@ -121,10 +121,9 @@ the two TIP references itself (the 8-bit pictures of the TIP references,
 reference buffers in 10-bit encodes), and by the AVM
 prediction code in `avm_compat/av2/common/reconinter.c` (per-unit TIP MVs,
 DMVR, optical flow, implicit mask blending). TIP blocks use the sharp filter
-and are never inter-intra, BAWP or warped. At M3 and M4
+and are never inter-intra, BAWP or warped. At M4 and M5
 (`opfl_ctrls.md_start_stage` = `MD_STAGE_1`), MD stage 0 predicts TIP blocks
-without optical flow refinement, like the other candidates; at M5
-(`MD_STAGE_2`), MD stages 0 and 1 do (see
+without optical flow refinement, like the other candidates (see
 [Appendix-Optical-Flow-and-MV-Refinement.md](Appendix-Optical-Flow-and-MV-Refinement.md)). TIP blocks with MV refinement
 store their refined MVs in the TMVP buffer through
 `svt_refinemv_rebuild_subblock_mvs()` and `av2_copy_frame_refined_mvs()`
@@ -153,17 +152,16 @@ The following encoder-only speedups apply to TIP blocks:
   frame is not the TIP block prediction: the refinemv and optical-flow
   refinements of a TIP block run per 16x16 sub-block with the reference
   padding of the block, the TIP frame build per TIP unit, so a copy is never
-  the final prediction. With
-  `md0_tip_frame_copy` (M5), MD stage 0 takes the luma of the TIP frame for
-  the TIP candidates without MV delta (1), and also for the ones with an MV
-  delta (2): the TIP frame is then shifted by the delta with the TIP frame
-  filter (`tip_frame_shift()`). Near a frame edge, the TIP frame is read at
+  the final prediction. With `md0_tip_frame_copy` (M4 and M5), MD stage 0
+  takes the luma of the TIP frame for the TIP candidates without MV delta
+  (1), and also for the ones with an MV delta (2): the TIP frame is then
+  shifted by the delta with the TIP frame filter (`tip_frame_shift()`). Near a frame edge, the TIP frame is read at
   coordinates clamped to the visible frame (`tip_frame_clamped_read()`). The
   shifted and clamped copies approximate the TIP prediction. All copies are
   marked `pred_without_opfl` and predicted again by the later MD stages.
-- **MD stage 3 TIP cap.** With `mds3_max_tip_delta` = N > 0 (1 at M5), MD
-  stage 3 evaluates only the N TIP candidates with an MV delta that have the
-  lowest costs so far (`product_coding_loop.c`). The others are dropped.
+- **MD stage 3 TIP cap.** With `mds3_max_tip_delta` = N > 0 (1 at M4 and
+  M5), MD stage 3 evaluates only the N TIP candidates with an MV delta that
+  have the lowest costs so far (`product_coding_loop.c`). The others are dropped.
 
 ### TIP as output frame
 
@@ -241,9 +239,9 @@ and q-index of the last normal encode of the layer.
    encode whenever the search succeeds. Otherwise, if the TIP cost is at most
    (100 - `tip_first_margin_pct`) % of the cost of the last normal encode of
    the layer (same lambda, `av2_compute_rd_mult_tip_output()`), the frame
-   skips its normal encode (`tip_first_skip` = 1). The margin is 1 at MR to
-   M4 (TIP must be 1 % cheaper) and -40 at M5 (TIP is accepted up to 40 %
-   above the normal cost). Otherwise the TIP reference
+   skips its normal encode (`tip_first_skip` = 1). The margin is 1 at MRS to
+   M3 (TIP must be 1 % cheaper) and -40 at M4 and M5 (TIP is accepted up to
+   40 % above the normal cost). Otherwise the TIP reference
    frame is rebuilt with offset 0 and `MULTITAP_SHARP`
    (`tip_build_ref_frame()`), because the search left its last candidate in
    the TIP frame buffer, and the frame is coded normally.
@@ -276,18 +274,18 @@ TIP has no command line token. The TIP level depends only on the preset.
 
 ##### Table 1. Control flags for TIP.
 
-| **Flag**                                 | **Level**  | **Values**  | **Description**                                                                                                    | **Where set**                                                                          |
-| ---------------------------------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `tip_ctrls` (`TipCtrls`)                 | Sequence   | Level 0-6   | TIP search controls (section 3).                                                                                   | `enc_handle.c` via `set_tip_ctrls()` / `svt_aom_get_tip_level()` (`enc_mode_config.c`) |
-| `enable_tip`                             | Sequence   | 0, 1, 2     | `tip_ctrls.enabled`. 1: TIP as reference and output. 2: TIP as reference only (`disable_tip_output` = 1).          | `av2_fill_sequence_header_defaults()`                                                  |
-| `enable_tip_hole_fill`                   | Sequence   | 0, 1        | `tip_ctrls.hole_fill`.                                                                                             | `av2_fill_sequence_header_defaults()`                                                  |
-| `enable_tip_refinemv`                    | Sequence   | 0, 1        | `(refinemv_ctrls.enabled \|\| opfl_ctrls.refine) && tip_ctrls.tip_refinemv`.                                       | `av2_fill_sequence_header_defaults()`                                                  |
-| `enable_tip_explicit_qp`                 | Sequence   | 0           | Not signaled: SVT-AV2 never sets `enable_df_sub_pu`.                                                               | -                                                                                      |
-| `tip_frame_mode`                         | Frame      | 0, 1, 2     | Disabled / as reference / as output.                                                                               | `av2_enc_setup_tip_frame()`, `svt_av2_finalize_tip_mode()`                             |
-| `allow_tip_hole_fill`                    | Frame      | 0, 1        | Copy of `enable_tip_hole_fill` when TIP is on.                                                                     | `enc_decide_tip_mode()`                                                                |
-| `tip_global_wtd_index`                   | Frame      | 0-7         | SSE-based weight search when unequal weights are allowed, else 0.                                                  | `decide_tip_setting_and_setup_tip_frame()`                                             |
-| `tip_global_motion`, `tip_interp_filter` | Frame      | ±15, filter | TIP output offset and filter.                                                                                      | `compute_tip_direct_output_mode_RD()`                                                  |
-| `ctx->tip_injection`                     | Block (MD) | 0, 1        | Inject TIP candidates. 1 in the last partitioning pass. 0 in `PD_PASS_0` (1 only at MR, which has no `PD_PASS_0`). | `svt_aom_sig_deriv_enc_dec_default()`                                                  |
+| **Flag**                                 | **Level**  | **Values**  | **Description**                                                                                                     | **Where set**                                                                          |
+| ---------------------------------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `tip_ctrls` (`TipCtrls`)                 | Sequence   | Level 0-6   | TIP search controls (section 3).                                                                                    | `enc_handle.c` via `set_tip_ctrls()` / `svt_aom_get_tip_level()` (`enc_mode_config.c`) |
+| `enable_tip`                             | Sequence   | 0, 1, 2     | `tip_ctrls.enabled`. 1: TIP as reference and output. 2: TIP as reference only (`disable_tip_output` = 1).           | `av2_fill_sequence_header_defaults()`                                                  |
+| `enable_tip_hole_fill`                   | Sequence   | 0, 1        | `tip_ctrls.hole_fill`.                                                                                              | `av2_fill_sequence_header_defaults()`                                                  |
+| `enable_tip_refinemv`                    | Sequence   | 0, 1        | `(refinemv_ctrls.enabled \|\| opfl_ctrls.refine) && tip_ctrls.tip_refinemv`.                                        | `av2_fill_sequence_header_defaults()`                                                  |
+| `enable_tip_explicit_qp`                 | Sequence   | 0           | Not signaled: SVT-AV2 never sets `enable_df_sub_pu`.                                                                | -                                                                                      |
+| `tip_frame_mode`                         | Frame      | 0, 1, 2     | Disabled / as reference / as output.                                                                                | `av2_enc_setup_tip_frame()`, `svt_av2_finalize_tip_mode()`                             |
+| `allow_tip_hole_fill`                    | Frame      | 0, 1        | Copy of `enable_tip_hole_fill` when TIP is on.                                                                      | `enc_decide_tip_mode()`                                                                |
+| `tip_global_wtd_index`                   | Frame      | 0-7         | SSE-based weight search when unequal weights are allowed, else 0.                                                   | `decide_tip_setting_and_setup_tip_frame()`                                             |
+| `tip_global_motion`, `tip_interp_filter` | Frame      | ±15, filter | TIP output offset and filter.                                                                                       | `compute_tip_direct_output_mode_RD()`                                                  |
+| `ctx->tip_injection`                     | Block (MD) | 0, 1        | Inject TIP candidates. 1 in the last partitioning pass. 0 in `PD_PASS_0` (1 only at MRS, which has no `PD_PASS_0`). | `svt_aom_sig_deriv_enc_dec_default()`                                                  |
 
 ## 3. Optimization of the algorithm
 
@@ -341,20 +339,21 @@ TIP has no command line token. The TIP level depends only on the preset.
 
 | **Preset** | **TIP level** | **TIP in PD_PASS_0** | **Partition level (last pass): TIP breakouts**                                                                            |
 | ---------- | ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| MR         | 2             | - (no PD_PASS_0)     | 2: `skip_breakout` = 2                                                                                                    |
-| M0         | 3             | - (no PD_PASS_0)     | 3 (≤240p) or 4: `skip_breakout` = 2                                                                                       |
-| M1, M2     | 3             | No                   | 5 (6 on the highest temporal layer): `skip_breakout` = 2, `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15 |
-| M3         | 3             | No                   | 6: same as level 5                                                                                                        |
-| M4         | 4             | No                   | 6: same as level 5                                                                                                        |
-| M5         | 5             | No                   | 8: same as level 5                                                                                                        |
+| MRS        | 2             | - (no PD_PASS_0)     | 2: `skip_breakout` = 2                                                                                                    |
+| MR, M0     | 2             | - (no PD_PASS_0)     | 3 (≤240p) or 4: `skip_breakout` = 2                                                                                       |
+| M1         | 3             | - (no PD_PASS_0)     | 5 (6 on the highest temporal layer): `skip_breakout` = 2, `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15 |
+| M2, M3     | 3             | No                   | 5 (6 on the highest temporal layer): same as level 5                                                                      |
+| M4         | 5             | No                   | 6: same as level 5                                                                                                        |
+| M5         | 5             | No                   | 6: same as level 5; 0 at q-index ≤ 125 (`skip_breakout` = 2, `part_rate_vs_none_rate_th_tip` = 15)                        |
 
 In PD_PASS_0 the partition level is at least 8 (`skip_breakout` = 2,
 `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15); no TIP
 candidates are injected there.
 
-Level 6 (TIP as reference only) is returned for presets above M5. These
-presets are mapped to M5, so level 6 is not used. Level 1 is not used either.
-The TIP level does not depend on the bit depth. For 8-bit encodes, MD
+Level 6 (TIP as reference only) is returned for presets above M6. These
+presets are mapped to M5, so level 6 is not used. Levels 1 and 4 are not used
+either. The TIP level does not depend on the bit depth or the chroma format
+(4:2:2 and 4:4:4 use the same levels). For 8-bit encodes, MD
 predicts TIP blocks from the 8-bit references
 (`svt_aom_get_tip_ref_pic8_buffer()`), and the TIP frame is built, searched
 (TIP `NEWMV` search, output search SSE) and copied at 8 bits, without a 16-bit
@@ -368,7 +367,7 @@ Sequence header (section 5.4.6,
 [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)),
 written by `avm_bitstream.c`:
 
-| **Syntax element**     | **SVT-AV2 value (MR to M5)**                               |
+| **Syntax element**     | **SVT-AV2 value (MRS to M5)**                              |
 | ---------------------- | ---------------------------------------------------------- |
 | `enable_tip`           | 1                                                          |
 | `disable_tip_output`   | 0 (`enable_tip` != 1 is written)                           |

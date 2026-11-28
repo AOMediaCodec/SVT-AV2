@@ -30,6 +30,12 @@ filters selected for the whole sequence by `cfl_ds_filter_index`
 | 2                       | 5-tap cross centered on the co-located sample (1, 1, 4, 1, 1) |
 | 3                       | Same as 0                                                     |
 
+For 4:2:2, the luma is only downsampled horizontally, with the matching
+horizontal filters selected by the same index: a 2-sample average (0), a
+3-tap [1 2 1] (1), or the co-located sample (2)
+(`cfl_adaptive_luma_subsampling_422_hbd_c()`). 4:4:4 does not downsample the
+luma.
+
 The specification also uses this index for the luma downsampling of the
 loop restoration filtering process.
 
@@ -84,7 +90,7 @@ intra candidate:
   the block has chroma, the block passes the complexity check below, and its
   largest dimension is at most `CFL_BUF_LINE` (128). The chroma mode it
   competes with is the best mode of the chroma intra mode search
-  (`av2_search_uv_mode()`) when that search is on (MR; all intra: MR and M0),
+  (`av2_search_uv_mode()`) when that search is on (MRS; all intra: M0),
   and the luma mode of the candidate otherwise (see the
   [intra prediction appendix](Appendix-Intra-Prediction.md#chroma-mode)).
 - **SDP chroma tree** (intra frames with `enable_sdp` = 1):
@@ -158,6 +164,9 @@ the source picture:
    source chroma is accumulated.
 3. The filter with the lowest total SAD is selected.
 
+For 4:2:2, the luma of step 1 is downsampled with the horizontal filters
+(`cfl_adaptive_luma_subsampling_422_hbd_c()`). 4:4:4 returns 0 without
+analysis: its luma is not downsampled, but the index is still signaled.
 10-bit sources are unpacked to 16 bits first. Pictures smaller than 20x20 and
 pictures without chroma use filter 0.
 
@@ -217,15 +226,16 @@ MHCCP has two levels: 0 (off) and 1 (all 3 directions evaluated).
 
 ##### Table 3. Levels per supported preset.
 
-| **Signal**         | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ------------------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| `cfl_level`        | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
-| `mhccp_level`      | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
-| `enable_cfl_intra` | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
-| `enable_mhccp`     | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
+| **Signal**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ------------------ | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| `cfl_level`        | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| `mhccp_level`      | 1       | 1      | 1      | 1      | 1      | 0      | 0      | 0      |
+| `enable_cfl_intra` | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
+| `enable_mhccp`     | 1       | 1      | 1      | 1      | 1      | 0      | 0      | 0      |
 
 Random access, low delay and all intra (experimental) all use the default
-level functions for CfL and MHCCP, for 8-bit and 10-bit input.
+level functions for CfL and MHCCP, for 8-bit and 10-bit input, and for 4:2:0,
+4:2:2 and 4:4:4 input.
 
 8-bit encodes run the search at 8 bits (`_lbd` staging and prediction, 8-bit
 transform RD). 10-bit encodes run it on 16-bit samples.
@@ -234,9 +244,9 @@ transform RD). 10-bit encodes run it on 16-bit samples.
 
 | **Syntax element**                              | **Level**                                                                                  | **Value written by SVT-AV2**                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `enable_cfl_intra`                              | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MR to M5                                                |
+| `enable_cfl_intra`                              | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MRS to M5                                               |
 | `cfl_ds_filter_index`                           | Sequence (2 bits, not for monochrome)                                                      | Result of `av2_set_downsample_filter_options()`              |
-| `enable_mhccp`                                  | Sequence                                                                                   | 1 at MR to M3, 0 at M4 and M5                                |
+| `enable_mhccp`                                  | Sequence                                                                                   | 1 at MRS to M2, 0 at M3 to M5                                |
 | `is_cfl`                                        | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax))    | When CfL or MHCCP is allowed for the block                   |
 | `cfl_mhccp`                                     | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax))      | When both CfL and MHCCP are allowed                          |
 | `cfl_index`                                     | Block                                                                                      | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |
@@ -272,9 +282,14 @@ The block syntax is written by `write_intra_uv_mode()`,
   on stale buffer contents. Without it, encodes were not reproducible from
   run to run.
 - In the shared tree, CfL and MHCCP compete with the best mode of the chroma
-  intra mode search at MR (all intra: MR and M0). At the other presets they
+  intra mode search at MRS (all intra: M0). At the other presets they
   only compete with the chroma mode equal to the luma mode (see the
   [intra prediction appendix](Appendix-Intra-Prediction.md)).
+- The CfL alphas of each block are reset when the block is initialized
+  (`svt_aom_init_xd()` in `adaptive_mv_pred.c`): the CDF update reads them
+  for every CfL block, including the derived-alpha and MHCCP blocks that do
+  not set them, and without the reset they held the values left by the
+  previous picture, which broke run-to-run reproducibility.
 - `cfl_ds_filter_index` is chosen from the first picture only. A scene change
   does not trigger a new choice.
 
