@@ -166,9 +166,6 @@ typedef struct MeContext {
     MvBasedSearchAdj   mv_based_sa_adj;
     // Full-pel ME picks on SAD + MV cost (SAD units per MV bit; 0: off); the reported SADs stay pure SAD
     uint16_t me_mv_sad_per_bit;
-    // MV cost predictors: the search centre and (0,0)
-    int16_t mv_cost_pred_x;
-    int16_t mv_cost_pred_y;
     // ME
     SearchAreaMinMax me_sa;
 
