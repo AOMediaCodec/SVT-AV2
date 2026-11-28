@@ -329,9 +329,9 @@ static uint8_t get_tpl_params_level(int8_t enc_mode, uint8_t is_base, uint8_t te
     uint8_t tpl_params_level;
     if (enc_mode <= ENC_MRS) {
         tpl_params_level = 1;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M3) {
         tpl_params_level = sc_class1 ? 3 : 2;
-    } else if (enc_mode <= ENC_M5) {
+    } else if (enc_mode <= ENC_M4) {
         tpl_params_level = 3;
     } else if (enc_mode <= ENC_M6) {
         tpl_params_level = is_base ? 3 : temporal_layer_index >= 4 ? 5 : 6;
