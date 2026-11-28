@@ -476,20 +476,17 @@ static INLINE uint32_t me_mv_bits(int32_t d) {
     return a ? 2 * (uint32_t)(get_msb(a) + 1) : 0;
 }
 
-// MV cost in SAD units vs the cheaper of the search centre and (0,0)
+// MV cost in SAD units vs (0,0)
 static INLINE uint16_t me_mv_cost(const MeContext* me_ctx, int32_t mv_x, int32_t mv_y) {
-    uint32_t bits = me_mv_bits(mv_x - me_ctx->mv_cost_pred_x) + me_mv_bits(mv_y - me_ctx->mv_cost_pred_y);
-    bits          = MIN(bits, me_mv_bits(mv_x) + me_mv_bits(mv_y));
+    const uint32_t bits = me_mv_bits(mv_x) + me_mv_bits(mv_y);
     return (uint16_t)MIN(ME_MV_COST_MAX, bits * me_ctx->me_mv_sad_per_bit);
 }
 
 // me_mv_cost() of the 8 positions x .. x + 7 of row y
 static INLINE void me_mv_cost_row(const MeContext* me_ctx, int32_t x, int32_t y, uint16_t cost[8]) {
-    const uint32_t bits_y_pred = me_mv_bits(y - me_ctx->mv_cost_pred_y);
     const uint32_t bits_y_zero = me_mv_bits(y);
     for (int k = 0; k < 8; k++) {
-        const uint32_t bits = MIN(me_mv_bits(x + k - me_ctx->mv_cost_pred_x) + bits_y_pred,
-                                  me_mv_bits(x + k) + bits_y_zero);
+        const uint32_t bits = me_mv_bits(x + k) + bits_y_zero;
         cost[k]             = (uint16_t)MIN(ME_MV_COST_MAX, bits * me_ctx->me_mv_sad_per_bit);
     }
 }
@@ -1427,8 +1424,6 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
                 }
             }
         }
-        me_ctx->mv_cost_pred_x = x_search_center;
-        me_ctx->mv_cost_pred_y = y_search_center;
         svt_initialize_buffer_32bits(me_ctx->p_sb_best_sad[ref], 21, 1, MAX_SAD_VALUE);
         me_ctx->p_best_sad_64x64 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_64x64]);
         me_ctx->p_best_sad_32x32 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_32x32_0]);
@@ -1457,10 +1452,12 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
             open_loop_me_fullpel_search_sblock(me_ctx, ref, x_search_center, y_search_center, 1, 1);
 
             // Since only one point was searched, the 64x64 SAD will be the same as the sum of the 8x8 SADs
-            const uint32_t mean_dist_8x8     = me_ctx->p_best_sad_64x64[0] / 64;
+            // The probe bests include the centre MV cost; remove it
+            const uint32_t c_centre          = me_mv_cost(me_ctx, x_search_center, y_search_center);
+            const uint32_t mean_dist_8x8     = (me_ctx->p_best_sad_64x64[0] - c_centre) / 64;
             uint32_t       sum_ofsq_dist_8x8 = 0;
             for (unsigned i = 0; i < 64; i++) {
-                const int32_t diff = ((int32_t)me_ctx->p_best_sad_8x8[i] - (int32_t)mean_dist_8x8);
+                const int32_t diff = ((int32_t)(me_ctx->p_best_sad_8x8[i] - c_centre) - (int32_t)mean_dist_8x8);
                 sum_ofsq_dist_8x8 += diff * diff;
             }
 
