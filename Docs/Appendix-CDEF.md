@@ -191,7 +191,12 @@ The steps for a picture are:
 **CDEF on skipped blocks.** SVT-AV2 sets `CdefOnSkipTxfm` to always on, so
 `cdef_on_skip_txfm_frame_enable` is 1 for every frame. All 8x8 blocks are
 searched and filtered, including skipped ones, and the skip test in
-`av2_cdef_search()` (`sb_all_skip()`) never triggers.
+`av2_cdef_search()` (`sb_all_skip()`) never triggers. The exception is
+`--fast-decode 2` above 360p (`svt_aom_get_cdef_on_skip_txfm_level()` returns
+0): `CdefOnSkipTxfm` is then disabled, `cdef_on_skip_txfm_frame_enable` is 0,
+skipped 8x8 blocks are not filtered, and 64x64 blocks that are all skipped are
+not searched. The decoder then skips CDEF on every 8x8 block without
+coefficients.
 
 **Frame-level shortcuts.** `md_config_process.c` can turn CDEF off for a
 picture before the search:
@@ -202,7 +207,8 @@ picture before the search:
 - the ME-based skip (`me_based_cdef_skip()`, through `cdef_recon_ctrls`): CDEF
   is off on an inter picture when its average ME SAD per 64x64 block is below
   a threshold that grows with the resolution and the temporal layer. It is
-  used only with `--fast-decode 2` above 360p (`cdef_recon_level` 2).
+  used only with `--fast-decode 2` above 360p (`cdef_recon_level` 3, which
+uses twice the thresholds of level 2).
 
 Two paths exist in the code but are not used at any level: the QP-based
 strengths (`use_qp_strength`, `pick_cdef_from_qp()`) and reusing the reference
@@ -228,7 +234,7 @@ filters.
 | `pcs->cdef_level`            | Picture                      | CDEF search level (section 3). 0 skips the search and signals `cdef_frame_enable` = 0.                                                                                                                                                                                                                               |
 | `cdef_search_ctrls`          | Picture                      | Set by `enc_mode_config.c: set_cdef_search_controls()`: `enabled`, `cdef_pick_method`, the candidate reductions `ref_strength_cands`, `sec0_only` and `best_ref_fs` (section 3), `use_skip_detector`, and the inactive flags listed above. `md_config_process.c: set_cdef_cand_masks()` turns them into `cand_mask`. |
 | `cdef_recon_ctrls`           | Picture                      | Set by `set_cdef_recon_controls()`: `zero_filter_strength_lvl`, the threshold level of `me_based_cdef_skip()` (0: off).                                                                                                                                                                                              |
-| `enable_cdef_on_skip_txfm`   | Sequence                     | Set to `CDEF_ON_SKIP_TXFM_ALWAYS_ON` in `av2_fill_sequence_header_defaults()`.                                                                                                                                                                                                                                       |
+| `enable_cdef_on_skip_txfm`   | Sequence                     | Set in `av2_fill_sequence_header_defaults()` from `svt_aom_get_cdef_on_skip_txfm_level()`: `CDEF_ON_SKIP_TXFM_ALWAYS_ON`, or `CDEF_ON_SKIP_TXFM_DISABLED` with `--fast-decode 2` above 360p.                                                                                                                         |
 | `SHUT_CDEF`                  | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it disables CDEF at the sequence level.                                                                                                                                                                                                                           |
 
 ## 3. Optimization of the algorithm
@@ -274,22 +280,24 @@ access, and low delay, which is experimental) and
 
 ##### Table 3. CDEF search level per preset.
 
-| **Configuration**                              | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| ---------------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, temporal layer 0    | 1      | 2      | 2      | 2      | 6      | 6      | 7      |
-| Random access / low delay, temporal layers 1-2 | 1      | 2      | 5      | 5      | 6      | 6      | 7      |
-| Random access / low delay, temporal layer >= 3 | 1      | 3      | 5      | 5      | 6      | 6      | 7      |
-| All intra                                      | 3      | 3      | 3      | 3      | 3      | 5      | 5      |
+| **Configuration**                              | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| ---------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| Random access / low delay, temporal layer 0    | 1       | 1      | 2      | 2      | 2      | 2      | 2      | 6      |
+| Random access / low delay, temporal layers 1-2 | 1       | 1      | 2      | 5      | 5      | 5      | 5      | 6      |
+| Random access / low delay, temporal layer >= 3 | 1       | 1      | 3      | 5      | 5      | 5      | 5      | 6      |
+| All intra                                      | 3       | 3      | 3      | 3      | 3      | 3      | 5      | 5      |
 
 Other rules:
 
+- In all intra, MRS and MR are mapped to M0.
 - With `--tune 5` (VMAF) and the default `cdef_level`, CDEF is off on the
   highest temporal layer.
 - With `--tune 0` (VQ), CDEF is off on frames detected as noisy.
 - With `--fast-decode 2` above 360p (random access), the ME-based skip is on
-  (`cdef_recon_level` 2).
-- The level does not depend on the bit depth. The damping and the strength
-  scaling follow the bit depth as the spec requires.
+  (`cdef_recon_level` 3) and CDEF is not applied to skipped blocks (section 2).
+- The level does not depend on the bit depth or the chroma format (4:2:0,
+  4:2:2 and 4:4:4 use the same levels). The damping and the strength scaling
+  follow the bit depth as the spec requires.
 
 ## 4. Signaling
 
@@ -298,11 +306,11 @@ Other rules:
 | **Syntax element**                                                 | **Level**     | **Value written by SVT-AV2**                                                                                                                             |
 | ------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enable_cdef`                                                      | Sequence      | 1 unless CDEF is disabled                                                                                                                                |
-| `cdef_on_skip_txfm_always_on`                                      | Sequence      | 1 (`cdef_on_skip_txfm_disabled` is not present)                                                                                                          |
+| `cdef_on_skip_txfm_always_on`                                      | Sequence      | 1 (`cdef_on_skip_txfm_disabled` is not present); with `--fast-decode 2` above 360p, 0 followed by `cdef_on_skip_txfm_disabled` = 1                       |
 | `cdef_frame_enable`                                                | Frame         | 1 when more than one set is used or the first set is non-zero                                                                                            |
 | `cdef_damping_minus_3`                                             | Frame         | Damping from `base_q_idx` and the bit depth, minus 3                                                                                                     |
 | `cdef_strengths_minus_1`                                           | Frame         | Number of sets chosen (1-8), minus 1                                                                                                                     |
-| `cdef_on_skip_txfm_frame_enable`                                   | Frame         | Not present (inferred 1)                                                                                                                                 |
+| `cdef_on_skip_txfm_frame_enable`                                   | Frame         | Not present (inferred 1, or 0 with `--fast-decode 2` above 360p)                                                                                         |
 | `cdef_y_pri_zero`, `cdef_y_pri_strength`, `cdef_y_sec_strength`    | Frame         | Per set. SVT stores a set as `pri * 4 + sec_idx`. The zero flag is `index < 4`, and then either the 2-bit secondary index or the 6-bit index is written. |
 | `cdef_uv_pri_zero`, `cdef_uv_pri_strength`, `cdef_uv_sec_strength` | Frame         | Same as luma, for chroma                                                                                                                                 |
 | `cdef_index0`, `cdef_index_minus_1`                                | Block (64x64) | Written in the first coding block of each 64x64 unit (`entropy_coding.c: write_cdef()`), only when more than one set is used                             |

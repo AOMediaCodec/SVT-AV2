@@ -180,7 +180,7 @@ Global motion has no command line token.
 
 | **Flag**               | **Level**       | **Description**                                                                                                                                                      | **Where set**                                                             |
 | ---------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `enable_global_motion` | Sequence        | 1 when `svt_aom_get_gm_core_level()` is nonzero (MR only).                                                                                                           | `av2_fill_sequence_header_defaults()` (`resource_coordination_process.c`) |
+| `enable_global_motion` | Sequence        | 1 when `svt_aom_get_gm_core_level()` is nonzero (MRS only).                                                                                                          | `av2_fill_sequence_header_defaults()` (`resource_coordination_process.c`) |
 | `gm_level`             | Picture         | 0 for I slices, when `enable_global_motion` is 0, or when reference scaling (`resize_mode` other than `RESIZE_NONE`) is on; `svt_aom_get_gm_core_level()` otherwise. | `svt_aom_derive_gm_level()` (`enc_mode_config.c`)                         |
 | `gm_ctrls`             | Picture         | Search controls derived from `gm_level` (Table 3).                                                                                                                   | `svt_aom_set_gm_controls()`                                               |
 | `global_mv_injection`  | Block (MD pass) | Injection of `GLOBALMV` / `GLOBAL_GLOBALMV` candidates.                                                                                                              | `svt_aom_sig_deriv_enc_dec_default()`                                     |
@@ -224,21 +224,23 @@ All levels use `max_ref_frames` = 2, `params_refinement_steps` = 5 and
 
 ##### Table 5. Global motion level per preset.
 
-| **Preset**                             | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
-| -------------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| `gm_level` (all prediction structures) | 3      | 0      | 0      | 0      | 0      | 0      | 0      |
+| **Preset**                             | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
+| -------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
+| `gm_level` (all prediction structures) | 3       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 `svt_aom_get_gm_core_level()` depends only on the preset, so global motion is
-on only at MR, and only on inter frames without reference scaling. At M0 to M5,
+on only at MRS, and only on inter frames without reference scaling. At MR and
+M0 to M5,
 `enable_global_motion` is 0, and since `global_mv_injection` follows
 `gm_ctrls.enabled`, no `GLOBALMV` or `GLOBAL_GLOBALMV` candidate is evaluated.
-At MR the pre-processor and the corner-based matching are not used (level 3
+At MRS the pre-processor and the corner-based matching are not used (level 3
 uses ME-based correspondences); they are only reachable with levels 1 and 2.
-There is no difference between 8-bit and 10-bit encoding.
+There is no difference between 8-bit and 10-bit encoding, or between 4:2:0,
+4:2:2 and 4:4:4 input.
 
 ## 4. Signaling
 
-- **Sequence header:** `enable_global_motion` (1 at MR, 0 otherwise).
+- **Sequence header:** `enable_global_motion` (1 at MRS, 0 otherwise).
 - **Frame header** (`global_motion_params()`, written by
   `write_global_motion()`):
   - `use_global_motion`: 1 if at least one reference has a non-identity

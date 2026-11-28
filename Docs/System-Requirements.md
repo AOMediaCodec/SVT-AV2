@@ -23,7 +23,7 @@ The encoder runs on any 64-bit CPU through its C code, and has SIMD code for:
 
 The fastest code that the CPU supports is selected at run time; `--asm` limits
 it (see [Parameters](Parameters.md#encoder-global-options)). The supported
-presets (MR to M5) are slow; a CPU with AVX2, or an AArch64 CPU with Neon, and
+presets (MRS to M5) are slow; a CPU with AVX2, or an AArch64 CPU with Neon, and
 many cores is recommended.
 
 ## Threads
@@ -38,5 +38,5 @@ threads at each level.
 Memory use depends on the resolution, the bit depth (`--input-depth`), the
 preset, the lookahead (`--lookahead`), the number of hierarchical levels
 (`--hierarchical-levels`) and the level of parallelism (`--lp`), which together
-set the number of pictures in flight. At presets MR and M0, an encode of a small
+set the number of pictures in flight. At presets MRS to M0, an encode of a small
 clip can use more than 1 GB. Lower `--lp` to reduce memory use.

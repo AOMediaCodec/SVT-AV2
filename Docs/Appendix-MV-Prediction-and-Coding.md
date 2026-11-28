@@ -174,7 +174,9 @@ The reference structure is set in the picture decision process
   calls AVM's `av2_get_ref_frames()`. If the ranking selects the same frames,
   the references are reordered to the decoder's order and the ME results,
   global motion parameters and order hints are permuted accordingly. The
-  frame then uses the implicit mapping.
+  frame then uses the implicit mapping. As in the decoder, the DPB slots
+  emptied by a key frame (stored in the first slot it refreshes only) are not
+  ranked.
   The ranking may contain one frame that is not in the encoder's list. That
   frame then takes the place of the encoder reference that the ranking left
   out: it has no ME results (its ME candidates are marked invalid) and
@@ -213,24 +215,24 @@ The reference structure is set in the picture decision process
 
 ##### Table 1. MRP controls used by the supported presets.
 
-| **Signal**         | **Description**                                      | **Level 1 (MR)** | **Level 2 (M0-M4)** | **Level 6 (M5)** |
-| ------------------ | ---------------------------------------------------- | ---------------- | ------------------- | ---------------- |
-| referencing_scheme | 1: top-layer pictures may also be used as references | 1                | 1                   | 0                |
-| base_ref_count     | Max references for temporal layer 0 pictures         | 7                | 7                   | 5                |
-| non_base_ref_count | Max references for the other pictures                | 7                | 7                   | 5                |
-| more_5L_refs       | Use extra references in 5-layer and deeper mini-GOPs | 1                | 1                   | 0                |
-| safe_limit_nref    | Limit the references based on the ME zero-MV SAD     | 0                | 0                   | 1                |
-| safe_limit_zz_th   | Zero-MV SAD threshold of `safe_limit_nref`           | 0                | 0                   | 60000            |
-| pme_ref0_only      | PME only on reference 0 for non-base pictures        | 0                | 0                   | 1                |
+| **Signal**         | **Description**                                      | **Level 1 (MRS)** | **Level 2 (MR-M5)** |
+| ------------------ | ---------------------------------------------------- | ----------------- | ------------------- |
+| referencing_scheme | 1: top-layer pictures may also be used as references | 1                 | 1                   |
+| base_ref_count     | Max references for temporal layer 0 pictures         | 7                 | 7                   |
+| non_base_ref_count | Max references for the other pictures                | 7                 | 7                   |
+| more_5L_refs       | Use extra references in 5-layer and deeper mini-GOPs | 1                 | 1                   |
+| safe_limit_nref    | Limit the references based on the ME zero-MV SAD     | 0                 | 0                   |
+| safe_limit_zz_th   | Zero-MV SAD threshold of `safe_limit_nref`           | 0                 | 0                   |
+| pme_ref0_only      | PME only on reference 0 for non-base pictures        | 0                 | 0                   |
 
-Levels 1 and 2 are identical.
+Levels 1 and 2 are identical: every supported preset uses up to 7
+references.
 
 #### Implicit reference levels
 
 `set_implicit_ref_ctrls()` (`enc_mode_config.c`). The level comes from
-`svt_aom_get_implicit_ref_level_default()`: level 1 for MR to M4 and level 2
-for M5. It is 0
-(off) when S-frames are enabled (`sframe_dist` or `sframe_posi`) and in the
+`svt_aom_get_implicit_ref_level_default()`: level 1 for MRS to M5 (level 2
+is used by the faster, unsupported presets). It is 0 (off) when S-frames are enabled (`sframe_dist` or `sframe_posi`) and in the
 all-intra path.
 
 ##### Table 2. Implicit reference controls.
@@ -239,7 +241,7 @@ all-intra path.
 | --------- | ----------- | --------------- | ----------------------------------------------------------------------------------------------- |
 | 0         | 0           | 0               | Explicit map on every inter frame                                                               |
 | 1         | 1           | 1               | Fill the list with the missing DPB frames, then reorder the references to the decoder's ranking |
-| 2         | 1           | 0               | Implicit map only when the decoder's ranking matches the encoder's list (M5 and rtc)            |
+| 2         | 1           | 0               | Implicit map only when the decoder's ranking matches the encoder's list (M6 and above, rtc)     |
 
 ### 2.2 MV prediction
 
@@ -346,17 +348,20 @@ Notes on the search:
   The other MV is derived with `get_othermv_for_jointmv_mode()`, as the
   decoder does. A reference pair is skipped when the larger MVP distortion
   of the two references (`best_fp_mvp_dist`) is below `dist_vs_mvd_th` times
-  an MVD rate estimate, or below `mvp_dist_th` per pixel.
+  an MVD rate estimate, or below `mvp_dist_th` per pixel. Each candidate
+  also gets its CWP weight variants (`av2_inject_cwp_candidates()`, see the
+  [compound appendix](Appendix-Compound-Mode-Prediction.md)).
 - **AMVD.** For each DRL index up to `amvd_ctrls.max_drl`, the AMVD MVs are
   searched with AVM's `av2_amvd_single_motion_search()`,
   `av2_compound_single_motion_search_interinter()` (AMVD branch) and
   `av2_amvd_joint_motion_search()`. The search starts from the DRL
-  predictor, not from the ME MV.
+  predictor, not from the ME MV. The AMVD `JOINT_NEWMV` candidates also get
+  their CWP weight variants.
 - **Flexible MV resolution.** `av2_inject_flex_mv_candidates()` copies each
   translational NEWMV-type candidate that is at the frame precision to the
-  lower precisions allowed by `FlexMvCtrls`. It rounds the coded MV(s), picks
-  the DRL index again and re-derives the other MV of `JOINT_NEWMV`. No new
-  search is done. Duplicates are skipped.
+  lower precisions allowed by `FlexMvCtrls`, including the PME candidates. It
+  rounds the coded MV(s), picks the DRL index again and re-derives the other
+  MV of `JOINT_NEWMV`. No new search is done. Duplicates are skipped.
 - **MVD sign derivation.** `svt2_mvd_sign_derive_adjust()` (`mode_decision.c`)
   runs at injection, when `is_mvd_sign_derive_allowed()` holds but the
   candidate's MVD does not satisfy the parity rule:
@@ -376,13 +381,13 @@ Notes on the search:
   regular `NEAR_NEARMV` with the same MVs is still evaluated.
 - **NEAR_NEARMV for the same reference** requires the second DRL index to be
   larger than the first, as in `write_drl_idx()`.
-- **NEAR DRL caps.** At M4 and M5, in PD_PASS_1, `NEARMV` is injected for at
+- **NEAR DRL caps.** At M5, in PD_PASS_1, `NEARMV` is injected for at
   most the first 3 DRL entries (`near_drl_cap`) and `NEAR_NEARMV` for at most
   the first 2 entries of each list (`near_near_drl_cap`).
 - **Full-pel search pattern.** The full-pel searches of the AVM motion
   searches (TIP `NEWMV`, compound, JMVD, AMVD, warp) use the diamond pattern
-  at M0 to M4 (`cm->fast_mv_search`, `mv_search_method` = `DIAMOND`) and the
-  n-step pattern (`NSTEP`) at MR, at M5 and on screen content pictures
+  at M0 to M5 (`cm->fast_mv_search`, `mv_search_method` = `DIAMOND`) and the
+  n-step pattern (`NSTEP`) at MRS and MR and on screen content pictures
   (`sc_class1`). Blocks with a 256-sample side take a faster pattern
   (`get_faster_search_method()`, `mcomp2.c`).
 - **Reference pruning.** `svt_aom_set_dist_based_ref_pruning_controls()`
@@ -390,24 +395,26 @@ Notes on the search:
   deviates from the best one by more than `max_dev_to_best` percent;
   references 0 and 1 are kept (`closest_refs`). With pruning on,
   `is_valid_comp_ref_priority()` limits the compound pairs of the NEW-type
-  modes (and of `NEAR_NEARMV` above M1) to the first `reduce_comp_refs` = 2
+  modes (and of `NEAR_NEARMV` above M0) to the first `reduce_comp_refs` = 2
   pairs of `comp_ref_priority`, i.e. (0, 1) and (0, 2).
 
 ### 2.4 Frame-level MV settings
 
 - `set_frame_mv_precision()` (`md_config_process.c`) sets `fr_mv_precision`.
-  It uses eighth-pel when `base_q_idx` < 128, or when `base_q_idx` < 196 and
-  more than 50% of the area of the two nearest references was coded with
-  eighth-pel MVs. Otherwise it uses quarter-pel. As in libavm, quarter-pel is
-  always used when `enable_flex_mvres` is 1 and the input is 4K or larger, or
+  It uses eighth-pel when the q-index is below 128, or below 196 when more
+  than 50% of the area of the two nearest references was coded with
+  eighth-pel MVs. The q-index is `base_q_idx` in the 8-bit scale: the
+  bit-depth offset (48 at 10-bit, `svt_av2_get_qindex_bit_depth_offset()`)
+  is subtracted, so 8-bit and 10-bit use the same thresholds. Otherwise it
+  uses quarter-pel. As in libavm, quarter-pel is always used when
+  `enable_flex_mvres` is 1 (MRS to M5) and the input is 4K or larger, or
   1080p or larger with screen content tools on.
   Integer MVs are never forced (`cur_frame_force_integer_mv` = 0).
   `use_pb_mv_precision` follows `enable_flex_mvres`, as the decoder derives
   it.
-  <!-- REVIEW: the 128/196 thresholds are compared with the raw base_q_idx, which includes the +48 offset at 10-bit; is the lower effective threshold for 10-bit intended? -->
 - `max_drl_bits` = `def_max_drl_bits`, from
-  `svt_aom_get_max_drl_bits_default()`: 3 at MR to M4 (up to 4 DRL entries
-  per reference) and 1 at M5 (2 DRL entries). The low delay and all intra
+  `svt_aom_get_max_drl_bits_default()`: 3 at MRS to M3 (up to 4 DRL entries
+  per reference) and 1 at M4 and M5 (2 DRL entries). The rtc and all intra
   paths use 3 (`svt_aom_get_max_drl_bits_rtc()`,
   `svt_aom_get_max_drl_bits_allintra()`). The frame-level change is not used
   (`allow_frame_max_drl_bits` = 0).
@@ -419,32 +426,32 @@ Notes on the search:
 
 ##### Table 4. Control tokens/flags for MV prediction and coding.
 
-| **Flag**                                                    | **Level (Sequence/Picture/Block)** | **Description**                                                                                                                            | **Where set**                                      |
-| ----------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| `--enable-mfmv`                                             | Sequence (CLI)                     | -1: auto (on for M10 and below), 0: off, 1: on. Controls `scs->mfmv_enabled`                                                               | `svt_aom_set_mfmv_config()`                        |
-| mrp_ctrls                                                   | Sequence                           | Number of references per picture (Table 1)                                                                                                 | `set_mrp_ctrl()` (`enc_handle.c`)                  |
-| implicit_ref_ctrls                                          | Sequence                           | Implicit reference ranking (Table 2)                                                                                                       | `set_implicit_ref_ctrls()`                         |
-| enable_explicit_ref_frame_map                               | Sequence                           | Always 1, so each frame can choose the explicit or implicit map                                                                            | `av2_fill_sequence_header_defaults()`              |
-| order_hint_info.enable_ref_frame_mvs                        | Sequence                           | Always 1                                                                                                                                   | `av2_fill_sequence_header_defaults()`              |
-| enable_mv_traj                                              | Sequence                           | Always 1                                                                                                                                   | `av2_fill_sequence_header_defaults()`              |
-| enable_drl_reorder                                          | Sequence                           | Always `DRL_REORDER_ALWAYS`                                                                                                                | `av2_fill_sequence_header_defaults()`              |
-| def_max_drl_bits                                            | Sequence                           | 3 (4 DRL entries) at MR to M4, 1 (2 DRL entries) at M5                                                                                     | `av2_fill_sequence_header_defaults()`              |
-| enable_refmvbank                                            | Sequence                           | `svt_aom_get_refmvbank_level()`; 0 in all intra                                                                                            | `av2_fill_sequence_header_defaults()`              |
-| enable_adaptive_mvd                                         | Sequence                           | 1 when the AMVD level is non-zero                                                                                                          | `av2_fill_sequence_header_defaults()`              |
-| enable_joint_mvd                                            | Sequence (encoder only)            | 1 when the JMVD level is non-zero; not signaled                                                                                            | `av2_fill_sequence_header_defaults()`              |
-| enable_flex_mvres                                           | Sequence                           | 1 when the flexible MV level is non-zero                                                                                                   | `av2_fill_sequence_header_defaults()`              |
-| enable_mvd_sign_derive                                      | Sequence                           | `mvd_sign_derive_ctrls.enabled`                                                                                                            | `set_mvd_sign_derive_ctrls()`                      |
-| allow_ref_frame_mvs                                         | Picture                            | Per-frame TMVP (Table 3)                                                                                                                   | `mfmv_controls()`                                  |
-| implicit_ref_frame_map                                      | Picture                            | 1: no reference map in the frame header                                                                                                    | `pic_manager_process.c`                            |
-| fr_mv_precision                                             | Picture                            | Frame MV precision                                                                                                                         | `set_frame_mv_precision()`                         |
-| skip_mode_flag                                              | Picture                            | Equal to `skip_mode_allowed`                                                                                                               | `md_config_process.c`                              |
-| amvd_level, jmvd_level, flex_mv_level, comp_mv_search_level | Picture                            | MD levels (section 3)                                                                                                                      | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| dist_based_ref_pruning                                      | Picture                            | Reference pruning level; 0 when there are 2 references or fewer                                                                            | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| skip_mode_injection, near_injection, new_near_injection     | Block (MD context)                 | Skip mode is injected in all passes; NEAR and NEW_NEAR are off in PD_PASS_0; NEW_NEAR is on base pictures only at M3 and M4, and off at M5 | `svt_aom_sig_deriv_enc_dec_default()`              |
-| near_drl_cap, near_near_drl_cap                             | Block (MD context)                 | 3 and 2 in PD_PASS_1 at M4 and M5, else 0 (no cap)                                                                                         | `svt_aom_sig_deriv_enc_dec_default()`              |
-| fast_mv_search, mv_search_method                            | Picture                            | Diamond full-pel pattern at M0 to M4 outside screen content, n-step otherwise                                                              | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MR: `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list                                                              | `svt_aom_sig_deriv_enc_dec_default()`              |
-| reduce_comp_refs_near_near                                  | Block (MD context)                 | 1 above M1: the compound pair limit also applies to `NEAR_NEARMV`                                                                          | `svt_aom_sig_deriv_enc_dec_default()`              |
+| **Flag**                                                    | **Level (Sequence/Picture/Block)** | **Description**                                                                                                            | **Where set**                                      |
+| ----------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `--enable-mfmv`                                             | Sequence (CLI)                     | -1: auto (on for M10 and below), 0: off, 1: on. Controls `scs->mfmv_enabled`                                               | `svt_aom_set_mfmv_config()`                        |
+| mrp_ctrls                                                   | Sequence                           | Number of references per picture (Table 1)                                                                                 | `set_mrp_ctrl()` (`enc_handle.c`)                  |
+| implicit_ref_ctrls                                          | Sequence                           | Implicit reference ranking (Table 2)                                                                                       | `set_implicit_ref_ctrls()`                         |
+| enable_explicit_ref_frame_map                               | Sequence                           | Always 1, so each frame can choose the explicit or implicit map                                                            | `av2_fill_sequence_header_defaults()`              |
+| order_hint_info.enable_ref_frame_mvs                        | Sequence                           | Always 1                                                                                                                   | `av2_fill_sequence_header_defaults()`              |
+| enable_mv_traj                                              | Sequence                           | Always 1                                                                                                                   | `av2_fill_sequence_header_defaults()`              |
+| enable_drl_reorder                                          | Sequence                           | Always `DRL_REORDER_ALWAYS`                                                                                                | `av2_fill_sequence_header_defaults()`              |
+| def_max_drl_bits                                            | Sequence                           | 3 (4 DRL entries) at MRS to M3, 1 (2 DRL entries) at M4 and M5                                                             | `av2_fill_sequence_header_defaults()`              |
+| enable_refmvbank                                            | Sequence                           | `svt_aom_get_refmvbank_level()`; 0 in all intra                                                                            | `av2_fill_sequence_header_defaults()`              |
+| enable_adaptive_mvd                                         | Sequence                           | 1 when the AMVD level is non-zero                                                                                          | `av2_fill_sequence_header_defaults()`              |
+| enable_joint_mvd                                            | Sequence (encoder only)            | 1 when the JMVD level is non-zero; not signaled                                                                            | `av2_fill_sequence_header_defaults()`              |
+| enable_flex_mvres                                           | Sequence                           | 1 when the flexible MV level is non-zero                                                                                   | `av2_fill_sequence_header_defaults()`              |
+| enable_mvd_sign_derive                                      | Sequence                           | `mvd_sign_derive_ctrls.enabled`                                                                                            | `set_mvd_sign_derive_ctrls()`                      |
+| allow_ref_frame_mvs                                         | Picture                            | Per-frame TMVP (Table 3)                                                                                                   | `mfmv_controls()`                                  |
+| implicit_ref_frame_map                                      | Picture                            | 1: no reference map in the frame header                                                                                    | `pic_manager_process.c`                            |
+| fr_mv_precision                                             | Picture                            | Frame MV precision                                                                                                         | `set_frame_mv_precision()`                         |
+| skip_mode_flag                                              | Picture                            | Equal to `skip_mode_allowed`                                                                                               | `md_config_process.c`                              |
+| amvd_level, jmvd_level, flex_mv_level, comp_mv_search_level | Picture                            | MD levels (section 3)                                                                                                      | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| dist_based_ref_pruning                                      | Picture                            | Reference pruning level; 0 when there are 2 references or fewer                                                            | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| skip_mode_injection, near_injection, new_near_injection     | Block (MD context)                 | Skip mode is injected in all passes; NEAR and NEW_NEAR are off in PD_PASS_0; NEW_NEAR is on base pictures only at M2 to M5 | `svt_aom_sig_deriv_enc_dec_default()`              |
+| near_drl_cap, near_near_drl_cap                             | Block (MD context)                 | 3 and 2 in PD_PASS_1 at M5, else 0 (no cap)                                                                                | `svt_aom_sig_deriv_enc_dec_default()`              |
+| fast_mv_search, mv_search_method                            | Picture                            | Diamond full-pel pattern at M0 to M5 outside screen content, n-step otherwise                                              | `svt_aom_sig_deriv_mode_decision_config_default()` |
+| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MR (0 at MRS and MR): `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list                            | `svt_aom_sig_deriv_enc_dec_default()`              |
+| reduce_comp_refs_near_near                                  | Block (MD context)                 | 1 above M0: the compound pair limit also applies to `NEAR_NEARMV`                                                          | `svt_aom_sig_deriv_enc_dec_default()`              |
 
 All MD levels are forced to 0 in PD_PASS_0.
 
@@ -478,14 +485,14 @@ All MD levels are forced to 0 in PD_PASS_0.
 
 ##### Table 8. Flexible MV resolution controls (`svt_aom_set_flex_mv_controls()`).
 
-| **Level** | **enabled** | **min_precision** | **max_levels** | **inject_pme** |
-| --------- | ----------- | ----------------- | -------------- | -------------- |
-| 0         | 0           | -                 | -              | -              |
-| 1         | 1           | 8-pel             | no limit       | 1              |
-| 2         | 1           | 1-pel             | 1              | 0              |
+| **Level** | **enabled** | **min_precision** | **max_levels** |
+| --------- | ----------- | ----------------- | -------------- |
+| 0         | 0           | -                 | -              |
+| 1         | 1           | 8-pel             | no limit       |
+| 2         | 1           | 1-pel             | 1              |
 
 Level 2 injects one extra precision below the frame precision, and never
-below full-pel.
+below full-pel. The PME candidates get the lower precisions at both levels.
 
 ### 3.2 Levels per preset
 
@@ -495,39 +502,43 @@ tools, and rtc is not supported.
 
 ##### Table 9. MV prediction and coding settings per preset.
 
-| **Setting**                                    | **MR**    | **M0**    | **M1**               | **M2**               | **M3**          | **M4**          | **M5**                  |
-| ---------------------------------------------- | --------- | --------- | -------------------- | -------------------- | --------------- | --------------- | ----------------------- |
-| MRP level (Table 1)                            | 1         | 2         | 2                    | 2                    | 2               | 2               | 6                       |
-| Implicit reference level                       | 1         | 1         | 1                    | 1                    | 1               | 1               | 2                       |
-| Reference pruning level (base / non-base)      | 0         | 2 / 3 (1) | 2 / 3 (1)            | 2 / 3                | 2 / 3           | 2 / 3           | 3                       |
-| MFMV level                                     | 1         | 1         | 1                    | 1                    | 1               | 1               | 1 (<= 360p), 4 (> 360p) |
-| Reference MV bank (`enable_refmvbank`)         | 1         | 1         | 1                    | 1                    | 1 (>= 1080p), 0 | 1 (>= 1080p), 0 | 0                       |
-| AMVD level                                     | 1         | 0         | 0                    | 0                    | 0               | 0               | 0                       |
-| JMVD level                                     | 1         | 2         | 2 (base or >= 4K), 0 | 2 (>= 4K), 0         | 0               | 0               | 0                       |
-| Compound NEW MV search level                   | 1         | 2         | 2                    | 0                    | 0               | 0               | 0                       |
-| Flexible MV resolution level                   | 2         | 2         | 2                    | 2                    | 2 (>= 1080p), 0 | 2 (>= 1080p), 0 | 0                       |
-| MVD sign derivation (`enable_mvd_sign_derive`) | 1         | 1         | 0                    | 0                    | 0               | 0               | 0                       |
-| `def_max_drl_bits`                             | 3         | 3         | 3                    | 3                    | 3               | 3               | 1                       |
-| `NEW_NEARMV` / `NEAR_NEWMV` injection          | all       | all       | all                  | all                  | base            | base            | off                     |
-| NEAR / NEAR_NEAR DRL caps (PD_PASS_1)          | -         | -         | -                    | -                    | -               | 3 / 2           | 3 / 2                   |
-| Full-pel search pattern (2)                    | `NSTEP`   | `DIAMOND` | `DIAMOND`            | `DIAMOND`            | `DIAMOND`       | `DIAMOND`       | `NSTEP`                 |
-| `reduce_max_drl_refmvs`                        | 0         | 1         | 1                    | 1                    | 1               | 1               | 1                       |
-| `reduce_comp_refs_near_near`                   | 0         | 0         | 0                    | 1                    | 1               | 1               | 1                       |
-| MD ME refinement level (full-pel area)         | 1 (32x16) | 1 (32x16) | 1 (base), 3 (others) | 3 (8x4)              | 3 (8x4)         | 3 (8x4)         | 3 (8x4)                 |
-| PME level                                      | 1         | 2         | 2 (base), 3 (others) | 2 (base), 3 (others) | 3               | 3               | 3                       |
-| 3x3 uni/bi-pred refinement                     | 1         | 0         | 0                    | 0                    | 0               | 0               | 0                       |
+| **Setting**                                    | **MRS**   | **MR**    | **M0**    | **M1**      | **M2**               | **M3**    | **M4**                  | **M5**                  |
+| ---------------------------------------------- | --------- | --------- | --------- | ----------- | -------------------- | --------- | ----------------------- | ----------------------- |
+| MRP level (Table 1)                            | 1         | 2         | 2         | 2           | 2                    | 2         | 2                       | 2                       |
+| Implicit reference level                       | 1         | 1         | 1         | 1           | 1                    | 1         | 1                       | 1                       |
+| Reference pruning level (base / non-base)      | 0         | 2 / 3 (1) | 2 / 3 (1) | 2 / 3 (1)   | 2 / 3                | 2 / 3     | 2 / 3                   | 2 / 3                   |
+| MFMV level                                     | 1         | 1         | 1         | 1           | 1                    | 1         | 1 (<= 360p), 4 (> 360p) | 1 (<= 360p), 4 (> 360p) |
+| Reference MV bank (`enable_refmvbank`)         | 1         | 1         | 1         | 1           | 1                    | 1         | 1                       | 1 (>= 1080p), 0         |
+| AMVD level                                     | 1         | 1         | 0         | 0           | 0                    | 0         | 0                       | 0                       |
+| JMVD level                                     | 1         | 2         | 2         | 2 (base), 0 | 0                    | 0         | 0                       | 0                       |
+| Compound NEW MV search level                   | 1         | 1         | 2         | 2           | 0                    | 0         | 0                       | 0                       |
+| Flexible MV resolution level                   | 2         | 2         | 2         | 2           | 2                    | 2         | 2                       | 2                       |
+| MVD sign derivation (`enable_mvd_sign_derive`) | 1         | 1         | 1         | 1           | 1                    | 0         | 0                       | 0                       |
+| `def_max_drl_bits`                             | 3         | 3         | 3         | 3           | 3                    | 3         | 1                       | 1                       |
+| `NEW_NEARMV` / `NEAR_NEWMV` injection          | all       | all       | all       | all         | base                 | base      | base                    | base                    |
+| NEAR / NEAR_NEAR DRL caps (PD_PASS_1)          | -         | -         | -         | -           | -                    | -         | -                       | 3 / 2                   |
+| Full-pel search pattern (2)                    | `NSTEP`   | `NSTEP`   | `DIAMOND` | `DIAMOND`   | `DIAMOND`            | `DIAMOND` | `DIAMOND`               | `DIAMOND`               |
+| `reduce_max_drl_refmvs`                        | 0         | 0         | 1         | 1           | 1                    | 1         | 1                       | 1                       |
+| `reduce_comp_refs_near_near`                   | 0         | 0         | 0         | 1           | 1                    | 1         | 1                       | 1                       |
+| MD ME refinement level (full-pel area)         | 1 (32x16) | 1 (32x16) | 1 (32x16) | 3 (8x4)     | 3 (8x4)              | 3 (8x4)   | 3 (8x4)                 | 3 (8x4)                 |
+| PME level                                      | 1         | 1         | 2         | 2           | 2 (base), 3 (others) | 3         | 3                       | 3                       |
 
-(1) Screen content pictures (`sc_class1` = 1) prune less at M0 and M1: level
-0 at M0 and 2 at M1, except on the highest temporal layer, which uses level 3.
+(1) Screen content pictures (`sc_class1` = 1) prune less at MR, M0 and M1:
+level 0 at MR and M0 and 2 at M1, except on the highest temporal layer, which
+uses level 3.
 
 (2) `NSTEP` on screen content pictures at every preset.
 
-With `--fast-decode` 1 or 2 at resolutions above 360p, the MFMV level is 5 or
-6. The resolution rules of the reference MV bank, flexible MV resolution and
-JMVD use the input resolution, so the sequence flags follow them. When a
-sequence flag is 0 (for example `enable_refmvbank` or `enable_flex_mvres` at
-M3 and M4 below 1080p, and at M5), the tool is not used by the bitstream at
-all. When the JMVD level is 0, `JOINT_NEWMV` is simply not searched.
+The 3x3 uni-pred and bi-pred refinement candidates are compiled out
+(`EN_3X3_INJECTION` = 0 in `svt_av2_debug_macros.h`).
+
+With `--fast-decode` 1 or 2 at resolutions above 360p, the MFMV level is 5.
+The resolution rule of the reference MV bank uses the input resolution, so
+the sequence flag follows it. When a sequence flag is 0 (for example
+`enable_refmvbank` at M5 below 1080p), the tool is not used by the bitstream
+at all. When the JMVD level is 0, `JOINT_NEWMV` is simply not searched.
+
+The levels are the same for 4:2:0, 4:2:2 and 4:4:4 input.
 
 ### 3.3 8-bit and 10-bit
 
@@ -548,8 +559,8 @@ path:
   `model_rd_for_sb_with_curvfit_lbd()`). 8-bit encodes have no 16-bit source
   or reference pictures (see
   [svt-av2-encoder-design.md](svt-av2-encoder-design.md#bit-depth)).
-- The frame MV precision thresholds use the raw `base_q_idx` (see the
-  REVIEW note in section 2.4).
+- The frame MV precision thresholds are applied to the q-index in the 8-bit
+  scale (section 2.4), so they are the same for both bit depths.
 
 ## 4. Signaling
 
@@ -558,17 +569,17 @@ path:
 | **Syntax element**                                                            | **Level** | **Value written by SVT-AV2**                                                  |
 | ----------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------- |
 | `enable_ref_frame_mvs`, `reduced_ref_frame_mvs_mode`                          | Sequence  | 1, 0                                                                          |
-| `enable_refmvbank`                                                            | Sequence  | 1 at MR to M2; at M3 and M4, 1 from 1080p up and 0 below; 0 at M5             |
+| `enable_refmvbank`                                                            | Sequence  | 1 at MRS to M4; at M5, 1 from 1080p up and 0 below                            |
 | `disable_drl_reorder`, `constrain_drl_reorder`                                | Sequence  | 0, 0 (`DRL_REORDER_ALWAYS`)                                                   |
 | `explicit_ref_frame_map`                                                      | Sequence  | 1                                                                             |
 | `enable_short_refresh_frame_flags`                                            | Sequence  | 1 for random access with closed GOPs (not flat IPP or all intra), 0 otherwise |
 | `explicit_num_ref_frames`                                                     | Sequence  | 0 (8 DPB slots)                                                               |
-| `seq_max_drl_bits_minus_1`, `allow_frame_max_drl_bits`                        | Sequence  | 2 at MR to M4 and 0 at M5; 0                                                  |
+| `seq_max_drl_bits_minus_1`, `allow_frame_max_drl_bits`                        | Sequence  | 2 at MRS to M3 and 0 at M4 and M5; 0                                          |
 | `num_same_ref_compound`                                                       | Sequence  | 0                                                                             |
 | `enable_mv_traj`                                                              | Sequence  | 1                                                                             |
-| `enable_adaptive_mvd`                                                         | Sequence  | 1 at MR, 0 otherwise                                                          |
-| `enable_mvd_sign_derive`                                                      | Sequence  | 1 at MR and M0, 0 otherwise                                                   |
-| `enable_flex_mvres`                                                           | Sequence  | 1 at MR to M2; at M3 and M4, 1 from 1080p up and 0 below; 0 at M5             |
+| `enable_adaptive_mvd`                                                         | Sequence  | 1 at MRS and MR, 0 otherwise                                                  |
+| `enable_mvd_sign_derive`                                                      | Sequence  | 1 at MRS to M2, 0 otherwise                                                   |
+| `enable_flex_mvres`                                                           | Sequence  | 1 at MRS to M5                                                                |
 | `frame_explicit_ref_frame_map`                                                | Frame     | 0 when the implicit map gives the encoder's list, 1 otherwise                 |
 | `num_total_refs`, `ref_frame_idx[i]`                                          | Frame     | Sent with the explicit map; up to 7 references                                |
 | `use_ref_frame_mvs`                                                           | Frame     | `allow_ref_frame_mvs` (Table 3)                                               |

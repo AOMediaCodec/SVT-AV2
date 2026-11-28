@@ -207,23 +207,25 @@ M5 are mapped to M5.
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**         | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
-| ------------------------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
-| Random access / low delay | 1      | 1      | 1      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5       |
-| All intra                 | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off) |
+| **Configuration**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**                           |
+| ------------------------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | -------------------------------- |
+| Random access / low delay | 1       | 1      | 1      | 3      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) |
+| All intra                 | 2       | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off)                          |
 
 Other rules:
 
-- In all intra, MR is mapped to M0.
-- At M3 and M4, level 4 turns CCSO off on the two highest temporal layers.
-  At M5, every picture uses level 5, which turns CCSO off on the three
-  highest temporal layers.
+- In all intra, MRS and MR are mapped to M0.
+- At M3 to M5, level 4 turns CCSO off on the two highest temporal layers.
+  Level 5 (CCSO off on the three highest temporal layers) is not used at the
+  supported presets.
 - In all intra, CCSO is off at M4 and M5, and `enable_ccso` is 0 in the
   sequence header.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.
 - CCSO is also off on any picture where CDEF is off (section 2), and on a
   picture coded as TIP output without a normal encode (TIP-first, see
   [Appendix-TIP.md](Appendix-TIP.md)).
+- The levels do not depend on the chroma format: 4:2:2 and 4:4:4 use CCSO
+  at the same levels as 4:2:0.
 - The levels do not depend on the bit depth. 10-bit encodes run CCSO on
   16-bit samples, 8-bit encodes on 8-bit samples, with 8-bit versions of the
   classification and filter kernels (C and AVX2). The 8-bit kernels give the

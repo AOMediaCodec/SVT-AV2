@@ -153,7 +153,7 @@ supported presets; VBR defaults to 5 layers.
 
 ## 3. Optimization of the algorithm
 
-DG has no preset levels. It is on at every supported preset (MR, M0 to M5)
+DG has no preset levels. It is on at every supported preset (MRS, MR, M0 to M5)
 when the conditions of section 2.4 allow it.
 
 ## 4. Signaling

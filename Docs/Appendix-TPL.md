@@ -109,8 +109,7 @@ Initial Rate Control then sets the per-picture flags:
 `tpl_mc_flow()` processes the pictures of the group in decode order. Each
 picture is split into 64x64 superblocks, coded by the TPL dispenser threads
 (`svt_aom_tpl_disp_kernel()`). Within a superblock, blocks of 16x16, 32x32 or
-64x64 are coded (`dispenser_search_level`; 16x16 at the supported presets,
-except 32x32 on the top temporal layers at M5).
+64x64 are coded (`dispenser_search_level`; 16x16 at the supported presets).
 High bit depth content is processed at its native bit depth from a 16-bit copy
 of the source (`prepare_tpl_source()`).
 
@@ -130,8 +129,8 @@ For each block (`tpl_mc_flow_dispenser_sb_generic()`):
    1 at TPL level 6, where only the ME vector is used). From each start
    point, the AVM sub-pel search
    (`tpl_av2_subpel_search()`, `av2_find_best_sub_pixel_tree()`) refines the
-   vector down to `subpel_depth` (1/8 pel at MR to M3, coarser at M4 and M5)
-   within
+   vector down to `subpel_depth` (1/8 pel at MRS to M4, 1/4 pel at M5 and
+   for screen content pictures at MR to M4) within
    +/-2 pels, using `subpel_search_type` taps. The prediction uses the AVM
    8-tap regular filter (`tpl_av2_inter_pred()`). The best reference is kept
    (SATD of the DCT residual, or SAD).
@@ -194,7 +193,10 @@ mc_dep_dist)` per block:
   than the average of the picture.
 - **tpl_rdmult_scaling_factors** (synthesizer block):
   `factor = rk / r0 + 1.2`, with `rk` computed over the block
-  (`generate_lambda_scaling_factor()`).
+  (`generate_lambda_scaling_factor()`). In screen content pictures
+  (`sc_class1`), `rk / r0` is capped at 2, because `r0` is very small on
+  static screens, and a block that TPL reconstructed exactly gets
+  `factor = 2.2`.
 
 ### 2.7 Picture QP scaling (QPS)
 
@@ -206,7 +208,11 @@ CRF uses `crf_qindex_calc()`, VBR uses `rc_pick_q_and_bounds()`. When
    for base layer pictures and 1.0 for other pictures (`svt_av2_r0_weight`).
    With a lookahead, base layer pictures of a short TPL group use weight +
    0.1 (at most 1). `--qp-scale-compress-strength` multiplies the ratio by 1,
-   1.125, 1.25 or 1.375 and caps it at the weight.
+   1.125, 1.25 or 1.375 and caps it at the weight. In CRF, intra pictures
+   multiply the ratio by 0.80 when the input q-index (on the 8-bit scale) is
+   135 or lower, by a factor that ramps linearly from 0.80 to 1.0 (0.85 for
+   screen content) between 135 and 160, and above 160 by 0.85 for screen
+   content only (`crf_qindex_calc()`).
 3. Starting from the input q-index, `svt_av2_get_q_index_from_qstep_ratio()`
    returns the first q-index whose DC quantization step reaches
    `qstep_ratio` times the DC step of the input q-index. The result is
@@ -234,7 +240,8 @@ is non-zero and `r0_delta_qp_md` is set:
 
 - For each superblock, the new DC quantization step is the current one divided
   by `sqrt(beta)` (`svt_av2_get_deltaq_offset()`); the q-index offset is
-  clamped to [-35, 35] and added to the superblock q-index. `beta > 1` lowers
+  clamped to [-35, 35] ([-16, 16] for screen content pictures) and added to
+  the superblock q-index. `beta > 1` lowers
   the q-index, `beta < 1` raises it.
 - `sb_setup_lambda()` scales the lambda of each synthesizer block:
   `tpl_sb_rdmult_scaling_factors = (sb_rdmult / pic_rdmult) * (factor / geometric_mean(factor over the SB))`.
@@ -279,30 +286,27 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 
 ##### Table 3. TPL levels for the supported presets.
 
-| **Preset** | **Group level** | **reduced_tpl_group**                                     | **synth_blk_size** | **Dispenser level**                             | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps**                                                 |
-| ---------- | --------------- | --------------------------------------------------------- | ------------------ | ----------------------------------------------- | ---------------- | ------------------ | ------------------------------ | ----------------------------------------------------------------------- |
-| MR         | 1               | -1                                                        | 16                 | 1                                               | 1                | PAETH_PRED         | 1                              | 1/8 pel, 4 taps                                                         |
-| M0         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
-| M1         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
-| M2         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
-| M3         | 1               | -1                                                        | 16                 | 2                                               | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                         |
-| M4         | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                                               | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps                                                         |
-| M5         | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3 (base), 6 (layers 1 to 3), 5 (layers 4 and 5) | 0                | DC_PRED            | 0                              | base: 1/4 pel; layers 1 to 3: 1/2 pel; layers 4 and 5: full pel; 2 taps |
+| **Preset**               | **Group level** | **reduced_tpl_group**                                     | **synth_blk_size** | **Dispenser level** | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps** |
+| ------------------------ | --------------- | --------------------------------------------------------- | ------------------ | ------------------- | ---------------- | ------------------ | ------------------------------ | ----------------------- |
+| MRS                      | 1               | -1                                                        | 16                 | 1                   | 1                | PAETH_PRED         | 1                              | 1/8 pel, 4 taps         |
+| MR to M4                 | 1               | -1                                                        | 16                 | 2                   | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps         |
+| MR to M4, screen content | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                   | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps         |
+| M5                       | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                   | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps         |
 
-The group level depends only on the preset (`svt_aom_get_tpl_group_level()`).
-The dispenser level depends on the preset and, at M5, on the temporal layer of
-the TPL picture (`get_tpl_params_level()`). At MR to M3, every picture uses
-`dispenser_search_level` 0 (16x16), `use_sad_in_src_search` 0,
-`disable_intra_pred_nref` 0 and `max_mv_starts` 3. Dispenser levels 3, 5 and
-6 (M4 and M5) set `use_sad_in_src_search` 1 and `disable_intra_pred_nref` 1.
-Level 5 (the top temporal layers at M5) codes 32x32 blocks
-(`dispenser_search_level` 1). Level 6 (layers 1 to 3 at M5) uses only the ME
-vector as start point (`max_mv_starts` 1).
+The group level depends on the preset and, at MR to M4, on the screen content
+class of the base layer picture (`sc_class1`, `svt_aom_get_tpl_group_level()`).
+The dispenser level depends on the preset and, at MR to M4, on the screen
+content class of each TPL picture (`get_tpl_params_level()`). Every supported
+preset uses `dispenser_search_level` 0 (16x16) and `max_mv_starts` 3.
+Dispenser levels 1 and 2 set `use_sad_in_src_search` 0 and
+`disable_intra_pred_nref` 0; level 3 sets both to 1. Dispenser levels 4 to 6
+and group levels 3 and 4 are only used by the presets above M5 and by the
+first pass of a two-pass encode.
 
-At group level 2 (M4 and M5), the TPL group of a base layer inter picture
-drops the highest temporal layer of 5- and 6-layer structures
-(`reduced_tpl_group` 4 with 6 layers, 3 otherwise; with 4 layers or fewer
-nothing is dropped). The TPL group of an intra picture uses all pictures.
+At group level 2 (M5, and screen content at MR to M4), the TPL group of a
+base layer inter picture drops the highest temporal layer of 5- and 6-layer
+structures (`reduced_tpl_group` 4 with 6 layers, 3 otherwise; with 4 layers or
+fewer nothing is dropped). The TPL group of an intra picture uses all pictures.
 The dropped pictures are compensated by `r0_adjust_factor` (Appendix D).
 
 The first pass of a two-pass VBR encode runs at an internal preset (M9,
@@ -415,17 +419,18 @@ Before QPS, `r0` is adjusted for the pictures that TPL did not see:
 
 `r0_adjust_factor` (`svt_aom_set_tpl_group()`):
 
-- All pictures of the group used (`reduced_tpl_group` = -1: MR to M3, and
-  intra pictures or structures with 4 layers or fewer at M4 and M5): 0, except
+- All pictures of the group used (`reduced_tpl_group` = -1: group level 1,
+  and intra pictures or structures with 4 layers or fewer at group level 2): 0, except
   for intra pictures without lookahead
   (`tpl_lad_mg` = 0): 0.4, 0.8 or 1.6 for 3-, 4- and 5- or 6-layer structures.
 - Reduced group: a value that grows with the number of dropped layers
   (0.4 to 6.0), multiplied by 1.25 without lookahead.
 - VBR: multiplied by 1.25 and capped at 3.
 
-At MR to M3, with a lookahead of at least one mini-GOP, `r0_adjust_factor` is
-0, so only intra pictures are scaled, by the intra division factor. At M4 and
-M5, the base layer inter pictures of 5- and 6-layer structures drop one layer,
+At group level 1 (MRS to M4, natural content), with a lookahead of at least
+one mini-GOP, `r0_adjust_factor` is 0, so only intra pictures are scaled, by
+the intra division factor. At group level 2 (M5, and screen content at MR to
+M4), the base layer inter pictures of 5- and 6-layer structures drop one layer,
 so `r0_adjust_factor` is 1.6 (2.0 without lookahead; VBR multiplies by 1.25,
 capped at 3).
 

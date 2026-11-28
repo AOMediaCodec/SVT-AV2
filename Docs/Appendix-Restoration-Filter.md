@@ -233,9 +233,12 @@ CDFs (`svt_av2_fill_lr_rates()`) and from the coefficient bit counts.
 | 8         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 0                              | 0                   | 1                     | 0                                                            |
 | 9         | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 1                   | 1                     | 0                                                            |
 | 10        | 1           | 1                 | 0                | 256                | 1                                     | 1                         | 1                              | 4                   | 1                     | 1                                                            |
+| 11        | 1           | 0                 | 0                | 256                | 1                                     | 1                         | 1                              | 4                   | 1                     | 1, 0, 1                                                      |
 
 Level 8 is level 4 with `stat_class_search`, level 9 is level 5 with it, and
-level 10 is level 7 with no LR on the top 4 temporal layers.
+level 10 is level 7 with no LR on the top 4 temporal layers. Level 11 is
+level 10 without chroma LR (`search_chroma` 0), so the decoder runs no chroma
+Wiener filter; it is used with `--fast-decode 2` above 360p.
 
 The signals mean:
 
@@ -270,25 +273,32 @@ The RU size range (`set_restoration_unit_size()`):
   pixels. It is never smaller than the superblock size.
 - **Luma maximum.** 512, reduced when needed so that RUs do not cross tile
   boundaries.
-- **Chroma.** The luma size divided by 2 (4:2:0).
+- **Chroma.** The luma size divided by 2 for 4:2:0 and 4:2:2 (the larger of
+  the two subsampling shifts), the luma size for 4:4:4.
 
 ##### Table 3. WN level per preset.
 
-| **Configuration**                                            | **MR**     | **M0**     | **M1**     | **M2**                     | **M3**                                                  | **M4**                     | **M5**                                                  |
-| ------------------------------------------------------------ | ---------- | ---------- | ---------- | -------------------------- | ------------------------------------------------------- | -------------------------- | ------------------------------------------------------- |
-| Random access / low delay                                    | 1          | 8          | 8          | 9                          | 9 (base layer), 6 (other layers)                        | 7                          | 10                                                      |
-| LR on the highest temporal layer (random access / low delay) | Yes        | Yes        | Yes        | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 3: off on the 3 highest layers) | No (`skip_top_layers` = 3) | No (`skip_top_layers` = 4: off on the 4 highest layers) |
-| Chroma LR                                                    | All layers | All layers | All layers | All layers                 | All layers                                              | Temporal layer 0 only      | Temporal layer 0 only                                   |
-| All intra                                                    | 3          | 3          | 3          | 3                          | 3                                                       | 4                          | 4                                                       |
+| **Configuration**                                            | **MRS**    | **MR**     | **M0**     | **M1**                     | **M2**                     | **M3**                                                  | **M4**                           | **M5**                     |
+| ------------------------------------------------------------ | ---------- | ---------- | ---------- | -------------------------- | -------------------------- | ------------------------------------------------------- | -------------------------------- | -------------------------- |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p    | 1          | 8          | 8          | 9                          | 9                          | 9 (base layer), 6 (other layers)                        | 9 (base layer), 6 (other layers) | 7                          |
+| LR on the highest temporal layer (random access / low delay) | Yes        | Yes        | Yes        | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 1) | No (`skip_top_layers` = 3: off on the 3 highest layers) | No (`skip_top_layers` = 3)       | No (`skip_top_layers` = 3) |
+| Chroma LR                                                    | All layers | All layers | All layers | All layers                 | All layers                 | All layers                                              | All layers                       | Temporal layer 0 only      |
+| Random access / low delay, `--fast-decode 2` and > 360p      | 11         | 11         | 11         | 11                         | 11                         | 11                                                      | 11                               | 11                         |
+| All intra                                                    | 3          | 3          | 3          | 3                          | 3                          | 3                                                       | 4                                | 4                          |
 
 The levels come from `svt_aom_get_wn_filter_level_default()` and
 `svt_aom_get_wn_filter_level_allintra()` in `enc_mode_config.c`. Presets above
 M5 are mapped to M5. Other rules:
 
 - In random access and low delay, LR is off at 8K and above (memory). The
-  resolution used is the initial input resolution.
+  resolution used is the initial input resolution, also for the
+  `--fast-decode 2` test.
+- With `--fast-decode 2` above 360p, level 11 is used at every preset: no LR
+  on the 4 highest temporal layers and no chroma LR.
+- In all intra, MRS and MR are mapped to M0.
 - With `--tune 0` (VQ), LR is off on frames detected as noisy.
-- The levels do not depend on the bit depth. The search and the filter work on
+- The levels do not depend on the bit depth or the chroma format (4:2:0,
+  4:2:2 and 4:4:4 use the same levels). The search and the filter work on
   16-bit samples.
 
 ## 4. Signaling
