@@ -786,7 +786,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
     }
     // Allocate buffer for inter-inter compound prediction
-    if (get_inter_compound_level(enc_mode)) {
+    if (get_inter_compound_level(enc_mode, 1)) {
         // (8-bit encodes store 8-bit predictions)
         for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
             SVT_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * sample_bytes);

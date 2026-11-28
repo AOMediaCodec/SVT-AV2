@@ -729,7 +729,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : svt_aom_get_cwp_level_default(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0);
     p->enable_cwp                           = seq_cwp_level ? 1 : 0;
     p->enable_imp_msk_bld                   = svt_aom_get_imp_msk_bld_level((EncMode)scs->static_config.enc_mode);
-    p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode) ? 1 : 0;
+    p->enable_masked_compound               =
+        get_inter_compound_level(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0) ? 1 : 0;
     // TODO: Set enable_ccso from get_ccso_level function
     const uint8_t seq_ccso_level = scs->allintra ? svt_aom_get_ccso_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_ccso_level_rtc(scs->static_config.enc_mode)
@@ -740,13 +741,14 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
     int part_level               = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc ? get_partition_level_rtc(scs->static_config.enc_mode)
-                                 : get_partition_level_default(scs->static_config.enc_mode, scs->input_resolution, 1);
+                                 : get_partition_level_default(
+                                     scs->static_config.enc_mode, scs->input_resolution, 1, 1);
     PartitionCtrls part_ctrls    = {0};
     set_partition_ctrls(NULL, &part_ctrls, part_level, NULL);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
     const int max_ratio              = scs->allintra || scs->static_config.rtc ? part_ctrls.max_pb_aspect_ratio
-        : scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M4
+        : scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M5
         ? 8
         : part_ctrls.max_pb_aspect_ratio;
     p->max_pb_aspect_ratio_log2_m1   = max_ratio == 2 ? 0 : (max_ratio == 4 ? 1 : 2);

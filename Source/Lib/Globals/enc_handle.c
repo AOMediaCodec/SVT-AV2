@@ -3150,7 +3150,7 @@ static void derive_tf_params(SequenceControlSet* scs) {
     }
     if (do_tf == 0) {
         tf_level = 0;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M3) {
         tf_level = 1;
     } else if (enc_mode <= ENC_M5) {
         tf_level = 2;
@@ -3532,7 +3532,7 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 // Pick the superblock size from the resolution, then clamp it to the frame's shorter side
 static uint32_t select_sb_size(const SequenceControlSet* scs) {
     uint32_t chosen;
-    if (scs->static_config.enc_mode <= ENC_M4) {
+    if (scs->static_config.enc_mode <= ENC_M3) {
         chosen = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 128 : 256;
     } else if (scs->static_config.enc_mode <= ENC_M6) {
         chosen = scs->input_resolution >= INPUT_SIZE_4K_RANGE ? 256 : 128;
