@@ -755,10 +755,8 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
     if (sc_class1) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M5) {
             me_ctx->prune_me_candidates_th = 0;
-        } else if (enc_mode <= ENC_M4) {
-            me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
         } else {
             me_ctx->prune_me_candidates_th = 65;
         }
@@ -1744,7 +1742,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     pcs->enable_hme_flag        = 1;
     pcs->enable_hme_level0_flag = 1;
     if (sc_class1) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M5) {
             pcs->enable_hme_level1_flag = 1;
             pcs->enable_hme_level2_flag = 1;
         } else {
@@ -1828,7 +1826,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     // Set palette level
     if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M1)) {
-        if (enc_mode <= ENC_M4) {
+        if (enc_mode <= ENC_M3) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M9) {
             pcs->palette_level = is_islice ? 2 : 0;
@@ -3381,7 +3379,7 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
         txs_level = is_not_last_layer ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
         txs_level = is_base ? 3 : 4;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M2 || (sc_class1 && enc_mode <= ENC_M4)) {
         txs_level = 6;
     } else if (enc_mode <= ENC_M5) {
         txs_level = sc_class1 ? 8 : 0;
@@ -3510,7 +3508,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t cwp_level;
 
     if (sc_class1) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M4) {
             cwp_level = 2;
         } else {
             cwp_level = 0;
@@ -3940,7 +3938,7 @@ uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode, uint8_t sc_class1) {
     if (sc_class1) {
         if (enc_mode <= ENC_MRS) {
             bawp_level = 1;
-        } else if (enc_mode <= ENC_M3) {
+        } else if (enc_mode <= ENC_M5) {
             bawp_level = 2;
         } else {
             bawp_level = 0;
@@ -6060,10 +6058,8 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (sc_class1) {
         if (enc_mode <= ENC_M1) {
             depth_refinement_level = is_not_last_layer ? 1 : 2;
-        } else if (enc_mode <= ENC_M3) {
-            depth_refinement_level = 2;
         } else if (enc_mode <= ENC_M5) {
-            depth_refinement_level = 4;
+            depth_refinement_level = 2;
         } else {
             depth_refinement_level = 6;
         }
@@ -7039,14 +7035,8 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t sc_class1) {
     uint8_t update_cdf_level;
     if (sc_class1) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M5) {
             update_cdf_level = 1;
-        } else if (enc_mode <= ENC_M5) {
-            if (input_resolution >= INPUT_SIZE_4K_RANGE) {
-                update_cdf_level = 1;
-            } else {
-                update_cdf_level = 0;
-            }
         } else {
             update_cdf_level = 0;
         }
@@ -7102,16 +7092,22 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M2) {
-        comp_level = 1;
-    } else if (enc_mode <= ENC_M3) {
-        comp_level = sc_class1 ? 1 : 2;
-    } else if (enc_mode <= ENC_M4) {
-        comp_level = 2;
-    } else if (enc_mode <= ENC_M5) {
-        comp_level = sc_class1 ? 2 : 0;
+    if (sc_class1) {
+        if (enc_mode <= ENC_M4) {
+            comp_level = 1;
+        } else if (enc_mode <= ENC_M5) {
+            comp_level = 2;
+        } else {
+            comp_level = 0;
+        }
     } else {
-        comp_level = 0;
+        if (enc_mode <= ENC_M2) {
+            comp_level = 1;
+        } else if (enc_mode <= ENC_M4) {
+            comp_level = 2;
+        } else {
+            comp_level = 0;
+        }
     }
     return comp_level;
 }

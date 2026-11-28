@@ -726,7 +726,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     const uint8_t seq_cwp_level = scs->allintra ? svt_aom_get_cwp_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc
         ? svt_aom_get_cwp_level_rtc(scs->static_config.enc_mode)
-        : svt_aom_get_cwp_level_default(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0);
+        : svt_aom_get_cwp_level_default(
+              scs->static_config.enc_mode,
+              scs->static_config.screen_content_mode == 1 ||
+                  (scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M3));
     p->enable_cwp                           = seq_cwp_level ? 1 : 0;
     p->enable_imp_msk_bld                   = svt_aom_get_imp_msk_bld_level((EncMode)scs->static_config.enc_mode);
     p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode,
@@ -757,7 +760,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     const uint8_t seq_bawp_level     = scs->allintra ? svt_aom_get_bawp_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc
         ? svt_aom_get_bawp_level_rtc(scs->static_config.enc_mode)
-        : svt_aom_get_bawp_level_default(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0);
+        : svt_aom_get_bawp_level_default(
+              scs->static_config.enc_mode,
+              scs->static_config.screen_content_mode == 1 ||
+                  (scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M3));
     p->enable_bawp                   = seq_bawp_level ? 1 : 0;
 
     // Number of frames a decoder must buffer before the first one is displayable, so players
