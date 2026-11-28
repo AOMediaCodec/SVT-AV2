@@ -729,8 +729,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : svt_aom_get_cwp_level_default(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0);
     p->enable_cwp                           = seq_cwp_level ? 1 : 0;
     p->enable_imp_msk_bld                   = svt_aom_get_imp_msk_bld_level((EncMode)scs->static_config.enc_mode);
-    p->enable_masked_compound               =
-        get_inter_compound_level(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0) ? 1 : 0;
+    p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode,
+                                                                       scs->static_config.screen_content_mode != 0)
+        ? 1
+        : 0;
     // TODO: Set enable_ccso from get_ccso_level function
     const uint8_t seq_ccso_level = scs->allintra ? svt_aom_get_ccso_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_ccso_level_rtc(scs->static_config.enc_mode)
@@ -739,10 +741,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
-    int part_level               = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc ? get_partition_level_rtc(scs->static_config.enc_mode)
-                                 : get_partition_level_default(
-                                     scs->static_config.enc_mode, scs->input_resolution, 1, 1);
+    int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
+                   : scs->static_config.rtc
+        ? get_partition_level_rtc(scs->static_config.enc_mode)
+        : get_partition_level_default(scs->static_config.enc_mode, scs->input_resolution, 1, 1);
     PartitionCtrls part_ctrls    = {0};
     set_partition_ctrls(NULL, &part_ctrls, part_level, NULL);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
@@ -780,9 +782,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_refinemv        = scs->refinemv_ctrls.enabled;
     p->enable_opfl_refine     = scs->opfl_ctrls.refine;
     p->enable_tip_refinemv    = (scs->refinemv_ctrls.enabled || scs->opfl_ctrls.refine) && scs->tip_ctrls.tip_refinemv;
-    p->enable_refmvbank       = scs->allintra
-        ? 0
-        : svt_aom_get_refmvbank_level((EncMode)scs->static_config.enc_mode, scs->input_resolution);
+    p->enable_refmvbank       = scs->allintra ? 0 : svt_aom_get_refmvbank_level((EncMode)scs->static_config.enc_mode);
     p->enable_mvd_sign_derive = scs->mvd_sign_derive_ctrls.enabled;
     p->enable_sdp             = !p->monochrome && scs->sdp_ctrls.intra_sdp;
     p->enable_extended_sdp    = p->enable_sdp && !p->single_picture_header_flag && scs->sdp_ctrls.ext_sdp;
