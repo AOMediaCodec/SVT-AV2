@@ -53,7 +53,12 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # ---------------------------------------------------------------------------
 
 
-def write_y4m(path, width, height, frames, bit_depth, fps=30, flat=False):
+CHROMA_SIZE = {"420": lambda w, h: ((w + 1) // 2, (h + 1) // 2),
+               "422": lambda w, h: ((w + 1) // 2, h),
+               "444": lambda w, h: (w, h)}
+
+
+def write_y4m(path, width, height, frames, bit_depth, fps=30, flat=False, chroma="420"):
     """Write a deterministic clip with texture, global motion and a moving
     object so that intra, inter, and in-loop filter tools all get exercised.
     A flat clip is enough when only the parameters are checked."""
@@ -66,8 +71,11 @@ def write_y4m(path, width, height, frames, bit_depth, fps=30, flat=False):
         seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
         return (seed >> 16) & 7
 
-    tag = "C420jpeg" if bit_depth == 8 else "C420p%d XYSCSS=420P%d" % (bit_depth, bit_depth)
-    cw, ch = (width + 1) // 2, (height + 1) // 2
+    if bit_depth == 8:
+        tag = "C420jpeg" if chroma == "420" else "C" + chroma
+    else:
+        tag = "C%sp%d XYSCSS=%sP%d" % (chroma, bit_depth, chroma, bit_depth)
+    cw, ch = CHROMA_SIZE[chroma](width, height)
     with open(path, "wb") as f:
         f.write(("YUV4MPEG2 W%d H%d F%d:1 Ip A1:1 %s\n" % (width, height, fps, tag)).encode())
         if flat:
@@ -106,8 +114,10 @@ def y4m_to_yuv(src, dst):
     header, _, body = data.partition(b"\n")
     fields = dict((t[:1], t[1:]) for t in header.split()[1:])
     width, height = int(fields[b"W"]), int(fields[b"H"])
-    sample = 2 if b"p10" in fields.get(b"C", b"") else 1
-    frame_size = (width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)) * sample
+    tag = fields.get(b"C", b"420").decode()
+    sample = 2 if "p10" in tag else 1
+    cw, ch = CHROMA_SIZE[tag[:3] if tag[:3] in CHROMA_SIZE else "420"](width, height)
+    frame_size = (width * height + 2 * cw * ch) * sample
     with open(dst, "wb") as f:
         pos = 0
         while pos < len(body):
@@ -329,14 +339,18 @@ def main():
     inputs = {}
     sources = {"8bit": (opts.width, opts.height, 8), "10bit": (opts.width, opts.height, 10)}
     sources.update(param_table.EXTRA_INPUTS)
-    for name, (w, h, d) in sources.items():
+    for name, (w, h, d, *rest) in sources.items():
+        chroma = rest[0] if rest else "420"
         path = os.path.join(opts.out_dir, "clip_%s_%dx%d_%dbit.y4m" % (name, w, h, d))
-        write_y4m(path, w, h, max(opts.frames, param_table.MAX_FRAMES), d, flat=opts.check)
+        write_y4m(path, w, h, max(opts.frames, param_table.MAX_FRAMES), d, flat=opts.check, chroma=chroma)
         inputs[name] = (path, [])
-        # Raw planar variant: frame size, bit depth and rate come from the command line, not a header
+        # Raw planar variant: frame size, bit depth, color format and rate come from the command line, not a header
         raw = path[:-4] + ".yuv"
         y4m_to_yuv(path, raw)
-        inputs[name + "_yuv"] = (raw, ["-w", str(w), "-h", str(h), "--input-depth", str(d)])
+        args = ["-w", str(w), "-h", str(h), "--input-depth", str(d)]
+        if chroma != "420":
+            args += ["--color-format", chroma]
+        inputs[name + "_yuv"] = (raw, args)
 
     print("encoder : %s" % opts.encoder)
     for name, path in opts.decoders.items():

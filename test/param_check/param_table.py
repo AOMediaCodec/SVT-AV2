@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 SUPPORTED_PRESETS = [-2, -1, 0, 1, 2, 3, 4, 5]
 PRESETS = {"check": SUPPORTED_PRESETS, "quick": [5], "full": SUPPORTED_PRESETS}
 
-# Extra synthetic inputs: name -> (width, height, bit depth).
+# Extra synthetic inputs: name -> (width, height, bit depth[, chroma format, 420 by default]).
 EXTRA_INPUTS = {
     "odd_w": (101, 72, 8),    # odd width
     "odd_h": (99, 67, 8),     # odd height, not a multiple of 8
@@ -38,6 +38,9 @@ EXTRA_INPUTS = {
     "small": (64, 64, 8),     # smallest size with restoration and AQ enabled
     "tiny": (16, 16, 8),      # below 64x64: AQ and restoration are disabled
     "wide": (352, 96, 8),     # wide aspect, several superblocks across
+    "422": (176, 144, 8, "422"),
+    "444": (176, 144, 8, "444"),
+    "444_10bit": (176, 144, 10, "444"),
 }
 MAX_FRAMES = 40  # longest clip any case needs
 
@@ -130,9 +133,14 @@ ok("--forced-max-frame-height", [144], ["--forced-max-frame-width", "176"])
 bad("--forced-max-frame-width", [100, 1024, 16385])
 bad("--forced-max-frame-height", [100, 1024, 8705])
 ok("--color-format", [1, "420"])
-bad("--color-format", [0, 2, 3, 4, "mono", "444"])
-ok("--profile", [0, "main"])
-bad("--profile", [1, 2, 3])
+# The raw inputs, where the color format comes from the command line (a Y4M header overrides it)
+for name in ("422", "444", "444_10bit"):
+    case("input=%s_yuv" % name, [], "conform", input=name + "_yuv")
+bad("--color-format", [0, 4, "mono", "400"], input="8bit_yuv")
+ok("--profile", [0, 1, 2, 3, 4, 31, "main_420_10_ip0", "configurable"])
+bad("--profile", [5, 30, 32, "main"])
+ok("--profile", [31], input="422")
+bad("--profile", [4], input="422_yuv")
 ok("--level", [0, "4.0", "5.1"])
 bad("--level", ["1.0", "9.0", "4.4"])
 ok("--tier", [0, 1])
