@@ -175,7 +175,7 @@ static void configure_encoder(
     config.recode_loop = 0;
 
     if (geometry_size == GeometrySize::SMALL) {
-        // Fastest supported preset (11 is mapped to M3), low delay CBR
+        // Fastest supported preset (11 is mapped to M5), low delay CBR
         config.enc_mode = 11;
         config.tune = 1;
         config.intra_period_length = -1;
@@ -514,7 +514,7 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
  * cause out-of-bounds access, crash, or hang.
  *
  * Configuration strategy:
- * - GeometrySize::SMALL (enc_mode=11, mapped to M3, low delay CBR)
+ * - GeometrySize::SMALL (enc_mode=11, mapped to M5, low delay CBR)
  * - GeometrySize::LARGE (enc_mode=0)
  */
 TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {

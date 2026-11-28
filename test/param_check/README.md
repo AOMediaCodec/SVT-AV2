@@ -42,7 +42,7 @@ To also check conformance, build the decoders and encode:
 # libavm reference decoder + dav2d, about 5 minutes
 test/param_check/build_decoders.sh /tmp/svtav2-decoders
 
-# preset 3 only, a few minutes on a laptop with every core busy
+# preset 5 (the default) only, a few minutes on a laptop with every core busy
 test/param_check/param_check.py --mode quick \
     --avmdec /tmp/svtav2-decoders/avmdec --dav2d /tmp/svtav2-decoders/dav2d
 ```
@@ -59,8 +59,8 @@ The script exits with a non-zero status if any case fails. Results go to
 | Option | Description |
 |--------|-------------|
 | `--mode check` | Validate the parameters of every case at every supported preset without encoding (default). About 2 seconds. |
-| `--mode quick` | Encode and decode every case at preset 3. About 3 minutes. |
-| `--mode full` | Encode and decode every case at every supported preset (MR, M0-M3). About 3 hours: MR and M0 are slow. |
+| `--mode quick` | Encode and decode every case at preset 5, the default. A few minutes. |
+| `--mode full` | Encode and decode every case at every supported preset (MRS, MR, M0-M5). Several hours: MRS, MR and M0 are slow. |
 | `--presets -1,0,3` | Sweep an explicit list of presets. |
 | `--filter REGEX` | Run only the cases whose id matches, for example `--filter 'qindex\|qm'`. |
 | `--list` | Print the cases and their command lines without running them. |

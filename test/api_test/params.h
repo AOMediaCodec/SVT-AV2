@@ -57,10 +57,10 @@ namespace svt_av2_test_params {
  * invalid <br>
  * paramter reference: <br>
  * A preset defining the quality vs density tradeoff point that the
- * encoding is to be performed at. 0 is the highest quality mode, 3 is
- * the highest density mode. <br>
+ * encoding is to be performed at. 0 is the highest quality mode,
+ * SVT_AV2_MAX_SUPPORTED_PRESET (5) is the highest density mode. <br>
  *
- * Default is defined as SVT_AV2_MAX_SUPPORTED_PRESET.
+ * Default is SVT_AV2_MAX_SUPPORTED_PRESET (5).
  *
  */
 static const vector<uint8_t> default_enc_mode = {

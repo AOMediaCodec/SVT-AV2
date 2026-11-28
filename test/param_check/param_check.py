@@ -264,7 +264,7 @@ def main():
                          "decoder mismatches are reported as advisory")
     ap.add_argument("--mode", choices=["check", "quick", "full"], default="check",
                     help="check: validate the parameters of every case at every supported preset without "
-                         "encoding (seconds); quick: encode and decode at preset M3 (minutes); full: encode and "
+                         "encoding (seconds); quick: encode and decode at preset M5, the default (minutes); full: encode and "
                          "decode at every supported preset (hours)")
     ap.add_argument("--presets", help="comma-separated preset list, overrides --mode")
     ap.add_argument("--table", help="alternative case table (Python file with the same layout as param_table.py)")
