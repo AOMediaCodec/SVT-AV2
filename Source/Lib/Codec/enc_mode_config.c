@@ -754,12 +754,22 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M3) {
-        me_ctx->prune_me_candidates_th = 0;
-    } else if (enc_mode <= ENC_M4) {
-        me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
+    if (sc_class1) {
+        if (enc_mode <= ENC_M3) {
+            me_ctx->prune_me_candidates_th = 0;
+        } else if (enc_mode <= ENC_M4) {
+            me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
+        } else {
+            me_ctx->prune_me_candidates_th = 65;
+        }
     } else {
-        me_ctx->prune_me_candidates_th = 65;
+        if (enc_mode <= ENC_M2) {
+            me_ctx->prune_me_candidates_th = 0;
+        } else if (enc_mode <= ENC_M4) {
+            me_ctx->prune_me_candidates_th = is_base ? 0 : 65;
+        } else {
+            me_ctx->prune_me_candidates_th = 65;
+        }
     }
 
     if (sc_class1) {
@@ -3925,14 +3935,24 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     }
 }
 
-uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t bawp_level = 0;
-    if (enc_mode <= ENC_MRS) {
-        bawp_level = 1;
-    } else if (enc_mode <= ENC_M3) {
-        bawp_level = 2;
+    if (sc_class1) {
+        if (enc_mode <= ENC_MRS) {
+            bawp_level = 1;
+        } else if (enc_mode <= ENC_M3) {
+            bawp_level = 2;
+        } else {
+            bawp_level = 0;
+        }
     } else {
-        bawp_level = 0;
+        if (enc_mode <= ENC_MRS) {
+            bawp_level = 1;
+        } else if (enc_mode <= ENC_M2) {
+            bawp_level = 2;
+        } else {
+            bawp_level = 0;
+        }
     }
     return bawp_level;
 }
@@ -7016,18 +7036,32 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode, ResolutionRange input_reso
     return refmvbank_level;
 }
 
-uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
+uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t sc_class1) {
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M3) {
-        update_cdf_level = 1;
-    } else if (enc_mode <= ENC_M5) {
-        if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+    if (sc_class1) {
+        if (enc_mode <= ENC_M3) {
             update_cdf_level = 1;
+        } else if (enc_mode <= ENC_M5) {
+            if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+                update_cdf_level = 1;
+            } else {
+                update_cdf_level = 0;
+            }
         } else {
             update_cdf_level = 0;
         }
     } else {
-        update_cdf_level = 0;
+        if (enc_mode <= ENC_M2) {
+            update_cdf_level = 1;
+        } else if (enc_mode <= ENC_M5) {
+            if (input_resolution >= INPUT_SIZE_4K_RANGE) {
+                update_cdf_level = 1;
+            } else {
+                update_cdf_level = 0;
+            }
+        } else {
+            update_cdf_level = 0;
+        }
     }
 #if CDF_MD_EC_DBG
     update_cdf_level = 1;
@@ -7068,8 +7102,10 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         comp_level = 1;
+    } else if (enc_mode <= ENC_M3) {
+        comp_level = sc_class1 ? 1 : 2;
     } else if (enc_mode <= ENC_M4) {
         comp_level = 2;
     } else if (enc_mode <= ENC_M5) {
@@ -7204,7 +7240,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     mfmv_controls(pcs, mfmv_level);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, input_resolution);
+    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, input_resolution, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
 
     pcs->pri_ref_search = enc_mode <= ENC_M2 ? 1 : 0;
@@ -7233,7 +7269,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                                                      scs->seq_qp_mod);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode, sc_class1);
-    pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
+    pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode, sc_class1);
     set_bawp_pic_controls(pcs, pcs->bawp_level);
     pcs->mrls_level           = svt_aom_get_mrls_level_default(enc_mode);
     pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
