@@ -42,11 +42,10 @@ Current scope:
 - Random access is the supported prediction structure. Low delay and all intra
   work and are conformant but experimental. Real-time mode is not supported.
 - 8-bit and 10-bit input, in 4:2:0, 4:2:2 or 4:4:4. Mode decision runs at the
-  input bit depth ([bit depth](#bit-depth)). 4:2:2 and 4:4:4 start from a
-  reduced tool set (`CHKN_UV422_TEMP` in `svt_av2_debug_macros.h`): temporal
-  filtering, screen content tools, IntraBC, extended SDP and inter IST are
-  off, and intra blocks are limited to 64x64
-  ([AV2 feature support](AV2-Feature-Support.md#24-formats-profiles-and-levels)).
+  input bit depth ([bit depth](#bit-depth)). 4:2:2 and 4:4:4 use the same
+  tools as 4:2:0, except that intra blocks are limited to 64x64
+  (`CHKN_UV422_TEMP` in `svt_av2_debug_macros.h`;
+  [AV2 feature support](AV2-Feature-Support.md#24-formats-profiles-and-levels)).
 - The output is checked against libavm: the reference decoder must reproduce the
   encoder reconstruction bit-exactly (`test/param_check`).
 

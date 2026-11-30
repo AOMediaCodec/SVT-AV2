@@ -27,8 +27,7 @@ command-line options and the library API can change between commits.
   delay and all intra are experimental. Real-time mode (`--rtc`) is rejected.
 - **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two
   passes. CBR is only available with low delay.
-- **Input:** 8-bit or 10-bit, as raw YUV or Y4M. 4:2:0, and 4:2:2 and 4:4:4
-  with a reduced set of coding tools.
+- **Input:** 8-bit or 10-bit, as raw YUV or Y4M. 4:2:0, 4:2:2 and 4:4:4.
 - **Output:** IVF (default) or raw OBUs.
 - **Not supported yet:** film grain synthesis, HDR metadata, color description
   signaling, resize and reference scaling, switch frames, lossless coding and

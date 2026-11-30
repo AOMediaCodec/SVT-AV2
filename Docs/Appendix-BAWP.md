@@ -48,8 +48,7 @@ BAWP is allowed when all of the following hold:
 A BAWP block cannot be inter-intra or use another motion mode. The same
 process with the current frame as reference is used by IntraBC morphological
 prediction (`morph_pred`), enabled per frame with `enable_intra_bawp`. That
-tool is not covered here. 4:2:2 and 4:4:4 encodes turn it off, with IntraBC
-(`pd_process.c`).
+tool is not covered here.
 
 ## 2. Implementation of the algorithm
 

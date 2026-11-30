@@ -319,9 +319,8 @@ the mesh.
 
 Screen content pictures are those with `sc_class1` = 1. In all intra, MRS and
 MR are mapped to M0 (`enc_handle.c`), so level 1 is not used. 4:2:2 and 4:4:4
-encodes do not use IntraBC yet: `pd_process.c` clears `IntrabcCtrls.enabled`,
-the IntraBC frame flags and `enable_intra_bawp` after the levels
-(`CHKN_UV422_TEMP`), and the encoder forces `--scm 0`.
+encodes use the same levels; the in-place prediction follows the chroma
+subsampling.
 
 ##### Table 4. Morph prediction per supported preset.
 
@@ -386,7 +385,6 @@ because `allow_frame_max_bvp_drl_bits` is 0.
   pictures use IntraBC.
 - At MRS to M3, local BVs never point into the current superblock
   (`ibc_cur_sb` = 0).
-- 4:2:2 and 4:4:4 encodes do not use IntraBC yet (section 3).
 - The AV1-era figures of this appendix (256-pixel delay, call graph) do not
   describe AV2 and were removed.
 
