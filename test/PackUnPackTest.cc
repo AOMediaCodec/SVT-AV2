@@ -166,6 +166,8 @@ class PackMsbTest
     svt_compressed_packmsb_fn tst_fn;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(PackMsbTest);
+
 TEST_P(PackMsbTest, PackMsbTest) {
     run_test();
 };
@@ -316,6 +318,8 @@ class Unpack2bCompress
     uint32_t test_size_;
     svt_unpack_and_2bcompress_fn tst_fn;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Unpack2bCompress);
 
 TEST_P(Unpack2bCompress, Unpack2bCompress) {
     run_test();
@@ -481,6 +485,8 @@ class Pack2dTest : public ::testing::TestWithParam<Pack2d16BitParam> {
     uint32_t test_size_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Pack2dTest);
+
 TEST_P(Pack2dTest, Pack2dTest) {
     run_2d_test();
 };
@@ -619,6 +625,8 @@ class UnPack2d16BitTest : public ::testing::TestWithParam<UnPack2d16BitParam> {
     UnPack2d16BitFunc test_func_;
     uint32_t test_size_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UnPack2d16BitTest);
 
 TEST_P(UnPack2d16BitTest, RunTest) {
     run_2d_test();

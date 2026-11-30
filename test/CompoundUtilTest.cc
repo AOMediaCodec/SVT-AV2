@@ -279,6 +279,8 @@ class BuildCompDiffwtdMaskTest
     SVTRandom rnd_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(BuildCompDiffwtdMaskTest);
+
 TEST_P(BuildCompDiffwtdMaskTest, MatchTest) {
     run_test(DIFFWTD_38);
     run_test(DIFFWTD_38_INV);
@@ -346,6 +348,8 @@ class AomSseTest : public ::testing::TestWithParam<AomSseParam> {
   private:
     SVTRandom rnd_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AomSseTest);
 
 TEST_P(AomSseTest, MatchTest) {
     run_test();
@@ -555,6 +559,8 @@ class AomSubtractBlockTest
     SVTRandom rnd_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AomSubtractBlockTest);
+
 TEST_P(AomSubtractBlockTest, MatchTest) {
     run_test();
 }
@@ -647,6 +653,8 @@ class AomHighbdSubtractBlockTest
   private:
     SVTRandom rnd_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AomHighbdSubtractBlockTest);
 
 TEST_P(AomHighbdSubtractBlockTest, MatchTest) {
     run_test();

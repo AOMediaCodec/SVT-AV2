@@ -159,6 +159,8 @@ class LowbdIntraPredTest
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LowbdIntraPredTest);
+
 TEST_P(LowbdIntraPredTest, match_test) {
     RunTest();
 }

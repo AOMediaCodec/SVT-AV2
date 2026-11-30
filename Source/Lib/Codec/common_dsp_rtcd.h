@@ -39,8 +39,8 @@ extern "C" {
 // Helper Functions
 #if defined ARCH_X86_64 || defined ARCH_AARCH64
 SvtCpuFlags svt_aom_get_cpu_flags();
-SvtCpuFlags svt_aom_get_cpu_flags_to_use();
 #endif
+SvtCpuFlags svt_aom_get_cpu_flags_to_use();
 void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags);
 int  svt_aom_library_built_for_unit_tests(void);
 

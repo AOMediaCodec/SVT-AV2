@@ -102,10 +102,13 @@ set(multi_arch_files
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc
     Convolve8Test.cc
+    FFTTest.cc
     HbdVarianceTest.cc
     MemTest.cc
+    MotionEstimationTest.cc
     PackUnPackTest.cc
     PictureOperatorTest.cc
+    PsnrTest.cc
     ResidualTest.cc
     SadTest.cc
     SatdTest.cc
@@ -130,18 +133,9 @@ set(multi_arch_files
     warp_filter_test_util.cc
     warp_filter_test_util.h)
 
-if(HAVE_X86_PLATFORM)
+if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
   set(x86_arch_files
-      noise_model_test.cc
-      FFTTest.cc
-      MotionEstimationTest.cc
-      PsnrTest.cc
-      frame_error_test.cc)
-endif()
-
-if(HAVE_ARM_PLATFORM)
-  set(arm_arch_files
-      sad_neon_test.cc)
+      noise_model_test.cc)
 endif()
 
 set(arch_neutral_lib_list
@@ -151,7 +145,7 @@ set(arch_neutral_lib_list
     $<TARGET_OBJECTS:CODEC>
     gtest_all)
 
-if(HAVE_X86_PLATFORM)
+if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
   set(x86_arch_lib_list
       $<TARGET_OBJECTS:ASM_SSE2>
       $<TARGET_OBJECTS:ASM_SSSE3>
@@ -163,7 +157,7 @@ if(HAVE_X86_PLATFORM)
   endif()
 endif()
 
-if(HAVE_ARM_PLATFORM)
+if(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
   set(arm_arch_lib_list $<TARGET_OBJECTS:ASM_NEON>)
   if(ENABLE_NEON_RDM)
     list(APPEND arm_arch_lib_list $<TARGET_OBJECTS:ASM_NEON_RDM>)
@@ -182,8 +176,7 @@ if(HAVE_ARM_PLATFORM)
   endif()
 endif()
 
-set(all_files ${arch_neutral_files} ${multi_arch_files} ${x86_arch_files}
-              ${arm_arch_files})
+set(all_files ${arch_neutral_files} ${multi_arch_files} ${x86_arch_files})
 
 set(lib_list ${arch_neutral_lib_list} ${x86_arch_lib_list} ${arm_arch_lib_list})
 

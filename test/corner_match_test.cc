@@ -148,6 +148,8 @@ void AV1CornerMatchTest::RunCheckOutput(int run_times) {
     delete[] input2;
 }
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1CornerMatchTest);
+
 TEST_P(AV1CornerMatchTest, CheckOutput) {
     RunCheckOutput(1);
 }

@@ -224,6 +224,8 @@ class HbdVarianceTest : public ::testing::TestWithParam<HbdVarianceParam> {
     HighBdVarianceFunc tst_func_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HbdVarianceTest);
+
 TEST_P(HbdVarianceTest, ZeroTest) {
     run_zero_test(10);
 };

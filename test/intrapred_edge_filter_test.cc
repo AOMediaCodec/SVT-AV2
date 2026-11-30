@@ -118,6 +118,8 @@ class UpsampleTest : public ::testing::TestWithParam<UPSAMPLE_LBD> {
     int bd_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UpsampleTest);
+
 TEST_P(UpsampleTest, RunTest) {
     RunTest();
 }
@@ -240,6 +242,8 @@ class LowbdFilterEdgeTest : public FilterEdgeTest<uint8_t, FILTER_EDGE_LBD> {
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LowbdFilterEdgeTest);
+
 TEST_P(LowbdFilterEdgeTest, RunTest) {
     RunTest();
 }
@@ -263,6 +267,8 @@ class HighbdFilterEdgeTest : public FilterEdgeTest<uint16_t, FILTER_EDGE_HBD> {
         bd_ = 10;
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HighbdFilterEdgeTest);
 
 TEST_P(HighbdFilterEdgeTest, RunTest) {
     RunTest();

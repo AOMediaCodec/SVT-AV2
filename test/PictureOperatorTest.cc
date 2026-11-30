@@ -119,6 +119,8 @@ class Downsample2DTest
     downsample_2d_fn fn_ptr;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Downsample2DTest);
+
 TEST_P(Downsample2DTest, test) {
     for (int i = 0; i < 20; i++) {
         run_test();

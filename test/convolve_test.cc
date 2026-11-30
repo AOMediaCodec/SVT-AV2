@@ -44,14 +44,7 @@
 #include "utility.h"
 #include "convolve.h"
 #include "filter.h"
-
-#ifdef ARCH_X86_64
-#include "convolve_avx2.h"
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-#include "convolve_neon.h"
-#endif  // ARCH_AARCH64
+#include "inter_prediction.h"
 
 #if defined(_MSC_VER)
 #pragma warning(suppress : 4324)
@@ -82,6 +75,20 @@
 const int kMaxSize = 128 + 32;  // padding
 using svt_av2_test_tool::SVTRandom;
 namespace {
+
+static int32_t get_convolve_tap(const int16_t *filter) {
+    if ((const void *)filter == (const void *)bilinear_filters) {
+        return 2;
+    } else if ((const void *)filter == (const void *)sub_pel_filters_4 ||
+               (const void *)filter == (const void *)sub_pel_filters_4smooth) {
+        return 4;
+    } else if ((const void *)filter == (const void *)sub_pel_filters_8 ||
+               (const void *)filter == (const void *)sub_pel_filters_8smooth) {
+        return 6;
+    } else {
+        return 8;
+    }
+}
 
 using highbd_convolve_func = void (*)(
     const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
@@ -691,6 +698,8 @@ class AV1LbdJntConvolveTest : public AV1LbdConvolveTest {
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1LbdJntConvolveTest);
+
 TEST_P(AV1LbdJntConvolveTest, MatchTest) {
     run_test();
 }
@@ -786,6 +795,8 @@ class AV1LbdSrConvolveTest : public AV1LbdConvolveTest {
     virtual ~AV1LbdSrConvolveTest() {
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1LbdSrConvolveTest);
 
 TEST_P(AV1LbdSrConvolveTest, MatchTest) {
     run_test();
@@ -991,6 +1002,8 @@ class AV1HbdJntConvolveTest : public AV1HbdConvolveTest {
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1HbdJntConvolveTest);
+
 TEST_P(AV1HbdJntConvolveTest, MatchTest) {
     run_test();
 }
@@ -1074,6 +1087,8 @@ class AV1HbdSrConvolveTest : public AV1HbdConvolveTest {
     virtual ~AV1HbdSrConvolveTest() {
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1HbdSrConvolveTest);
 
 TEST_P(AV1HbdSrConvolveTest, MatchTest) {
     run_test();
