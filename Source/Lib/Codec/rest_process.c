@@ -160,8 +160,8 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
                 PictureBufferDesc* ref16        = ref_obj->reference_picture16b;
                 PictureBufferDesc* recon16      = ppcs->enc_dec_ptr->recon_pic_16bit;
                 const uint32_t     color_format = ref16->color_format;
-                const uint32_t     ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
-                const uint32_t     ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
+                const uint32_t     ss_x         = get_chroma_ssx(color_format);
+                const uint32_t     ss_y         = get_chroma_ssy(color_format);
                 const uint32_t     w[3]         = {ref16->width, ref16->width >> ss_x, ref16->width >> ss_x};
                 const uint32_t     h[3]         = {ref16->height, ref16->height >> ss_y, ref16->height >> ss_y};
 

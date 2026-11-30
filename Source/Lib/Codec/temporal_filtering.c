@@ -3097,8 +3097,8 @@ static SvtErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
     SvtAv2EncConfiguration*   config   = &centre_pcs->scs->static_config;
     uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
-    const uint8_t ss_x = (config->encoder_color_format == SVT_YUV444) ? 0 : 1;
-    const uint8_t ss_y = (config->encoder_color_format >= SVT_YUV422) ? 0 : 1;
+    const uint8_t ss_x = get_chroma_ssx(config->encoder_color_format);
+    const uint8_t ss_y = get_chroma_ssy(config->encoder_color_format);
 
     input_pic_buf_desc_init_data.max_width  = src_pic_ptr->width;
     input_pic_buf_desc_init_data.max_height = src_pic_ptr->height;

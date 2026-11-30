@@ -37,9 +37,8 @@ SvtErrorType svt_picture_buffer_desc_ctor_noy8b(PictureBufferDesc* pic_buf, cons
 
     //for 10bit we force split mode + 2b-compressed
     uint32_t       bytes_per_pixel = 1;
-    const uint16_t ss_x            = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t ss_x            = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t ss_y            = get_chroma_ssy(pic_buf_init_data->color_format);
 
     pic_buf->dctor = svt_picture_buffer_desc_dctor;
 
@@ -152,9 +151,8 @@ SvtErrorType svt_picture_buffer_desc_ctor_noy8b(PictureBufferDesc* pic_buf, cons
 SvtErrorType svt_picture_buffer_desc_noy8b_update(PictureBufferDesc* pic_buf, const Ptr object_init_data_ptr) {
     const PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
 
-    const uint16_t ss_x = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t ss_x = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t ss_y = get_chroma_ssy(pic_buf_init_data->color_format);
 
     // Set the Picture Buffer Static variables
     pic_buf->width        = pic_buf_init_data->max_width;
@@ -192,9 +190,8 @@ similar to svt_picture_buffer_desc_ctor, but no allocation is done.
 SvtErrorType svt_picture_buffer_desc_update(PictureBufferDesc* pic_buf, const Ptr object_init_data_ptr) {
     const PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
 
-    const uint16_t ss_x = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t ss_x = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t ss_y = get_chroma_ssy(pic_buf_init_data->color_format);
 
     // Set the Picture Buffer Static variables
     pic_buf->width      = pic_buf_init_data->max_width;
@@ -224,9 +221,8 @@ SvtErrorType svt_picture_buffer_desc_ctor(PictureBufferDesc* pic_buf, const Ptr 
     uint32_t       bytes_per_pixel = (pic_buf_init_data->bit_depth == SVT_EIGHT_BIT) ? 1
               : (pic_buf_init_data->bit_depth <= SVT_SIXTEEN_BIT)                    ? 2
                                                                                      : 4;
-    const uint16_t ss_x            = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t ss_x            = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t ss_y            = get_chroma_ssy(pic_buf_init_data->color_format);
 
     pic_buf->dctor = svt_picture_buffer_desc_dctor;
 
@@ -339,7 +335,7 @@ static size_t svt_pic_buf_desc_pool_init_desc(PictureBufferDesc* pic_buf, const 
     if (init_data->bit_depth > SVT_EIGHT_BIT && init_data->bit_depth <= SVT_SIXTEEN_BIT && init_data->split_mode) {
         bytes_per_pixel = 1;
     }
-    const uint16_t ss_x = init_data->color_format == SVT_YUV444 ? 0 : 1;
+    const uint16_t ss_x = get_chroma_ssx(init_data->color_format);
     const uint16_t ss_y = init_data->color_format == SVT_YUV444 || init_data->color_format == SVT_YUV422 ? 0 : 1;
 
     pic_buf->dctor              = NULL;
@@ -517,9 +513,8 @@ similar to svt_recon_picture_buffer_desc_ctor, but no allocation is done.
  *****************************************/
 SvtErrorType svt_recon_picture_buffer_desc_update(PictureBufferDesc* pic_buf, Ptr object_init_data_ptr) {
     PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t             ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t             ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t             ss_x              = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t             ss_y              = get_chroma_ssy(pic_buf_init_data->color_format);
 
     // Set the Picture Buffer Static variables
     pic_buf->width        = pic_buf_init_data->max_width;
@@ -550,9 +545,8 @@ SvtErrorType svt_recon_picture_buffer_desc_update(PictureBufferDesc* pic_buf, Pt
  *****************************************/
 SvtErrorType svt_recon_picture_buffer_desc_ctor(PictureBufferDesc* pic_buf, Ptr object_init_data_ptr) {
     PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t             ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t             ss_y =
-        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
+    const uint16_t             ss_x              = get_chroma_ssx(pic_buf_init_data->color_format);
+    const uint16_t             ss_y              = get_chroma_ssy(pic_buf_init_data->color_format);
 
     uint32_t bytes_per_pixel = (pic_buf_init_data->bit_depth == SVT_EIGHT_BIT) ? 1 : 2;
 
@@ -771,8 +765,8 @@ Pass bit_depth separately because the SVT buffers have the bitdepth at which the
 while libavm expects the bitdepth of the actual picture (and always packs the data as 16bit).
 */
 void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CONFIG* avm_buf, uint32_t bit_depth) {
-    const int ss_x = (ref_buf->color_format == SVT_YUV444) ? 0 : 1;
-    const int ss_y = (ref_buf->color_format >= SVT_YUV422) ? 0 : 1;
+    const int ss_x = get_chroma_ssx(ref_buf->color_format);
+    const int ss_y = get_chroma_ssy(ref_buf->color_format);
 
     // ref_buf's y/u/v_buffer already point past the border to sample (0,0); negative indexing
     // (used for sub-pel filter taps and mv-driven border reads) accesses the padding.

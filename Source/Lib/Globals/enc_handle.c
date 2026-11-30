@@ -4132,8 +4132,8 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->chroma_format_idc = (uint32_t)(scs->static_config.encoder_color_format);
     scs->encoder_bit_depth = (uint32_t)(scs->static_config.encoder_bit_depth);
     //16bit pipeline
-    scs->subsampling_x     = (scs->chroma_format_idc == SVT_YUV444 ? 0 : 1);
-    scs->subsampling_y     = (scs->chroma_format_idc >= SVT_YUV422 ? 0 : 1);
+    scs->subsampling_x = get_chroma_ssx(scs->chroma_format_idc);
+    scs->subsampling_y = get_chroma_ssy(scs->chroma_format_idc);
     // Force screen-content detection OFF when allintra
     const bool allintra = scs->allintra;
     const bool rtc      = scs->static_config.rtc;
@@ -4601,10 +4601,8 @@ static SvtErrorType downsample_copy_frame_buffer(SequenceControlSet* scs, uint8_
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
 
-    const uint8_t  subsampling_x = (input_pic->color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((input_pic->color_format == SVT_YUV444 || input_pic->color_format == SVT_YUV422)
-                                        ? 0
-                                        : 1);
+    const uint8_t  subsampling_x = get_chroma_ssx(input_pic->color_format);
+    const uint8_t  subsampling_y = get_chroma_ssy(input_pic->color_format);
     const uint32_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (luma_height + subsampling_y) >> subsampling_y;
 
@@ -4698,10 +4696,8 @@ static SvtErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destinat
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
 
-    const uint8_t  subsampling_x = (input_pic->color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((input_pic->color_format == SVT_YUV444 || input_pic->color_format == SVT_YUV422)
-                                        ? 0
-                                        : 1);
+    const uint8_t  subsampling_x = get_chroma_ssx(input_pic->color_format);
+    const uint8_t  subsampling_y = get_chroma_ssy(input_pic->color_format);
     const uint32_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (luma_height + subsampling_y) >> subsampling_y;
 
@@ -5107,9 +5103,8 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     SvtAv2EncConfiguration* config         = &scs->static_config;
     bool                    is_16bit_input = config->encoder_bit_depth > SVT_EIGHT_BIT;
 
-    const uint8_t subsampling_x = (config->encoder_color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t subsampling_y =
-        ((config->encoder_color_format == SVT_YUV444 || config->encoder_color_format == SVT_YUV422) ? 0 : 1);
+    const uint8_t subsampling_x = get_chroma_ssx(config->encoder_color_format);
+    const uint8_t subsampling_y = get_chroma_ssy(config->encoder_color_format);
     const size_t luma_width    = input_pic->width - scs->max_input_pad_right;
     const size_t luma_height   = input_pic->height - scs->max_input_pad_bottom;
     const size_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
