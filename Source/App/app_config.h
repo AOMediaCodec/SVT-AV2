@@ -28,6 +28,15 @@
 extern "C" {
 #endif
 
+// Horizontal / vertical chroma subsampling (log2) of a color format, as in the library
+static inline uint8_t get_chroma_ssx(SvtColorFormat color_format) {
+    return color_format == SVT_YUV444 ? 0 : 1;
+}
+
+static inline uint8_t get_chroma_ssy(SvtColorFormat color_format) {
+    return color_format >= SVT_YUV422 ? 0 : 1;
+}
+
 // Define Cross-Platform 64-bit fseek() and ftell()
 /** The AppExitConditionType type is used to define the App main loop exit
 conditions.

@@ -699,8 +699,8 @@ static void mmap_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferH
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
 
     const uint8_t  color_format  = app_cfg->config.encoder_color_format;
-    const uint8_t  subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1);
+    const uint8_t  subsampling_x = get_chroma_ssx(color_format);
+    const uint8_t  subsampling_y = get_chroma_ssy(color_format);
     const uint32_t chroma_width  = (app_cfg->input_padded_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (app_cfg->input_padded_height + subsampling_y) >> subsampling_y;
 
@@ -758,8 +758,8 @@ static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBuffe
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
 
     const uint8_t  color_format  = app_cfg->config.encoder_color_format;
-    const uint8_t  subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1);
+    const uint8_t  subsampling_x = get_chroma_ssx(color_format);
+    const uint8_t  subsampling_y = get_chroma_ssy(color_format);
     const uint32_t chroma_width  = (app_cfg->input_padded_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (app_cfg->input_padded_height + subsampling_y) >> subsampling_y;
 
@@ -824,8 +824,8 @@ static void buffered_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBuf
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
 
     const uint8_t  color_format  = app_cfg->config.encoder_color_format;
-    const uint8_t  subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1);
+    const uint8_t  subsampling_x = get_chroma_ssx(color_format);
+    const uint8_t  subsampling_y = get_chroma_ssy(color_format);
     const uint32_t chroma_width  = (app_cfg->input_padded_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (app_cfg->input_padded_height + subsampling_y) >> subsampling_y;
 
@@ -863,8 +863,8 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, Config* a
     uint32_t source_width  = app_cfg->config.source_width;
     uint32_t source_height = app_cfg->config.source_height;
     uint32_t luma_size     = source_width * source_height;
-    uint32_t ss_x          = app_cfg->config.encoder_color_format == SVT_YUV444 ? 0 : 1;
-    uint32_t ss_y          = app_cfg->config.encoder_color_format >= SVT_YUV422 ? 0 : 1;
+    uint32_t ss_x          = get_chroma_ssx(app_cfg->config.encoder_color_format);
+    uint32_t ss_y          = get_chroma_ssy(app_cfg->config.encoder_color_format);
     uint32_t chroma_size   = (source_width >> ss_x) * source_height >> ss_y;
 
     double max_sse = max_pix_value * max_pix_value * luma_size;

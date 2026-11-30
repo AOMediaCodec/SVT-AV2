@@ -465,15 +465,15 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
         avm_realloc_tip_frame_buffer_lbd(&pcs->tip_frame.buf,
                                          scs->max_input_luma_width,
                                          scs->max_input_luma_height,
-                                         (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
-                                         (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
+                                         get_chroma_ssx(scs->static_config.encoder_color_format),
+                                         get_chroma_ssy(scs->static_config.encoder_color_format),
                                          AVM_ENC_NO_SCALE_BORDER);
     } else if (svt_aom_get_tip_level(enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,
-                                     (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
-                                     (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
+                                     get_chroma_ssx(scs->static_config.encoder_color_format),
+                                     get_chroma_ssy(scs->static_config.encoder_color_format),
                                      AVM_ENC_NO_SCALE_BORDER,
                                      32,
                                      NULL,
@@ -498,8 +498,8 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint16_t       sb_origin_y;
     SvtErrorType   return_error;
 
-    const uint16_t subsampling_x = (init_data_ptr->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (init_data_ptr->color_format >= SVT_YUV422 ? 0 : 1);
+    const uint16_t subsampling_x = get_chroma_ssx(init_data_ptr->color_format);
+    const uint16_t subsampling_y = get_chroma_ssy(init_data_ptr->color_format);
 
     uint32_t total_tile_cnt = init_data_ptr->tile_row_count * init_data_ptr->tile_column_count;
     uint32_t tile_idx       = 0;
@@ -1127,8 +1127,8 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     AV2_COMMON* const av2_cm         = ppcs->av2_cm;
     av2_cm->width                    = scs->max_input_luma_width;
     av2_cm->height                   = scs->max_input_luma_height;
-    av2_cm->seq_params.subsampling_x = (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1);
-    av2_cm->seq_params.subsampling_y = (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1);
+    av2_cm->seq_params.subsampling_x = get_chroma_ssx(scs->static_config.encoder_color_format);
+    av2_cm->seq_params.subsampling_y = get_chroma_ssy(scs->static_config.encoder_color_format);
 
     return return_error;
 }
@@ -1149,8 +1149,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     SvtErrorType   return_error  = SVT_ErrorNone;
-    const uint16_t subsampling_x = (init_data_ptr->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (init_data_ptr->color_format >= SVT_YUV422 ? 0 : 1);
+    const uint16_t subsampling_x = get_chroma_ssx(init_data_ptr->color_format);
+    const uint16_t subsampling_y = get_chroma_ssy(init_data_ptr->color_format);
 
     object_ptr->dctor = picture_parent_control_set_dctor;
 

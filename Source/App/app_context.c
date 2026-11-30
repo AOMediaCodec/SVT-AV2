@@ -37,8 +37,8 @@ static SvtErrorType allocate_frame_buffer(Config* app_cfg, SvtIOFormat* input_pt
 
     // Chroma subsampling
     const SvtColorFormat color_format  = (SvtColorFormat)cfg->encoder_color_format;
-    const uint8_t        subsampling_x = color_format == SVT_YUV444 ? 0 : 1;
-    const uint8_t        subsampling_y = (color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1;
+    const uint8_t        subsampling_x = get_chroma_ssx(color_format);
+    const uint8_t        subsampling_y = get_chroma_ssy(color_format);
 
     // Determine size of each plane
     const size_t luma_8bit_size = app_cfg->input_padded_width * app_cfg->input_padded_height *
@@ -112,11 +112,8 @@ static SvtErrorType allocate_input_buffers(Config* app_cfg) {
 }
 
 static SvtErrorType allocate_output_recon_buffers(Config* app_cfg) {
-    const uint8_t subsampling_x = app_cfg->config.encoder_color_format == SVT_YUV444 ? 0 : 1;
-    const uint8_t subsampling_y = (app_cfg->config.encoder_color_format == SVT_YUV444 ||
-                                   app_cfg->config.encoder_color_format == SVT_YUV422)
-        ? 0
-        : 1;
+    const uint8_t subsampling_x = get_chroma_ssx(app_cfg->config.encoder_color_format);
+    const uint8_t subsampling_y = get_chroma_ssy(app_cfg->config.encoder_color_format);
 
     const size_t ten_bit       = (app_cfg->config.encoder_bit_depth > 8);
     const size_t luma_size     = app_cfg->input_padded_width * app_cfg->input_padded_height;
@@ -158,11 +155,8 @@ static SvtErrorType preload_frames_info_ram(Config* app_cfg) {
     int32_t       input_padded_width  = app_cfg->input_padded_width;
     int32_t       input_padded_height = app_cfg->input_padded_height;
     size_t        read_size;
-    const uint8_t subsampling_x = (app_cfg->config.encoder_color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t subsampling_y = (app_cfg->config.encoder_color_format == SVT_YUV444 ||
-                                   app_cfg->config.encoder_color_format == SVT_YUV422)
-        ? 0
-        : 1;
+    const uint8_t subsampling_x = get_chroma_ssx(app_cfg->config.encoder_color_format);
+    const uint8_t subsampling_y = get_chroma_ssy(app_cfg->config.encoder_color_format);
     const size_t  chroma_width  = (app_cfg->input_padded_width + subsampling_x) >> subsampling_x;
     const size_t  chroma_height = (app_cfg->input_padded_height + subsampling_y) >> subsampling_y;
 

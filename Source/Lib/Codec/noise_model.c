@@ -2165,8 +2165,8 @@ SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, Ptr 
     ResolutionRange          input_resolution;
 
     int32_t chroma_sub_log2[2] = {1, 1}; //todo: send chroma subsampling
-    chroma_sub_log2[0]         = (init_data_ptr->encoder_color_format == SVT_YUV444 ? 0 : 1);
-    chroma_sub_log2[1]         = (init_data_ptr->encoder_color_format >= SVT_YUV422 ? 0 : 1);
+    chroma_sub_log2[0]         = get_chroma_ssx(init_data_ptr->encoder_color_format);
+    chroma_sub_log2[1]         = get_chroma_ssy(init_data_ptr->encoder_color_format);
 
     object_ptr->dctor = denoise_and_model_dctor;
 

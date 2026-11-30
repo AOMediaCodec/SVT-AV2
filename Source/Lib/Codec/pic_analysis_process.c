@@ -77,12 +77,12 @@ SvtErrorType svt_aom_picture_analysis_context_ctor(ThreadContext* thread_ctx, co
 
 void svt_aom_down_sample_chroma(PictureBufferDesc* input_pic, PictureBufferDesc* outputPicturePtr) {
     uint32_t       input_color_format  = input_pic->color_format;
-    const uint16_t input_subsampling_x = (input_color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t input_subsampling_y = (input_color_format >= SVT_YUV422 ? 0 : 1);
+    const uint16_t input_subsampling_x = get_chroma_ssx(input_color_format);
+    const uint16_t input_subsampling_y = get_chroma_ssy(input_color_format);
 
     uint32_t       output_color_format  = outputPicturePtr->color_format;
-    const uint16_t output_subsampling_x = (output_color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t output_subsampling_y = (output_color_format >= SVT_YUV422 ? 0 : 1);
+    const uint16_t output_subsampling_x = get_chroma_ssx(output_color_format);
+    const uint16_t output_subsampling_y = get_chroma_ssy(output_color_format);
 
     uint32_t stride_in, stride_out;
 
@@ -743,8 +743,8 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlS
     bool is16_bit_input = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     uint32_t       color_format  = input_pic->color_format;
-    const uint16_t subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (color_format >= SVT_YUV422 ? 0 : 1);
+    const uint16_t subsampling_x = get_chroma_ssx(color_format);
+    const uint16_t subsampling_y = get_chroma_ssy(color_format);
 
     // Input Picture Padding
     pad_input_picture(input_pic->y_buffer,
@@ -818,8 +818,8 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceCo
     assert(scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
     uint32_t      color_format  = input_pic->color_format;
-    const uint8_t subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
-    const uint8_t subsampling_y = ((color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1);
+    const uint8_t subsampling_x = get_chroma_ssx(color_format);
+    const uint8_t subsampling_y = get_chroma_ssy(color_format);
 
     // Input Picture Padding
     uint16_t* y_buffer = (uint16_t*)(input_pic->y_buffer);
