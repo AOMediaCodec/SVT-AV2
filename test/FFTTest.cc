@@ -105,6 +105,8 @@ class FFT2DTest : public ::testing::TestWithParam<FFT2DTestParam> {
         output_ref_; /**< output buufer for FFT/iFFT reference function*/
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FFT2DTest);
+
 TEST_P(FFT2DTest, RunFFTAccuracyCheck) {
     SVTRandom rnd(0.0f, 1.0f);
     const int test_times = 5000;
@@ -154,6 +156,7 @@ TEST_P(FFT2DTest, RunFFTIFCheck) {
     }
 }
 
+#ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     FFT, FFT2DTest,
     ::testing::Values(
@@ -177,6 +180,7 @@ INSTANTIATE_TEST_SUITE_P(
                        svt_aom_ifft16x16_float_c, 16),
         FFT2DTestParam(svt_aom_fft32x32_float_avx2, svt_aom_fft32x32_float_c,
                        svt_aom_ifft32x32_float_c, 32)));
+#endif  // ARCH_X86_64
 
 class IFFT2DTest : public ::testing::TestWithParam<IFFT2DTestParam> {
   public:
@@ -206,6 +210,8 @@ class IFFT2DTest : public ::testing::TestWithParam<IFFT2DTestParam> {
         output_ref_; /**< output buufer for IFFT reference function*/
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IFFT2DTest);
+
 TEST_P(IFFT2DTest, RunIFFTAccuracyCheck) {
     SVTRandom rnd(0.0f, 1.0f);
     const int test_times = 5000;
@@ -231,6 +237,7 @@ TEST_P(IFFT2DTest, RunIFFTAccuracyCheck) {
     };
 }
 
+#ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     IFFT, IFFT2DTest,
     ::testing::Values(
@@ -241,4 +248,5 @@ INSTANTIATE_TEST_SUITE_P(
                         16),
         IFFT2DTestParam(svt_aom_ifft32x32_float_avx2, svt_aom_ifft32x32_float_c,
                         32)));
+#endif  // ARCH_X86_64
 }  // namespace

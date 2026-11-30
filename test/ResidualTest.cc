@@ -221,6 +221,8 @@ class ResidualKernel8BitTest
     uint32_t test_size_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ResidualKernel8BitTest);
+
 TEST_P(ResidualKernel8BitTest, MatchTest) {
     run_test();
 };

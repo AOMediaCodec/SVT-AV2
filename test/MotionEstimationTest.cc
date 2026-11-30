@@ -13,7 +13,6 @@
 #include "gtest/gtest.h"
 #include "aom_dsp_rtcd.h"
 #include "definitions.h"
-#include "compute_sad_avx2.h"
 #include "compute_sad_c.h"
 #include "me_sad_calculation.h"
 #include "motion_estimation.h"
@@ -60,6 +59,7 @@ AomSadMultiDFn aom_sad_4d_c_func_ptr_array[num_sad] = {
     svt_aom_sad64x64x4d_c,  svt_aom_sad64x128x4d_c, svt_aom_sad128x64x4d_c,
     svt_aom_sad128x128x4d_c};
 
+#ifdef ARCH_X86_64
 AomSadFn aom_sad_avx2_func_ptr_array[num_sad] = {
     svt_aom_sad4x4_avx2,    svt_aom_sad4x8_avx2,    svt_aom_sad4x16_avx2,
     svt_aom_sad8x4_avx2,    svt_aom_sad8x8_avx2,    svt_aom_sad8x16_avx2,
@@ -82,6 +82,32 @@ AomSadMultiDFn aom_sad_4d_avx2_func_ptr_array[num_sad] = {
     svt_aom_sad64x16x4d_avx2,  svt_aom_sad64x32x4d_avx2,
     svt_aom_sad64x64x4d_avx2,  svt_aom_sad64x128x4d_avx2,
     svt_aom_sad128x64x4d_avx2, svt_aom_sad128x128x4d_avx2};
+#endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+AomSadFn aom_sad_neon_func_ptr_array[num_sad] = {
+    svt_aom_sad4x4_neon,    svt_aom_sad4x8_neon,    svt_aom_sad4x16_neon,
+    svt_aom_sad8x4_neon,    svt_aom_sad8x8_neon,    svt_aom_sad8x16_neon,
+    svt_aom_sad8x32_neon,   svt_aom_sad16x4_neon,   svt_aom_sad16x8_neon,
+    svt_aom_sad16x16_neon,  svt_aom_sad16x32_neon,  svt_aom_sad16x64_neon,
+    svt_aom_sad32x8_neon,   svt_aom_sad32x16_neon,  svt_aom_sad32x32_neon,
+    svt_aom_sad32x64_neon,  svt_aom_sad64x16_neon,  svt_aom_sad64x32_neon,
+    svt_aom_sad64x64_neon,  svt_aom_sad64x128_neon, svt_aom_sad128x64_neon,
+    svt_aom_sad128x128_neon};
+
+AomSadMultiDFn aom_sad_4d_neon_func_ptr_array[num_sad] = {
+    svt_aom_sad4x4x4d_neon,    svt_aom_sad4x8x4d_neon,
+    svt_aom_sad4x16x4d_neon,   svt_aom_sad8x4x4d_neon,
+    svt_aom_sad8x8x4d_neon,    svt_aom_sad8x16x4d_neon,
+    svt_aom_sad8x32x4d_neon,   svt_aom_sad16x4x4d_neon,
+    svt_aom_sad16x8x4d_neon,   svt_aom_sad16x16x4d_neon,
+    svt_aom_sad16x32x4d_neon,  svt_aom_sad16x64x4d_neon,
+    svt_aom_sad32x8x4d_neon,   svt_aom_sad32x16x4d_neon,
+    svt_aom_sad32x32x4d_neon,  svt_aom_sad32x64x4d_neon,
+    svt_aom_sad64x16x4d_neon,  svt_aom_sad64x32x4d_neon,
+    svt_aom_sad64x64x4d_neon,  svt_aom_sad64x128x4d_neon,
+    svt_aom_sad128x64x4d_neon, svt_aom_sad128x128x4d_neon};
+#endif  // ARCH_AARCH64
 
 static void init_data_sadMxN(uint8_t **src_ptr, uint32_t *src_stride,
                              uint8_t **ref_ptr, uint32_t *ref_stride) {
@@ -278,6 +304,7 @@ void sadMxNx4d_speed_test(const AomSadMultiDFn *const func_table) {
     uninit_data(src_ptr, ref_ptr[0]);
 }
 
+#ifdef ARCH_X86_64
 TEST(MotionEstimation_avx2, sadMxN_match) {
     sadMxN_match_test(aom_sad_avx2_func_ptr_array);
 }
@@ -362,3 +389,14 @@ TEST(AVX512_MotionEstimation_avx512, DISABLED_sadMxNx4d_speed) {
 }
 
 #endif  // EN_AVX512_SUPPORT
+#endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+TEST(MotionEstimation_neon, sadMxN_match) {
+    sadMxN_match_test(aom_sad_neon_func_ptr_array);
+}
+
+TEST(MotionEstimation_neon, sadMxNx4d_match) {
+    sadMxNx4d_match_test(aom_sad_4d_neon_func_ptr_array);
+}
+#endif  // ARCH_AARCH64

@@ -549,6 +549,8 @@ class VarianceTest : public ::testing::TestWithParam<VarianceParam> {
     VARIANCE_NXM_FUNC func_asm_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VarianceTest);
+
 TEST_P(VarianceTest, ZeroTest) {
     run_zero_test();
 };

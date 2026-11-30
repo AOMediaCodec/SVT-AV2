@@ -525,6 +525,8 @@ uint8_t *Convolve8Test::ref_ = nullptr;
 uint8_t *Convolve8Test::output_ = nullptr;
 uint8_t *Convolve8Test::output_ref_ = nullptr;
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Convolve8Test);
+
 TEST_P(Convolve8Test, GuardBlocks) {
     CheckGuardBlocks();
 }

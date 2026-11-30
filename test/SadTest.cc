@@ -845,6 +845,8 @@ class Allsad8x8_CalculationTest
     svt_ext_all_sad_calculation_8x8_16x16_fn test_func_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Allsad8x8_CalculationTest);
+
 TEST_P(Allsad8x8_CalculationTest, check_sad8x8) {
     check_sad();
 }
@@ -1243,6 +1245,8 @@ class Extsad8x8_CalculationTest
 
     svt_ext_sad_calculation_8x8_16x16_fn test_func_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Extsad8x8_CalculationTest);
 
 TEST_P(Extsad8x8_CalculationTest, check_sad8x8) {
     check_sad8x8();
@@ -1700,6 +1704,8 @@ BlkSize TEST_BLOCK_SAD_SIZES[] = {
     BlkSize(64, 32),  BlkSize(64, 48),  BlkSize(64, 64),  BlkSize(64, 128),
     BlkSize(128, 4),  BlkSize(128, 8),  BlkSize(128, 16), BlkSize(128, 24),
     BlkSize(128, 32), BlkSize(128, 48), BlkSize(128, 64), BlkSize(128, 128)};
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SADTestSubSample16bit);
 
 TEST_P(SADTestSubSample16bit, SADTestSubSample16bit) {
     test_sad_sizes(

@@ -458,6 +458,9 @@ class TemporalFilterTestPlanewiseMedium
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterTestPlanewiseMedium);
+
 TEST_P(TemporalFilterTestPlanewiseMedium, OperationCheck) {
     // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
     for (int format = 0; format < 3; format++) {
@@ -671,6 +674,9 @@ class TemporalFilterZZTestPlanewiseMedium
         }
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterZZTestPlanewiseMedium);
 
 TEST_P(TemporalFilterZZTestPlanewiseMedium, OperationCheck) {
     // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
@@ -1210,6 +1216,9 @@ class TemporalFilterTestPlanewiseMediumHbd
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterTestPlanewiseMediumHbd);
+
 TEST_P(TemporalFilterTestPlanewiseMediumHbd, OperationCheck) {
     // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
     for (int format = 0; format < 3; format++) {
@@ -1560,6 +1569,9 @@ class TemporalFilterZZTestPlanewiseMediumHbd
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterZZTestPlanewiseMediumHbd);
+
 TEST_P(TemporalFilterZZTestPlanewiseMediumHbd, OperationCheck) {
     // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
     for (int format = 0; format < 3; format++) {
@@ -1736,6 +1748,9 @@ class TemporalFilterTestGetFinalFilteredPixels
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterTestGetFinalFilteredPixels);
+
 TEST_P(TemporalFilterTestGetFinalFilteredPixels, RunTest) {
     for (int i = 0; i < 100; ++i) {
         RunTest(false);
@@ -1892,6 +1907,9 @@ class TemporalFilterTestApplyFilteringCentralLbd
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterTestApplyFilteringCentralLbd);
+
 TEST_P(TemporalFilterTestApplyFilteringCentralLbd, RunTest) {
     for (int i = 0; i < 100; ++i) {
         RunTest();
@@ -1929,6 +1947,9 @@ class TemporalFilterTestApplyFilteringCentralHbd
         test_func_ = GetParam();
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(
+    TemporalFilterTestApplyFilteringCentralHbd);
 
 TEST_P(TemporalFilterTestApplyFilteringCentralHbd, RunTest) {
     for (int i = 0; i < 100; ++i) {
@@ -2083,11 +2104,16 @@ class EstimateNoiseTestFP
     int stride;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EstimateNoiseTestFP);
+
 TEST_P(EstimateNoiseTestFP, fixed_point) {
     RunTest();
 }
 
 using EstimateNoiseSpeedTestFP = EstimateNoiseTestFP;
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EstimateNoiseSpeedTestFP);
+
 TEST_P(EstimateNoiseSpeedTestFP, DISABLED_Speed) {
     SpeedTest();
 }
@@ -2095,11 +2121,16 @@ TEST_P(EstimateNoiseSpeedTestFP, DISABLED_Speed) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 using EstimateNoiseTestFPHbd = EstimateNoiseTestFP;
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EstimateNoiseTestFPHbd);
+
 TEST_P(EstimateNoiseTestFPHbd, fixed_point) {
     RunTest();
 }
 
 using EstimateNoiseSpeedTestFPHbd = EstimateNoiseTestFP;
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(EstimateNoiseSpeedTestFPHbd);
+
 TEST_P(EstimateNoiseSpeedTestFPHbd, DISABLED_Speed) {
     SpeedTest();
 }

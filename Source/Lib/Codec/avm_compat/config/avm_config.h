@@ -30,19 +30,15 @@
 #ifndef HAVE_NEON
 #define HAVE_NEON 1
 #endif
-#ifndef HAVE_AVX2
+#undef HAVE_AVX2
 #define HAVE_AVX2 0
-#endif
-#ifndef HAVE_SSE4_1
+#undef HAVE_SSE4_1
 #define HAVE_SSE4_1 0
-#endif
-#ifndef HAVE_SSSE3
+#undef HAVE_SSSE3
 #define HAVE_SSSE3 0
-#endif
-#ifndef HAVE_SSE2
+#undef HAVE_SSE2
 #define HAVE_SSE2 0
-#endif
-#else
+#elif defined ARCH_X86_64
 #ifndef HAVE_AVX2
 #define HAVE_AVX2 1
 #endif
@@ -55,9 +51,8 @@
 #ifndef HAVE_SSE2
 #define HAVE_SSE2 1
 #endif
-#ifndef HAVE_NEON
+#undef HAVE_NEON
 #define HAVE_NEON 0
-#endif
 #endif
 
 #ifdef _WIN32

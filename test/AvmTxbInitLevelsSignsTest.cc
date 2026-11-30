@@ -130,6 +130,8 @@ class AvmTxbInitLevelsSignsTest
     int8_t tst_signs_[TX_PAD_2D];
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmTxbInitLevelsSignsTest);
+
 TEST_P(AvmTxbInitLevelsSignsTest, MatchesC) {
     RunRandomTest(200);
 }

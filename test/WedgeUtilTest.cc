@@ -156,6 +156,8 @@ class WedgeSignFromResidualsTest
     WedgeSignFromResidualsFunc test_func_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WedgeSignFromResidualsTest);
+
 TEST_P(WedgeSignFromResidualsTest, RandomTest) {
     MaskSignRandomTest();
 }
@@ -233,6 +235,8 @@ class WedgeComputeDeltaSquaresTest
 
     WedgeComputeDeltaSquaresFunc test_func_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WedgeComputeDeltaSquaresTest);
 
 // element-by-element calculate the difference of square
 TEST_P(WedgeComputeDeltaSquaresTest, ComputeDeltaSquareTest) {
@@ -348,6 +352,8 @@ class WedgeSseFromResidualsTest
     WedgeSseFromResidualsFunc test_func_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(WedgeSseFromResidualsTest);
+
 // calculate the sse of two prediction combined with mask m
 TEST_P(WedgeSseFromResidualsTest, RandomTest) {
     SseFromResidualRandomTest();
@@ -417,6 +423,8 @@ class AomSumSquaresTest : public ::testing::TestWithParam<AomHSumSquaresParam> {
   private:
     SVTRandom rnd_;
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AomSumSquaresTest);
 
 TEST_P(AomSumSquaresTest, MatchTest) {
     run_test();

@@ -304,6 +304,8 @@ class LowbdZ1PredTest : public DrPredTest<uint8_t, Z1_LBD>,
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LowbdZ1PredTest);
+
 TEST_P(LowbdZ1PredTest, MatchTest) {
     RunAllTest();
 }
@@ -361,6 +363,8 @@ class LowbdZ2PredTest : public DrPredTest<uint8_t, Z2_LBD>,
     }
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LowbdZ2PredTest);
+
 TEST_P(LowbdZ2PredTest, MatchTest) {
     RunAllTest();
 }
@@ -416,6 +420,8 @@ class LowbdZ3PredTest : public DrPredTest<uint8_t, Z3_LBD>,
                   dy_);
     }
 };
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LowbdZ3PredTest);
 
 TEST_P(LowbdZ3PredTest, MatchTest) {
     RunAllTest();

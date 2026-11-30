@@ -255,6 +255,8 @@ class ComputeMeanFour8x8Test
     uint8_t* input_;
 };
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ComputeMeanFour8x8Test);
+
 TEST_P(ComputeMeanFour8x8Test, MatchTest) {
     run_test();
 }
