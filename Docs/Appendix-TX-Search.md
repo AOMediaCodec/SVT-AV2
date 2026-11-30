@@ -216,19 +216,19 @@ internally, without effect).
 
 ##### Table 3. Control flags.
 
-| **Flag**                     | **Level (Sequence/Picture/Block)** | **Description**                                                                                       |
-| ---------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| enable_ist, enable_inter_ist | Sequence                           | 1 when `USE_FIXED_PTX_STX` is 1 (current value), else 0. `enable_inter_ist` is 0 for 4:2:2 and 4:4:4. |
-| enable_inter_ddt             | Sequence                           | 1 (always, except single picture header).                                                             |
-| enable_cctx                  | Sequence                           | 1 when the CCTX level is not 0 and the input is not monochrome.                                       |
-| enable_chroma_dctonly        | Sequence                           | 0: chroma uses the derived transform type.                                                            |
-| reduced_tx_part_set          | Sequence                           | 1 when the sequence TXS level is 0.                                                                   |
-| tx_mode                      | Picture                            | `TX_MODE_SELECT` when `txs_level` is not 0, else `TX_MODE_LARGEST`.                                   |
-| reduced_tx_set               | Picture                            | 0.                                                                                                    |
-| txt_level                    | Picture                            | TX type search level (`svt_aom_set_txt_controls()`).                                                  |
-| txs_level                    | Picture                            | TX partition search level (`set_txs_controls()`).                                                     |
-| cctx_level                   | Picture                            | CCTX search level (`svt_aom_set_cctx_controls()`).                                                    |
-| USE_FIXED_PTX_STX            | Build                              | `svt_av2_debug_macros.h`, currently 1: enables IST in the sequence header and the forward IST.        |
+| **Flag**                     | **Level (Sequence/Picture/Block)** | **Description**                                                                                |
+| ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| enable_ist, enable_inter_ist | Sequence                           | 1 when `USE_FIXED_PTX_STX` is 1 (current value), else 0.                                       |
+| enable_inter_ddt             | Sequence                           | 1 (always, except single picture header).                                                      |
+| enable_cctx                  | Sequence                           | 1 when the CCTX level is not 0 and the input is not monochrome.                                |
+| enable_chroma_dctonly        | Sequence                           | 0: chroma uses the derived transform type.                                                     |
+| reduced_tx_part_set          | Sequence                           | 1 when the sequence TXS level is 0.                                                            |
+| tx_mode                      | Picture                            | `TX_MODE_SELECT` when `txs_level` is not 0, else `TX_MODE_LARGEST`.                            |
+| reduced_tx_set               | Picture                            | 0.                                                                                             |
+| txt_level                    | Picture                            | TX type search level (`svt_aom_set_txt_controls()`).                                           |
+| txs_level                    | Picture                            | TX partition search level (`set_txs_controls()`).                                              |
+| cctx_level                   | Picture                            | CCTX search level (`svt_aom_set_cctx_controls()`).                                             |
+| USE_FIXED_PTX_STX            | Build                              | `svt_av2_debug_macros.h`, currently 1: enables IST in the sequence header and the forward IST. |
 
 `svt_av2_debug_macros.h` also defines `USE_SET_IDX`, `USE_KERNEL_IDX`,
 `FTR_PRIMARY_TX_*`, `AV2_PRIMARY_TX_ENABLE_MASK` and `FTR_FORCE_PRIMARY_TX`;
@@ -316,9 +316,7 @@ to M5, screen content pictures (`sc_class1` = 1) use TXS level 8, a square
 (NONE or SPLIT) TX partition search with `TX_MODE_SELECT`; the sequence TXS
 level, derived without the screen content class, stays 0, so
 `reduced_tx_part_set` is still 1. TXS levels 2 and 7 are not used by the
-supported presets; level 5 is only reached through the QP banding below. For
-4:2:2 and 4:4:4, `enable_inter_ist` is 0 in the
-sequence header: the inter IST is not supported yet for them.
+supported presets; level 5 is only reached through the QP banding below.
 
 QP banding in `svt_aom_get_txs_level_default()` (not at MRS and MR, and not
 for screen content pictures, `sc_class1` = 1): when the sequence
@@ -332,19 +330,19 @@ used when `MACROBLOCKD::bd` is 8); 10-bit encodes run it at 10 bits.
 
 ## 4. Signaling
 
-| **Syntax element**                                                   | **Where**            | **Value / writer**                                                                                                               |
-| -------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| enable_intra_ist, enable_inter_ist                                   | Sequence header      | 1, 1 (`enable_inter_ist` 0 for 4:2:2 and 4:4:4) (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`) |
-| enable_chroma_dctonly                                                | Sequence header      | 0                                                                                                                                |
-| enable_inter_ddt                                                     | Sequence header      | 1                                                                                                                                |
-| reduced_tx_part_set                                                  | Sequence header      | 1 when the sequence TXS level is 0 (always at M3 to M5; at M0-M2 only with QP banding), else 0                                   |
-| enable_cctx                                                          | Sequence header      | 1 (random access: MRS to M5; all intra: M0 to M3)                                                                                |
-| tx_mode_select                                                       | Frame header         | 1 when `txs_level` is not 0 (0 at M3 to M5, except screen content pictures)                                                      |
-| reduced_tx_set                                                       | Frame header         | 0                                                                                                                                |
-| tx_do_partition, tx_partition_type, tx_2or3_partition_type           | Block                | `write_tx_partition()` (`entropy_coding.c`)                                                                                      |
-| is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                                                                                        |
-| sec_tx_type, most_probable_stx_set                                   | Luma transform block | `av2_write_sec_tx_type()` (`entropy_coding.c`)                                                                                   |
-| cctx_type                                                            | U transform block    | `av2_write_cctx_type()` (`avm_bitstream.c`)                                                                                      |
+| **Syntax element**                                                   | **Where**            | **Value / writer**                                                                             |
+| -------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
+| enable_intra_ist, enable_inter_ist                                   | Sequence header      | 1, 1 (`write_sequence_transform_quant_entropy_group_tool_flags()`, `avm_bitstream.c`)          |
+| enable_chroma_dctonly                                                | Sequence header      | 0                                                                                              |
+| enable_inter_ddt                                                     | Sequence header      | 1                                                                                              |
+| reduced_tx_part_set                                                  | Sequence header      | 1 when the sequence TXS level is 0 (always at M3 to M5; at M0-M2 only with QP banding), else 0 |
+| enable_cctx                                                          | Sequence header      | 1 (random access: MRS to M5; all intra: M0 to M3)                                              |
+| tx_mode_select                                                       | Frame header         | 1 when `txs_level` is not 0 (0 at M3 to M5, except screen content pictures)                    |
+| reduced_tx_set                                                       | Frame header         | 0                                                                                              |
+| tx_do_partition, tx_partition_type, tx_2or3_partition_type           | Block                | `write_tx_partition()` (`entropy_coding.c`)                                                    |
+| is_long_side_dct, inter_tx_type, inter_tx_type_offset, intra_tx_type | Luma transform block | `av2_write_tx_type()` (`avm_bitstream.c`)                                                      |
+| sec_tx_type, most_probable_stx_set                                   | Luma transform block | `av2_write_sec_tx_type()` (`entropy_coding.c`)                                                 |
+| cctx_type                                                            | U transform block    | `av2_write_cctx_type()` (`avm_bitstream.c`)                                                    |
 
 The per-transform-block elements are written from `av2_write_sig_txtype()`
 (`avm_compat/av2/encoder/encodetxb.c`).

@@ -46,8 +46,7 @@ Picture Analysis process; with `--lp 1`, it runs in Picture Decision.
 `copy_api_from_app()` keeps `--scm` for presets up to M8 (all supported
 presets); at M9 and above it forces `--scm 0`. In all intra coding, `--scm 2`
 is kept up to M7. `--tune 3` (IQ) forces `--scm 2`. 4:2:2 and 4:4:4 input
-forces `--scm 0`: the screen content tools do not support these formats yet
-(`copy_api_from_app()`). The detector works on
+uses the same screen content tools as 4:2:0. The detector works on
 8-bit samples; for 10-bit input it uses the 8 most significant bits
 (`enhanced_pic`).
 
@@ -145,8 +144,7 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   on for the frame. IntraBC in inter frames is local only
   (`allow_global_intrabc` = 0). Natural content I pictures also use IntraBC
   at MRS to M2 (level 2 at MRS to M0, level 3 at M1 and M2; all intra: M0 and
-  M1, level 3), without palette. 4:2:2 and 4:4:4 encodes use no IntraBC
-  (`pd_process.c`).
+  M1, level 3), without palette.
 - **Optical flow MV search**: with `allow_screen_content_tools`, the AVM
   full-pel search adds optical flow iterations for `NEWMV`, `WARP_NEWMV` and
   `WARPMV` (see the

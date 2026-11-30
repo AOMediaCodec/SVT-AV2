@@ -418,18 +418,17 @@ deblocking filter to be on and is off for screen content class 1.
 
 ##### Table 7. SDP levels (`svt_aom_get_sdp_level()`, `set_sdp_ctrls()`).
 
-| **Level** | **Used by**                             | **intra_sdp** | **ext_sdp** | **max_region_size** | **region_follow_tree** | **region_cost_bound (%)** | **region_intra_margin (%)** | **base_layer_only** |
-| --------- | --------------------------------------- | ------------- | ----------- | ------------------- | ---------------------- | ------------------------- | --------------------------- | ------------------- |
-| 0         | -                                       | 0             | 0           | -                   | -                      | -                         | -                           | -                   |
-| 1         | M1 to M5; MRS to M0 for 4:2:2 and 4:4:4 | 1             | 0           | -                   | -                      | -                         | -                           | -                   |
-| 2         | MRS                                     | 1             | 1           | 64                  | 1                      | 100                       | 0 (off)                     | 0                   |
-| 3         | -                                       | 1             | 1           | 64                  | 1                      | 90                        | 0 (off)                     | 0                   |
-| 4         | MR, M0                                  | 1             | 1           | 64                  | 1                      | 90                        | 50                          | 0                   |
-| 5         | -                                       | 1             | 1           | 64                  | 1                      | 90                        | 50                          | 1                   |
+| **Level** | **Used by** | **intra_sdp** | **ext_sdp** | **max_region_size** | **region_follow_tree** | **region_cost_bound (%)** | **region_intra_margin (%)** | **base_layer_only** |
+| --------- | ----------- | ------------- | ----------- | ------------------- | ---------------------- | ------------------------- | --------------------------- | ------------------- |
+| 0         | -           | 0             | 0           | -                   | -                      | -                         | -                           | -                   |
+| 1         | M1 to M5    | 1             | 0           | -                   | -                      | -                         | -                           | -                   |
+| 2         | MRS         | 1             | 1           | 64                  | 1                      | 100                       | 0 (off)                     | 0                   |
+| 3         | -           | 1             | 1           | 64                  | 1                      | 90                        | 0 (off)                     | 0                   |
+| 4         | MR, M0      | 1             | 1           | 64                  | 1                      | 90                        | 50                          | 0                   |
+| 5         | -           | 1             | 1           | 64                  | 1                      | 90                        | 50                          | 1                   |
 
-The SDP level is set per sequence from `--preset`. Extended SDP is not
-supported yet for 4:2:2 and 4:4:4: `set_param_based_on_input()` then uses
-level 1 (intra SDP only). `region_follow_tree` = 1
+The SDP level is set per sequence from `--preset`, the same for 4:2:0, 4:2:2
+and 4:4:4. `region_follow_tree` = 1
 means the luma tree of an intra region follows the partition of the normal
 tree at the same place and only the intra modes are searched.
 `region_cost_bound` and `region_intra_margin` are described in step 9 of the
@@ -520,7 +519,7 @@ Sequence header (`av2_fill_sequence_header_defaults()` in
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | use_256x256_superblock, use_128x128_superblock           | From `super_block_size`.                                                                                                                                                                          |
 | enable_sdp                                               | 1 (`intra_sdp`) at MRS to M5, 0 for monochrome.                                                                                                                                                   |
-| enable_extended_sdp                                      | 1 (`ext_sdp`) at MRS, MR and M0, 0 at M1 to M5; 0 for 4:2:2 and 4:4:4, when `enable_sdp` is 0 or with a single picture header.                                                                    |
+| enable_extended_sdp                                      | 1 (`ext_sdp`) at MRS, MR and M0, 0 at M1 to M5; 0 when `enable_sdp` is 0 or with a single picture header.                                                                                         |
 | enable_ext_partitions                                    | 1 at MRS, MR and M0, 0 at M1 to M5.                                                                                                                                                               |
 | enable_uneven_4way_partitions                            | 1 at MRS, and at MR and M0 up to 240p, 0 otherwise.                                                                                                                                               |
 | reduce_pb_aspect_ratio, max_pb_aspect_ratio_log2_minus_1 | 0 (ratio 8) at MRS, MR and M0; 1 and 1 (ratio 4) at M1 to M5. In random access and low delay with `--scm` 1 or 2 (the default), 0 (ratio 8) at MRS to M4 (`av2_fill_sequence_header_defaults()`). |

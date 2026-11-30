@@ -62,9 +62,8 @@ _10-bit yuv420p10le_\
 The output has the same bit depth and chroma format as the input. 4:2:2 and
 4:4:4 raw files have the same plane layout, with chroma planes of half width
 and full height (4:2:2) or full size (4:4:4). For 4:2:2 and 4:4:4 the encoder
-uses a reduced set of coding tools for now (no temporal filtering and no
-screen content tools; see
-[AV2 Feature Support](AV2-Feature-Support.md#24-formats-profiles-and-levels)),
+uses the same coding tools as for 4:2:0, with intra blocks limited to 64x64
+(see [AV2 Feature Support](AV2-Feature-Support.md#24-formats-profiles-and-levels)),
 and the stream uses profile 3 (4:2:2) or 4 (4:4:4): if `--profile` does not
 allow the chroma format, `svtav2` changes it with a warning.
 

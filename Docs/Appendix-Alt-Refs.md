@@ -62,10 +62,6 @@ filtered picture.
 Temporal filtering only runs in random access:
 
 - All intra: `enable_tf` is forced to 0 in `copy_api_from_app()`.
-- 4:2:2 and 4:4:4 input: `copy_api_from_app()` forces `enable_tf` and
-  `enable_tf_key` to 0. These formats start from a minimal set of coding
-  tools (`CHKN_UV422_TEMP`), and temporal filtering does not support them
-  yet.
 - Low delay: `derive_tf_params()` enables the low delay filter
   (`tf_ld_controls()`) only in real-time mode. Real-time mode (`--rtc`) is
   rejected in SVT-AV2, so TF is off in low delay.
@@ -205,8 +201,8 @@ luma noise level. The low-delay path also has a zero-motion variant
   `tf_segment_row_count` segments of 64x64 blocks, processed by the ME
   threads. The per-picture preparation (packing, saving the source) runs once,
   protected by `temp_filt_mutex` and `temp_filt_prep_done`.
-- 8-bit and 10-bit input are supported. Only 4:2:0 input is filtered: TF is
-  off for 4:2:2 and 4:4:4 input.
+- 8-bit and 10-bit input, in 4:2:0, 4:2:2 and 4:4:4, are filtered. For 4:2:2
+  and 4:4:4 the chroma blocks of the filter follow the chroma subsampling.
 
 ### Control tokens/flags
 
@@ -310,8 +306,7 @@ frames have `immediate_output_frame` = 1.
   and `tf_av2_build_predictor()` are SVT-AV2 code modeled on the libavm
   temporal filter.
 - SVT-AV2 changes are configuration-level: overlays and real-time mode are
-  rejected (so TF only runs in random access), TF is off for 4:2:2 and 4:4:4
-  input, and only TF levels 1 and 2 are reached by the supported presets. The automatic `--tf-strength` (weaker
+  rejected (so TF only runs in random access), and only TF levels 1 and 2 are reached by the supported presets. The automatic `--tf-strength` (weaker
   filtering at low q-index) is SVT-AV2 code.
 - The AV2 output signaling
   (`implicit_output_frame`) is part of the SVT-AV2 frame header code, not of

@@ -45,8 +45,8 @@ its parameter table in a few seconds.
 - **Prediction structures:** random access (default) is supported. Low delay
   (`--pred-struct 1`) and all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`)
   are experimental and print a warning. Real-time mode (`--rtc 1`) is rejected.
-- **Input:** 8-bit or 10-bit, any size up to 16384x8704. 4:2:0, and 4:2:2 and
-  4:4:4 with a reduced set of coding tools (see
+- **Input:** 8-bit or 10-bit, any size up to 16384x8704. 4:2:0, 4:2:2 and
+  4:4:4 (4:2:2 and 4:4:4 limit intra blocks to 64x64; see
   [AV2 Feature Support](AV2-Feature-Support.md#24-formats-profiles-and-levels)).
 - **Rate control:** CRF/CQP (default), capped CRF (`--mbr`), VBR (1-pass and
   2-pass). CBR is only available with low delay.
@@ -75,17 +75,17 @@ The encoder rejects these combinations (`svt_av2_verify_settings()`):
 Some options are changed by the encoder before encoding. Where this happens it
 prints a warning.
 
-| Situation                                                                          | What happens                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--preset` above 5                                                                 | Mapped to 5.                                                                                                                                                                                                                    |
-| All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -2` or `-1` | Mapped to preset 0. Presets 6 to 9 are kept in all intra, and presets above 9 are mapped to 9.                                                                                                                                  |
-| `--tune 3` (IQ) or `--tune 4` (MS-SSIM)                                            | Sharpness, variance boost strength and curve, quantization matrix levels (and for IQ the transform size and screen content mode) are set by the tune.                                                                           |
-| Low delay with `--tune 0`                                                          | Tune is set to 1.                                                                                                                                                                                                               |
-| Sources smaller than 64x64                                                         | `--aq-mode` is set to 0 and loop restoration is turned off.                                                                                                                                                                     |
-| `--enable-dg 1` with VBR/CBR, 4K and above, low delay or all intra, or multi-pass  | Dynamic mini-GOP is turned off.                                                                                                                                                                                                 |
-| `--enable-tf 0`                                                                    | `--enable-kf-tf` is turned off. All intra turns temporal filtering off.                                                                                                                                                         |
-| `--hierarchical-levels` with all intra                                             | Set to 2 (it has no effect).                                                                                                                                                                                                    |
-| 4:2:2 or 4:4:4 input                                                               | `svtav2` raises `--profile` to 3 (4:2:2) or 4 (4:4:4) if the given profile does not allow the chroma format. The encoder turns temporal filtering (`--enable-tf`, `--enable-kf-tf`) and screen content detection (`--scm`) off. |
+| Situation                                                                          | What happens                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--preset` above 5                                                                 | Mapped to 5.                                                                                                                                          |
+| All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -2` or `-1` | Mapped to preset 0. Presets 6 to 9 are kept in all intra, and presets above 9 are mapped to 9.                                                        |
+| `--tune 3` (IQ) or `--tune 4` (MS-SSIM)                                            | Sharpness, variance boost strength and curve, quantization matrix levels (and for IQ the transform size and screen content mode) are set by the tune. |
+| Low delay with `--tune 0`                                                          | Tune is set to 1.                                                                                                                                     |
+| Sources smaller than 64x64                                                         | `--aq-mode` is set to 0 and loop restoration is turned off.                                                                                           |
+| `--enable-dg 1` with VBR/CBR, 4K and above, low delay or all intra, or multi-pass  | Dynamic mini-GOP is turned off.                                                                                                                       |
+| `--enable-tf 0`                                                                    | `--enable-kf-tf` is turned off. All intra turns temporal filtering off.                                                                               |
+| `--hierarchical-levels` with all intra                                             | Set to 2 (it has no effect).                                                                                                                          |
+| 4:2:2 or 4:4:4 input                                                               | `svtav2` raises `--profile` to 3 (4:2:2) or 4 (4:4:4) if the given profile does not allow the chroma format.                                          |
 
 ## Not supported yet
 

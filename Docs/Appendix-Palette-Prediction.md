@@ -92,10 +92,7 @@ where IntraBC is on (see the
 [IntraBC appendix](Appendix-Intra-Block-Copy.md)) but palette is not
 searched.
 
-4:2:2 and 4:4:4 encodes do not use the screen content tools yet: the encoder
-forces `--scm 0` (`copy_api_from_app()` in `enc_handle.c`) and turns IntraBC
-off, so `palette_level` and `allow_screen_content_tools` are 0
-(`CHKN_UV422_TEMP` in `pd_process.c`).
+4:2:2 and 4:4:4 encodes use the same palette levels as 4:2:0.
 
 ### Candidate injection
 
@@ -242,7 +239,6 @@ coded for every eligible `DC_PRED` block.
 ## Notes
 
 - 10-bit encodes use palette at MRS to M1 only (all intra: M0; section 3).
-- 4:2:2 and 4:4:4 encodes do not use palette yet (section 2).
 - The palette search uses the source samples and does not run RD inside the
   search. The RD decision is made by MD.
 - The figures of the AV1-era version of this appendix (wavefront scan) do not
