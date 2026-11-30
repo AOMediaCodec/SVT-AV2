@@ -4175,7 +4175,19 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         }
     }
     // Annex A parameters
-    scs->static_config.profile     = config_struct->profile;
+    scs->static_config.profile = config_struct->profile;
+    // A 4:2:2 or 4:4:4 input with a profile that does not allow it moves to the profile that does: the 4:2:0 profiles go
+    // up to 4:2:2 or 4:4:4, the 4:2:2 profile goes up to 4:4:4; the configurable profile allows all
+    if (scs->static_config.encoder_color_format == SVT_YUV422 &&
+        scs->static_config.profile <= SVT_PROFILE_MAIN_420_10_IP2) {
+        scs->static_config.profile = SVT_PROFILE_MAIN_422_10_IP1;
+    } else if (scs->static_config.encoder_color_format == SVT_YUV444 &&
+               scs->static_config.profile <= SVT_PROFILE_MAIN_422_10_IP1) {
+        scs->static_config.profile = SVT_PROFILE_MAIN_444_10_IP1;
+    }
+    if (scs->static_config.profile != config_struct->profile) {
+        SVT_WARN("Automatically updating to profile %d to match the input color format\n", scs->static_config.profile);
+    }
     scs->static_config.tier        = config_struct->tier;
     scs->static_config.level       = config_struct->level;
     scs->static_config.stat_report = config_struct->stat_report;
