@@ -38,4 +38,12 @@ void svt_aom_early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64
                            uint32_t block_height, int16_t sa_width, int16_t sa_height,
                            PictureBufferDesc* sixteenth_ref_pic_ptr, uint64_t* best_sad, Mv* sr_center);
 
+// Average histogram difference of ref_pcs to input_pcs (the temporal filtering error of a neighbor to the central
+// picture); counts the regions that differ much in active_region_cnt
+uint32_t svt_aom_calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input_pcs, PictureParentControlSet* ref_pcs,
+                          uint8_t* active_region_cnt);
+// Temporally filter the picture, whose filtering window (temp_filt_pcs_list, past_altref_nframes,
+// future_altref_nframes) and noise levels are set, in the motion estimation process
+void svt_aom_pd_run_tf(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* pd_ctx);
+
 #endif // pd_process_internal_h

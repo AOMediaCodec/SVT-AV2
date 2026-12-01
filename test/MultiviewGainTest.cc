@@ -55,7 +55,7 @@ constexpr uint32_t kFrames = 16;
 const char* const kPreset = "5";
 const int kQindices[] = {110, 140, 170, 200};
 /* Limits of the BD-rates (fractions of the simulcast bytes; negative: fewer
- * bytes). The encoder measures -0.30 total and -0.60 for view 1; the limits
+ * bytes). The encoder measures -0.31 total and -0.63 for view 1; the limits
  * leave room for coding tool changes that move both legs, but not for losing
  * inter-view prediction. */
 constexpr double kMaxTotalBdRate = -0.12;

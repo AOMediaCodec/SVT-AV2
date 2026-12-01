@@ -258,8 +258,10 @@ view 0, and the views > 0 follow them:
   decision reads source pictures only, so it does not depend on `--lp`.
 - The q-index of a view v > 0 is that of view 0 of the same time instant plus
   `--multiview-dep-qindex-offset`.
-- Temporal filtering and the temporal dependency model (TPL) run on view 0
-  only.
+- The temporal dependency model (TPL) runs on view 0 only. A picture of a
+  view v > 0 is temporally filtered when view 0 of its time instant is, over
+  the same time instants, with the pictures of view v and the filtering
+  settings of view 0.
 
 The slots of the default configurations at preset 5:
 
@@ -301,9 +303,8 @@ view 0 (which decodes alone) and to cut a stream at a key temporal unit; its
 - Random access with more than 4 views would need fewer hierarchical levels.
 - VBR, CBR and multi-pass rate control, and per-view rate control beyond
   `--multiview-dep-qindex-offset`.
-- Temporal filtering of the views > 0, and inter-view tuning of the motion
-  search, the reference order and the coding tools (TIP, optical flow) of the
-  views > 0.
+- TPL for the views > 0, and inter-view tuning of the motion search, the
+  reference order and the coding tools (TIP, optical flow) of the views > 0.
 - Views with their own resolution, frame rate or bit depth; time instants
   without some of the views; key frames of the views > 0.
 - Metadata of the views > 0, and operating point signalling for the decoding

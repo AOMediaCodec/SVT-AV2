@@ -13,6 +13,7 @@
 
 #include "pd_multiview.h"
 #include "pd_process_internal.h"
+#include "pic_operators.h"
 #include "reference_object.h"
 #include "sys_resource_manager.h"
 
@@ -30,27 +31,61 @@ void svt_multiview_pd_park(EncodeContext* enc_ctx, ObjectWrapper* pcs_wrapper) {
     enc_ctx->multiview_park[slot] = pcs_wrapper;
 }
 
-bool svt_multiview_pd_deps_ready(EncodeContext* enc_ctx, PictureParentControlSet* base) {
-    const uint8_t num_views = base->scs->multiview.num_views;
-    // Attached together by an earlier call: the base can wait at the head of the reorder queue for other reasons
-    if (base->multiview_dep[num_views - 2]) {
-        return true;
+// The dependent picture of view `view` at the time instant of the view-0 picture pcs: attached to pcs, or still in the
+// park; NULL when it has not arrived
+static PictureParentControlSet* dependent_at(EncodeContext* enc_ctx, const PictureParentControlSet* pcs, uint8_t view) {
+    if (pcs->multiview_dep[view - 1]) {
+        return pcs->multiview_dep[view - 1];
     }
+    const ObjectWrapper* parked =
+        enc_ctx->multiview_park[park_slot(enc_ctx, pcs->picture_number, pcs->scs->multiview.num_views, view)];
+    PictureParentControlSet* dep = parked ? (PictureParentControlSet*)parked->object_ptr : NULL;
+    return dep && dep->picture_number == pcs->picture_number && dep->view_id == view ? dep : NULL;
+}
+
+// Whether the dependent pictures of display time picture_number are all in the park
+static bool deps_parked(const EncodeContext* enc_ctx, uint64_t picture_number, uint8_t num_views) {
     for (uint8_t v = 1; v < num_views; v++) {
-        if (!enc_ctx->multiview_park[park_slot(enc_ctx, base->picture_number, num_views, v)]) {
+        if (!enc_ctx->multiview_park[park_slot(enc_ctx, picture_number, num_views, v)]) {
             return false;
         }
     }
-    for (uint8_t v = 1; v < num_views; v++) {
-        const uint32_t           slot = park_slot(enc_ctx, base->picture_number, num_views, v);
-        PictureParentControlSet* dep  = (PictureParentControlSet*)enc_ctx->multiview_park[slot]->object_ptr;
-        svt_aom_assert_err(dep->picture_number == base->picture_number && dep->view_id == v,
-                           "multi-view: a parked picture belongs to another time instant");
-        // The dependent picture reads the q-index of the base at its rate control input, which releases this count
-        svt_object_inc_live_count(base->p_pcs_wrapper_ptr, 1);
-        dep->multiview_base_ppcs      = base;
-        base->multiview_dep[v - 1]    = dep;
-        enc_ctx->multiview_park[slot] = NULL;
+    return true;
+}
+
+bool svt_multiview_pd_deps_ready(EncodeContext* enc_ctx, PictureParentControlSet* base) {
+    const uint8_t num_views = base->scs->multiview.num_views;
+    // Not attached by an earlier call (the base can wait at the head of the reorder queue for other reasons)
+    if (!base->multiview_dep[num_views - 2]) {
+        if (!deps_parked(enc_ctx, base->picture_number, num_views)) {
+            return false;
+        }
+        for (uint8_t v = 1; v < num_views; v++) {
+            const uint32_t           slot = park_slot(enc_ctx, base->picture_number, num_views, v);
+            PictureParentControlSet* dep  = (PictureParentControlSet*)enc_ctx->multiview_park[slot]->object_ptr;
+            svt_aom_assert_err(dep->picture_number == base->picture_number && dep->view_id == v,
+                               "multi-view: a parked picture belongs to another time instant");
+            // The dependent picture reads the q-index of the base at its rate control input, which releases this count
+            svt_object_inc_live_count(base->p_pcs_wrapper_ptr, 1);
+            dep->multiview_base_ppcs      = base;
+            base->multiview_dep[v - 1]    = dep;
+            enc_ctx->multiview_park[slot] = NULL;
+        }
+    }
+    // The temporal filtering of the dependent pictures (svt_multiview_pd_tf_dependents()) reads the dependent pictures
+    // of the time instants in the scd_delay window, as the filtering of the base reads its view-0 pictures: they are
+    // waited for as well, so that the filtered pictures do not depend on the order the pictures arrive in
+    for (uint32_t i = 1; i <= base->scs->scd_delay; i++) {
+        uint32_t idx = (uint32_t)base->pic_decision_reorder_queue_idx + i;
+        idx -= idx >= enc_ctx->picture_decision_reorder_queue_size ? enc_ctx->picture_decision_reorder_queue_size : 0;
+        const ObjectWrapper* next = enc_ctx->picture_decision_reorder_queue[idx]->ppcs_wrapper;
+        // check_window_availability() waits for the view-0 pictures
+        if (!next) {
+            break;
+        }
+        if (!deps_parked(enc_ctx, ((const PictureParentControlSet*)next->object_ptr)->picture_number, num_views)) {
+            return false;
+        }
     }
     return true;
 }
@@ -178,10 +213,10 @@ static int inter_view_share(const PictureDecisionContext* ctx, EncodeContext* en
 
 // Settings of a dependent picture that come from its base: the head of the reorder queue, the mini-GOP loops and the
 // reference loop set them on the base. The other settings these steps give the base get a fixed value: a dependent
-// picture is an inter picture, in no TPL group, not temporally filtered. Every field is set, since the PPCS is
-// recycled, except frm_hdr.show_existing_frame (a slot of the single-view RPS), which only the show-existing frames of
-// !USE_IMPLICIT_OUTPUT read. The settings process_pics() gives the base later are copied by
-// svt_multiview_pd_send_dependents().
+// picture is an inter picture, in no TPL group, and not filtered until svt_multiview_pd_tf_dependents(). Every field
+// is set, since the PPCS is recycled, except frm_hdr.show_existing_frame (a slot of the single-view RPS), which only
+// the show-existing frames of !USE_IMPLICIT_OUTPUT read. The settings process_pics() gives the base later are copied
+// by svt_multiview_pd_send_dependents().
 static void inherit_from_base(PictureParentControlSet* dep, const PictureParentControlSet* base) {
     // The base keeps the time instant resource coordination gave it (no overlays)
     svt_aom_assert_err(dep->picture_number == base->picture_number,
@@ -333,15 +368,82 @@ void svt_multiview_pd_complete_dependents(PictureDecisionContext* ctx) {
     }
 }
 
+SvtErrorType svt_multiview_pd_tf_dependents(SequenceControlSet* scs, PictureDecisionContext* ctx,
+                                            PictureParentControlSet* base) {
+    if (!base->tf_ctrls.enabled) {
+        return SVT_ErrorNone;
+    }
+    const int window = base->past_altref_nframes + base->future_altref_nframes + 1;
+    for (uint8_t v = 1; v < scs->multiview.num_views; v++) {
+        PictureParentControlSet* dep = base->multiview_dep[v - 1];
+        // The window of the base, with the pictures of the view at the same time instants
+        int past = 0, future = 0, count = 0;
+        memset(dep->temp_filt_pcs_list, 0, sizeof(dep->temp_filt_pcs_list));
+        for (int i = 0; i < window; i++) {
+            PictureParentControlSet* pic = i == base->past_altref_nframes
+                ? dep
+                : dependent_at(scs->enc_ctx, base->temp_filt_pcs_list[i], v);
+            if (pic) {
+                past += i < base->past_altref_nframes;
+                future += i > base->past_altref_nframes;
+                dep->temp_filt_pcs_list[count++] = pic;
+            }
+        }
+        if (!(past + future)) {
+            continue;
+        }
+        // The settings of the base, with the HME levels its signal derivation gave from them (the dependent picture's
+        // were derived from the tf_ctrls of a picture that is not filtered)
+        dep->tf_ctrls                  = base->tf_ctrls;
+        dep->tf_enable_hme_flag        = base->tf_enable_hme_flag;
+        dep->tf_enable_hme_level0_flag = base->tf_enable_hme_level0_flag;
+        dep->tf_enable_hme_level1_flag = base->tf_enable_hme_level1_flag;
+        dep->tf_enable_hme_level2_flag = base->tf_enable_hme_level2_flag;
+        dep->past_altref_nframes       = past;
+        dep->future_altref_nframes     = future;
+        // The errors of the neighbors to the central picture, as derive_tf_window_params() gives them
+        uint64_t tot_luma = 0;
+        int      tot_err  = 0;
+        for (int i = 0; i < count; i++) {
+            if (i == past) {
+                continue;
+            }
+            PictureParentControlSet* pic               = dep->temp_filt_pcs_list[i];
+            uint8_t                  active_region_cnt = 0;
+            pic->tf_ahd_error_to_central               = svt_aom_calc_ahd(scs, dep, pic, &active_region_cnt);
+            pic->tf_active_region_present              = active_region_cnt > 0;
+            tot_luma += pic->avg_luma;
+            tot_err += pic->tf_ahd_error_to_central;
+        }
+        dep->tf_avg_luma      = tot_luma / (past + future);
+        dep->tf_avg_ahd_error = tot_err / (past + future);
+        // The noise levels of the base: the same scene, from another camera
+        memcpy(dep->noise_levels_log1p_fp16, base->noise_levels_log1p_fp16, sizeof(dep->noise_levels_log1p_fp16));
+        dep->is_noise_level      = base->is_noise_level;
+        dep->filt_to_unfilt_diff = base->filt_to_unfilt_diff;
+        // High bit depth: the 16-bit central picture the filter works on (it packs the other pictures itself)
+        if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
+            PictureBufferDesc* central = dep->enhanced_pic;
+            SVT_MALLOC_ARRAY(dep->altref_buffer_highbd[PLANE_Y], central->luma_size);
+            if (dep->tf_ctrls.chroma_lvl) {
+                SVT_MALLOC_ARRAY(dep->altref_buffer_highbd[PLANE_U], central->chroma_size);
+                SVT_MALLOC_ARRAY(dep->altref_buffer_highbd[PLANE_V], central->chroma_size);
+            }
+            svt_aom_pack_highbd_pic(central, dep->altref_buffer_highbd, scs->subsampling_x, scs->subsampling_y);
+        }
+        svt_aom_pd_run_tf(scs, dep, ctx);
+    }
+    return SVT_ErrorNone;
+}
+
 SvtErrorType svt_multiview_pd_send_dependents(SequenceControlSet* scs, PictureDecisionContext* ctx,
                                               const PictureParentControlSet* base, bool gm_pp_detected) {
-    // What process_pics() and the temporal filtering gave the base; the dependent pictures are not temporally filtered.
+    // What process_pics() gave the base (do_tf is the dependent picture's own, see svt_multiview_pd_tf_dependents()).
     // The base may already be in motion estimation, which writes none of these fields but gm_pp_detected (global
     // motion), so that one is the value the base was sent with.
     SvtErrorType status = SVT_ErrorNone;
     for (uint8_t v = 1; status == SVT_ErrorNone && v < scs->multiview.num_views; v++) {
         PictureParentControlSet* dep = base->multiview_dep[v - 1];
-        dep->do_tf                   = false;
         dep->ext_mg_id               = base->ext_mg_id;
         dep->ext_mg_size             = base->ext_mg_size;
         dep->gm_pp_detected          = gm_pp_detected;

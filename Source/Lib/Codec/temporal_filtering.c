@@ -213,8 +213,8 @@ static void create_me_context_and_picture_control(MotionEstimationContext_t* me_
     me_context_ptr->me_ctx->alt_ref_reference_ptr = (PaReferenceObject*)
                                                         picture_control_set_ptr_frame->pa_ref_pic_wrapper->object_ptr;
     me_context_ptr->me_ctx->me_type = ME_MCTF;
-    // Multi-view: TF filters view 0 with other time instants, no inter-view reference (the context may come from a
-    // dependent's ME)
+    // Multi-view: TF filters a picture with the pictures of its view at other time instants, no inter-view reference
+    // (the context may come from a dependent's ME)
     if (picture_control_set_ptr_frame->scs->static_config.num_views > 1) {
         me_context_ptr->me_ctx->iv_pseudo_dist = 0;
     }
