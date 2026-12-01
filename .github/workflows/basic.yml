@@ -405,6 +405,24 @@ jobs:
               > "${bitstream}.md5"
           done
           diff app.ivf.md5 svtav2.ivf.md5
+          # The other pixel formats: 10-bit, 4:2:2 and 4:4:4
+          for format in "yuv420p10le --input-depth 10" "yuv422p --color-format 2" "yuv444p --color-format 3" \
+            "yuv444p10le --color-format 3 --input-depth 10"; do
+            set -- $format
+            pix_fmt=$1
+            shift
+            ./ffmpeg/ffmpeg -hide_banner -y -f lavfi -i testsrc2=size=352x288:rate=30 -frames:v 10 \
+              -pix_fmt "$pix_fmt" -f rawvideo "input-$pix_fmt.yuv"
+            ./ffmpeg/ffmpeg -hide_banner -y -f rawvideo -pix_fmt "$pix_fmt" -s 352x288 -r 30 -i "input-$pix_fmt.yuv" \
+              -c:v libsvtav2 -preset 10 -svtav2-params lp=1 "svtav2-$pix_fmt.ivf"
+            ./prefix/bin/svtav2 -i "input-$pix_fmt.yuv" -w 352 -h 288 --fps-num 30 --fps-denom 1 --preset 10 --lp 1 \
+              "$@" -b "app-$pix_fmt.ivf"
+            for bitstream in "svtav2-$pix_fmt.ivf" "app-$pix_fmt.ivf"; do
+              ./ffmpeg/ffmpeg -v error -i "$bitstream" -c copy -copyinkf -f framemd5 - | grep -v '^#' | cut -d, -f5,6 \
+                > "${bitstream}.md5"
+            done
+            diff "app-$pix_fmt.ivf.md5" "svtav2-$pix_fmt.ivf.md5"
+          done
       - name: Restore AVM decoder cache
         id: avm-cache
         uses: actions/cache/restore@v6.1.0

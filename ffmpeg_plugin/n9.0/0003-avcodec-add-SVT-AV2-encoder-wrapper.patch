@@ -1,4 +1,4 @@
-From 7f0bf6e5e80791279470c3a150c037e32232db55 Mon Sep 17 00:00:00 2001
+From 5692eec1294f52a09ce10a201072b4250864d09f Mon Sep 17 00:00:00 2001
 From: Hassene Tmar <htmar@fb.com>
 Date: Fri, 16 Oct 2026 12:22:18 -0700
 Subject: [PATCH 3/3] avcodec: add SVT-AV2 encoder wrapper
@@ -21,8 +21,8 @@ deterministic across runs when multi-threaded).
  doc/encoders.texi      |  47 +++
  libavcodec/Makefile    |   1 +
  libavcodec/allcodecs.c |   1 +
- libavcodec/libsvtav2.c | 808 +++++++++++++++++++++++++++++++++++++++++
- 6 files changed, 865 insertions(+)
+ libavcodec/libsvtav2.c | 760 +++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 817 insertions(+)
  create mode 100644 libavcodec/libsvtav2.c
 
 diff --git a/Changelog b/Changelog
@@ -41,7 +41,7 @@ index b1dca93..7faedb6 100644
  - Extend AMF Color Converter (vf_vpp_amf) HDR capabilities
  - LCEVC track muxing support in MP4 muxer
 diff --git a/configure b/configure
-index 374bd5c..4ca3509 100755
+index 374bd5c..7a145bf 100755
 --- a/configure
 +++ b/configure
 @@ -281,6 +281,7 @@ External library support:
@@ -160,10 +160,10 @@ index 47eded2..5fd24fb 100644
  extern const FFCodec ff_libtheora_encoder;
 diff --git a/libavcodec/libsvtav2.c b/libavcodec/libsvtav2.c
 new file mode 100644
-index 0000000..7cffdca
+index 0000000..4a87927
 --- /dev/null
 +++ b/libavcodec/libsvtav2.c
-@@ -0,0 +1,808 @@
+@@ -0,0 +1,760 @@
 +/*
 + * Scalable Video Technology for AV2 encoder library plugin
 + *
@@ -196,8 +196,6 @@ index 0000000..7cffdca
 +#include "libavutil/frame.h"
 +#include "libavutil/imgutils.h"
 +#include "libavutil/base64.h"
-+#include "libavutil/intreadwrite.h"
-+#include "libavutil/mastering_display_metadata.h"
 +#include "libavutil/mem.h"
 +#include "libavutil/opt.h"
 +#include "libavutil/pixdesc.h"
@@ -206,11 +204,6 @@ index 0000000..7cffdca
 +#include "codec_internal.h"
 +#include "encode.h"
 +#include "avcodec.h"
-+
-+/* AV2 currently keeps the AV1 seq_profile semantics. */
-+#define SVT_AV2_PROFILE_MAIN         0
-+#define SVT_AV2_PROFILE_HIGH         1
-+#define SVT_AV2_PROFILE_PROFESSIONAL 2
 +
 +typedef enum eos_status {
 +    EOS_NOT_REACHED = 0,
@@ -290,12 +283,16 @@ index 0000000..7cffdca
 +
 +static int alloc_buffer(SvtAv2EncConfiguration *config, SvtContext *svt_enc)
 +{
-+    const size_t luma_size = config->source_width * config->source_height *
-+        (config->encoder_bit_depth > 8 ? 2 : 1);
++    const int    bytes       = config->encoder_bit_depth > 8 ? 2 : 1;
++    const int    ss_x        = config->encoder_color_format < SVT_YUV444;
++    const int    ss_y        = config->encoder_color_format < SVT_YUV422;
++    const size_t luma_size   = (size_t)config->source_width * config->source_height * bytes;
++    const size_t chroma_size = (size_t)AV_CEIL_RSHIFT(config->source_width, ss_x) *
++                               AV_CEIL_RSHIFT(config->source_height, ss_y) * bytes;
 +
 +    SvtIOFormat *in_data;
 +
-+    svt_enc->raw_size = luma_size * 3 / 2;
++    svt_enc->raw_size = luma_size + 2 * chroma_size;
 +
 +    // allocate buffer for in and out
 +    svt_enc->in_buf           = av_mallocz(sizeof(*svt_enc->in_buf));
@@ -312,67 +309,16 @@ index 0000000..7cffdca
 +
 +}
 +
-+static void handle_mdcv(struct SvtAv2MasteringDisplayInfo *dst,
-+                        const AVMasteringDisplayMetadata *mdcv)
++static void handle_side_data(AVCodecContext *avctx)
 +{
-+    if (mdcv->has_primaries) {
-+        const struct SvtAv2ChromaPoints *const points[] = {
-+            &dst->r,
-+            &dst->g,
-+            &dst->b,
-+        };
-+
-+        for (int i = 0; i < 3; i++) {
-+            const struct SvtAv2ChromaPoints *dst = points[i];
-+            const AVRational *src = mdcv->display_primaries[i];
-+
-+            AV_WB16(&dst->x,
-+                    av_rescale_q(1, src[0], (AVRational){ 1, (1 << 16) }));
-+            AV_WB16(&dst->y,
-+                    av_rescale_q(1, src[1], (AVRational){ 1, (1 << 16) }));
-+        }
-+
-+        AV_WB16(&dst->white_point.x,
-+                av_rescale_q(1, mdcv->white_point[0],
-+                             (AVRational){ 1, (1 << 16) }));
-+        AV_WB16(&dst->white_point.y,
-+                av_rescale_q(1, mdcv->white_point[1],
-+                             (AVRational){ 1, (1 << 16) }));
-+    }
-+
-+    if (mdcv->has_luminance) {
-+        AV_WB32(&dst->max_luma,
-+                av_rescale_q(1, mdcv->max_luminance,
-+                             (AVRational){ 1, (1 << 8) }));
-+        AV_WB32(&dst->min_luma,
-+                av_rescale_q(1, mdcv->min_luminance,
-+                             (AVRational){ 1, (1 << 14) }));
-+    }
-+}
-+
-+static void handle_side_data(AVCodecContext *avctx,
-+                             SvtAv2EncConfiguration *param)
-+{
-+    const AVFrameSideData *cll_sd =
-+        av_frame_side_data_get(avctx->decoded_side_data,
-+            avctx->nb_decoded_side_data, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL);
-+    const AVFrameSideData *mdcv_sd =
-+        av_frame_side_data_get(avctx->decoded_side_data,
-+            avctx->nb_decoded_side_data,
-+            AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
-+
-+    if (cll_sd) {
-+        const AVContentLightMetadata *cll =
-+            (AVContentLightMetadata *)cll_sd->data;
-+
-+        AV_WB16(&param->content_light_level.max_cll, cll->MaxCLL);
-+        AV_WB16(&param->content_light_level.max_fall, cll->MaxFALL);
-+    }
-+
-+    if (mdcv_sd) {
-+        handle_mdcv(&param->mastering_display,
-+                    (AVMasteringDisplayMetadata *)mdcv_sd->data);
-+    }
++    // SVT-AV2 does not write the AV2 metadata OBUs yet and rejects HDR
++    // metadata, so the side data of an HDR source is not passed on.
++    if (av_frame_side_data_get(avctx->decoded_side_data, avctx->nb_decoded_side_data,
++                               AV_FRAME_DATA_CONTENT_LIGHT_LEVEL) ||
++        av_frame_side_data_get(avctx->decoded_side_data, avctx->nb_decoded_side_data,
++                               AV_FRAME_DATA_MASTERING_DISPLAY_METADATA))
++        av_log(avctx, AV_LOG_WARNING, "SVT-AV2 does not support HDR metadata yet: "
++               "the mastering display and content light level are not written.\n");
 +}
 +
 +static int config_enc_params(SvtAv2EncConfiguration *param,
@@ -383,7 +329,7 @@ index 0000000..7cffdca
 +    const AVDictionaryEntry *en = NULL;
 +
 +    // Update param from options
-+    if (svt_enc->enc_mode >= -1)
++    if (svt_enc->enc_mode >= ENC_MRS)
 +        param->enc_mode             = svt_enc->enc_mode;
 +
 +    if (avctx->bit_rate) {
@@ -478,7 +424,7 @@ index 0000000..7cffdca
 +    /* 2 = IDR, closed GOP, 1 = CRA, open GOP */
 +    param->intra_refresh_type = avctx->flags & AV_CODEC_FLAG_CLOSED_GOP ? 2 : 1;
 +
-+    handle_side_data(avctx, param);
++    handle_side_data(avctx);
 +
 +    while ((en = av_dict_iterate(svt_enc->svtav2_opts, en))) {
 +        SvtErrorType ret = svt_av2_enc_parse_parameter(param, en->key, en->value);
@@ -488,6 +434,13 @@ index 0000000..7cffdca
 +            if (avctx->err_recognition & AV_EF_EXPLODE)
 +                return AVERROR(EINVAL);
 +        }
++    }
++
++    // A multi-view encoder takes the pictures of all the views of a time
++    // instant together; this wrapper sends one picture at a time.
++    if (param->num_views > 1) {
++        av_log(avctx, AV_LOG_ERROR, "Multi-view coding (num-views) is not supported by libsvtav2.\n");
++        return AVERROR_PATCHWELCOME;
 +    }
 +
 +    if (avctx->flags & AV_CODEC_FLAG_PASS2) {
@@ -543,14 +496,8 @@ index 0000000..7cffdca
 +        return AVERROR(EINVAL);
 +    }
 +
-+    if ((param->encoder_color_format == SVT_YUV422 || param->encoder_bit_depth > 10)
-+         && param->profile != SVT_AV2_PROFILE_PROFESSIONAL) {
-+        av_log(avctx, AV_LOG_WARNING, "Forcing Professional profile\n");
-+        param->profile = SVT_AV2_PROFILE_PROFESSIONAL;
-+    } else if (param->encoder_color_format == SVT_YUV444 && param->profile != SVT_AV2_PROFILE_HIGH) {
-+        av_log(avctx, AV_LOG_WARNING, "Forcing High profile\n");
-+        param->profile = SVT_AV2_PROFILE_HIGH;
-+    }
++    // The library raises a 4:2:0 profile to Main_422_10_IP1 or
++    // Main_444_10_IP1 for 4:2:2 or 4:4:4 input.
 +
 +    avctx->bit_rate       = param->rate_control_mode > 0 ?
 +                            param->target_bit_rate : 0;
@@ -891,14 +838,17 @@ index 0000000..7cffdca
 +#define OFFSET(x) offsetof(SvtContext, x)
 +#define VE AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_ENCODING_PARAM
 +static const AVOption options[] = {
-+    { "preset", "Encoding preset",
-+      OFFSET(enc_mode), AV_OPT_TYPE_INT, { .i64 = -2 }, -2, MAX_ENC_PRESET, VE },
++    { "preset", "Encoding preset, -2 (MRS) to 5; faster presets are mapped to 5 (-3: the library default)",
++      OFFSET(enc_mode), AV_OPT_TYPE_INT, { .i64 = ENC_MRS - 1 }, ENC_MRS - 1, MAX_ENC_PRESET, VE },
 +
 +#define PROFILE(name, value) name, NULL, 0, AV_OPT_TYPE_CONST, \
 +      { .i64 = value }, 0, 0, VE, .unit = "avctx.profile"
-+        { PROFILE("main",         SVT_AV2_PROFILE_MAIN) },
-+        { PROFILE("high",         SVT_AV2_PROFILE_HIGH) },
-+        { PROFILE("professional", SVT_AV2_PROFILE_PROFESSIONAL) },
++        { PROFILE("main_420_10_ip0", SVT_PROFILE_MAIN_420_10_IP0) },
++        { PROFILE("main_420_10_ip1", SVT_PROFILE_MAIN_420_10_IP1) },
++        { PROFILE("main_420_10_ip2", SVT_PROFILE_MAIN_420_10_IP2) },
++        { PROFILE("main_422_10_ip1", SVT_PROFILE_MAIN_422_10_IP1) },
++        { PROFILE("main_444_10_ip1", SVT_PROFILE_MAIN_444_10_IP1) },
++        { PROFILE("configurable",    SVT_PROFILE_CONFIGURABLE) },
 +#undef PROFILE
 +
 +#define LEVEL(name, value) name, NULL, 0, AV_OPT_TYPE_CONST, \
@@ -966,12 +916,14 @@ index 0000000..7cffdca
 +    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_OTHER_THREADS,
 +    .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE |
 +                      FF_CODEC_CAP_AUTO_THREADS | FF_CODEC_CAP_INIT_CLEANUP,
-+    CODEC_PIXFMTS(AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUV420P10),
++    CODEC_PIXFMTS(AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUV420P10,
++                  AV_PIX_FMT_YUV422P, AV_PIX_FMT_YUV422P10,
++                  AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV444P10),
 +    .color_ranges   = AVCOL_RANGE_MPEG | AVCOL_RANGE_JPEG,
 +    .p.priv_class   = &class,
 +    .defaults       = svt_enc_defaults,
 +    .p.wrapper_name = "libsvtav2",
 +};
 -- 
-2.53.0-Meta
+2.53.1-Meta
 
