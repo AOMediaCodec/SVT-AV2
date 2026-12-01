@@ -28,6 +28,9 @@ command-line options and the library API can change between commits.
 - **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two
   passes. CBR is only available with low delay.
 - **Input:** 8-bit or 10-bit, as raw YUV or Y4M. 4:2:0, 4:2:2 and 4:4:4.
+- **Multi-view:** 2 to 4 views of 4:2:0 input coded into one stream
+  (`--num-views`), in random access with CRF or CQP; see
+  [Multi-View Coding](Docs/Appendix-Multi-View.md).
 - **Output:** IVF (default) or raw OBUs.
 - **Not supported yet:** film grain synthesis, HDR metadata, color description
   signaling, resize and reference scaling, switch frames, lossless coding and

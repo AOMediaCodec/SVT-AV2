@@ -23,8 +23,12 @@ warnings. This takes a few seconds and needs no decoder. The `quick` and `full`
 modes encode every case and decode the output, which takes minutes to hours.
 
 The script needs only the Python 3 standard library. It writes its own synthetic
-clips, which have texture, global motion, and a moving object, so no test vectors
-are needed.
+clips (4:2:0, 4:2:2 and 4:4:4, 8-bit and 10-bit), which have texture, global
+motion, and a moving object, so no test vectors are needed. The multi-view cases
+read all the views from one clip (`--multiview-interleaved-input 1`) and write the
+reconstruction of all the views to one file (`--multiview-recon-interleaved 1`),
+in the order in which libavm outputs them. dav2d does not decode multi-view
+streams.
 
 ## Quick start
 
