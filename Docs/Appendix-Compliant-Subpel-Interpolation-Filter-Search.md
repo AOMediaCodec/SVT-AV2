@@ -355,7 +355,7 @@ and above (1080p and above with screen content tools). Otherwise it is
   of these searches.
 
 The feature settings that are described in this document were compiled at
-v0.1.0 of the code and may not reflect the current status of the code. For the
+v0.1rc of the code and may not reflect the current status of the code. For the
 most up-to-date settings, review the code implementing this feature.
 
 ## References
