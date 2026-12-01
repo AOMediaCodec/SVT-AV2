@@ -366,3 +366,33 @@ case("hdr10_colors", ["--color-primaries", "bt2020", "--transfer-characteristics
 bad("--mastering-display", ["G(0.2650,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)"],
     input="10bit")
 bad("--content-light", ["1000,400"], input="10bit")
+
+# ---------------------------------------------------------------------------
+# Multi-view
+# ---------------------------------------------------------------------------
+# Multi-view coding supports 2-4 views of 4:2:0 input in random access with CRF or CQP. The views are read from one
+# interleaved input (-n counts time instants: 10 time instants of 4 views take the 40 frames of the clip) and the recon
+# pictures of all the views go to one file, in the output order of the decoder.
+MV = ["--multiview-interleaved-input", "1", "--multiview-recon-interleaved", "1"]
+MV2 = ["--num-views", "2"] + MV
+ok("--num-views", [1])
+ok("--num-views", [2, 3, 4], MV)
+ok("--num-views", [2], MV, input="10bit")
+bad("--num-views", [0, 5, 8, 9], MV)
+bad("--num-views", [2])  # one input file for two views
+bad("--num-views", [2], MV, input="422")
+ok("--multiview-view-types", ["left,right", "0,1", "explicit"], MV2)
+bad("--multiview-view-types", [5, "foo"], MV2)
+ok("--multiview-view-ids", ["5,7", "0,255"], MV2)
+bad("--multiview-view-ids", [256], MV2)
+ok("--multiview-dep-qindex-offset", [-64, 0, 64], MV2)
+bad("--multiview-dep-qindex-offset", [-65, 65], MV2)
+bad("--multiview-interleaved-input", [2], ["--num-views", "2"])
+bad("--multiview-recon-interleaved", [2], ["--num-views", "2", "--multiview-interleaved-input", "1"])
+# The DPB caps the hierarchy: 5 levels with 2 views, 3 with 3 views, 2 with 4 views
+ok("--hierarchical-levels", [5], MV2)
+ok("--hierarchical-levels", [2], ["--num-views", "4"] + MV)
+bad("--hierarchical-levels", [4], ["--num-views", "3"] + MV)
+bad("--pred-struct", [0, 1], MV2)
+bad("--keyint", [1], MV2)
+case("num-views=2@vbr", MV2 + VBR, "reject", presets=[3])
