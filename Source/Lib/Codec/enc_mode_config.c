@@ -7390,7 +7390,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->rate_est_level = 1;
 
     // Set the level the interpolation search
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->interpolation_search_level = 2;
     } else {
         pcs->interpolation_search_level = 4;
