@@ -90,6 +90,7 @@ prints a warning.
 | `--hierarchical-levels` with all intra                                             | Set to 2 (it has no effect).                                                                                                                          |
 | 4:2:2 or 4:4:4 input                                                               | The encoder raises `--profile` to 3 (4:2:2) or 4 (4:4:4) if the given profile does not allow the chroma format.                                       |
 | `--num-views` 2 to 4 without `--hierarchical-levels`                               | The hierarchical levels are lowered to 5, 3 or 2 for 2, 3 or 4 views (an info message), so that the DPB holds the hidden pictures of every view.      |
+| `--profile` with `--num-views` 2 to 4                                              | The encoder lowers `--profile` to 1                                                                                                                   |
 
 ## Not supported yet
 
