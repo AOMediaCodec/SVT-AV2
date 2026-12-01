@@ -26,7 +26,8 @@
 /* Parks the dependent picture of pcs_wrapper until svt_multiview_pd_deps_ready() attaches it to its base. */
 void svt_multiview_pd_park(EncodeContext* enc_ctx, ObjectWrapper* pcs_wrapper);
 
-/* Whether the dependent pictures of the base have arrived. When they have, attaches them to the base
+/* Whether the dependent pictures of the base have arrived, and those of the next scd_delay view-0 pictures of the
+ * reorder queue (the temporal filtering window). When the base's have, attaches them to the base
  * (base->multiview_dep[], dep->multiview_base_ppcs, one live count on the base per dependent picture) and empties their
  * park slots. */
 bool svt_multiview_pd_deps_ready(EncodeContext* enc_ctx, PictureParentControlSet* base);
@@ -49,6 +50,12 @@ void svt_multiview_pd_setup_dependents(SequenceControlSet* scs, PictureParentCon
 
 /* Gives the dependent pictures of the mini-GOP the settings their bases get after the reference loop (gf group). */
 void svt_multiview_pd_complete_dependents(PictureDecisionContext* ctx);
+
+/* Temporally filters the dependent pictures of the base, which process_pics() has just filtered: each with the window
+ * of the base, the pictures of its view at the same time instants (attached to their bases, or still parked; those not
+ * arrived yet are left out), the filtering controls and the noise levels of the base. View 0 is not changed. */
+SvtErrorType svt_multiview_pd_tf_dependents(SequenceControlSet* scs, PictureDecisionContext* ctx,
+                                            PictureParentControlSet* base);
 
 /* Sends the dependent pictures of the base, which process_pics() has just sent, in view order: they follow it in
  * decode order, which the later processes keep (their queues are sized for it). gm_pp_detected: the value the base was

@@ -86,6 +86,11 @@ static uint32_t calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input
     return ahd;
 }
 
+uint32_t svt_aom_calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input_pcs, PictureParentControlSet* ref_pcs,
+                          uint8_t* active_region_cnt) {
+    return calc_ahd(scs, input_pcs, ref_pcs, active_region_cnt);
+}
+
 uint8_t circ_inc(uint8_t max, uint8_t off, uint8_t input) {
     input++;
     if (input >= max) {
@@ -3716,6 +3721,40 @@ static void mctf_frame_st(SequenceControlSet* scs, PictureParentControlSet* pcs)
 }
 #endif
 
+void svt_aom_pd_run_tf(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* pd_ctx) {
+    pcs->temp_filt_prep_done = 0;
+    pcs->tf_tot_horz_blks = pcs->tf_tot_vert_blks = 0;
+
+    // Initialize Segments
+    pcs->tf_segments_column_count = scs->tf_segment_column_count;
+    pcs->tf_segments_row_count    = scs->tf_segment_row_count;
+    pcs->tf_segments_total_count  = (uint16_t)(pcs->tf_segments_column_count * pcs->tf_segments_row_count);
+    pcs->temp_filt_seg_acc        = 0;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (scs->lp == 1) {
+        mctf_frame_st(scs, pcs);
+    } else
+#endif
+    {
+        for (int16_t seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
+            ObjectWrapper*          out_results_wrapper = NULL;
+            PictureDecisionResults* out_results;
+
+            if (svt_get_empty_object(pd_ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper) !=
+                SVT_ErrorNone) {
+                return;
+            }
+            out_results                = (PictureDecisionResults*)out_results_wrapper->object_ptr;
+            out_results->pcs_wrapper   = pcs->p_pcs_wrapper_ptr;
+            out_results->segment_index = seg_idx;
+            out_results->task_type     = 1;
+            svt_post_full_object(out_results_wrapper);
+        }
+
+        svt_block_on_semaphore(pcs->temp_filt_done_semaphore);
+    }
+}
+
 /*
   Performs Motion Compensated Temporal Filtering in ME process
 */
@@ -3725,37 +3764,7 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
     }
     if (pcs->tf_ctrls.enabled) {
         derive_tf_window_params(scs, scs->enc_ctx, pcs, pd_ctx);
-        pcs->temp_filt_prep_done = 0;
-        pcs->tf_tot_horz_blks = pcs->tf_tot_vert_blks = 0;
-
-        // Initialize Segments
-        pcs->tf_segments_column_count = scs->tf_segment_column_count;
-        pcs->tf_segments_row_count    = scs->tf_segment_row_count;
-        pcs->tf_segments_total_count  = (uint16_t)(pcs->tf_segments_column_count * pcs->tf_segments_row_count);
-        pcs->temp_filt_seg_acc        = 0;
-#if CONFIG_SINGLE_THREAD_KERNEL
-        if (scs->lp == 1) {
-            mctf_frame_st(scs, pcs);
-        } else
-#endif
-        {
-            for (int16_t seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
-                ObjectWrapper*          out_results_wrapper = NULL;
-                PictureDecisionResults* out_results;
-
-                if (svt_get_empty_object(pd_ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper) !=
-                    SVT_ErrorNone) {
-                    return;
-                }
-                out_results                = (PictureDecisionResults*)out_results_wrapper->object_ptr;
-                out_results->pcs_wrapper   = pcs->p_pcs_wrapper_ptr;
-                out_results->segment_index = seg_idx;
-                out_results->task_type     = 1;
-                svt_post_full_object(out_results_wrapper);
-            }
-
-            svt_block_on_semaphore(pcs->temp_filt_done_semaphore);
-        }
+        svt_aom_pd_run_tf(scs, pcs, pd_ctx);
 
         if (pcs->tf_tot_horz_blks > pcs->tf_tot_vert_blks * 6 / 4) {
             pd_ctx->tf_motion_direction = 0;
@@ -3961,7 +3970,8 @@ static PaReferenceEntry* search_ref_in_ref_queue_pa(EncodeContext* enc_ctx, uint
  * Copy TF params: scs -> pcs
  */
 static void copy_tf_params(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
-    // Dependent pictures of a multi-view stream (view > 0) are not temporally filtered
+    // Dependent pictures of a multi-view stream (view > 0) are filtered with the settings of their base, by
+    // svt_multiview_pd_tf_dependents()
     if (pcs->view_id > 0) {
         pcs->tf_ctrls.enabled = 0;
         return;
@@ -4620,6 +4630,13 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
         pcs->filt_to_unfilt_diff = ctx->filt_to_unfilt_diff = (uint32_t)~0;
         mctf_frame(scs, pcs, ctx);
         ctx->filt_to_unfilt_diff = pcs->slice_type == I_SLICE ? pcs->filt_to_unfilt_diff : ctx->filt_to_unfilt_diff;
+        // Multi-view: the dependent pictures of the time instant are filtered with the pictures of their views
+        if (scs->static_config.num_views > 1) {
+            const SvtErrorType multiview_status = svt_multiview_pd_tf_dependents(scs, ctx, pcs);
+            if (multiview_status != SVT_ErrorNone) {
+                return multiview_status;
+            }
+        }
     }
 
     //Do TF loop in display order
@@ -4636,6 +4653,13 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
             mctf_frame(scs, pcs, ctx);
             ctx->filt_to_unfilt_diff = pcs->slice_type == I_SLICE ? pcs->filt_to_unfilt_diff : ctx->filt_to_unfilt_diff;
             ctx->gm_pp_last_detected = pcs->gm_pp_enabled ? pcs->gm_pp_detected : ctx->gm_pp_last_detected;
+            // Multi-view: the dependent pictures of the time instant are filtered with the pictures of their views
+            if (scs->static_config.num_views > 1) {
+                const SvtErrorType multiview_status = svt_multiview_pd_tf_dependents(scs, ctx, pcs);
+                if (multiview_status != SVT_ErrorNone) {
+                    return multiview_status;
+                }
+            }
         }
     }
 
@@ -4933,7 +4957,8 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
         queue_entry_ptr = enc_ctx->picture_decision_reorder_queue[enc_ctx->picture_decision_reorder_queue_head_index];
 
         while (queue_entry_ptr->ppcs_wrapper != NULL) {
-            // Multi-view: the view-0 picture waits until the dependent pictures of its time instant have arrived
+            // Multi-view: the view-0 picture waits until the dependent pictures of its time instant, and of the time
+            // instants of its look-ahead window, have arrived
             if (scs->static_config.num_views > 1 &&
                 !svt_multiview_pd_deps_ready(enc_ctx,
                                              (PictureParentControlSet*)queue_entry_ptr->ppcs_wrapper->object_ptr)) {
