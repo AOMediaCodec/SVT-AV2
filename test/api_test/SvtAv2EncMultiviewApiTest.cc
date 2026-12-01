@@ -594,7 +594,9 @@ typedef void (*Setting)(SvtAv2EncConfiguration*);
 struct RejectedCase {
     const char* name;
     Setting setting;
-    // The configuration is valid with a single view
+    // The configuration is valid with a single view. False also for the
+    // features that SVT-AV2 rejects for any stream (rtc, switch frames,
+    // overlays, resize, AQ mode 1, film grain, lossless)
     bool single_view;
 };
 
@@ -644,7 +646,7 @@ TEST(MultiviewApiTest, RejectedConfigurations) {
              c->rate_control_mode = SVT_AV2_RC_MODE_CBR;
              c->target_bit_rate = 500000;
          },
-         true},
+         false},
         {"forward key frames",
          [](SvtAv2EncConfiguration* c) {
              c->intra_refresh_type = SVT_AV2_FWDKF_REFRESH;
@@ -652,7 +654,7 @@ TEST(MultiviewApiTest, RejectedConfigurations) {
          true},
         {"switch frames",
          [](SvtAv2EncConfiguration* c) { c->sframe_dist = 16; },
-         true},
+         false},
         {"switch frame mode 3",
          [](SvtAv2EncConfiguration* c) {
              c->sframe_mode = SFRAME_FLEXIBLE_BASE;
@@ -665,25 +667,25 @@ TEST(MultiviewApiTest, RejectedConfigurations) {
          true},
         {"overlays",
          [](SvtAv2EncConfiguration* c) { c->enable_overlays = true; },
-         true},
+         false},
         {"resize",
          [](SvtAv2EncConfiguration* c) {
              c->resize_mode = RESIZE_FIXED;
              c->resize_denom = 16;
          },
-         true},
+         false},
         {"variance AQ",
          [](SvtAv2EncConfiguration* c) { c->aq_mode = 1; },
-         true},
+         false},
         {"film grain",
          [](SvtAv2EncConfiguration* c) { c->film_grain_denoise_strength = 8; },
-         true},
+         false},
         {"film grain table",
          [](SvtAv2EncConfiguration* c) { c->fgs_table = &film_grain_table; },
-         true},
+         false},
         {"lossless",
          [](SvtAv2EncConfiguration* c) { c->lossless = true; },
-         true},
+         false},
         {"q-index file",
          [](SvtAv2EncConfiguration* c) { c->use_qp_file = true; },
          true},
