@@ -3573,7 +3573,6 @@ static uint32_t select_sb_size(const SequenceControlSet* scs) {
 
 static void set_param_based_on_input(SequenceControlSet* scs) {
     const bool    allintra      = scs->allintra;
-    const bool    rtc_tune      = scs->static_config.rtc;
     const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
     set_multi_pass_params(scs);
 
@@ -3647,11 +3646,11 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     svt_aom_derive_input_resolution(&scs->input_resolution, scs->max_input_luma_width * scs->max_input_luma_height);
 
-    scs->seq_qp_mod = 1;
-
-    (allintra       ? set_qp_based_th_scaling_ctrls_all_intra
-         : rtc_tune ? set_qp_based_th_scaling_ctrls_rtc
-                    : set_qp_based_th_scaling_ctrls_default)(scs);
+    // QP banding (seq_qp_mod) and the QP-scaled thresholds are off: they lighten the search at low q-indices, so the
+    // encoding time does not fall monotonically as the q-index rises (#506). set_qp_based_th_scaling_ctrls_*() keep
+    // the per-preset scaling levels.
+    scs->seq_qp_mod = 0;
+    memset(&scs->qp_based_th_scaling_ctrls, 0, sizeof(scs->qp_based_th_scaling_ctrls));
 
     // Set tune params
     derive_vq_params(scs);
