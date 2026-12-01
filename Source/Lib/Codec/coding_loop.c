@@ -427,7 +427,7 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
         memset(tl[plane], 0, sizeof(tl[plane]));
         pd->above_entropy_context = ta[plane];
         pd->left_entropy_context  = tl[plane];
-        if (!allow_update_cdf) {
+        if (!allow_update_cdf || (plane && !xd->is_chroma_ref)) {
             continue;
         }
         NeighborArrayUnit* na    = (plane == 0) ? pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]
