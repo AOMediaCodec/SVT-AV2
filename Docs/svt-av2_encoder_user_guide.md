@@ -20,6 +20,7 @@ not supported yet (see [Not supported yet](Parameters.md#not-supported-yet)).
 - [Presets](#presets)
 - [Rate control](#rate-control)
 - [GOP and prediction structure](#gop-and-prediction-structure)
+- [Multi-view coding](#multi-view-coding)
 - [Other common options](#other-common-options)
 - [Configuration files and parameter strings](#configuration-files-and-parameter-strings)
 - [Checking a configuration](#checking-a-configuration)
@@ -65,7 +66,7 @@ and full height (4:2:2) or full size (4:4:4). For 4:2:2 and 4:4:4 the encoder
 uses the same coding tools as for 4:2:0, with intra blocks limited to 64x64
 (see [AV2 Feature Support](AV2-Feature-Support.md#24-formats-profiles-and-levels)),
 and the stream uses profile 3 (4:2:2) or 4 (4:4:4): if `--profile` does not
-allow the chroma format, `svtav2` changes it with a warning.
+allow the chroma format, the encoder changes it with a warning.
 
 Related options:
 
@@ -210,6 +211,37 @@ experimental.
 The encoder does not insert key frames at scene changes; `--scd 1` is rejected.
 Mode decision adapts to scene changes inside the GOP.
 
+## Multi-view coding
+
+`--num-views` codes 2 to 4 views of one scene, for example the left and right
+cameras of a stereo rig, into one stream. Each view is an embedded layer of the
+stream; view 0 decodes alone, and the other views are also predicted from the
+lower views of the same time instant. Multi-view coding needs 8-bit or 10-bit
+4:2:0 input, random access, and CRF or CQP rate control.
+
+```bash
+svtav2 --num-views 2 -i left.y4m -i right.y4m --multiview-view-types left,right \
+  --crf 140 -b stereo.ivf -o rec.yuv
+```
+
+- Give one `-i` per view, in view order, or one input that holds view 0, view 1,
+  ... of each time instant with `--multiview-interleaved-input 1` (the only way
+  to read the views from a pipe).
+- `-n` and `--skip` count time instants, not pictures.
+- `-o rec.yuv` writes one file per view (`rec_v0.yuv`, `rec_v1.yuv`, ...).
+  `--multiview-recon-interleaved 1` writes all the views to one file, in the
+  order in which a decoder outputs them.
+- `--multiview-view-types` and `--multiview-view-ids` set the view types and ids
+  signaled in the layer configuration record, and
+  `--multiview-dep-qindex-offset` sets the q-index of the views above 0 relative
+  to view 0.
+- The stream uses profile IP1 for 2 views, IP2 for 3 views and the configurable
+  profile for 4 views.
+
+[Multi-view Options](Parameters.md#multi-view-options) describes the input and
+recon files in detail, and the [multi-view appendix](Appendix-Multi-View.md)
+describes how the views are coded.
+
 ## Other common options
 
 - `--lp` sets the level of parallelism; see [Appendix A.1](#a1-level-of-parallelism).
@@ -285,7 +317,13 @@ cmp recon.yuv decoded.yuv
 value of every option, and `test/param_check/build_decoders.sh` builds the
 pinned decoders.
 
-dav2d can also decode SVT-AV2 output, but its AV2 support is experimental.
+`avmdec` decodes every view of a multi-view stream and writes view 0, view 1,
+... of each time instant to one file. Compare it with the reconstruction written
+with `--multiview-recon-interleaved 1`, or split it per view with
+[test/multiview](../test/multiview/README.md)`/multiview_split.py`.
+
+dav2d can also decode SVT-AV2 output, but its AV2 support is experimental; it
+does not decode 4:2:2, 4:4:4 or multi-view streams.
 
 ## Examples
 
