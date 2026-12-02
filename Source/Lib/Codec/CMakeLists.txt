@@ -12,10 +12,16 @@
 
 # Codec Directory CMakeLists.txt
 
+if(VERSION_TAG)
+    set(DEFAULT_VERSION_STRING ${PROJECT_VERSION}-${VERSION_TAG})
+else()
+    set(DEFAULT_VERSION_STRING ${PROJECT_VERSION})
+endif()
+
 if(EXCLUDE_HASH)
-    set(PACKAGE_VERSION_STRING ${PROJECT_VERSION}${VERSION_TAG})
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
-                 svt_av2_version.h @ONLY)
+    set(PACKAGE_VERSION_STRING ${DEFAULT_VERSION_STRING})
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
+                    svt_av2_version.h @ONLY)
     add_custom_target(VersionHeaderGen)
 else()
   add_custom_target(
@@ -28,7 +34,7 @@ else()
     -D
     GIT_ROOT_DIR=${PROJECT_SOURCE_DIR}
     -D
-    PACKAGE_VERSION_STRING=${PROJECT_VERSION}${VERSION_TAG}
+    PACKAGE_VERSION_STRING=${DEFAULT_VERSION_STRING}
     -P
     ${CMAKE_CURRENT_SOURCE_DIR}/ConfigureGitVersion.cmake
         BYPRODUCTS svt_av2_version.h
