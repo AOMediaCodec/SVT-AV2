@@ -1295,6 +1295,13 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_NEON_I8MM,
                                  av2_warp_affine_lbd_neon_i8mm, NULL)));
 #endif  // HAVE_NEON_I8MM
+
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(
+    SVE, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_SVE,
+                                 av2_warp_affine_lbd_sve, NULL)));
+#endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
 // The inter-intra blend: avm_blend_a64_mask_lbd against the 16-bit
