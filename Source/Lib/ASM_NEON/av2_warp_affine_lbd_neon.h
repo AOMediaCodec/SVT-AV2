@@ -81,64 +81,65 @@ static AOM_FORCE_INLINE int clamp_iy(int iy, int height) {
     return clamp(iy, 0, height - 1);
 }
 
+static inline void warp_affine_horizontal_edge(const uint8_t* ref, int32_t iy4, int height, int stride,
+                                               const int height_limit, int bd, int reduce_bits_horiz, int16x8_t tmp[]) {
+    for (int k = 0; k < height_limit; ++k) {
+        int     iy      = clamp_iy(iy4 + k - 7, height);
+        int16_t dup_val = (1 << (bd + FILTER_BITS - reduce_bits_horiz - 1)) +
+            ref[iy * stride] * (1 << (FILTER_BITS - reduce_bits_horiz));
+        tmp[k] = vdupq_n_s16(dup_val);
+    }
+}
+
 static inline bool warp_affine_special_case(const uint8_t* ref, int32_t ix4, int32_t iy4, int width, int height,
                                             int stride, const int height_limit, int16x8_t tmp[]) {
     const int bd                = 8;
     const int reduce_bits_horiz = ROUND0_BITS;
 
     if (ix4 <= -7) {
-        for (int k = 0; k < height_limit; ++k) {
-            int     iy      = clamp_iy(iy4 + k - 7, height);
-            int16_t dup_val = (1 << (bd + FILTER_BITS - reduce_bits_horiz - 1)) +
-                ref[iy * stride] * (1 << (FILTER_BITS - reduce_bits_horiz));
-            tmp[k] = vdupq_n_s16(dup_val);
-        }
+        warp_affine_horizontal_edge(ref, iy4, height, stride, height_limit, bd, reduce_bits_horiz, tmp);
         return true;
     } else if (ix4 >= width + 6) {
-        for (int k = 0; k < height_limit; ++k) {
-            int     iy      = clamp_iy(iy4 + k - 7, height);
-            int16_t dup_val = (1 << (bd + FILTER_BITS - reduce_bits_horiz - 1)) +
-                ref[iy * stride + (width - 1)] * (1 << (FILTER_BITS - reduce_bits_horiz));
-            tmp[k] = vdupq_n_s16(dup_val);
-        }
+        warp_affine_horizontal_edge(ref + (width - 1), iy4, height, stride, height_limit, bd, reduce_bits_horiz, tmp);
         return true;
     }
 
     return false;
 }
 
-#define APPLY_HORIZONTAL_SHIFT(fn, ...)                                           \
-    do {                                                                          \
-        if (out_of_boundary_left >= 0 || out_of_boundary_right >= 0) {            \
-            for (int k = 0; k < height_limit; ++k) {                              \
-                const int      iy    = clamp_iy(iy4 + k - 7, height);             \
-                const uint8_t* src   = ref + iy * stride + ix4 - 7;               \
-                uint8x16_t     src_1 = vld1q_u8(src);                             \
-                                                                                  \
-                if (out_of_boundary_left >= 0) {                                  \
-                    int        limit    = out_of_boundary_left + 1;               \
-                    uint8x16_t cmp_vec  = vdupq_n_u8(out_of_boundary_left);       \
-                    uint8x16_t vec_dup  = vdupq_n_u8(*(src + limit));             \
-                    uint8x16_t mask_val = vcleq_u8(indx, cmp_vec);                \
-                    src_1               = vbslq_u8(mask_val, vec_dup, src_1);     \
-                }                                                                 \
-                if (out_of_boundary_right >= 0) {                                 \
-                    int        limit    = 15 - (out_of_boundary_right + 1);       \
-                    uint8x16_t cmp_vec  = vdupq_n_u8(15 - out_of_boundary_right); \
-                    uint8x16_t vec_dup  = vdupq_n_u8(*(src + limit));             \
-                    uint8x16_t mask_val = vcgeq_u8(indx, cmp_vec);                \
-                    src_1               = vbslq_u8(mask_val, vec_dup, src_1);     \
-                }                                                                 \
-                tmp[k] = (fn)(src_1, __VA_ARGS__);                                \
-            }                                                                     \
-        } else {                                                                  \
-            for (int k = 0; k < height_limit; ++k) {                              \
-                const int      iy    = clamp_iy(iy4 + k - 7, height);             \
-                const uint8_t* src   = ref + iy * stride + ix4 - 7;               \
-                uint8x16_t     src_1 = vld1q_u8(src);                             \
-                tmp[k]               = (fn)(src_1, __VA_ARGS__);                  \
-            }                                                                     \
-        }                                                                         \
+#define APPLY_HORIZONTAL_SHIFT(fn, ...)                                              \
+    do {                                                                             \
+        if (out_of_boundary_left >= 0 || out_of_boundary_right >= 0) {               \
+            const uint8x16_t left_cmp_vec  = vdupq_n_u8(out_of_boundary_left);       \
+            const uint8x16_t right_cmp_vec = vdupq_n_u8(15 - out_of_boundary_right); \
+                                                                                     \
+            for (int k = 0; k < height_limit; ++k) {                                 \
+                const int      iy    = clamp_iy(iy4 + k - 7, height);                \
+                const uint8_t* src   = ref + iy * stride + ix4 - 7;                  \
+                uint8x16_t     src_1 = vld1q_u8(src);                                \
+                                                                                     \
+                if (out_of_boundary_left >= 0) {                                     \
+                    const int  limit    = out_of_boundary_left + 1;                  \
+                    uint8x16_t vec_dup  = vdupq_n_u8(*(src + limit));                \
+                    uint8x16_t mask_val = vcleq_u8(indx, left_cmp_vec);              \
+                    src_1               = vbslq_u8(mask_val, vec_dup, src_1);        \
+                }                                                                    \
+                if (out_of_boundary_right >= 0) {                                    \
+                    const int  limit    = 15 - (out_of_boundary_right + 1);          \
+                    uint8x16_t vec_dup  = vdupq_n_u8(*(src + limit));                \
+                    uint8x16_t mask_val = vcgeq_u8(indx, right_cmp_vec);             \
+                    src_1               = vbslq_u8(mask_val, vec_dup, src_1);        \
+                }                                                                    \
+                tmp[k] = (fn)(src_1, __VA_ARGS__);                                   \
+            }                                                                        \
+        } else {                                                                     \
+            for (int k = 0; k < height_limit; ++k) {                                 \
+                const int      iy    = clamp_iy(iy4 + k - 7, height);                \
+                const uint8_t* src   = ref + iy * stride + ix4 - 7;                  \
+                uint8x16_t     src_1 = vld1q_u8(src);                                \
+                tmp[k]               = (fn)(src_1, __VA_ARGS__);                     \
+            }                                                                        \
+        }                                                                            \
     } while (0)
 
 static AOM_FORCE_INLINE void warp_affine_vertical(uint8_t* pred, int p_height, int p_stride, int is_compound,
