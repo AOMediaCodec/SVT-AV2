@@ -370,15 +370,35 @@ static bool is_pri_ref_cand(const AV2_COMMON* cm, int ref) {
     return true;
 }
 
+static SvtErrorType ec_stop_encode(EntropyCoder* ec) {
+    avm_writer*          w      = &ec->ec_writer;
+    OutputBitstreamUnit* unit   = (OutputBitstreamUnit*)ec->ec_output_bitstream_ptr;
+    const uint32_t       offset = (uint32_t)(unit->buffer_av1 - unit->buffer_begin_av1);
+    uint32_t             bytes  = 0;
+    unsigned char*       data   = avm_od_ec_enc_done(&w->ec, &bytes);
+    SvtErrorType         err    = data ? SVT_ErrorNone : SVT_ErrorInsufficientResources;
+    if (data && bytes > unit->size - offset) {
+        err = svt_realloc_output_bitstream_unit(unit, offset + bytes);
+    }
+    w->pos = 0;
+    if (err == SVT_ErrorNone) {
+        w->buffer = unit->buffer_av1;
+        memcpy(w->buffer, data, bytes);
+        w->pos = bytes;
+    }
+    avm_od_ec_enc_clear(&w->ec);
+    return err;
+}
+
 // Primary ref frame search, tile part: code the tile once per candidate primary ref frame, from the frame context of
 // that ref (without the secondary ref averaging, as libavm), and record the tile size of each candidate. The frame
 // level selection and the final coding pass are done by pri_ref_search_finalize once all the tiles are done.
 // The writer was started (and the tile coding state reset) for the first pass by reset_entropy_coding_picture.
-static void pri_ref_search_code_tile(EntropyCodingContext* context_ptr, PictureControlSet* pcs, uint16_t tile_idx) {
+static SvtErrorType pri_ref_search_code_tile(EntropyCodingContext* context_ptr, PictureControlSet* pcs,
+                                             uint16_t tile_idx) {
     const AV2_COMMON* cm         = pcs->ppcs->av2_cm;
     EntropyTileInfo*  eti        = pcs->ec_info[tile_idx];
     EntropyCoder*     ec         = eti->ec;
-    uint8_t*          buffer_av1 = ((OutputBitstreamUnit*)ec->ec_output_bitstream_ptr)->buffer_av1;
     bool              first_pass = true;
     for (int ref = 0; ref < INTER_REFS_PER_FRAME; ref++) {
         eti->pri_ref_cand_size[ref] = UINT32_MAX;
@@ -387,7 +407,7 @@ static void pri_ref_search_code_tile(EntropyCodingContext* context_ptr, PictureC
         }
         if (!first_pass) {
             reset_tile_coding_state(pcs, tile_idx);
-            avm_start_encode(&ec->ec_writer, buffer_av1);
+            avm_start_encode(&ec->ec_writer, ((OutputBitstreamUnit*)ec->ec_output_bitstream_ptr)->buffer_av1);
         }
         first_pass = false;
 
@@ -396,13 +416,17 @@ static void pri_ref_search_code_tile(EntropyCodingContext* context_ptr, PictureC
         assert(ec->fc->initialized);
 
         encode_tile(context_ptr, pcs, tile_idx);
-        avm_stop_encode(&ec->ec_writer);
+        const SvtErrorType err = ec_stop_encode(ec);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
         eti->pri_ref_cand_size[ref] = ec->ec_writer.pos;
     }
     if (first_pass) {
         // No candidate (not expected, the derived primary ref frame is an inter frame): release the started writer
-        avm_stop_encode(&ec->ec_writer);
+        return ec_stop_encode(ec);
     }
+    return SVT_ErrorNone;
 }
 
 // Primary ref frame search, frame part: select the candidate giving the smallest
@@ -411,7 +435,8 @@ static void pri_ref_search_code_tile(EntropyCodingContext* context_ptr, PictureC
 // frame context (averaged with the secondary one, as the decoder does).
 // The signal_primary_ref_frame flag is written for every candidate, so only the PRIMARY_REF_BITS index written for a
 // candidate other than the derived primary ref frame is counted (libavm compares the tile data only)
-static void pri_ref_search_finalize(EntropyCodingContext* context_ptr, PictureControlSet* pcs, uint16_t tile_cnt) {
+static SvtErrorType pri_ref_search_finalize(EntropyCodingContext* context_ptr, PictureControlSet* pcs,
+                                            uint16_t tile_cnt) {
     AV2_COMMON* cm        = pcs->ppcs->av2_cm;
     int         best_ref  = -1;
     uint64_t    best_bits = UINT64_MAX;
@@ -451,8 +476,12 @@ static void pri_ref_search_finalize(EntropyCodingContext* context_ptr, PictureCo
         avm_start_encode(&ec->ec_writer, ((OutputBitstreamUnit*)ec->ec_output_bitstream_ptr)->buffer_av1);
         load_tile_frame_context(pcs, ec);
         encode_tile(context_ptr, pcs, tile_idx);
-        avm_stop_encode(&ec->ec_writer);
+        const SvtErrorType err = ec_stop_encode(ec);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
     }
+    return SVT_ErrorNone;
 }
 
 /* Entropy Coding */
@@ -537,14 +566,19 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         }
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
 
+        SvtErrorType ec_err;
         if (pcs->pri_ref_cand_pass) {
-            pri_ref_search_code_tile(context_ptr, pcs, tile_idx);
+            ec_err = pri_ref_search_code_tile(context_ptr, pcs, tile_idx);
         } else {
             if (!svt_aom_is_pic_skipped(pcs->ppcs) && !pcs->tip_first_skip) {
                 encode_tile(context_ptr, pcs, tile_idx);
             }
             // Current tile ready
-            avm_stop_encode(&pcs->ec_info[tile_idx]->ec->ec_writer);
+            ec_err = ec_stop_encode(pcs->ec_info[tile_idx]->ec);
+        }
+        if (ec_err != SVT_ErrorNone) {
+            svt_release_object(rest_results_wrapper);
+            return ec_err;
         }
         bool pic_ready = true;
 
@@ -560,7 +594,11 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
         if (pic_ready) {
             if (pcs->pri_ref_cand_pass) {
-                pri_ref_search_finalize(context_ptr, pcs, tile_cnt);
+                const SvtErrorType err = pri_ref_search_finalize(context_ptr, pcs, tile_cnt);
+                if (err != SVT_ErrorNone) {
+                    svt_release_object(rest_results_wrapper);
+                    return err;
+                }
             }
             if (pcs->ppcs->valid_qindex_area) {
                 pcs->ppcs->avg_qp = ((pcs->ppcs->tot_qindex / pcs->ppcs->valid_qindex_area) + 2) >> 2;

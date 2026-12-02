@@ -23,6 +23,28 @@ void av2_tile_init(struct TileInfo* tile, const struct AV2Common* cm, int row, i
     av2_tile_set_col(tile, cm, col);
 }
 
+static const int av2_tile_width_scaling_factor[2][SEQ_LEVEL_MAX] = {
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static const int av2_tile_area_scaling_factor[2][SEQ_LEVEL_MAX] = {
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 16, 16, 16, 16, 32, 32, 32, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+
+AV2_LEVEL av2_single_tile_level(AV2_LEVEL level, int tier, int width, int height, int mib_size_log2) {
+    const int sb_size_log2 = mib_size_log2 + MI_SIZE_LOG2;
+    const int sb_cols      = (width + (1 << sb_size_log2) - 1) >> sb_size_log2;
+    const int sb_rows      = (height + (1 << sb_size_log2) - 1) >> sb_size_log2;
+    for (int l = level; l < SEQ_LEVELS; l++) {
+        const int width_factor = av2_tile_width_scaling_factor[tier > 0][l];
+        const int area_factor  = av2_tile_area_scaling_factor[tier > 0][l];
+        if (width_factor && sb_cols <= (width_factor * MAX_TILE_WIDTH) >> (sb_size_log2 + 2) &&
+            sb_cols * sb_rows <= (area_factor * MAX_TILE_AREA) >> (2 * sb_size_log2 + 2)) {
+            return (AV2_LEVEL)l;
+        }
+    }
+    return SEQ_LEVEL_MAX;
+}
+
 // av2_get_tile_limits: SVT-simplified (drops the level/tier tile-size limits). See libavm for full.
 void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2) {
     tiles->mib_size_log2 = mib_size_log2;

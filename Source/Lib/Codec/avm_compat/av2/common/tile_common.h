@@ -55,8 +55,8 @@ AV2PixelRect av2_get_tile_rect(const TileInfo* tile_info, const struct AV2Common
 // Define tile maximum width and area
 // There is no maximum height since height is limited by area and width limits
 // The minimum tile width or height is fixed at one superblock
-// #define MAX_TILE_WIDTH (4096)        // Max Tile width in pixels
-// #define MAX_TILE_AREA (4096 * 2304)  // Maximum tile area in pixels
+#define MAX_TILE_WIDTH (4096) // Max Tile width in pixels
+#define MAX_TILE_AREA (4096 * 2304) // Maximum tile area in pixels
 //
 // Tile width scaling factors for different levels and tiers
 // [tier][lev] - values are multiplied by MAX_TILE_WIDTH and divided by 4
@@ -84,6 +84,7 @@ void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_col
 void av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2);
 
 void av2_calculate_tile_cols(struct CommonTileParams* tiles);
+AV2_LEVEL av2_single_tile_level(AV2_LEVEL level, int tier, int width, int height, int mib_size_log2);
 void av2_calculate_tile_rows(struct CommonTileParams* tiles);
 
 // int av2_is_min_tile_width_satisfied(const struct AV2Common *cm);
