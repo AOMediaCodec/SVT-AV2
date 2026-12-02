@@ -3411,16 +3411,6 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
         } else if (frame_qp <= 135 + qp_bd_offset) {
             txs_level = txs_level ? MAX(4, txs_level) : txs_level;
         }
-    } else if (seq_qp_mod && !sc_class1 && !(enc_mode <= ENC_MRS)) {
-        // MR floors 5/4/3 (M0: off/5/4)
-        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
-        if (qp <= 120 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(5, txs_level) : txs_level;
-        } else if (frame_qp <= 113 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
-        } else if (frame_qp <= 135 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(3, txs_level) : txs_level;
-        }
     }
 
     return txs_level;
@@ -7349,7 +7339,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for the txt search
     pcs->txt_level = 0;
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
     } else if (enc_mode <= ENC_M1) {
         pcs->txt_level = 2;
