@@ -14,9 +14,8 @@
 #include "convolve_neon_dotprod.h"
 #include "convolve_neon_i8mm.h"
 #include "definitions.h"
+#include "warp_common_tbl_neon_i8mm.h"
 #include "warp_plane_neon.h"
-
-DECLARE_ALIGNED(16, extern const uint8_t, svt_kTblIdx0_3[16]);
 
 static AOM_FORCE_INLINE int16x8_t horizontal_filter_4x1_f4(const uint8x16_t in, int sx, int alpha) {
     // Only put the constant in every other lane to avoid double-counting when
