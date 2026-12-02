@@ -571,6 +571,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                                               : BLOCK_64X64;
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
+    p->seq_max_level_idx                       = av2_single_tile_level(
+        p->seq_max_level_idx, p->seq_tier, p->max_frame_width, p->max_frame_height, p->mib_size_log2);
     p->ref_frames                              = 8;
     p->ref_frames_log2                         = 3;
     p->order_hint_info.order_hint_bits_minus_1 = 6;
