@@ -1283,6 +1283,13 @@ INSTANTIATE_TEST_SUITE_P(
                                  av2_warp_affine_lbd_avx2, NULL)));
 #endif  // ARCH_X86_64
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_NEON,
+                                 av2_warp_affine_lbd_neon, NULL)));
+#endif  // ARCH_AARCH64
+
 // The inter-intra blend: avm_blend_a64_mask_lbd against the 16-bit
 // avm_highbd_blend_a64_mask_c at bd = 8, with every mask subsampling
 using LbdBlendA64MaskFunc = void (*)(uint8_t *dst, uint32_t dst_stride,
