@@ -1094,6 +1094,11 @@ class AvmLbdWarpTest : public ::testing::TestWithParam<AvmLbdWarpParam> {
                     ConvolveParams conv8 = get_conv_params_no_round(
                         ref, AVM_PLANE_Y, conv8_, kDstStride, is_compound, 8);
                     if (ref == 1) {
+                        // Fill the reference with new random values in the
+                        // second pass, so the final output would be different
+                        // between no average, simple average and weighted
+                        // average, to verify the correctness of averaging.
+                        fill(extreme);
                         conv16.fwd_offset = conv8.fwd_offset = kWeights[mode];
                         conv16.bck_offset = conv8.bck_offset =
                             (1 << CWP_WEIGHT_BITS) - kWeights[mode];
