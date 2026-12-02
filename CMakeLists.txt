@@ -28,7 +28,7 @@ endif()
 
 enable_language(C CXX)
 
-# Release candidate of v0.1: the version string is v0.1.0rc, the numeric version stays 0.1.0
+# Release candidate of v0.1: the version string is v0.1-rc, the numeric version stays 0.1.0
 set(VERSION_TAG "rc")
 
 set(CMAKE_C_VISIBILITY_PRESET hidden)
