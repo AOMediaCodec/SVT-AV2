@@ -4683,7 +4683,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
+        nic_level = 3;
+    } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 3 : 5;
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 4 : 6;
