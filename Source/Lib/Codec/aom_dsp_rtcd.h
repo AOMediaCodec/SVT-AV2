@@ -1192,6 +1192,8 @@ void svt_aom_sad4x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_
 void svt_aom_sad4x4x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
                             uint32_t* sad_array);
 
+void av2_update_nbr_diagonal_neon(struct tcq_ctx_t* tcq_ctx, int row, int col, int bwl);
+
 #endif
 
 #ifdef ARCH_X86_64

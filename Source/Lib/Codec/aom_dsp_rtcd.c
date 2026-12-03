@@ -691,7 +691,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_neon, svt_av2_wedge_sign_from_residuals_sve);
     SET_ONLY_C(av2_pre_quant, av2_pre_quant_c);
     SET_ONLY_C(av2_decide_states, av2_decide_states_c);
-    SET_ONLY_C(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c);
+    SET_NEON(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c, av2_update_nbr_diagonal_neon);
     SET_ONLY_C(av2_update_states, av2_update_states_c);
     SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
     SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
