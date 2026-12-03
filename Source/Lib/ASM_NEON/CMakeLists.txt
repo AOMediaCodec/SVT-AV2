@@ -17,8 +17,10 @@ target_sources(
   ASM_NEON
   PUBLIC aom_convolve8_neon.c
   PUBLIC aom_sum_squares_neon.c
+  PUBLIC av2_highbd_convolve_neon.c
   PUBLIC av2_highbd_cwp_convolve_neon.c
   PUBLIC av2_hybrid_fwd_txfm_neon.c
+  PUBLIC av2_warp_affine_lbd_neon.c
   PUBLIC avm_encodetxb_neon.c
   PUBLIC avm_highbd_subtract_block_neon.c
   PUBLIC avm_highbd_variance_neon.c

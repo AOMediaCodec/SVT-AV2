@@ -1185,6 +1185,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 8;
         ctrls->ccso_terminate_search_chroma_pass_count = 16;
         ctrls->ccso_eo_band_mask                       = 9; // edge offset bands 1 and 8
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 2:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1198,6 +1199,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 3:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1211,6 +1213,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 4:
         ctrls->enabled                                 = 1; // CCSO on
@@ -1224,6 +1227,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     case 5: // level 4 with no search on the top 3 temporal layers
         ctrls->enabled                                 = 1; // CCSO on
@@ -1237,6 +1241,7 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->ccso_terminate_search_luma_pass_count   = 0;
         ctrls->ccso_terminate_search_chroma_pass_count = 0;
         ctrls->ccso_eo_band_mask                       = 15; // every edge offset band count
+        ctrls->ccso_dist_from_stats                    = 1;
         break;
     default:
         assert(0);
@@ -3409,16 +3414,6 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, uint8_t
         } else if (frame_qp <= 135 + qp_bd_offset) {
             txs_level = txs_level ? MAX(4, txs_level) : txs_level;
         }
-    } else if (seq_qp_mod && !sc_class1 && !(enc_mode <= ENC_MRS)) {
-        // MR floors 5/4/3 (M0: off/5/4)
-        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
-        if (qp <= 120 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(5, txs_level) : txs_level;
-        } else if (frame_qp <= 113 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
-        } else if (frame_qp <= 135 + qp_bd_offset) {
-            txs_level = txs_level ? MAX(3, txs_level) : txs_level;
-        }
     }
 
     return txs_level;
@@ -4691,7 +4686,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
+        nic_level = 3;
+    } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 3 : 5;
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 4 : 6;
@@ -5411,11 +5408,11 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     switch (txs_level) {
     case 0:
         txs_ctrls->inter_enabled = 0;
-        intra_level        = 0;
+        intra_level              = 0;
         break;
     case 1:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 1;
+        intra_level              = 1;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
@@ -5484,7 +5481,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 4:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 2;
@@ -5507,7 +5504,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 5:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
@@ -5530,7 +5527,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 6:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
@@ -5553,7 +5550,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 7:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 0;
+        intra_level              = 0;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
@@ -5576,7 +5573,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 8:
         txs_ctrls->inter_enabled = 1;
-        intra_level        = 2;
+        intra_level              = 2;
         // intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 3;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
@@ -6563,33 +6560,25 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
                                                 pcs->ppcs->scs->static_config.qp,
                                                 pcs->ppcs->scs->static_config.encoder_bit_depth);
         int offset = MAX(0, (30 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
-        if (pcs->enc_mode >= ENC_M5) {
-            offset = MAX(0, (7 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
-        }
-        if (ctrls->current_depth_split_cost_th) {
-            ctrls->current_depth_split_cost_th = MAX(ctrls->current_depth_split_cost_th - offset, 1);
-        }
-        if (ctrls->parent_depth_split_cost_th) {
-            ctrls->parent_depth_split_cost_th = MAX(ctrls->parent_depth_split_cost_th - offset, 1);
-        }
-        if (ctrls->H_vs_V_split_rate_th) {
-            ctrls->H_vs_V_split_rate_th += offset;
-        }
-        if (ctrls->ext_part_rate_th) {
-            ctrls->ext_part_rate_th += offset;
-        }
-        if (ctrls->prune_4b_cost_th) {
-            ctrls->prune_4b_cost_th = MAX(ctrls->prune_4b_cost_th - offset, 1);
-        }
-    }
-}
 
-// no 4-way recursion cap on intra-only frames with base_qindex >= 135 (8-bit scale)
-static void set_intra_uneven_4way_recur_depth(const PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    const AV2_COMMON* const av2_cm = pcs->ppcs->av2_cm;
-    if (frame_is_intra_only(av2_cm) &&
-        av2_cm->quant_params.base_qindex >= 135 + MAXQ_OFFSET * (av2_cm->seq_params.bit_depth - 8)) {
-        ctx->part_ctrls.uneven_4way_recur_depth_level = 0;
+        if (ctrls->current_depth_split_cost_th && ctrls->current_depth_split_cost_th > 30) {
+            ctrls->current_depth_split_cost_th = MAX(ctrls->current_depth_split_cost_th - offset, 30);
+        }
+        if (ctrls->parent_depth_split_cost_th && ctrls->parent_depth_split_cost_th > 30) {
+            ctrls->parent_depth_split_cost_th = MAX(ctrls->parent_depth_split_cost_th - offset, 30);
+        }
+        if (ctrls->H_vs_V_split_rate_th && ctrls->H_vs_V_split_rate_th < 60) {
+            ctrls->H_vs_V_split_rate_th = MIN(ctrls->H_vs_V_split_rate_th + offset, 60);
+        }
+        if (ctrls->ext_part_rate_th && ctrls->ext_part_rate_th < 30) {
+            ctrls->ext_part_rate_th = MIN(ctrls->ext_part_rate_th + offset, 30);
+        }
+        if (ctrls->prune_4b_cost_th && ctrls->prune_4b_cost_th > 30) {
+            ctrls->prune_4b_cost_th = MAX(ctrls->prune_4b_cost_th - offset, 30);
+        }
+        if (ctrls->part_rate_vs_none_rate_th && ctrls->part_rate_vs_none_rate_th < 300) {
+            ctrls->part_rate_vs_none_rate_th = MIN(ctrls->part_rate_vs_none_rate_th + 2 * offset, 300);
+        }
     }
 }
 
@@ -6603,12 +6592,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     int part_level = get_partition_level_default(
         enc_mode, ppcs->input_resolution, is_not_last_layer, ppcs->temporal_layer_index == 0);
-    // M5 and up: partition level 0 in the low QP band
-    if (pcs->scs->seq_qp_mod && enc_mode >= ENC_M5 &&
-        (int32_t)pcs->scs->static_config.qp <= 125 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        part_level = 0;
-    }
-
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
@@ -6616,7 +6599,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     if (ppcs->sc_class1 && enc_mode <= ENC_M0 && pd_pass != PD_PASS_0) {
         ctx->part_ctrls.ext_recur_depth_level = 0;
     }
-    set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -6737,7 +6719,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
                         &ctx->part_ctrls,
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
-    set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -6842,7 +6823,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
                         &ctx->part_ctrls,
                         pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 8) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
-    set_intra_uneven_4way_recur_depth(pcs, ctx);
     ctx->max_refs = INTER_REFS_PER_FRAME;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
@@ -7347,7 +7327,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for the txt search
     pcs->txt_level = 0;
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
     } else if (enc_mode <= ENC_M1) {
         pcs->txt_level = 2;

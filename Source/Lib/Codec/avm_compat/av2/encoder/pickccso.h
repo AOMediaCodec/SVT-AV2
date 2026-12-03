@@ -41,27 +41,28 @@ typedef struct {
     const uint8_t* ext_rec_y8;
     const uint8_t* rec_uv8;
 
-    int             org_stride;
-    int             rec_stride;
-    uint64_t*       unfiltered_dist_block;
-    int             plane;
-    int             rdmult;
-    int             ccso_blk_size;
-    int             log2_filter_unit_size_x;
-    int             log2_filter_unit_size_y;
-    int             log2_proc_unit_size;
-    int             ccso_nvfb;
-    int             ccso_nhfb;
-    int             sb_count;
-    uint8_t         frame_bits;
-    uint8_t         frame_bits_bo_only;
-    int             check_ccso;
-    int             num_ref_frames;
-    int             early_terminate_ccso_search; // SVT: nested parameter search only
-    int             max_band_candidates; // SVT: nested parameter search only
-    int             reuse_bo_class_stats;
-    int             eo_band_mask;
-    int             ccso_param_reuse; // 0: no CCSO parameter reuse from reference frames
+    int       org_stride;
+    int       rec_stride;
+    uint64_t* unfiltered_dist_block;
+    int       plane;
+    int       rdmult;
+    int       ccso_blk_size;
+    int       log2_filter_unit_size_x;
+    int       log2_filter_unit_size_y;
+    int       log2_proc_unit_size;
+    int       ccso_nvfb;
+    int       ccso_nhfb;
+    int       sb_count;
+    uint8_t   frame_bits;
+    uint8_t   frame_bits_bo_only;
+    int       check_ccso;
+    int       num_ref_frames;
+    int       early_terminate_ccso_search; // SVT: nested parameter search only
+    int       max_band_candidates; // SVT: nested parameter search only
+    int       reuse_bo_class_stats;
+    int       eo_band_mask;
+    int       ccso_param_reuse; // 0: no CCSO parameter reuse from reference frames
+    int       dist_from_stats;
 } CcsoCtxCommon;
 
 typedef struct {
@@ -176,7 +177,7 @@ void ccso_search(/*struct AV2_COMP* cpi*/ AV2_COMMON* cm, MACROBLOCKD* xd, YV12_
                  const bool ccso_param_reuse, const bool ccso_reuse_bo_class_stats, const int ccso_eo_band_mask,
                  const int ccso_terminate_search_luma_pass_count, const int ccso_terminate_search_chroma_pass_count,
                  const bool ccso_ranked_search, const uint8_t early_terminate_ccso_search, const bool ccso_chroma_dep,
-                 const int ccso_max_band_candidates, CcsoCtx* ctx);
+                 const int ccso_max_band_candidates, const int ccso_dist_from_stats, CcsoCtx* ctx);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -19,6 +19,7 @@ add_library(ASM_NEON_I8MM OBJECT)
 target_sources(
   ASM_NEON_I8MM
   PUBLIC aom_convolve8_neon_i8mm.c
+  PUBLIC av2_warp_affine_lbd_neon_i8mm.c
   PUBLIC convolve_neon_i8mm.c
   PUBLIC jnt_convolve_neon_i8mm.c
   PUBLIC temporal_filtering_neon_i8mm.c

@@ -117,6 +117,10 @@ RTCD_EXTERN void (*av2_build_compound_diffwtd_mask_d16)(uint8_t* mask, DIFFWTD_M
 void av2_highbd_convolve_2d_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                  const InterpFilterParams* filter_params_x, const InterpFilterParams* filter_params_y,
                                  const int subpel_x_qn, const int subpel_y_qn, ConvolveParams* conv_params, int bd);
+void av2_highbd_convolve_2d_sr_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                    const InterpFilterParams* filter_params_x,
+                                    const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                    const int subpel_y_qn, ConvolveParams* conv_params, int bd);
 void av2_highbd_convolve_2d_sr_ssse3(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                      const InterpFilterParams* filter_params_x,
                                      const InterpFilterParams* filter_params_y, const int subpel_x_qn,
@@ -215,6 +219,12 @@ RTCD_EXTERN void (*av2_make_bawp_block_lbd)(uint8_t* dst, int dst_stride, int16_
 void av2_highbd_convolve_x_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                 const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                 ConvolveParams* conv_params, int bd);
+void av2_highbd_convolve_x_sr_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                   const InterpFilterParams* filter_params_x, const int subpel_x_qn,
+                                   ConvolveParams* conv_params, int bd);
+void av2_highbd_convolve_x_sr_sve(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                  const InterpFilterParams* filter_params_x, const int subpel_x_qn,
+                                  ConvolveParams* conv_params, int bd);
 void av2_highbd_convolve_x_sr_ssse3(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                     const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                     ConvolveParams* conv_params, int bd);
@@ -227,6 +237,8 @@ RTCD_EXTERN void (*av2_highbd_convolve_x_sr)(const uint16_t* src, int src_stride
 
 void av2_highbd_convolve_y_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                 const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
+void av2_highbd_convolve_y_sr_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                   const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
 void av2_highbd_convolve_y_sr_ssse3(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                     const InterpFilterParams* filter_params_y, const int subpel_y_qn, int bd);
 void av2_highbd_convolve_y_sr_avx2(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,

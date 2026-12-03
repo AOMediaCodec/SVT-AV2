@@ -1094,6 +1094,11 @@ class AvmLbdWarpTest : public ::testing::TestWithParam<AvmLbdWarpParam> {
                     ConvolveParams conv8 = get_conv_params_no_round(
                         ref, AVM_PLANE_Y, conv8_, kDstStride, is_compound, 8);
                     if (ref == 1) {
+                        // Fill the reference with new random values in the
+                        // second pass, so the final output would be different
+                        // between no average, simple average and weighted
+                        // average, to verify the correctness of averaging.
+                        fill(extreme);
                         conv16.fwd_offset = conv8.fwd_offset = kWeights[mode];
                         conv16.bck_offset = conv8.bck_offset =
                             (1 << CWP_WEIGHT_BITS) - kWeights[mode];
@@ -1277,6 +1282,27 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_AVX2,
                                  av2_warp_affine_lbd_avx2, NULL)));
 #endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_NEON,
+                                 av2_warp_affine_lbd_neon, NULL)));
+
+#if HAVE_NEON_I8MM
+INSTANTIATE_TEST_SUITE_P(
+    NEON_I8MM, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_NEON_I8MM,
+                                 av2_warp_affine_lbd_neon_i8mm, NULL)));
+#endif  // HAVE_NEON_I8MM
+
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(
+    SVE, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_SVE,
+                                 av2_warp_affine_lbd_sve, NULL)));
+#endif  // HAVE_SVE
+#endif  // ARCH_AARCH64
 
 // The inter-intra blend: avm_blend_a64_mask_lbd against the 16-bit
 // avm_highbd_blend_a64_mask_c at bd = 8, with every mask subsampling

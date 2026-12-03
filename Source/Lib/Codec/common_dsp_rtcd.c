@@ -1421,7 +1421,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(avm_sum_squares_i32, avm_sum_squares_i32_c, avm_sum_squares_i32_avx2);
     SET_SSE2_AVX2(avm_sum_sse_2d_i16, avm_sum_sse_2d_i16_c, avm_sum_sse_2d_i16_sse2, avm_sum_sse_2d_i16_avx2);
 #elif defined ARCH_AARCH64
-    SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_NEON(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c, av2_highbd_convolve_2d_sr_neon);
     SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
     SET_NEON_SVE2(av2_highbd_cwp_convolve_2d, av2_highbd_cwp_convolve_2d_c, av2_highbd_cwp_convolve_2d_neon, av2_highbd_cwp_convolve_2d_sve2);
     SET_ONLY_C(av2_highbd_cwp_convolve_2d_copy, av2_highbd_cwp_convolve_2d_copy_c);
@@ -1429,8 +1429,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(av2_highbd_cwp_convolve_y, av2_highbd_cwp_convolve_y_c, av2_highbd_cwp_convolve_y_neon, av2_highbd_cwp_convolve_y_sve);
     SET_ONLY_C(av2_make_bawp_block, av2_make_bawp_block_c);
     SET_ONLY_C(av2_make_bawp_block_lbd, av2_make_bawp_block_lbd_c);
-    SET_ONLY_C(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c);
-    SET_ONLY_C(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c);
+    SET_NEON_SVE(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c, av2_highbd_convolve_x_sr_neon, av2_highbd_convolve_x_sr_sve);
+    SET_NEON(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c, av2_highbd_convolve_y_sr_neon);
     SET_ONLY_C(avm_highbd_convolve8_horiz, avm_highbd_convolve8_horiz_c);
     SET_ONLY_C(avm_highbd_convolve8_vert, avm_highbd_convolve8_vert_c);
     SET_ONLY_C(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c);
@@ -1805,7 +1805,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
     SET_ONLY_C(av2_highbd_warp_affine, av2_highbd_warp_affine_c);
     SET_ONLY_C(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c);
-    SET_ONLY_C(av2_warp_affine_lbd, av2_warp_affine_lbd_c);
+    SET_NEON_NEON_I8MM_SVE(av2_warp_affine_lbd, av2_warp_affine_lbd_c, av2_warp_affine_lbd_neon, av2_warp_affine_lbd_neon_i8mm, av2_warp_affine_lbd_sve);
     SET_ONLY_C(av2_ext_warp_affine_lbd, av2_ext_warp_affine_lbd_c);
 
     // AV2 generic deblocking filter, ported from AVM. No NEON kernel exists in AVM.
