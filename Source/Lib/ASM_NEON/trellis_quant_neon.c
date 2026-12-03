@@ -343,6 +343,11 @@ static AVM_FORCE_INLINE void update_diag_ctx(tcq_ctx_t* tcq_ctx, uint8x8_t orig_
     vst1_s8(tcq_ctx->orig_st, state_id);
 }
 
+void av2_update_nbr_diagonal_neon(struct tcq_ctx_t* tcq_ctx, int row, int col, int bwl) {
+    const uint8x8_t orig_st = vld1_u8((const uint8_t*)tcq_ctx->orig_st);
+    update_diag_ctx(tcq_ctx, orig_st, row, col, bwl);
+}
+
 // Byte offsets of the two uint16 rates of state i inside a [ctx][TCQ_CTXS][2]
 // table entry (8 bytes); state i uses quantizer tcq_quant(i) = (i >> 1) & 1.
 static const uint8_t kPairOff[16] = {0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7};
