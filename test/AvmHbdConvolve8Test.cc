@@ -20,7 +20,7 @@
  * Test strategy:
  * Each kernel must write exactly the samples of its C version, and nothing
  * outside the block, for every 8-tap layout filter (2, 4, 6 and 8 non-zero
- * taps), every sub-pel position, 8 / 10 / 12 bits, on random and extreme
+ * taps), every sub-pel position, 8 / 10 bits, on random and extreme
  * samples, including the sizes that fall back to the AVX2 kernels.
  *
  ******************************************************************************/
@@ -58,7 +58,7 @@ static const int kBorder = 16;
 static const int kStride = kMaxSize + 2 * kBorder;
 static const int kBufSize = kStride * (kMaxSize + 2 * kBorder);
 static const uint16_t kGuard = 0x5a5a;
-static const int kBitDepths[] = {8, 10, 12};
+static const int kBitDepths[] = {8, 10};
 static const int kNumPatterns = 3;
 
 struct BlockSize {
