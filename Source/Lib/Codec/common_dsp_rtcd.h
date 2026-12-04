@@ -2366,6 +2366,7 @@ void av2_warp_affine_lbd_sve(const int32_t *mat, const uint8_t *ref, int width, 
 void avm_highbd_convolve8_horiz_neon(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
 void avm_highbd_convolve8_horiz_sve(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
 void avm_highbd_convolve8_vert_neon(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
+void avm_highbd_convolve8_vert_sve(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
 
 #endif
 

@@ -13,6 +13,14 @@
 #include "av2_highbd_convolve8_neon.h"
 #include "highbd_convolve_sve.h"
 #include "neon_sve_bridge.h"
+#include "transpose_neon.h"
+
+// clang-format off
+DECLARE_ALIGNED(16, static const uint8_t, svt_kHbdMergeTbl[32]) = {
+    2, 3, 4, 5, 6, 7, 16, 17, 10, 11, 12, 13, 14, 15, 18, 19,
+    2, 3, 4, 5, 6, 7, 20, 21, 10, 11, 12, 13, 14, 15, 22, 23,
+};
+// clang-format on
 
 static inline uint16x4_t highbd_convolve8_4_h(int16x8_t s[4], int16x8_t filter, uint16x4_t max) {
     int64x2_t sum[4];
@@ -288,5 +296,145 @@ void avm_highbd_convolve8_horiz_sve(const uint16_t* src, ptrdiff_t src_stride, u
         highbd_convolve8_horiz_4tap_sve(src + 2, src_stride, dst, dst_stride, filter_x, w, h, bd);
     } else {
         highbd_convolve8_horiz_8tap_sve(src, src_stride, dst, dst_stride, filter_x, w, h, bd);
+    }
+}
+
+static inline uint16x4_t highbd_convolve8_4_v(int16x8_t samples_lo[2], int16x8_t samples_hi[2], int16x8_t filter,
+                                              uint16x4_t max) {
+    int64x2_t sum[2];
+
+    sum[0] = svt_svdot_lane_s16(vdupq_n_s64(0), samples_lo[0], filter, 0);
+    sum[0] = svt_svdot_lane_s16(sum[0], samples_hi[0], filter, 1);
+
+    sum[1] = svt_svdot_lane_s16(vdupq_n_s64(0), samples_lo[1], filter, 0);
+    sum[1] = svt_svdot_lane_s16(sum[1], samples_hi[1], filter, 1);
+
+    int32x4_t res_s32 = vcombine_s32(vmovn_s64(sum[0]), vmovn_s64(sum[1]));
+
+    uint16x4_t res = vqrshrun_n_s32(res_s32, FILTER_BITS);
+
+    return vmin_u16(res, max);
+}
+
+static inline void highbd_convolve8_vert_8tap_sve(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst,
+                                                  ptrdiff_t dst_stride, const int16_t* filter_y, int width, int height,
+                                                  int bd) {
+    const int16x8_t    y_filter  = vld1q_s16(filter_y);
+    const uint8x16x2_t merge_tbl = vld1q_u8_x2(svt_kHbdMergeTbl);
+
+    do {
+        const uint16x4_t max = vdup_n_u16((1 << bd) - 1);
+        int16_t*         s   = (int16_t*)src;
+        uint16_t*        d   = dst;
+        int              h   = height;
+
+        int16x4_t s0, s1, s2, s3, s4, s5, s6;
+        load_s16_4x7(s, src_stride, &s0, &s1, &s2, &s3, &s4, &s5, &s6);
+        s += 7 * src_stride;
+
+        // This operation combines a conventional transpose and the sample permute
+        // required before computing the dot product.
+        int16x8_t s0123[2], s1234[2], s2345[2], s3456[2];
+        transpose_concat_elems_s16_4x4(s0, s1, s2, s3, s0123);
+        transpose_concat_elems_s16_4x4(s1, s2, s3, s4, s1234);
+        transpose_concat_elems_s16_4x4(s2, s3, s4, s5, s2345);
+        transpose_concat_elems_s16_4x4(s3, s4, s5, s6, s3456);
+
+        do {
+            int16x4_t s7, s8, s9, s10;
+            load_s16_4x4(s, src_stride, &s7, &s8, &s9, &s10);
+
+            int16x8_t s4567[2], s5678[2], s6789[2], s78910[2];
+
+            // Transpose and shuffle the 4 lines that were loaded.
+            transpose_concat_elems_s16_4x4(s4, s5, s6, s7, s4567);
+            transpose_concat_elems_s16_4x4(s5, s6, s7, s8, s5678);
+            transpose_concat_elems_s16_4x4(s6, s7, s8, s9, s6789);
+            transpose_concat_elems_s16_4x4(s7, s8, s9, s10, s78910);
+
+            uint16x4_t d0 = highbd_convolve8_4_v(s0123, s4567, y_filter, max);
+            uint16x4_t d1 = highbd_convolve8_4_v(s1234, s5678, y_filter, max);
+            uint16x4_t d2 = highbd_convolve8_4_v(s2345, s6789, y_filter, max);
+            uint16x4_t d3 = highbd_convolve8_4_v(s3456, s78910, y_filter, max);
+
+            store_u16_4x4(d, dst_stride, d0, d1, d2, d3);
+
+            // Prepare block for next iteration - re-using as much as possible.
+            // Shuffle everything up four rows.
+            s0123[0] = s4567[0];
+            s0123[1] = s4567[1];
+            s1234[0] = s5678[0];
+            s1234[1] = s5678[1];
+            s2345[0] = s6789[0];
+            s2345[1] = s6789[1];
+            s3456[0] = s78910[0];
+            s3456[1] = s78910[1];
+
+            s4 = s8;
+            s5 = s9;
+            s6 = s10;
+
+            s += 4 * src_stride;
+            d += 4 * dst_stride;
+            h -= 4;
+        } while (h >= 4);
+
+        while (h-- != 0) {
+            int16x4_t s7 = vld1_s16(s);
+
+            int8x16_t   s7_u8    = vreinterpretq_s8_s16(vcombine_s16(s7, vdup_n_s16(0)));
+            int8x16x2_t samples0 = {{vreinterpretq_s8_s16(s3456[0]), s7_u8}};
+            int8x16x2_t samples1 = {{vreinterpretq_s8_s16(s3456[1]), s7_u8}};
+
+            int16x8_t s4567[2];
+            s4567[0] = vreinterpretq_s16_s8(vqtbl2q_s8(samples0, merge_tbl.val[0]));
+            s4567[1] = vreinterpretq_s16_s8(vqtbl2q_s8(samples1, merge_tbl.val[1]));
+
+            uint16x4_t d0 = highbd_convolve8_4_v(s0123, s4567, y_filter, max);
+            vst1_u16(d, d0);
+
+            s0123[0] = s1234[0];
+            s0123[1] = s1234[1];
+            s1234[0] = s2345[0];
+            s1234[1] = s2345[1];
+            s2345[0] = s3456[0];
+            s2345[1] = s3456[1];
+            s3456[0] = s4567[0];
+            s3456[1] = s4567[1];
+
+            s += src_stride;
+            d += dst_stride;
+        }
+        src += 4;
+        dst += 4;
+        width -= 4;
+    } while (width != 0);
+}
+
+void avm_highbd_convolve8_vert_sve(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                   const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4,
+                                   int w, int h, int bd) {
+    assert((bd == 8 || bd == 10) && "Unsupported bit depth");
+
+    if (y_step_q4 != 16 || (w != 4 && (w & 7)) || h < 4) {
+        avm_highbd_convolve8_vert_c(
+            src, src_stride, dst, dst_stride, filter_x, x_step_q4, filter_y, y_step_q4, w, h, bd);
+        return;
+    }
+    (void)filter_x;
+    (void)x_step_q4;
+
+    src -= (SUBPEL_TAPS / 2 - 1) * src_stride;
+
+    const int filter_taps = get_filter_taps_convolve8(filter_y);
+
+    if (filter_taps == 2) {
+        highbd_convolve8_vert_2tap_neon(src + 3 * src_stride, src_stride, dst, dst_stride, filter_y, w, h, bd);
+    } else if (filter_taps == 4) {
+        highbd_convolve8_vert_4tap_neon(src + 2 * src_stride, src_stride, dst, dst_stride, filter_y, w, h, bd);
+    } else if (w > 4) {
+        highbd_convolve_vert_8tap_neon(src, src_stride, dst, dst_stride, filter_y, w, h, bd);
+    } else {
+        highbd_convolve8_vert_8tap_sve(src, src_stride, dst, dst_stride, filter_y, w, h, bd);
     }
 }
