@@ -124,6 +124,8 @@ void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeff
     tran_low_t*       quanAddr     = qcoeff_ptr;
     tran_low_t*       dquanAddr    = dqcoeff_ptr;
     const int shift = 16 - log_scale + QUANT_FP_BITS;
+    // dequant and dead-zone shift, as in the C and AVX2 versions
+    const int dq_scale     = log_scale + QUANT_TABLE_BITS;
     const int coeff_stride = 4;
     const int quan_stride  = coeff_stride;
     (void)zbin_ptr;
@@ -143,20 +145,20 @@ void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeff
     qparam[3] = _mm_set_epi32(dequant_ptr[1], dequant_ptr[1], dequant_ptr[1], dequant_ptr[0]);
 
     // DC and first 3 AC
-    quantize_coeff_phase1(&coeff[0], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+    quantize_coeff_phase1(&coeff[0], qparam, shift, dq_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
 
     // update round/quan/dquan for AC
     qparam[0] = _mm_unpackhi_epi64(qparam[0], qparam[0]);
     qparam[1] = xx_set1_64_from_32i(quant_ptr[1]);
     qparam[2] = xx_set1_64_from_32i(dequant_ptr[1]);
     qparam[3] = _mm_set1_epi32(dequant_ptr[1]);
-    quantize_coeff_phase2(qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr, dquanAddr);
+    quantize_coeff_phase2(qcoeff, dequant, &coeff_sign, qparam, shift, dq_scale, quanAddr, dquanAddr);
 
     // next 4 AC
     coeff[1] = _mm_loadu_si128((__m128i const*)(src + coeff_stride));
-    quantize_coeff_phase1(&coeff[1], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+    quantize_coeff_phase1(&coeff[1], qparam, shift, dq_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
     quantize_coeff_phase2(
-        qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr + quan_stride, dquanAddr + quan_stride);
+        qcoeff, dequant, &coeff_sign, qparam, shift, dq_scale, quanAddr + quan_stride, dquanAddr + quan_stride);
 
     find_eob(quanAddr, iscan, &eob);
 
@@ -172,14 +174,12 @@ void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeff
         coeff[0] = _mm_loadu_si128((__m128i const*)src);
         coeff[1] = _mm_loadu_si128((__m128i const*)(src + coeff_stride));
 
-        quantize_coeff_phase1(
-            &coeff[0], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
-        quantize_coeff_phase2(qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr, dquanAddr);
+        quantize_coeff_phase1(&coeff[0], qparam, shift, dq_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+        quantize_coeff_phase2(qcoeff, dequant, &coeff_sign, qparam, shift, dq_scale, quanAddr, dquanAddr);
 
-        quantize_coeff_phase1(
-            &coeff[1], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+        quantize_coeff_phase1(&coeff[1], qparam, shift, dq_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
         quantize_coeff_phase2(
-            qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr + quan_stride, dquanAddr + quan_stride);
+            qcoeff, dequant, &coeff_sign, qparam, shift, dq_scale, quanAddr + quan_stride, dquanAddr + quan_stride);
 
         find_eob(quanAddr, iscan, &eob);
 
