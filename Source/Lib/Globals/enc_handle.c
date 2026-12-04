@@ -3689,7 +3689,10 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->scd_delay = MAX(scd_delay_islice, scd_delay_base);
     // Update the scd_delay based on SCD, 1first pass
     // Delay needed for SCD , 1first pass of (2pass and 1pass VBR)
-    if (scs->static_config.scene_change_detection || scs->vq_ctrls.sharpness_ctrls.scene_transition || scs->lap_rc) {
+    // Not for all intra: its pictures are posted without the one-picture hold-back that flags the end of sequence, so a
+    // future window is never complete for the last pictures, and all intra does not use a look-ahead.
+    if (scs->static_config.scene_change_detection || scs->vq_ctrls.sharpness_ctrls.scene_transition ||
+        (scs->lap_rc && !allintra)) {
         scs->scd_delay = MAX(scs->scd_delay, 2);
     }
 
