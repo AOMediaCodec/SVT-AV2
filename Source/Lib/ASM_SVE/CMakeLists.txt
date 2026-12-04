@@ -20,6 +20,7 @@ target_sources(
   ASM_SVE
   PUBLIC aom_sum_squares_sve.c
   PUBLIC av2_highbd_convolve_sve.c
+  PUBLIC av2_highbd_convolve8_sve.c
   PUBLIC av2_highbd_cwp_convolve_sve.c
   PUBLIC av2_warp_affine_lbd_sve.c
   PUBLIC avm_highbd_variance_sve.c
