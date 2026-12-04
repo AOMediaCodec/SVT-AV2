@@ -227,8 +227,8 @@ typedef struct SequenceControlSet {
     uint8_t is_short_clip;
     uint8_t passes;
     // use downsampled input for first pass
-    bool    first_pass_downsample;
-    uint8_t final_pass_preset;
+    bool   first_pass_downsample;
+    int8_t final_pass_preset;
 
     /* Super block size (mm-signal)
     *
