@@ -160,6 +160,11 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("VBR Rate control is currently not supported for LOW_DELAY, use CBR mode\n");
         return_error = SVT_ErrorBadParameter;
     }
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR &&
+        (config->pred_structure == ALL_INTRA || config->intra_period_length == 0 || config->avif)) {
+        SVT_ERROR("VBR Rate control is currently not supported for all intra coding, use CRF mode\n");
+        return_error = SVT_ErrorBadParameter;
+    }
     if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && config->target_bit_rate != DEFAULT_TBR) {
         SVT_ERROR("Target Bitrate only supported when --rc is  1/2 (VBR/CBR). Current --rc: %d\n",
                   config->rate_control_mode);
