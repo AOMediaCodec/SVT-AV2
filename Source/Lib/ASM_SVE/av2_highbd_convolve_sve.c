@@ -116,7 +116,8 @@ void av2_highbd_convolve_x_sr_sve(const uint16_t* src, int src_stride, uint16_t*
                                   const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                   ConvolveParams* conv_params, int bd) {
     assert(conv_params->round_0 == ROUND0_BITS);
-    if (w < 4 || h < 4) {
+    // The vector loops process four rows and either four or eight columns.
+    if ((w != 4 && (w & 7) != 0) || (h & 3) != 0) {
         av2_highbd_convolve_x_sr_c(
             src, src_stride, dst, dst_stride, w, h, filter_params_x, subpel_x_qn, conv_params, bd);
         return;

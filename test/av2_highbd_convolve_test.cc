@@ -297,6 +297,11 @@ std::vector<TestParam<T>> GetTestParams(std::initializer_list<int> bit_depths,
         }
     }
     sizes.insert(BlockSize(24, 24));
+    // Widths and heights of 12 and 20 take the C fallback.
+    sizes.insert(BlockSize(12, 12));
+    sizes.insert(BlockSize(20, 20));
+    sizes.insert(BlockSize(12, 20));
+    sizes.insert(BlockSize(20, 12));
 
     std::vector<TestParam<T>> result;
     for (const BlockSize &block : sizes) {
@@ -320,7 +325,7 @@ template <typename T>
 
 TEST_F(AV2ConvolveParametersTest, GetHighbdTestParams) {
     auto v = GetHighbdTestParams(av2_highbd_convolve_x_sr_c);
-    ASSERT_EQ(37U, v.size());
+    ASSERT_EQ(41U, v.size());
     for (const auto &p : v) {
         ASSERT_EQ(10, p.BitDepth());
         bool same_fn = av2_highbd_convolve_x_sr_c == p.TestFunction();
