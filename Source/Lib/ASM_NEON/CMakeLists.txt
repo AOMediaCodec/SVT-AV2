@@ -18,6 +18,7 @@ target_sources(
   PUBLIC aom_convolve8_neon.c
   PUBLIC aom_sum_squares_neon.c
   PUBLIC av2_highbd_convolve_neon.c
+  PUBLIC av2_highbd_convolve8_neon.c
   PUBLIC av2_highbd_cwp_convolve_neon.c
   PUBLIC av2_hybrid_fwd_txfm_neon.c
   PUBLIC av2_warp_affine_lbd_neon.c

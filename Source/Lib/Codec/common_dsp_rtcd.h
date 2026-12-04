@@ -2363,6 +2363,8 @@ void av2_warp_affine_lbd_neon(const int32_t *mat, const uint8_t *ref, int width,
 void av2_warp_affine_lbd_neon_i8mm(const int32_t *mat, const uint8_t *ref, int width, int height, int stride, uint8_t *pred, int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y, ConvolveParams *conv_params, int16_t alpha, int16_t beta, int16_t gamma, int16_t delta);
 void av2_warp_affine_lbd_sve(const int32_t *mat, const uint8_t *ref, int width, int height, int stride, uint8_t *pred, int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y, ConvolveParams *conv_params, int16_t alpha, int16_t beta, int16_t gamma, int16_t delta);
 
+void avm_highbd_convolve8_horiz_neon(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
+
 #endif
 
 #ifdef ARCH_X86_64
