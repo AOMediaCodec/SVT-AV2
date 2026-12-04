@@ -135,6 +135,19 @@ static inline void load_u8_8x3(const uint8_t* s, const ptrdiff_t p, uint8x8_t* c
     *s2 = vld1_u8(s);
 }
 
+static inline uint16x8_t load_unaligned_u16_4x2(const uint16_t* buf, ptrdiff_t stride) {
+    uint64_t   a;
+    uint64x2_t a_u64;
+
+    memcpy(&a, buf, 8);
+    buf += stride;
+    a_u64 = vdupq_n_u64(0);
+    a_u64 = vsetq_lane_u64(a, a_u64, 0);
+    memcpy(&a, buf, 8);
+    a_u64 = vsetq_lane_u64(a, a_u64, 1);
+    return vreinterpretq_u16_u64(a_u64);
+}
+
 static inline void load_u16_4x4(const uint16_t* s, const ptrdiff_t p, uint16x4_t* const s0, uint16x4_t* const s1,
                                 uint16x4_t* const s2, uint16x4_t* const s3) {
     *s0 = vld1_u16(s);

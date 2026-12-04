@@ -14,6 +14,7 @@
  * @file AvmHbdConvolve8Test.cc
  *
  * @brief Unit test for the avm high bit-depth 8-tap convolve kernels:
+ * - avm_highbd_convolve8_horiz_neon
  * - avm_highbd_convolve8_horiz_avx512
  * - avm_highbd_convolve8_vert_avx512
  *
@@ -285,5 +286,16 @@ INSTANTIATE_TEST_SUITE_P(AVX512, AvmHbdConvolve8Test,
                          ::testing::ValuesIn(kAvmHbdConvolve8Vector_avx512));
 #endif  // EN_AVX512_SUPPORT
 #endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+static const AvmHbdConvolve8Param kAvmHbdConvolve8Vector_neon[] = {
+    AvmHbdConvolve8Param((uint64_t)SVT_CPU_FLAGS_NEON,
+                         avm_highbd_convolve8_horiz_c,
+                         avm_highbd_convolve8_horiz_neon, 0),
+};
+
+INSTANTIATE_TEST_SUITE_P(NEON, AvmHbdConvolve8Test,
+                         ::testing::ValuesIn(kAvmHbdConvolve8Vector_neon));
+#endif  // ARCH_AARCH64
 
 }  // namespace
