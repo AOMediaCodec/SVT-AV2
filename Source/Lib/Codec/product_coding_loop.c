@@ -679,6 +679,9 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
                       uint32_t qp) {
+    // The candidate buffers are sized by calling this function for every q-index in [min_qp_allowed,
+    // max_qp_allowed], so clamp to that range: the sequence qp can be outside it (VBR sets it from the target rate).
+    qp = (uint32_t)CLIP3(scs->static_config.min_qp_allowed, scs->static_config.max_qp_allowed, (int32_t)qp);
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         mds1_count[cidx] = MD_STAGE_NICS[pic_type][cidx];
         mds2_count[cidx] = MD_STAGE_NICS[pic_type][cidx] >> 1;
