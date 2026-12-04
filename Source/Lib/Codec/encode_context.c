@@ -157,6 +157,8 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
         enc_ctx->rc_param_queue[interval_index]->first_poc                = 0;
         enc_ctx->rc_param_queue[interval_index]->processed_frame_number   = 0;
         enc_ctx->rc_param_queue[interval_index]->size                     = -1;
+        enc_ctx->rc_param_queue[interval_index]->kf_group_bits            = 0;
+        enc_ctx->rc_param_queue[interval_index]->kf_group_error_left      = 0;
         enc_ctx->rc_param_queue[interval_index]->end_of_seq_seen          = 0;
         enc_ctx->rc_param_queue[interval_index]->vbr_bits_off_target      = 0;
         enc_ctx->rc_param_queue[interval_index]->vbr_bits_off_target_fast = 0;
