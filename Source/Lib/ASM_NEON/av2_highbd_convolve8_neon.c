@@ -43,15 +43,17 @@ static inline uint16x4_t highbd_convolve4_4(const int16x4_t s0, const int16x4_t 
 
 static inline uint16x8_t highbd_convolve4_8(const int16x8_t s0, const int16x8_t s1, const int16x8_t s2,
                                             const int16x8_t s3, const int16x4_t filter, const uint16x8_t max) {
-    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s0), filter, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s1), filter, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s2), filter, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s3), filter, 3);
+    // Delay widening the edge products, as their sum fits in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_lane_s16(s0, filter, 0);
+    edge_sum           = vmlaq_lane_s16(edge_sum, s3, filter, 3);
 
-    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s0), filter, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s1), filter, 1);
+    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s1), filter, 1);
+    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s2), filter, 2);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
+
+    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s1), filter, 1);
     sum1           = vmlal_lane_s16(sum1, vget_high_s16(s2), filter, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s3), filter, 3);
+    sum1           = vaddw_s16(sum1, vget_high_s16(edge_sum));
 
     uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS), vqrshrun_n_s32(sum1, FILTER_BITS));
 
@@ -81,30 +83,26 @@ static inline uint16x4_t highbd_convolve8_4(const int16x4_t s0, const int16x4_t 
 
 static inline uint16x8_t highbd_convolve8_8(const int16x8_t s0, const int16x8_t s1, const int16x8_t s2,
                                             const int16x8_t s3, const int16x8_t s4, const int16x8_t s5,
-                                            const int16x8_t s6, const int16x8_t s7, const int16x8_t filter,
+                                            const int16x8_t s6, const int16x8_t s7, const int16x8_t half_filter,
                                             const uint16x8_t max) {
-    const int16x4_t filter_lo = vget_low_s16(filter);
-    const int16x4_t filter_hi = vget_high_s16(filter);
+    // Delay widening the edge products, as their sum fits in 16 bits for bd <= 10.
+    int16x8_t edge_sum = vmulq_laneq_s16(s0, half_filter, 0);
+    edge_sum           = vmlaq_laneq_s16(edge_sum, s1, half_filter, 1);
+    edge_sum           = vmlaq_laneq_s16(edge_sum, s2, half_filter, 2);
+    edge_sum           = vmlaq_laneq_s16(edge_sum, s5, half_filter, 5);
+    edge_sum           = vmlaq_laneq_s16(edge_sum, s6, half_filter, 6);
+    edge_sum           = vmlaq_laneq_s16(edge_sum, s7, half_filter, 7);
 
-    int32x4_t sum0 = vmull_lane_s16(vget_low_s16(s0), filter_lo, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s1), filter_lo, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s2), filter_lo, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s3), filter_lo, 3);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s4), filter_hi, 0);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s5), filter_hi, 1);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s6), filter_hi, 2);
-    sum0           = vmlal_lane_s16(sum0, vget_low_s16(s7), filter_hi, 3);
+    int32x4_t sum0 = vmull_laneq_s16(vget_low_s16(s3), half_filter, 3);
+    sum0           = vmlal_laneq_s16(sum0, vget_low_s16(s4), half_filter, 4);
+    sum0           = vaddw_s16(sum0, vget_low_s16(edge_sum));
 
-    int32x4_t sum1 = vmull_lane_s16(vget_high_s16(s0), filter_lo, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s1), filter_lo, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s2), filter_lo, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s3), filter_lo, 3);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s4), filter_hi, 0);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s5), filter_hi, 1);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s6), filter_hi, 2);
-    sum1           = vmlal_lane_s16(sum1, vget_high_s16(s7), filter_hi, 3);
+    int32x4_t sum1 = vmull_laneq_s16(vget_high_s16(s3), half_filter, 3);
+    sum1           = vmlal_laneq_s16(sum1, vget_high_s16(s4), half_filter, 4);
+    sum1           = vaddw_s16(sum1, vget_high_s16(edge_sum));
 
-    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS), vqrshrun_n_s32(sum1, FILTER_BITS));
+    // We halved the filter values, so subtract 1 from the right shift.
+    uint16x8_t res = vcombine_u16(vqrshrun_n_s32(sum0, FILTER_BITS - 1), vqrshrun_n_s32(sum1, FILTER_BITS - 1));
 
     return vminq_u16(res, max);
 }
@@ -150,8 +148,10 @@ static void highbd_convolve_horiz_8tap_neon(const uint16_t* src_ptr, ptrdiff_t s
             d += dst_stride;
         }
     } else {
-        const uint16x8_t max    = vdupq_n_u16((1 << bd) - 1);
-        int              height = h;
+        // Filter values are even, so halve them to keep the 8-tap filter edge product sum in 16 bits.
+        const int16x8_t  half_filter = vshrq_n_s16(x_filter, 1);
+        const uint16x8_t max         = vdupq_n_u16((1 << bd) - 1);
+        int              height      = h;
 
         do {
             int            width = w;
@@ -166,13 +166,13 @@ static void highbd_convolve_horiz_8tap_neon(const uint16_t* src_ptr, ptrdiff_t s
                 load_s16_8x8(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3], &s3[4], &s3[5], &s3[6], &s3[7]);
 
                 uint16x8_t d0 = highbd_convolve8_8(
-                    s0[0], s0[1], s0[2], s0[3], s0[4], s0[5], s0[6], s0[7], x_filter, max);
+                    s0[0], s0[1], s0[2], s0[3], s0[4], s0[5], s0[6], s0[7], half_filter, max);
                 uint16x8_t d1 = highbd_convolve8_8(
-                    s1[0], s1[1], s1[2], s1[3], s1[4], s1[5], s1[6], s1[7], x_filter, max);
+                    s1[0], s1[1], s1[2], s1[3], s1[4], s1[5], s1[6], s1[7], half_filter, max);
                 uint16x8_t d2 = highbd_convolve8_8(
-                    s2[0], s2[1], s2[2], s2[3], s2[4], s2[5], s2[6], s2[7], x_filter, max);
+                    s2[0], s2[1], s2[2], s2[3], s2[4], s2[5], s2[6], s2[7], half_filter, max);
                 uint16x8_t d3 = highbd_convolve8_8(
-                    s3[0], s3[1], s3[2], s3[3], s3[4], s3[5], s3[6], s3[7], x_filter, max);
+                    s3[0], s3[1], s3[2], s3[3], s3[4], s3[5], s3[6], s3[7], half_filter, max);
 
                 store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
 
@@ -195,7 +195,7 @@ static void highbd_convolve_horiz_8tap_neon(const uint16_t* src_ptr, ptrdiff_t s
                 load_s16_8x8(s, 1, &s0[0], &s0[1], &s0[2], &s0[3], &s0[4], &s0[5], &s0[6], &s0[7]);
 
                 uint16x8_t d0 = highbd_convolve8_8(
-                    s0[0], s0[1], s0[2], s0[3], s0[4], s0[5], s0[6], s0[7], x_filter, max);
+                    s0[0], s0[1], s0[2], s0[3], s0[4], s0[5], s0[6], s0[7], half_filter, max);
                 vst1q_u16(d, d0);
 
                 s += 8;
@@ -498,7 +498,9 @@ static void highbd_convolve_vert_8tap_neon(const uint16_t* src_ptr, ptrdiff_t sr
             d += dst_stride;
         }
     } else {
-        const uint16x8_t max = vdupq_n_u16((1 << bd) - 1);
+        // Filter values are even, so halve them to keep the 8-tap filter edge product sum in 16 bits.
+        const int16x8_t  half_filter = vshrq_n_s16(y_filter, 1);
+        const uint16x8_t max         = vdupq_n_u16((1 << bd) - 1);
 
         do {
             int            height = h;
@@ -513,10 +515,10 @@ static void highbd_convolve_vert_8tap_neon(const uint16_t* src_ptr, ptrdiff_t sr
                 int16x8_t s7, s8, s9, s10;
                 load_s16_8x4(s, src_stride, &s7, &s8, &s9, &s10);
 
-                uint16x8_t d0 = highbd_convolve8_8(s0, s1, s2, s3, s4, s5, s6, s7, y_filter, max);
-                uint16x8_t d1 = highbd_convolve8_8(s1, s2, s3, s4, s5, s6, s7, s8, y_filter, max);
-                uint16x8_t d2 = highbd_convolve8_8(s2, s3, s4, s5, s6, s7, s8, s9, y_filter, max);
-                uint16x8_t d3 = highbd_convolve8_8(s3, s4, s5, s6, s7, s8, s9, s10, y_filter, max);
+                uint16x8_t d0 = highbd_convolve8_8(s0, s1, s2, s3, s4, s5, s6, s7, half_filter, max);
+                uint16x8_t d1 = highbd_convolve8_8(s1, s2, s3, s4, s5, s6, s7, s8, half_filter, max);
+                uint16x8_t d2 = highbd_convolve8_8(s2, s3, s4, s5, s6, s7, s8, s9, half_filter, max);
+                uint16x8_t d3 = highbd_convolve8_8(s3, s4, s5, s6, s7, s8, s9, s10, half_filter, max);
 
                 store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
 
@@ -536,7 +538,7 @@ static void highbd_convolve_vert_8tap_neon(const uint16_t* src_ptr, ptrdiff_t sr
             while (height-- != 0) {
                 int16x8_t s7 = vld1q_s16(s);
 
-                uint16x8_t d0 = highbd_convolve8_8(s0, s1, s2, s3, s4, s5, s6, s7, y_filter, max);
+                uint16x8_t d0 = highbd_convolve8_8(s0, s1, s2, s3, s4, s5, s6, s7, half_filter, max);
                 vst1q_u16(d, d0);
 
                 s0 = s1;
