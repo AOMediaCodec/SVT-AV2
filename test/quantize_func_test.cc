@@ -102,6 +102,13 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
         return av2_get_max_eob(tx_size_);
     }
 
+    // Number of q-indices the quantizer tables are built for at this bit depth
+    int qindex_range() const {
+        return bd_ == SVT_EIGHT_BIT ? QINDEX_RANGE_8_BITS
+               : bd_ == SVT_TEN_BIT ? QINDEX_RANGE_10_BITS
+                                    : QINDEX_RANGE;
+    }
+
     void FillCoeff(TranLow c) {
         const int n_coeffs = coeff_num();
         for (int i = 0; i < n_coeffs; ++i) {
@@ -279,7 +286,7 @@ TEST_P(QuantizeHbdTest, RandomInput) {
 }
 
 TEST_P(QuantizeHbdTest, MultipleQ) {
-    for (int q = 0; q < QINDEX_RANGE; ++q) {
+    for (int q = 0; q < qindex_range(); ++q) {
         QuantizeRun(true, q, kTestNum);
     }
 }
