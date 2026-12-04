@@ -17,6 +17,7 @@
  * - avm_highbd_convolve8_horiz_neon
  * - avm_highbd_convolve8_horiz_sve
  * - avm_highbd_convolve8_vert_neon
+ * - avm_highbd_convolve8_vert_sve
  * - avm_highbd_convolve8_horiz_avx512
  * - avm_highbd_convolve8_vert_avx512
  *
@@ -307,6 +308,9 @@ static const AvmHbdConvolve8Param kAvmHbdConvolve8Vector_sve[] = {
     AvmHbdConvolve8Param((uint64_t)SVT_CPU_FLAGS_SVE,
                          avm_highbd_convolve8_horiz_c,
                          avm_highbd_convolve8_horiz_sve, 0),
+    AvmHbdConvolve8Param((uint64_t)SVT_CPU_FLAGS_SVE,
+                         avm_highbd_convolve8_vert_c,
+                         avm_highbd_convolve8_vert_sve, 1),
 };
 
 INSTANTIATE_TEST_SUITE_P(SVE, AvmHbdConvolve8Test,
