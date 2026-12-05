@@ -922,7 +922,11 @@ static INLINE void recon_intra(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
   if (!is_inter && best_eob &&
       (blk_row + tx_size_high_unit[tx_size] < mi_size_high[plane_bsize] ||
        blk_col + tx_size_wide_unit[tx_size] < mi_size_wide[plane_bsize])) {
-    CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
+    // The cctx type is a chroma tool, and av2_get_cctx_type() takes the position
+    // of a chroma block: with the position of a luma block it reads up to twice
+    // as far, past the end of the map for the blocks at the bottom of the frame.
+    CctxType cctx_type =
+        plane ? av2_get_cctx_type(xd, blk_row, blk_col) : CCTX_NONE;
     // if the quantized coefficients are stored in the dqcoeff buffer, we don't
     // need to do transform and quantization again.
     if (do_quant) {
