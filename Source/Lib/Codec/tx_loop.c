@@ -1879,8 +1879,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
         const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
             xd, xd->mi[0], 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-        const int blk_width_uv  = block_size_wide[plane_bsize_uv];
-        const int blk_height_uv = block_size_high[plane_bsize_uv];
+        // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
+        const int blk_width_uv  = plane_bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[plane_bsize_uv];
+        const int blk_height_uv = plane_bsize_uv == BLOCK_INVALID ? 0 : block_size_high[plane_bsize_uv];
         uint64_t  pred_sse      = 0;
         {
             SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;

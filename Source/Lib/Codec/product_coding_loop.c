@@ -198,8 +198,9 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        blk_origin_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
     const int        blk_origin_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
     const BLOCK_SIZE bsize_uv        = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
-    const int        bwidth_uv       = block_size_wide[bsize_uv];
-    const int        bheight_uv      = block_size_high[bsize_uv];
+    // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
+    const int        bwidth_uv       = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
+    const int        bheight_uv      = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
     const bool       has_luma        = pc_tree->tree_type != CHROMA_PART;
 
@@ -338,8 +339,9 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int        blk_org_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> ss_x;
     const int        blk_org_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
     const BLOCK_SIZE bsize_uv     = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
-    const int        bwidth_uv    = block_size_wide[bsize_uv];
-    const int        bheight_uv   = block_size_high[bsize_uv];
+    // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
+    const int        bwidth_uv    = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
+    const int        bheight_uv   = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
     const bool       has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
 
     svt_aom_copy_neigh_arr_pu(pcs->mdleaf_partition_na[src_idx][tile_idx],
@@ -2813,8 +2815,9 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
     const int        ss_x           = get_chroma_ssx(ctx->color_format);
     const int        ss_y           = get_chroma_ssy(ctx->color_format);
     const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(cand_bf->cand->mbmi.chroma_ref_info.bsize_base, ss_x, ss_y);
-    const int        uv_w           = block_size_wide[plane_bsize_uv];
-    const int        uv_h           = block_size_high[plane_bsize_uv];
+    // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
+    const int uv_w = plane_bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[plane_bsize_uv];
+    const int uv_h = plane_bsize_uv == BLOCK_INVALID ? 0 : block_size_high[plane_bsize_uv];
     //copy neigh recon data in blk_ptr
     PictureBufferDesc* recon_ptr       = cand_bf->recon;
     uint32_t           rec_luma_offset = 0;
