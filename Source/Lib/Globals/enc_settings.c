@@ -930,6 +930,12 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("AQ mode 1 (segmentation based) is not supported yet in SVT-AV2, use 0 or 2\n");
         return_error = SVT_ErrorBadParameter;
     }
+    // The ROI map sets the q-index of the blocks through segmentation, which the AV2 bitstream writer does not signal:
+    // the decoder would not apply the q-index offsets that the encoder reconstructs with
+    if (config->enable_roi_map) {
+        SVT_ERROR("ROI maps (segmentation based) are not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
     if (config->lossless) {
         SVT_ERROR("Lossless coding is not supported yet in SVT-AV2\n");
         return_error = SVT_ErrorBadParameter;

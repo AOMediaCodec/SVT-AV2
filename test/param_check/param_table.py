@@ -324,6 +324,9 @@ ok("--adaptive-film-grain", [0, 1])
 case("fgs-table", ["--fgs-table", "{grain_tbl}"], "reject", presets=[3],
      files={"grain.tbl": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Config",
                                            "ExampleFilmGrainTable.tbl")).read()})
+# ROI maps use segmentation, which is not supported yet (a uniform +8 map for the 3x3 64x64 blocks of the clip)
+case("roi-map-file", ["--roi-map-file", "{roi_map_txt}"], "reject", presets=[3],
+     files={"roi_map.txt": "0 " + " ".join(["8"] * 9) + "\n"})
 ok("--lossless", [0])
 bad("--lossless", [1])
 ok("--enable-variance-boost", [0, 1])
