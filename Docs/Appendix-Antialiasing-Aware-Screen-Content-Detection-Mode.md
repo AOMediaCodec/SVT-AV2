@@ -158,7 +158,8 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   content only (`svt_aom_sig_deriv_mode_decision_config_default()`).
 - **Partition search**: the multi-pass PD depth refinement level is 2 at M2
   and M3, 4 at M4 and 6 at M5 (Multi-Pass PD is off at MRS to M1), instead of
-  the natural content levels (see the
+  the natural content levels, and the QP banding of the level (higher levels
+  when the sequence q-index is 125 or lower) is not applied (see the
   [mode decision appendix](Appendix-Mode-Decision.md),
   `svt_aom_sig_deriv_enc_dec_common()`). At MRS, MR and M0 the extended
   recursive depth is off (`ext_recur_depth_level` = 0,

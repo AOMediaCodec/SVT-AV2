@@ -401,7 +401,7 @@ mille at M5.
 | Partition level (Table 5)                      | 2                | 3 (up to 240p), 4 | 3 (up to 240p), 4 | 5 (6 on the highest layer) | 5 (6 on the highest layer)                                       | 5 (6 on the highest layer)          | 6          | 6 (0 at q-index ≤ 125)                                        |
 | Depth refinement level                         | -                | -                 | -                 | -                          | 4 (highest layer: 5; 4K: 8, or 6 for the low coefficient levels) | As M2                               | As M2      | High coefficient level: 9; others: 6 (8 on the highest layer) |
 | Depth refinement level, screen content class 1 | -                | -                 | -                 | -                          | 2                                                                | 2                                   | 4          | 6                                                             |
-| Depth refinement level, q-index ≤ 125          | -                | -                 | -                 | -                          | At least 7                                                       | At least 7 (9 on the highest layer) | At least 9 | At least 9                                                    |
+| Depth refinement level, q-index ≤ 125 (not SC) | -                | -                 | -                 | -                          | At least 7                                                       | At least 7 (9 on the highest layer) | At least 9 | At least 9                                                    |
 | Depth removal (Table 11)                       | Off              | Off               | Off               | Off                        | Off                                                              | Off                                 | Off        | On                                                            |
 | Deblock-aware NONE cost                        | On               | On                | On                | On                         | On                                                               | Off                                 | Off        | Off                                                           |
 | MDS0 level (base layer / other layers)         | 0                | 0                 | 0                 | 0                          | 0 / 2                                                            | 0 / 2                               | 0 / 2      | 1 / 2                                                         |
@@ -411,7 +411,9 @@ The q-index row applies when the sequence q-index is 125 or lower (173 at
 10-bit) and QP banding is on (`seq_qp_mod`): `svt_aom_sig_deriv_enc_dec_common()`
 raises the level to at least 7 at M2 and on the layers below the highest at
 M3, and at least 9 on the highest layer at M3 and at M4 and M5. A level of 0
-stays 0. The depth refinement level is only used with Multi-Pass PD (M2 to
+stays 0. The q-index row does not apply to screen content class 1, which
+keeps its own levels: the levels of the low QP band prune the depths that
+text and graphics need. The depth refinement level is only used with Multi-Pass PD (M2 to
 M5). It depends on the picture coefficient level (`coeff_lvl`) at M5, and at
 M2 to M4 for the 4K class only. The deblock-aware cost also requires the
 deblocking filter to be on and is off for screen content class 1.
