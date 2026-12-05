@@ -6712,9 +6712,12 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 mbmi_ext_frame->warp_param_stack[warp_idx].wm_params = default_warp_params;
                 mbmi_ext_frame->warp_param_stack[warp_idx].proj_type = PROJ_DEFAULT;
             }
-            memcpy(mbmi_ext_frame->warp_param_stack,
-                   xd->warp_param_stack[ref_frame_type],
-                   sizeof(mbmi_ext_frame->warp_param_stack));
+            // The warp reference lists exist for the single inter references only (not for compound, intra or TIP)
+            if (ref_frame_type >= 0 && ref_frame_type < INTER_REFS_PER_FRAME) {
+                memcpy(mbmi_ext_frame->warp_param_stack,
+                       xd->warp_param_stack[ref_frame_type],
+                       sizeof(mbmi_ext_frame->warp_param_stack));
+            }
         }
     }
 
