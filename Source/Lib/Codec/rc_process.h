@@ -163,6 +163,9 @@ typedef struct RATE_CONTROL {
     int rc_2_frame;
     int q_1_frame;
     int q_2_frame;
+    // CBR: size in bits and q-index of the last frame of each temporal layer (size 0: none since the last key frame)
+    int cbr_layer_last_bits[MAX_TEMPORAL_LAYERS];
+    int cbr_layer_last_qindex[MAX_TEMPORAL_LAYERS];
     /*!
      * Active adjustment delta for cyclic refresh for rate control.
      */
