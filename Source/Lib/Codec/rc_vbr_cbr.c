@@ -962,6 +962,32 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
 
 #define QFACTOR 1.1
 
+// CBR with a hierarchical prediction structure: a frame must not take more bits than the client buffer can give.
+// The rate model alone does not prevent it. One correction factor serves all the temporal layers, the small frames
+// of the top layer pull it down, and the base layer frames then get a q-index far too low for their target, also
+// while the buffer is underflowing. Estimate the size of the frame from the last frame of its layer, scaled by the
+// model to the candidate q-index, and raise the q-index until the frame fits in half of what the buffer holds
+// (the other half is for the frames that follow before the buffer fills again).
+static int cbr_limit_q_to_buffer(PictureParentControlSet* ppcs, int q) {
+    SequenceControlSet* scs       = ppcs->scs;
+    RATE_CONTROL*       rc        = &scs->enc_ctx->rc;
+    const int           layer     = AOMMIN(ppcs->temporal_layer_index, MAX_TEMPORAL_LAYERS - 1);
+    const int           last_bits = rc->cbr_layer_last_bits[layer];
+    if (scs->use_flat_ipp || ppcs->frm_hdr.frame_type == KEY_FRAME || last_bits == 0) {
+        return q;
+    }
+    const int     bit_depth = scs->static_config.encoder_bit_depth;
+    const int64_t available = AOMMAX(rc->buffer_level / 2, AOMMAX(rc->avg_frame_bandwidth >> 4, FRAME_OVERHEAD_BITS));
+    const int     last_bpm  = AOMMAX(
+        svt_av2_rc_bits_per_mb(INTER_FRAME, rc->cbr_layer_last_qindex[layer], 1.0, bit_depth, ppcs->sc_class1), 1);
+    while (q < rc->worst_quality &&
+           (int64_t)last_bits * svt_av2_rc_bits_per_mb(INTER_FRAME, q, 1.0, bit_depth, ppcs->sc_class1) / last_bpm >
+               available) {
+        q++;
+    }
+    return q;
+}
+
 static int rc_pick_q_and_bounds_no_stats_cbr(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     SequenceControlSet*      scs     = ppcs->scs;
@@ -1023,7 +1049,7 @@ static int rc_pick_q_and_bounds_no_stats_cbr(PictureControlSet* pcs) {
             q = q + qdelta;
         }
     }
-    return q;
+    return cbr_limit_q_to_buffer(ppcs, q);
 }
 
 static int av1_frame_type_qdelta_org(PictureParentControlSet* ppcs, RATE_CONTROL* rc, int q, int bit_depth) {
@@ -1527,10 +1553,15 @@ void svt_av2_rc_postencode_update(PictureParentControlSet* ppcs) {
         svt_block_on_mutex(enc_ctx->frame_updated_mutex);
         enc_ctx->frame_updated = 0;
         svt_release_mutex(enc_ctx->frame_updated_mutex);
+        memset(rc->cbr_layer_last_bits, 0, sizeof(rc->cbr_layer_last_bits));
     } else {
         svt_block_on_mutex(enc_ctx->frame_updated_mutex);
         enc_ctx->frame_updated++;
         svt_release_mutex(enc_ctx->frame_updated_mutex);
+        // What cbr_limit_q_to_buffer() estimates the next frame of the layer from
+        const int layer                  = AOMMIN(ppcs->temporal_layer_index, MAX_TEMPORAL_LAYERS - 1);
+        rc->cbr_layer_last_bits[layer]   = ppcs->projected_frame_size;
+        rc->cbr_layer_last_qindex[layer] = qindex;
         if (!ppcs->is_overlay &&
             !(ppcs->update_type == SVT_AV2_GF_UPDATE || ppcs->update_type == SVT_AV2_ARF_UPDATE || is_intrnl_arf)) {
             rc->avg_frame_qindex[INTER_FRAME] = ROUND_POWER_OF_TWO(3 * rc->avg_frame_qindex[INTER_FRAME] + qindex, 2);

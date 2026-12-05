@@ -423,6 +423,7 @@ void svt_av2_rc_init(SequenceControlSet* scs) {
     if (rc_cfg->mode != AOM_CBR) {
         rc->rate_correction_factors[KF_STD] = 1.0;
     }
+    memset(rc->cbr_layer_last_bits, 0, sizeof(rc->cbr_layer_last_bits));
     rc->baseline_gf_interval = 1 << scs->static_config.hierarchical_levels;
 
     // Set absolute upper and lower quality limits

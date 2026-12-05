@@ -281,6 +281,13 @@ with 3 temporal layers (`--hierarchical-levels` is limited to 0-2).
   VBR. For GOPs shorter than 256 frames, key frames average their q-index
   with the q-index of the previous frame (`q + 20` for the first frame), and
   base frames get a small extra q-index (rate factor 1.1).
+- **Buffer guard** (`cbr_limit_q_to_buffer()`, hierarchical structures only):
+  the bits-per-block model has one correction factor for all the temporal
+  layers, so it underestimates the base layer frames. The size of an inter
+  frame is also estimated from the last frame of its temporal layer, scaled by
+  the model to the candidate q-index, and the q-index is raised until the
+  frame fits in half of what the buffer holds. Without it, hard content could
+  empty the buffer and run far above the target bitrate.
 - **Cyclic refresh** (`--aq-mode 2`, 64x64 superblocks): `svt_aom_cyclic_refresh_init()`
   lowers the q-index of a moving window of superblocks (20 % of the
   superblocks per frame plus an adaptive adjustment, 5 % more for screen
