@@ -192,6 +192,13 @@ static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* varia
     return boost;
 }
 
+// The highest q-index of a superblock. The decoder clamps the q-index of each superblock to the q-index range of the bit
+// depth (255 at 8-bit, 303 at 10-bit), not to MAXQ: above it, the encoder would quantize with a q-index that the decoder
+// does not use.
+static int sb_max_qindex(const PictureControlSet* pcs) {
+    return MAXQ_FOR_GIVEN_BIT_DEPTH(pcs->scs->static_config.encoder_bit_depth);
+}
+
 void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
@@ -237,7 +244,7 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
         // don't clamp qindex on valid deltaq range yet
         // we'll do it after adjusting frame qp to maximize deltaq frame range
         // q_index 0 is lossless, and is currently not supported in SVT-AV2
-        sb_ptr->qindex = CLIP3(1, MAXQ, sb_ptr->qindex - boost);
+        sb_ptr->qindex = CLIP3(1, sb_max_qindex(pcs), sb_ptr->qindex - boost);
 
         // record last seen min and max qindexes for frame qp readjusting
         min_qindex = AOMMIN(min_qindex, sb_ptr->qindex);
@@ -272,7 +279,7 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
         offset     = AOMMAX(offset, -VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
 
         // TODO: Should bottom clip be 0, corresponding to lossless coding
-        uint16_t normalized_qindex = (uint16_t)CLIP3(1, MAXQ, normalized_base_q_idx + offset);
+        uint16_t normalized_qindex = (uint16_t)CLIP3(1, sb_max_qindex(pcs), normalized_base_q_idx + offset);
 #if DEBUG_VAR_BOOST_STATS
         SVT_DEBUG("%4d ", normalized_qindex);
 
@@ -364,7 +371,7 @@ static void cyclic_sb_qp_derivation(PictureControlSet* pcs) {
                 offset = cr->qindex_delta[1];
             }
         }
-        sb->qindex = CLIP3(1, MAXQ, base_q_idx + offset);
+        sb->qindex = CLIP3(1, sb_max_qindex(pcs), base_q_idx + offset);
     }
 }
 
@@ -487,7 +494,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
 #endif
             // read back SB qindex value, and add TPL boost on top
             // q_index 0 is lossless, and is currently not supported in SVT-AV2
-            sb_ptr->qindex = CLIP3(1, MAXQ, (int16_t)sb_ptr->qindex + (int16_t)offset);
+            sb_ptr->qindex = CLIP3(1, sb_max_qindex(pcs), (int16_t)sb_ptr->qindex + (int16_t)offset);
 
             sb_setup_lambda(pcs, sb_ptr);
         }
@@ -521,7 +528,7 @@ void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
         SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
         // Adjust sb_qindex to minimize the difference between its pre- and post-normalization value
         // TODO: Should bottom clip be 0, corresponding to lossless coding
-        uint16_t adjusted_q_index   = (uint16_t)CLIP3(1, MAXQ, sb_ptr->qindex + delta_q_adjustment);
+        uint16_t adjusted_q_index   = (uint16_t)CLIP3(1, sb_max_qindex(pcs), sb_ptr->qindex + delta_q_adjustment);
         uint16_t normalized_q_index = (adjusted_q_index & mask) + delta_q_remainder;
 
         // q_index 0 is lossless, so do not use it when encoding in lossy mode
