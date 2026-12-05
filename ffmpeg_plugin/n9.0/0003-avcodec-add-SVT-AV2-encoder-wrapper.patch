@@ -1,4 +1,4 @@
-From 5692eec1294f52a09ce10a201072b4250864d09f Mon Sep 17 00:00:00 2001
+From 6df4b9063ce42ff3aaab3abb37a9677e5c8c6fe0 Mon Sep 17 00:00:00 2001
 From: Hassene Tmar <htmar@fb.com>
 Date: Fri, 16 Oct 2026 12:22:18 -0700
 Subject: [PATCH 3/3] avcodec: add SVT-AV2 encoder wrapper
@@ -21,8 +21,8 @@ deterministic across runs when multi-threaded).
  doc/encoders.texi      |  47 +++
  libavcodec/Makefile    |   1 +
  libavcodec/allcodecs.c |   1 +
- libavcodec/libsvtav2.c | 760 +++++++++++++++++++++++++++++++++++++++++
- 6 files changed, 817 insertions(+)
+ libavcodec/libsvtav2.c | 754 +++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 811 insertions(+)
  create mode 100644 libavcodec/libsvtav2.c
 
 diff --git a/Changelog b/Changelog
@@ -160,10 +160,10 @@ index 47eded2..5fd24fb 100644
  extern const FFCodec ff_libtheora_encoder;
 diff --git a/libavcodec/libsvtav2.c b/libavcodec/libsvtav2.c
 new file mode 100644
-index 0000000..4a87927
+index 0000000..9805cb2
 --- /dev/null
 +++ b/libavcodec/libsvtav2.c
-@@ -0,0 +1,760 @@
+@@ -0,0 +1,754 @@
 +/*
 + * Scalable Video Technology for AV2 encoder library plugin
 + *
@@ -402,16 +402,13 @@ index 0000000..4a87927
 +    if (avctx->level != AV_LEVEL_UNKNOWN)
 +        param->level = avctx->level;
 +
-+    // gop_size == 1 case is handled when encoding each frame by setting
-+    // pic_type to SVT_AV2_KEY_PICTURE. For gop_size > 1, set the
-+    // intra_period_length.
-+    if (avctx->gop_size > 1)
++    // The intra period is the number of frames between two key frames.
++    // gop_size == 1 gives 0, which is all intra coding, as --keyint 1 in the
++    // svtav2 application: forcing a key frame on every picture instead would
++    // keep the random access structure (its look-ahead and its settings) for
++    // frames that are all key frames.
++    if (avctx->gop_size >= 1)
 +        param->intra_period_length  = avctx->gop_size - 1;
-+
-+    // Keyframes requested through pic_type are only honoured when
-+    // force_key_frames is set; only do so for intra-only encodes.
-+    if (avctx->gop_size == 1)
-+        param->force_key_frames = 1;
 +
 +    if (avctx->framerate.num > 0 && avctx->framerate.den > 0) {
 +        param->frame_rate_numerator   = avctx->framerate.num;
@@ -654,9 +651,6 @@ index 0000000..4a87927
 +        headerPtr->pic_type = SVT_AV2_INVALID_PICTURE;
 +        break;
 +    }
-+
-+    if (avctx->gop_size == 1)
-+        headerPtr->pic_type = SVT_AV2_KEY_PICTURE;
 +
 +    svt_ret = svt_av2_enc_send_picture(svt_enc->svt_handle, headerPtr);
 +    if (svt_ret != SVT_ErrorNone)

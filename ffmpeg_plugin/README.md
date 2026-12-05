@@ -40,6 +40,8 @@ ELF platforms), which keeps only the public `svt_av2_` API global in
   `main_420_10_ip2`, `main_422_10_ip1`, `main_444_10_ip1` and `configurable`.
   The library raises a 4:2:0 profile to `main_422_10_ip1` or `main_444_10_ip1`
   for 4:2:2 or 4:4:4 input.
+- `-g` sets the key frame interval. `-g 1` selects all intra coding, as
+  `--keyint 1` does in `svtav2`.
 - Encoder parameters can be passed with `-svtav2-params key=value:...`, using
   the parameter names accepted by `svt_av2_enc_parse_parameter()`, the long
   option names of `svtav2` without the dashes (for example `crf=120:lp=2`).
