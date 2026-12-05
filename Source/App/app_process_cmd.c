@@ -1047,6 +1047,7 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
     uint64_t finish_s_time = 0;
     uint64_t finish_u_time = 0;
     uint8_t  is_alt_ref    = 1;
+    bool     write_failed  = false;
     if (channel->exit_cond_output != APP_ExitConditionNone) {
         return;
     }
@@ -1079,8 +1080,11 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                     SvtErrorType   ret = svt_av2_enc_get_stream_info(
                         component_handle, SVT_AV2_STREAM_INFO_FIRST_PASS_STATS_OUT, &first_pass_stat);
                     if (ret == SVT_ErrorNone) {
-                        if (app_cfg->output_stat_file) {
-                            fwrite(first_pass_stat.buf, 1, first_pass_stat.sz, app_cfg->output_stat_file);
+                        if (app_cfg->output_stat_file &&
+                            fwrite(first_pass_stat.buf, 1, first_pass_stat.sz, app_cfg->output_stat_file) !=
+                                first_pass_stat.sz) {
+                            svt_config_report_write_error(app_cfg, "stats");
+                            write_failed = true;
                         }
                         enc_app->rc_twopasses_stats.buf = realloc(enc_app->rc_twopasses_stats.buf, first_pass_stat.sz);
                         if (enc_app->rc_twopasses_stats.buf) {
@@ -1118,15 +1122,24 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
 #else
                 if (stream_file) {
 #endif
+                    bool written = true;
                     if (app_cfg->output_format == OUTPUT_FORMAT_IVF) {
                         if (app_cfg->performance_context.frame_count == 1 && !(flags & SVT_BUFFERFLAG_IS_ALT_REF)) {
-                            write_ivf_stream_header(
+                            written = write_ivf_stream_header(
                                 app_cfg,
                                 app_cfg->frames_to_be_encoded == -1 ? 0 : (int32_t)app_cfg->frames_to_be_encoded);
                         }
-                        write_ivf_frame_header(app_cfg, header_ptr->n_filled_len);
+                        written = written && write_ivf_frame_header(app_cfg, header_ptr->n_filled_len);
                     }
-                    fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, stream_file);
+                    written = written &&
+                        fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, stream_file) ==
+                            header_ptr->n_filled_len;
+                    // A full disk or a file size limit: stop instead of leaving a truncated stream behind a
+                    // successful exit
+                    if (!written && !write_failed) {
+                        svt_config_report_write_error(app_cfg, "bitstream");
+                        write_failed = true;
+                    }
                 }
 #if USE_IMPLICIT_OUTPUT
                 else if (stream_file) {
@@ -1230,7 +1243,7 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
             }
         }
     }
-    channel->exit_cond_output = return_value;
+    channel->exit_cond_output = write_failed ? APP_ExitConditionError : return_value;
 }
 
 // The recon file of the recon picture with pts `pts`, and its frame index in that file. With several views, view v of
@@ -1281,7 +1294,11 @@ bool process_output_recon_buffer(EncChannel* channel) {
             frame_num = frame_num - 1;
         }
 
-        fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, recon_file);
+        if (fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, recon_file) != header_ptr->n_filled_len) {
+            svt_config_report_write_error(app_cfg, "recon");
+            channel->exit_cond_recon = APP_ExitConditionError;
+            return false;
+        }
 
         // Update Output Port Activity State
         return_value = (header_ptr->flags & SVT_BUFFERFLAG_EOS) ? APP_ExitConditionFinished : APP_ExitConditionNone;

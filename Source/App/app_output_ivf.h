@@ -16,7 +16,8 @@
 
 #include "app_config.h"
 
-void write_ivf_stream_header(Config* app_cfg, int32_t length);
-void write_ivf_frame_header(Config* app_cfg, uint32_t byte_count);
+// Both return whether the header was written
+bool write_ivf_stream_header(Config* app_cfg, int32_t length);
+bool write_ivf_frame_header(Config* app_cfg, uint32_t byte_count);
 
 #endif

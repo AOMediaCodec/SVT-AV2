@@ -204,6 +204,8 @@ typedef struct Config {
     uint64_t ivf_count;
     // Number of frame records written to the ivf file: pictures that are output implicitly have no record
     uint64_t ivf_frame_records;
+    bool     outputs_finished; // svt_config_finish_outputs() was done
+    bool     write_error_reported; // a failed write to an output file was reported
 
     OutputFormat output_format;
 
@@ -254,6 +256,8 @@ typedef struct EncApp {
 
 Config* svt_config_ctor();
 void    svt_config_dtor(Config* app_cfg);
+void    svt_config_report_write_error(Config* app_cfg, const char* file_desc);
+bool    svt_config_finish_outputs(Config* app_cfg);
 
 SvtErrorType    enc_channel_ctor(EncChannel* c);
 void            enc_channel_dctor(EncChannel* c);

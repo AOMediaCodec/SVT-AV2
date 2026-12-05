@@ -18,6 +18,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <ctype.h>
+#include <errno.h>
 #include <sys/stat.h>
 
 #include "svt_av2_metadata.h"
@@ -1482,6 +1483,52 @@ Config* svt_config_ctor() {
 /**********************************
  * Destructor
  **********************************/
+// Reports a failed write to an output file (a full disk, a file size limit, a closed pipe...). Call it right after the
+// failed write, while errno still holds its cause.
+void svt_config_report_write_error(Config* app_cfg, const char* file_desc) {
+    fprintf(app_cfg->error_log_file, "\nError: failed to write to the %s file: %s\n", file_desc, strerror(errno));
+    app_cfg->write_error_reported = true;
+}
+
+// Flushes an output file. Returns false, after reporting it unless a failed write was already reported, when the file
+// has a write error: data that was buffered may only fail to be written here.
+static bool flush_output_file(Config* app_cfg, FILE* file, const char* file_desc) {
+    if (!file || (!fflush(file) && !ferror(file))) {
+        return true;
+    }
+    if (!app_cfg->write_error_reported) {
+        svt_config_report_write_error(app_cfg, file_desc);
+    }
+    return false;
+}
+
+// Completes the output files at the end of an encode: writes the final frame count to the ivf stream header and
+// flushes the bitstream, recon and stats files. Returns false when one of them has a write error, so that the app does
+// not leave a truncated file behind a successful exit. It is done once: later calls return true.
+bool svt_config_finish_outputs(Config* app_cfg) {
+    if (app_cfg->outputs_finished) {
+        return true;
+    }
+    app_cfg->outputs_finished = true;
+    bool written              = true;
+    if (app_cfg->bitstream_file) {
+        // The frame records first: the header can only be rewritten in a file that can be rewound
+        written = flush_output_file(app_cfg, app_cfg->bitstream_file, "bitstream");
+        if (app_cfg->output_format == OUTPUT_FORMAT_IVF && !fseek(app_cfg->bitstream_file, 0, SEEK_SET)) {
+            // The number of frame records in the file, which is lower than the number of pictures encoded when
+            // some of them are output implicitly
+            write_ivf_stream_header(app_cfg, (int32_t)app_cfg->ivf_frame_records);
+            written = flush_output_file(app_cfg, app_cfg->bitstream_file, "bitstream") && written;
+        }
+    }
+    for (uint32_t view = 0; view < SVT_AV2_MAX_NUM_VIEWS; ++view) {
+        written = flush_output_file(app_cfg, app_cfg->recon_files[view], "recon") && written;
+    }
+    written = flush_output_file(app_cfg, app_cfg->output_stat_file, "stats") && written;
+    written = flush_output_file(app_cfg, app_cfg->stat_file, "stat report") && written;
+    return written;
+}
+
 void svt_config_dtor(Config* app_cfg) {
     if (!app_cfg) {
         return;
@@ -1489,14 +1536,10 @@ void svt_config_dtor(Config* app_cfg) {
     // Close any files that are open
     close_input_files(app_cfg);
 
+    // When the encode did not get to its end
+    svt_config_finish_outputs(app_cfg);
+
     if (app_cfg->bitstream_file) {
-        if (app_cfg->output_format == OUTPUT_FORMAT_IVF) {
-            if (!fseek(app_cfg->bitstream_file, 0, SEEK_SET)) {
-                // The number of frame records in the file, which is lower than the number of pictures encoded when
-                // some of them are output implicitly
-                write_ivf_stream_header(app_cfg, (int32_t)app_cfg->ivf_frame_records);
-            }
-        }
         fclose(app_cfg->bitstream_file);
         app_cfg->bitstream_file = NULL;
     }

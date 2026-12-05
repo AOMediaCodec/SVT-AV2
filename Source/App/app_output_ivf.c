@@ -37,7 +37,7 @@ static __inline void mem_put_le16(void* vmem, int32_t val) {
     mem[1] = (uint8_t)((val >> 8) & 0xff);
 }
 
-void write_ivf_stream_header(Config* app_cfg, int32_t length) {
+bool write_ivf_stream_header(Config* app_cfg, int32_t length) {
     char header[IVF_STREAM_HEADER_SIZE] = {'D', 'K', 'I', 'F'};
     mem_put_le16(header + 4, 0); // version
     mem_put_le16(header + 6, 32); // header size
@@ -48,10 +48,10 @@ void write_ivf_stream_header(Config* app_cfg, int32_t length) {
     mem_put_le32(header + 20, app_cfg->config.frame_rate_denominator); // scale
     mem_put_le32(header + 24, length); // length
     mem_put_le32(header + 28, 0); // unused
-    fwrite(header, 1, IVF_STREAM_HEADER_SIZE, app_cfg->bitstream_file);
+    return fwrite(header, 1, IVF_STREAM_HEADER_SIZE, app_cfg->bitstream_file) == IVF_STREAM_HEADER_SIZE;
 }
 
-void write_ivf_frame_header(Config* app_cfg, uint32_t byte_count) {
+bool write_ivf_frame_header(Config* app_cfg, uint32_t byte_count) {
     char header[IVF_FRAME_HEADER_SIZE];
 
     mem_put_le32(&header[0], (int32_t)byte_count);
@@ -60,5 +60,5 @@ void write_ivf_frame_header(Config* app_cfg, uint32_t byte_count) {
 
     app_cfg->ivf_count++;
     app_cfg->ivf_frame_records++;
-    fwrite(header, 1, IVF_FRAME_HEADER_SIZE, app_cfg->bitstream_file);
+    return fwrite(header, 1, IVF_FRAME_HEADER_SIZE, app_cfg->bitstream_file) == IVF_FRAME_HEADER_SIZE;
 }
