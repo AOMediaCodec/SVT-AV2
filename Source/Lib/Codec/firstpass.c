@@ -130,6 +130,37 @@ static AOM_INLINE void output_stats(SequenceControlSet* scs, const FIRSTPASS_STA
     svt_release_mutex(scs->enc_ctx->stat_file_mutex);
 }
 
+// The first pass stats that the second pass reads come from a file or from the application, so they are checked before
+// they are used: several of their fields are array indices or end up in integer conversions. The buffer holds one record
+// per picture, in display order, followed by the record of the totals (which the second pass computes again). A picture
+// record of the first pass has its picture number in `frame` and in `stat_struct.poc`, a count of 1, no coded error and
+// the duration of a frame, in units of 100 ns, at a frame rate that the encoder accepts (up to 240 fps).
+bool svt_av2_first_pass_stats_are_valid(const uint8_t* buf, uint64_t sz) {
+    const uint64_t packets      = sz / sizeof(FIRSTPASS_STATS);
+    const double   min_duration = 10000000.0 / 240;
+    const double   max_duration = 10000000.0 * UINT32_MAX;
+    if (!buf || sz % sizeof(FIRSTPASS_STATS) || packets < 2) {
+        return false;
+    }
+    for (uint64_t i = 0; i + 1 < packets; ++i) {
+        // The buffer of the application may not be aligned
+        FIRSTPASS_STATS stats;
+        memcpy(&stats, buf + i * sizeof(stats), sizeof(stats));
+        // The comparisons are false for a NaN
+        if (!(stats.frame == (double)i) || !(stats.count == 1.0) || !(stats.coded_error >= 0.0) ||
+            !isfinite(stats.coded_error) || !(stats.duration >= min_duration) || !(stats.duration <= max_duration)) {
+            return false;
+        }
+        const StatStruct* stat_struct = &stats.stat_struct;
+        if (stat_struct->poc != i || stat_struct->temporal_layer_index >= MAX_TEMPORAL_LAYERS ||
+            stat_struct->qindex > MAXQ || stat_struct->worst_qindex > MAXQ ||
+            stat_struct->total_num_bits > ((uint64_t)1 << 40)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void svt_av2_twopass_zero_stats(FIRSTPASS_STATS* section) {
     section->frame       = 0.0;
     section->coded_error = 0.0;

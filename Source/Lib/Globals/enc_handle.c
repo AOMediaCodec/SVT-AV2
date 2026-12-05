@@ -5115,6 +5115,19 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
     }
 
+    // The second pass reads the first pass stats of each picture. A second pass over more pictures than the first pass
+    // is ended at the first picture without stats, instead of reading past the stats buffer (one record per picture,
+    // then the totals).
+    if (scs->static_config.pass == ENC_SECOND_PASS && scs->static_config.rc_stats_buffer.sz &&
+        !(p_buffer->flags & SVT_BUFFERFLAG_EOS) &&
+        enc_handle_ptr->pictures_received >= scs->static_config.rc_stats_buffer.sz / sizeof(FIRSTPASS_STATS) - 1) {
+        p_buffer->flags    = SVT_BUFFERFLAG_EOS;
+        p_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
+        return_val         = SVT_ErrorBadParameter;
+        SVT_ERROR("The first pass stats hold %llu pictures and the second pass was sent more: the stream ends here\n",
+                  (unsigned long long)enc_handle_ptr->pictures_received);
+    }
+
     // Multi-view: the EOS (with or without a picture) is accepted only after a complete temporal unit. Otherwise it is
     // not posted, so the missing views can still be sent, then the EOS.
     if ((p_buffer->flags & SVT_BUFFERFLAG_EOS) && !on_temporal_unit_boundary) {
@@ -5217,8 +5230,9 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
 
     enc_handle_ptr->frame_received = true;
     enc_handle_ptr->eos_received += p_buffer->flags & SVT_BUFFERFLAG_EOS;
-    // Multi-view: count the pictures, for the temporal unit boundaries
-    if (scs->static_config.num_views > 1 && !(p_buffer->flags & SVT_BUFFERFLAG_EOS)) {
+    // Count the pictures: for the temporal unit boundaries (multi-view) and for the pictures that have first pass
+    // stats (second pass)
+    if (!(p_buffer->flags & SVT_BUFFERFLAG_EOS)) {
         enc_handle_ptr->pictures_received++;
     }
 #if CONFIG_SINGLE_THREAD_KERNEL

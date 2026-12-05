@@ -1589,6 +1589,7 @@ void svt_config_dtor(Config* app_cfg) {
         fclose(app_cfg->output_stat_file);
         app_cfg->output_stat_file = NULL;
     }
+    free(app_cfg->stats_in_buf);
 
     if (app_cfg->roi_map_file) {
         fclose(app_cfg->roi_map_file);
@@ -1803,6 +1804,8 @@ bool load_twopass_stats_in(Config* cfg) {
         return false;
     }
     config->rc_stats_buffer.buf = malloc(file_stat.st_size);
+    // Freed with the config
+    cfg->stats_in_buf = config->rc_stats_buffer.buf;
     if (config->rc_stats_buffer.buf) {
         config->rc_stats_buffer.sz = (uint64_t)file_stat.st_size;
         if (fread(config->rc_stats_buffer.buf, 1, file_stat.st_size, cfg->input_stat_file) !=

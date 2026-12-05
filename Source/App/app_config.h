@@ -206,6 +206,8 @@ typedef struct Config {
     uint64_t ivf_frame_records;
     bool     outputs_finished; // svt_config_finish_outputs() was done
     bool     write_error_reported; // a failed write to an output file was reported
+    // The stats of the first pass read from the stats file (--pass 2), which the config points to
+    void* stats_in_buf;
 
     OutputFormat output_format;
 

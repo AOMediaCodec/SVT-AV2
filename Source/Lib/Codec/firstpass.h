@@ -101,6 +101,7 @@ typedef struct {
 /*!\cond */
 
 void svt_av2_twopass_zero_stats(FIRSTPASS_STATS* section);
+bool svt_av2_first_pass_stats_are_valid(const uint8_t* buf, uint64_t sz);
 void svt_av2_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* frame);
 /*!\endcond */
 
