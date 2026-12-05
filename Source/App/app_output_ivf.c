@@ -59,5 +59,6 @@ void write_ivf_frame_header(Config* app_cfg, uint32_t byte_count) {
     mem_put_le32(&header[8], (int32_t)(app_cfg->ivf_count >> 32));
 
     app_cfg->ivf_count++;
+    app_cfg->ivf_frame_records++;
     fwrite(header, 1, IVF_FRAME_HEADER_SIZE, app_cfg->bitstream_file);
 }
