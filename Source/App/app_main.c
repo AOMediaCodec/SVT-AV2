@@ -202,7 +202,8 @@ static SvtErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, i
                 val *= fps;
                 break;
             }
-            forced_keyframes->frames[i] = (uint64_t)val;
+            // A frame number that does not fit is past the end of any sequence (its conversion is undefined)
+            forced_keyframes->frames[i] = val >= (double)UINT64_MAX ? UINT64_MAX : (uint64_t)val;
         }
         qsort(forced_keyframes->frames, forced_keyframes->count, sizeof(forced_keyframes->frames[0]), compar_uint64);
     }

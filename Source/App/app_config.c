@@ -19,6 +19,7 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <sys/stat.h>
 
 #include "svt_av2_metadata.h"
@@ -226,14 +227,14 @@ static SvtErrorType validate_error(SvtErrorType err, const char* token, const ch
     }
 }
 
-/* copied from EbEncSettings.c */
+// A value that overflows the parser is rejected: strtoll() and strtoull() then return their largest value, which a cast
+// to a narrower type turns into a valid looking value.
 static SvtErrorType str_to_int64(const char* token, const char* nptr, int64_t* out) {
-    char*   endptr;
-    int64_t val;
+    char* endptr;
+    errno               = 0;
+    const long long val = strtoll(nptr, &endptr, 0);
 
-    val = strtoll(nptr, &endptr, 0);
-
-    if (endptr == nptr || *endptr) {
+    if (endptr == nptr || *endptr || errno == ERANGE) {
         return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
@@ -242,24 +243,22 @@ static SvtErrorType str_to_int64(const char* token, const char* nptr, int64_t* o
 }
 
 static SvtErrorType str_to_int(const char* token, const char* nptr, int32_t* out) {
-    char*   endptr;
-    int32_t val;
+    char* endptr;
+    errno               = 0;
+    const long long val = strtoll(nptr, &endptr, 0);
 
-    val = strtol(nptr, &endptr, 0);
-
-    if (endptr == nptr || *endptr) {
+    if (endptr == nptr || *endptr || errno == ERANGE || val < INT32_MIN || val > INT32_MAX) {
         return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
-    *out = val;
+    *out = (int32_t)val;
     return SVT_ErrorNone;
 }
 
 static SvtErrorType str_to_uint(const char* token, const char* nptr, uint32_t* out) {
-    char*    endptr;
-    uint32_t val;
+    char* endptr;
 
-    if (strtol(nptr, NULL, 0) < 0) {
+    if (strtoll(nptr, NULL, 0) < 0) {
         fprintf(stderr,
                 "Error: Invalid parameter '%s' with value '%s'. Token unable to accept negative "
                 "values\n",
@@ -268,13 +267,14 @@ static SvtErrorType str_to_uint(const char* token, const char* nptr, uint32_t* o
         return SVT_ErrorBadParameter;
     }
 
-    val = strtoul(nptr, &endptr, 0);
+    errno                        = 0;
+    const unsigned long long val = strtoull(nptr, &endptr, 0);
 
-    if (endptr == nptr || *endptr) {
+    if (endptr == nptr || *endptr || errno == ERANGE || val > UINT32_MAX) {
         return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
-    *out = val;
+    *out = (uint32_t)val;
     return SVT_ErrorNone;
 }
 
@@ -654,6 +654,19 @@ static SvtErrorType set_buffered_input(Config* cfg, const char* token, const cha
     return str_to_int(token, value, &cfg->buffered_input);
 }
 
+// A forced key frame specifier is a frame number followed by `f`, or a time in seconds followed by `s` or by nothing
+static bool is_key_frame_specifier(const char* specifier) {
+    char*        end;
+    const double val = strtod(specifier, &end);
+    if (end == specifier || !isfinite(val) || val < 0) {
+        return false;
+    }
+    if (*end == 'f' || *end == 'F' || *end == 's' || *end == 'S') {
+        ++end;
+    }
+    return *end == '\0';
+}
+
 static SvtErrorType set_cfg_force_key_frames(Config* cfg, const char* token, const char* value) {
     (void)token;
     struct forced_key_frames fkf;
@@ -672,6 +685,11 @@ static SvtErrorType set_cfg_force_key_frames(Config* cfg, const char* token, con
             goto err;
         }
         memcpy(specifier, p, len);
+        if (!is_key_frame_specifier(specifier)) {
+            fprintf(stderr, "Error: Invalid forced key frame specifier '%s' in '%s'\n", specifier, value);
+            free(specifier);
+            goto err;
+        }
         char** tmp = (char**)realloc(fkf.specifiers, sizeof(*fkf.specifiers) * (fkf.count + 1));
         if (!tmp) {
             free(specifier);

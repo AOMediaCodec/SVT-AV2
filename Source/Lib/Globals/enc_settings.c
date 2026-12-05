@@ -1406,13 +1406,15 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
 * Parse Single Parameter
 **********************************/
 
-static SvtErrorType str_to_int64(const char* nptr, int64_t* out, char** nextptr) {
-    char*   endptr;
-    int64_t val;
+// Parses a signed integer in [min, max]. A value outside the range is rejected, also when it overflows the parser:
+// strtoll() then returns LLONG_MAX or LLONG_MIN, which a cast to a narrower type turns into a valid looking value
+// (a preset of 44444444444444444444 was read as -1).
+static SvtErrorType str_to_int_in_range(const char* nptr, int64_t min, int64_t max, int64_t* out, char** nextptr) {
+    char* endptr;
+    errno               = 0;
+    const long long val = strtoll(nptr, &endptr, 0);
 
-    val = strtoll(nptr, &endptr, 0);
-
-    if (endptr == nptr || (!nextptr && *endptr)) {
+    if (endptr == nptr || (!nextptr && *endptr) || errno == ERANGE || val < min || val > max) {
         return SVT_ErrorBadParameter;
     }
 
@@ -1423,34 +1425,19 @@ static SvtErrorType str_to_int64(const char* nptr, int64_t* out, char** nextptr)
     return SVT_ErrorNone;
 }
 
-static SvtErrorType str_to_int(const char* nptr, int32_t* out, char** nextptr) {
-    char*   endptr;
-    int32_t val;
+// Parses an unsigned integer in [0, max]. As above, a value outside the range is rejected instead of wrapping around.
+static SvtErrorType str_to_uint_in_range(const char* nptr, uint64_t max, uint64_t* out, char** nextptr) {
+    char* endptr;
 
-    val = strtol(nptr, &endptr, 0);
-
-    if (endptr == nptr || (!nextptr && *endptr)) {
-        return SVT_ErrorBadParameter;
-    }
-
-    *out = val;
-    if (nextptr) {
-        *nextptr = endptr;
-    }
-    return SVT_ErrorNone;
-}
-
-static SvtErrorType str_to_uint64(const char* nptr, uint64_t* out, char** nextptr) {
-    char*    endptr;
-    uint64_t val;
-
+    // strtoull() accepts a minus sign and returns the negated value
     if (strtoll(nptr, NULL, 0) < 0) {
         return SVT_ErrorBadParameter;
     }
 
-    val = strtoull(nptr, &endptr, 0);
+    errno                        = 0;
+    const unsigned long long val = strtoull(nptr, &endptr, 0);
 
-    if (endptr == nptr || (!nextptr && *endptr)) {
+    if (endptr == nptr || (!nextptr && *endptr) || errno == ERANGE || val > max) {
         return SVT_ErrorBadParameter;
     }
 
@@ -1459,75 +1446,50 @@ static SvtErrorType str_to_uint64(const char* nptr, uint64_t* out, char** nextpt
         *nextptr = endptr;
     }
     return SVT_ErrorNone;
+}
+
+static SvtErrorType str_to_int64(const char* nptr, int64_t* out, char** nextptr) {
+    return str_to_int_in_range(nptr, INT64_MIN, INT64_MAX, out, nextptr);
+}
+
+static SvtErrorType str_to_int(const char* nptr, int32_t* out, char** nextptr) {
+    int64_t            val;
+    const SvtErrorType err = str_to_int_in_range(nptr, INT32_MIN, INT32_MAX, &val, nextptr);
+    if (err == SVT_ErrorNone) {
+        *out = (int32_t)val;
+    }
+    return err;
+}
+
+static SvtErrorType str_to_uint64(const char* nptr, uint64_t* out, char** nextptr) {
+    return str_to_uint_in_range(nptr, UINT64_MAX, out, nextptr);
 }
 
 static SvtErrorType str_to_uint(const char* nptr, uint32_t* out, char** nextptr) {
-    char*    endptr;
-    uint32_t val;
-
-    if (strtol(nptr, NULL, 0) < 0) {
-        return SVT_ErrorBadParameter;
+    uint64_t           val;
+    const SvtErrorType err = str_to_uint_in_range(nptr, UINT32_MAX, &val, nextptr);
+    if (err == SVT_ErrorNone) {
+        *out = (uint32_t)val;
     }
-
-    val = strtoul(nptr, &endptr, 0);
-
-    if (endptr == nptr || (!nextptr && *endptr)) {
-        return SVT_ErrorBadParameter;
-    }
-
-    *out = val;
-    if (nextptr) {
-        *nextptr = endptr;
-    }
-    return SVT_ErrorNone;
+    return err;
 }
 
 static SvtErrorType str_to_int8(const char* nptr, int8_t* out, char** nextptr) {
-    char*   endptr;
-    int32_t val;
-
-    val = strtol(nptr, &endptr, 0);
-
-    if (endptr == nptr || (!nextptr && *endptr)) {
-        return SVT_ErrorBadParameter;
+    int64_t            val;
+    const SvtErrorType err = str_to_int_in_range(nptr, INT8_MIN, INT8_MAX, &val, nextptr);
+    if (err == SVT_ErrorNone) {
+        *out = (int8_t)val;
     }
-
-    // check for the range
-    if (val < INT8_MIN || val > INT8_MAX) {
-        return SVT_ErrorBadParameter;
-    }
-
-    *out = (int8_t)val;
-    if (nextptr) {
-        *nextptr = endptr;
-    }
-    return SVT_ErrorNone;
+    return err;
 }
 
 static SvtErrorType str_to_uint8(const char* nptr, uint8_t* out, char** nextptr) {
-    char*    endptr;
-    uint32_t val;
-
-    if (strtol(nptr, NULL, 0) < 0) {
-        return SVT_ErrorBadParameter;
+    uint64_t           val;
+    const SvtErrorType err = str_to_uint_in_range(nptr, UINT8_MAX, &val, nextptr);
+    if (err == SVT_ErrorNone) {
+        *out = (uint8_t)val;
     }
-
-    val = strtoul(nptr, &endptr, 0);
-
-    if (endptr == nptr || (!nextptr && *endptr)) {
-        return SVT_ErrorBadParameter;
-    }
-
-    // check for the range
-    if (val > UINT8_MAX) {
-        return SVT_ErrorBadParameter;
-    }
-
-    *out = (uint8_t)val;
-    if (nextptr) {
-        *nextptr = endptr;
-    }
-    return SVT_ErrorNone;
+    return err;
 }
 
 #define str_to_int32 str_to_int
