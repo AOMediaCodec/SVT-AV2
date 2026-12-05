@@ -596,7 +596,7 @@ struct RejectedCase {
     Setting setting;
     // The configuration is valid with a single view. False also for the
     // features that SVT-AV2 rejects for any stream (rtc, switch frames,
-    // overlays, resize, AQ mode 1, film grain, lossless)
+    // overlays, resize, AQ mode 1, ROI maps, film grain, lossless)
     bool single_view;
 };
 
@@ -691,7 +691,7 @@ TEST(MultiviewApiTest, RejectedConfigurations) {
          true},
         {"ROI map",
          [](SvtAv2EncConfiguration* c) { c->enable_roi_map = true; },
-         true},
+         false},
         {"4:2:2",
          [](SvtAv2EncConfiguration* c) {
              c->encoder_color_format = SVT_YUV422;
