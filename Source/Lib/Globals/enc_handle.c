@@ -946,6 +946,8 @@ static SvtErrorType svt_enc_handle_ctor(EncHandle* enc_handle_ptr, SvtComponentT
     enc_handle_ptr->eos_sent       = false;
     enc_handle_ptr->frame_received = false;
     enc_handle_ptr->is_prev_valid  = true;
+    enc_handle_ptr->initialized    = false;
+    enc_handle_ptr->deinitialized  = false;
 
     enc_handle_ptr->pictures_received = 0;
     return SVT_ErrorNone;
@@ -1320,11 +1322,23 @@ static SvtErrorType attach_single_thread_dispatcher(EncHandle* enc_handle_ptr) {
 /**********************************
 * Initialize Encoder Library
 **********************************/
+// Whether the encoder is between svt_av2_enc_init() and svt_av2_enc_deinit(): the calls that use the pipeline return an
+// error outside of it, instead of using queues and threads that do not exist
+static bool enc_is_running(const SvtComponentType* svt_enc_component) {
+    const EncHandle* enc_handle = svt_enc_component ? (const EncHandle*)svt_enc_component->p_component_private : NULL;
+    return enc_handle && enc_handle->initialized && !enc_handle->deinitialized;
+}
+
 SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
-    if (svt_enc_component == NULL) {
+    if (svt_enc_component == NULL || svt_enc_component->p_component_private == NULL) {
         return SVT_ErrorBadParameter;
     }
     EncHandle*          enc_handle_ptr = (EncHandle*)svt_enc_component->p_component_private;
+    // A second call would build the pipeline again over the one that is running
+    if (enc_handle_ptr->initialized || enc_handle_ptr->deinitialized) {
+        SVT_ERROR("svt_av2_enc_init() must be called once, and not after svt_av2_enc_deinit()\n");
+        return SVT_ErrorBadParameter;
+    }
     SvtErrorType        return_error   = SVT_ErrorNone;
     SequenceControlSet* scs            = enc_handle_ptr->scs_instance->scs;
     SvtColorFormat      color_format   = scs->static_config.encoder_color_format;
@@ -2217,6 +2231,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
 
     svt_print_memory_usage();
 
+    enc_handle_ptr->initialized = return_error == SVT_ErrorNone;
     return return_error;
 }
 
@@ -2254,6 +2269,12 @@ SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
     EncHandle*   handle       = svt_enc_component->p_component_private;
     SvtErrorType deinit_error = SVT_ErrorNone;
 
+    // A second call would wait for the packets of a pipeline that is shut down
+    if (handle->deinitialized) {
+        SVT_ERROR("svt_av2_enc_deinit() was already called\n");
+        return SVT_ErrorBadParameter;
+    }
+
     if (handle->input_y8b_buffer_producer_fifo_ptr && handle->frame_received) {
         if (!handle->eos_received) {
             SVT_ERROR("deinit called without sending EOS!\n");
@@ -2272,6 +2293,8 @@ SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
             }
         }
     }
+
+    handle->deinitialized = true;
 
     // Free per-instance block geometry table
     if (handle->scs_instance && handle->scs_instance->scs && handle->scs_instance->scs->blk_geom_mds != NULL) {
@@ -4440,12 +4463,17 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 **********************************/
 SVT_API SvtErrorType svt_av2_enc_set_parameter(SvtComponentType*       svt_enc_component,
                                                SvtAv2EncConfiguration* config_struct) {
-    if (svt_enc_component == NULL) {
+    if (svt_enc_component == NULL || svt_enc_component->p_component_private == NULL || config_struct == NULL) {
         return SVT_ErrorBadParameter;
     }
 
-    EncHandle*          enc_handle = (EncHandle*)svt_enc_component->p_component_private;
-    SequenceControlSet* scs        = enc_handle->scs_instance->scs;
+    EncHandle* enc_handle = (EncHandle*)svt_enc_component->p_component_private;
+    // The pipeline is built from the parameters: they cannot change under it
+    if (enc_handle->initialized || enc_handle->deinitialized) {
+        SVT_ERROR("svt_av2_enc_set_parameter() must be called before svt_av2_enc_init()\n");
+        return SVT_ErrorBadParameter;
+    }
+    SequenceControlSet* scs = enc_handle->scs_instance->scs;
     copy_api_from_app(scs, config_struct);
 
     SvtErrorType return_error = svt_av2_verify_settings(scs);
@@ -4498,7 +4526,12 @@ SVT_API SvtErrorType svt_av2_enc_stream_header(SvtComponentType*     svt_enc_com
                                                SvtBufferHeaderType** output_stream_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
-    if (!svt_enc_component) {
+    if (!svt_enc_component || !output_stream_ptr) {
+        return SVT_ErrorBadParameter;
+    }
+    // The headers are written from the sequence parameters that svt_av2_enc_init() completes
+    if (!enc_is_running(svt_enc_component)) {
+        SVT_ERROR("svt_av2_enc_stream_header() must be called after svt_av2_enc_init()\n");
         return SVT_ErrorBadParameter;
     }
 
@@ -5086,6 +5119,13 @@ static bool temporal_unit_complete(uint64_t pictures_received, uint8_t num_views
 * Empty This Buffer
 **********************************/
 SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
+    if (!p_buffer) {
+        return SVT_ErrorBadParameter;
+    }
+    if (!enc_is_running(svt_enc_component)) {
+        SVT_ERROR("svt_av2_enc_send_picture() must be called between svt_av2_enc_init() and svt_av2_enc_deinit()\n");
+        return SVT_ErrorBadParameter;
+    }
     SvtErrorType         return_val     = SVT_ErrorNone;
     EncHandle*           enc_handle_ptr = (EncHandle*)svt_enc_component->p_component_private;
     ObjectWrapper*       y8b_wrapper    = NULL;
@@ -5094,6 +5134,17 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     SvtBufferHeaderType* app_hdr        = p_buffer;
 
     SequenceControlSet* scs = enc_handle_ptr->scs_instance->scs;
+    // A picture has its three planes, and only an EOS comes without a picture. Nothing but an EOS follows the EOS.
+    const SvtIOFormat* const app_pic = (const SvtIOFormat*)p_buffer->p_buffer;
+    const bool               is_eos  = (p_buffer->flags & SVT_BUFFERFLAG_EOS) != 0;
+    if (app_pic ? (!app_pic->luma || !app_pic->cb || !app_pic->cr) : !is_eos) {
+        SVT_ERROR("svt_av2_enc_send_picture() needs the luma, cb and cr planes of the picture\n");
+        return SVT_ErrorBadParameter;
+    }
+    if (enc_handle_ptr->eos_received && !is_eos) {
+        SVT_ERROR("svt_av2_enc_send_picture() was sent a picture after the end of stream\n");
+        return SVT_ErrorBadParameter;
+    }
     // Multi-view: whether the pictures received so far end on a temporal unit boundary
     const bool on_temporal_unit_boundary = temporal_unit_complete(enc_handle_ptr->pictures_received,
                                                                   scs->static_config.num_views);
@@ -5202,6 +5253,9 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
         // the library will still process the current input and then exit
         memset_input_buffer(scs, lib_reg_hdr, lib_y8b_hdr, app_hdr, 0);
         enc_handle_ptr->is_prev_valid = false;
+        // Report it on this call too: the stream is ended on the next one
+        SVT_ERROR("The input buffer holds %u bytes and a picture needs %zu\n", app_hdr->n_filled_len, read_size);
+        return_val = SVT_ErrorBadParameter;
     } else {
         copy_input_buffer(scs, lib_reg_hdr, lib_y8b_hdr, app_hdr, 0);
     }
@@ -5276,6 +5330,13 @@ static void copy_output_recon_buffer(SvtBufferHeaderType* dst, SvtBufferHeaderTy
 **********************************/
 SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component, SvtBufferHeaderType** p_buffer,
                                             unsigned char pic_send_done) {
+    if (!p_buffer) {
+        return SVT_ErrorBadParameter;
+    }
+    if (!enc_is_running(svt_enc_component)) {
+        *p_buffer = NULL;
+        return SVT_ErrorBadParameter;
+    }
     SvtErrorType                  return_error   = SVT_ErrorNone;
     EncHandle*                    enc_handle     = (EncHandle*)svt_enc_component->p_component_private;
     ObjectWrapper*                eb_wrapper_ptr = NULL;
@@ -5335,7 +5396,7 @@ SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component,
 }
 
 SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer) {
-    if (p_buffer && (*p_buffer)->wrapper_ptr) {
+    if (p_buffer && *p_buffer && (*p_buffer)->wrapper_ptr) {
         if ((*p_buffer)->p_buffer) {
             SVT_FREE((*p_buffer)->p_buffer);
         }
@@ -5349,6 +5410,9 @@ SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer) {
 * Fill This Buffer
 **********************************/
 SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
+    if (!p_buffer || !enc_is_running(svt_enc_component)) {
+        return SVT_ErrorBadParameter;
+    }
     SvtErrorType   return_error   = SVT_ErrorNone;
     EncHandle*     enc_handle     = (EncHandle*)svt_enc_component->p_component_private;
     ObjectWrapper* eb_wrapper_ptr = NULL;
@@ -5728,6 +5792,9 @@ void svt_output_recon_buffer_header_destroyer(Ptr p) {
 SVT_API SvtErrorType svt_av2_enc_get_stream_info(SvtComponentType* svt_enc_component, uint32_t stream_info_id,
                                                  void* info) {
     if (stream_info_id >= SVT_AV2_STREAM_INFO_END || stream_info_id < SVT_AV2_STREAM_INFO_START) {
+        return SVT_ErrorBadParameter;
+    }
+    if (!svt_enc_component || !svt_enc_component->p_component_private || !info) {
         return SVT_ErrorBadParameter;
     }
     EncHandle*      enc_handle       = svt_enc_component->p_component_private;
