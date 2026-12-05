@@ -266,6 +266,37 @@ static bool should_prune_bawp_by_gop_usage(PictureControlSet* pcs) {
     return pcs->bawp_gop_usage[0] + pcs->bawp_gop_usage[1] <= 1.0;
 }
 
+// The IntraBC diamond and mesh searches compute the distortion of every position of a search zone, and only then
+// check that the position they keep is a valid reference. A position of the part of the picture that is not coded
+// yet can so hide the valid ones around it, and what it holds is what the last picture that used the buffer left:
+// which picture that was depends on the threads. Give the luma of the IntraBC reference a content that depends on
+// nothing and that no block matches (a checkerboard of the lowest and the highest sample value) before the picture
+// is coded.
+static void init_ibc_ref_pic(PictureControlSet* pcs) {
+    const bool         hbd   = pcs->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    PictureBufferDesc* recon = NULL;
+    svt_aom_get_recon_pic(pcs, &recon, hbd);
+    if (!recon || !recon->y_buffer) {
+        return;
+    }
+    const int      width  = pcs->ppcs->aligned_width;
+    const int      height = pcs->ppcs->aligned_height;
+    const uint16_t max    = (uint16_t)((1 << pcs->scs->static_config.encoder_bit_depth) - 1);
+    for (int y = 0; y < height; y++) {
+        if (hbd) {
+            uint16_t* const row = (uint16_t*)recon->y_buffer + (size_t)y * recon->y_stride;
+            for (int x = 0; x < width; x++) {
+                row[x] = ((x ^ y) & 1) ? max : 0;
+            }
+        } else {
+            uint8_t* const row = recon->y_buffer + (size_t)y * recon->y_stride;
+            for (int x = 0; x < width; x++) {
+                row[x] = ((x ^ y) & 1) ? (uint8_t)max : 0;
+            }
+        }
+    }
+}
+
 static void generate_ibc_data(PictureControlSet* pcs) {
     const int pic_width  = pcs->ppcs->aligned_width;
     const int pic_height = pcs->ppcs->aligned_height;
@@ -870,6 +901,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
 
             // Initialize search sites for diamond/3-step search for intra-Bc
             svt_av2_init3smotion_compensation(&pcs->ss_cfg, pcs->ppcs->enhanced_pic->y_stride);
+            init_ibc_ref_pic(pcs);
         }
         CdefSearchControls* cdef_ctrls = &pcs->ppcs->cdef_search_ctrls;
         const uint8_t       skip_perc  = pcs->ref_skip_percentage;
