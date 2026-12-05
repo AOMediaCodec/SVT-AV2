@@ -2860,8 +2860,13 @@ SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* cha
                 app_cfg->frames_to_be_encoded = input_frame_count - app_cfg->frames_to_be_skipped;
             }
 
-            // For pipe input it is fine if we have -1 here (we will update on end of stream)
-            if (app_cfg->frames_to_be_encoded == -1 && app_cfg->input_files[0] != stdin &&
+            // For pipe input it is fine if we have -1 here (we will update on end of stream). A regular input file must
+            // hold at least one complete frame, also when the number of frames to encode is given: at the end of the
+            // file the reader loops back to its start, which never ends when there is no frame to read. Without a
+            // frame size, the missing width or height is reported instead.
+            const bool no_input_frame = input_frame_count == -1 && app_cfg->input_padded_width &&
+                app_cfg->input_padded_height;
+            if ((app_cfg->frames_to_be_encoded == -1 || no_input_frame) && app_cfg->input_files[0] != stdin &&
                 !app_cfg->input_file_is_fifo) {
                 fprintf(app_cfg->error_log_file, "Error: Input yuv does not contain enough frames \n");
                 channel->return_error = SVT_ErrorBadParameter;
