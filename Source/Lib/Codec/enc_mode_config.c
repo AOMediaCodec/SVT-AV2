@@ -6123,10 +6123,11 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
             depth_refinement_level = 9;
         }
     }
-    // QP-banding
-    if (scs->seq_qp_mod && !(sc_class1 && enc_mode <= ENC_M1) && !(enc_mode <= ENC_MRS) && enc_mode <= ENC_M1 &&
-        !rtc_tune && !allintra &&
-        sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
+    // QP-banding (not applied to screen content, which keeps the levels set for it above: the levels of the low QP
+    // band prune the depths that text and graphics need)
+    if (sc_class1) {
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_MRS) && enc_mode <= ENC_M1 && !rtc_tune && !allintra &&
+               sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(6, depth_refinement_level) : depth_refinement_level;
     } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M1) &&
                (enc_mode <= ENC_M2 || (enc_mode <= ENC_M3 && is_not_last_layer)) && !rtc_tune && !allintra &&
