@@ -1666,7 +1666,9 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     if (!is_inter_mode(base_mbmi->mode) || is_intrabc_block(base_mbmi, xd->tree_type) || base_mbmi->skip_mode) {
         return;
     }
-    if (!svt_aom_is_valid_unipred_ref(ctx, INTER_INTRA_GROUP, base_mbmi->ref_frame[0])) {
+    // TIP allows no inter-intra (is_interintra_allowed_ref()) and has no entry in the ref-pruning tables
+    if (is_tip_ref_frame(base_mbmi->ref_frame[0]) ||
+        !svt_aom_is_valid_unipred_ref(ctx, INTER_INTRA_GROUP, base_mbmi->ref_frame[0])) {
         return;
     }
     const int is_warpmv = base_mbmi->mode == WARPMV;
