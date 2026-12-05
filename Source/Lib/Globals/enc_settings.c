@@ -314,6 +314,13 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             return_error = SVT_ErrorBadParameter;
         }
     }
+    // The second pass indexes arrays with fields of the stats: a buffer that is not the output of a first pass is
+    // rejected
+    if (config->pass == ENC_SECOND_PASS && config->rc_stats_buffer.buf && config->rc_stats_buffer.sz &&
+        !svt_av2_first_pass_stats_are_valid(config->rc_stats_buffer.buf, config->rc_stats_buffer.sz)) {
+        SVT_ERROR("RC stats buffer is not valid: it must hold the stats of the first pass of this encode\n");
+        return_error = SVT_ErrorBadParameter;
+    }
     if (config->profile > SVT_PROFILE_MAIN_444_10_IP1 && config->profile != SVT_PROFILE_CONFIGURABLE) {
         SVT_ERROR("Invalid profile %d, the valid profiles are 0 to 4 and 31\n", config->profile);
         return_error = SVT_ErrorBadParameter;
