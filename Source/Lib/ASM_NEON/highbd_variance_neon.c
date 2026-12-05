@@ -96,6 +96,46 @@ static inline void highbd_variance_large_neon(const uint16_t* src_ptr, int src_s
     *sse = vaddlvq_u32(vreinterpretq_u32_s32(vaddq_s32(sse_s32[0], sse_s32[1])));
 }
 
+// The 32-bit accumulators of highbd_variance_large_neon() hold a 128x128 block of 10-bit differences at most. The
+// larger blocks of AV2 (128x256, 256x128, 256x256) overflowed them. Here the squared differences of 'h_limit' rows
+// (as many as the 32-bit lanes can hold) are summed in 32 bits, then added to 64-bit accumulators.
+static inline void highbd_variance_xlarge_neon(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                               int ref_stride, int w, int h, int h_limit, uint64_t* sse, int64_t* sum) {
+    int32x4_t  sum_s32 = vdupq_n_s32(0);
+    uint64x2_t sse_u64 = vdupq_n_u64(0);
+
+    int i = h;
+    do {
+        int32x4_t sse_s32[2] = {vdupq_n_s32(0), vdupq_n_s32(0)};
+        int       rows       = i < h_limit ? i : h_limit;
+        i -= rows;
+        do {
+            int j = 0;
+            do {
+                const uint16x8_t s = vld1q_u16(src_ptr + j);
+                const uint16x8_t r = vld1q_u16(ref_ptr + j);
+
+                const int16x8_t diff = vreinterpretq_s16_u16(vsubq_u16(s, r));
+                sum_s32              = vpadalq_s16(sum_s32, diff);
+
+                sse_s32[0] = vmlal_s16(sse_s32[0], vget_low_s16(diff), vget_low_s16(diff));
+                sse_s32[1] = vmlal_s16(sse_s32[1], vget_high_s16(diff), vget_high_s16(diff));
+
+                j += 8;
+            } while (j < w);
+
+            src_ptr += src_stride;
+            ref_ptr += ref_stride;
+        } while (--rows != 0);
+
+        sse_u64 = vpadalq_u32(sse_u64, vreinterpretq_u32_s32(sse_s32[0]));
+        sse_u64 = vpadalq_u32(sse_u64, vreinterpretq_u32_s32(sse_s32[1]));
+    } while (i != 0);
+
+    *sum = vaddvq_s32(sum_s32);
+    *sse = vaddvq_u64(sse_u64);
+}
+
 static inline void highbd_variance_8xh_neon(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                             int h, uint64_t* sse, int64_t* sum) {
     highbd_variance_large_neon(src, src_stride, ref, ref_stride, 8, h, sse, sum);
@@ -118,12 +158,14 @@ static inline void highbd_variance_64xh_neon(const uint16_t* src, int src_stride
 
 static inline void highbd_variance_128xh_neon(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                               int h, uint64_t* sse, int64_t* sum) {
-    highbd_variance_large_neon(src, src_stride, ref, ref_stride, 128, h, sse, sum);
+    // 16 differences per row and 32-bit lane: 256 rows of 10-bit differences fit
+    highbd_variance_xlarge_neon(src, src_stride, ref, ref_stride, 128, h, 128, sse, sum);
 }
 
 static inline void highbd_variance_256xh_neon(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                               int h, uint64_t* sse, int64_t* sum) {
-    highbd_variance_large_neon(src, src_stride, ref, ref_stride, 256, h, sse, sum);
+    // 32 differences per row and 32-bit lane: 128 rows of 10-bit differences fit
+    highbd_variance_xlarge_neon(src, src_stride, ref, ref_stride, 256, h, 64, sse, sum);
 }
 
 #define HBD_VARIANCE_WXH_10_NEON(w, h)                                                                   \
