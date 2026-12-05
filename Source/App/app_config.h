@@ -202,6 +202,8 @@ typedef struct Config {
     uint64_t processed_byte_count;
 
     uint64_t ivf_count;
+    // Number of frame records written to the ivf file: pictures that are output implicitly have no record
+    uint64_t ivf_frame_records;
 
     OutputFormat output_format;
 

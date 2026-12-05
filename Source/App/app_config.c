@@ -1492,7 +1492,9 @@ void svt_config_dtor(Config* app_cfg) {
     if (app_cfg->bitstream_file) {
         if (app_cfg->output_format == OUTPUT_FORMAT_IVF) {
             if (!fseek(app_cfg->bitstream_file, 0, SEEK_SET)) {
-                write_ivf_stream_header(app_cfg, app_cfg->frames_encoded);
+                // The number of frame records in the file, which is lower than the number of pictures encoded when
+                // some of them are output implicitly
+                write_ivf_stream_header(app_cfg, (int32_t)app_cfg->ivf_frame_records);
             }
         }
         fclose(app_cfg->bitstream_file);
