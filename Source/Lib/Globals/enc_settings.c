@@ -165,6 +165,20 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("VBR Rate control is currently not supported for all intra coding, use CRF mode\n");
         return_error = SVT_ErrorBadParameter;
     }
+    // Capped CRF derives its q-index corrections from TPL, which is off for all intra and low delay coding and without
+    // adaptive quantization: the cap would be ignored
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && config->max_bit_rate != 0) {
+        if (config->pred_structure == ALL_INTRA || config->intra_period_length == 0 || config->avif) {
+            SVT_ERROR("Max Bitrate (capped CRF) is currently not supported for all intra coding\n");
+            return_error = SVT_ErrorBadParameter;
+        } else if (config->pred_structure == LOW_DELAY) {
+            SVT_ERROR("Max Bitrate (capped CRF) is currently not supported for LOW_DELAY\n");
+            return_error = SVT_ErrorBadParameter;
+        } else if (config->aq_mode == 0) {
+            SVT_ERROR("Max Bitrate only supported with CRF mode, not with CQP (--aq-mode 0)\n");
+            return_error = SVT_ErrorBadParameter;
+        }
+    }
     if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && config->target_bit_rate != DEFAULT_TBR) {
         SVT_ERROR("Target Bitrate only supported when --rc is  1/2 (VBR/CBR). Current --rc: %d\n",
                   config->rate_control_mode);

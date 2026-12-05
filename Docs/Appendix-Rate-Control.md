@@ -76,6 +76,7 @@ set both (`enc_settings.c: str_to_rc_mode()`, `svt_av2_enc_parse_parameter()`).
 | `--aq-mode 1`                                                | Rejected (not supported yet).                                   |
 | `--tbr` with `--rc 0`                                        | Rejected. `--tbr 0` with `--rc 1/2` rejected.                   |
 | `--mbr` with `--rc 1/2`                                      | Rejected (capped CRF only).                                     |
+| `--mbr` with all intra, low delay or `--aq-mode 0`           | Rejected (capped CRF needs TPL, which is off there).            |
 | Multi-pass with CRF, CBR or low delay                        | Rejected. Multi-pass requires `--irefresh-type 2` (closed GOP). |
 | VBR with `--keyint` -1 or < 0                                | Rejected.                                                       |
 | `--gop-constraint-rc 1` without VBR or with `--keyint` < 119 | Rejected.                                                       |
@@ -83,9 +84,6 @@ set both (`enc_settings.c: str_to_rc_mode()`, `svt_av2_enc_parse_parameter()`).
 | `--recode-loop 3`                                            | Rejected (not supported yet).                                   |
 | `--startup-mg-size`, `--startup-qp-offset` with VBR/CBR      | Rejected (CRF/CQP only).                                        |
 | `--tune` 2, 3, 4, 5 with `--rc 1/2`                          | Rejected (CRF only).                                            |
-
-In addition, `copy_api_from_app()` sets `--mbr` to 0 (with a warning) when
-TPL cannot run (`--aq-mode 0`, all intra, low delay).
 
 ### 2.3 CQP
 
