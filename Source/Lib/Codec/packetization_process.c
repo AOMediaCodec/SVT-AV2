@@ -931,12 +931,23 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         svt_release_mutex(enc_ctx->sc_buffer_mutex);
     }
 
-    if (send_picture_manager_result) {
-        // Post the Full Results Object
-        svt_post_full_object(picture_manager_results_wrapper_ptr);
+    // In decode order the picture manager starts the next picture on this feedback, and that picture goes to the
+    // rate control: the rate control must find the feedback of this picture first in its queue, so that it always
+    // takes a picture with the sizes of all the pictures before it. The picture manager result holds no pointer to
+    // the ppcs, which the rate control releases.
+    if (scs->enable_dec_order) {
+        svt_post_full_object(rate_control_tasks_wrapper_ptr);
+        if (send_picture_manager_result) {
+            svt_post_full_object(picture_manager_results_wrapper_ptr);
+        }
+    } else {
+        if (send_picture_manager_result) {
+            // Post the Full Results Object
+            svt_post_full_object(picture_manager_results_wrapper_ptr);
+        }
+        // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
+        svt_post_full_object(rate_control_tasks_wrapper_ptr);
     }
-    // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
-    svt_post_full_object(rate_control_tasks_wrapper_ptr);
     // Free the IBC hash table if built (EC may reset allow_intrabc)
     if (pcs->intrabc_hash_info.intrabc_hash_table.bucket_count) {
         av2_hash_table_destroy(&pcs->intrabc_hash_info.intrabc_hash_table);
