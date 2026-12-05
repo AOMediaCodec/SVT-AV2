@@ -629,7 +629,9 @@ static bool fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlS
         ctx->mds0_best_intra_dist = MIN(ctx->mds0_best_intra_dist, cand_bf->luma_fast_dist);
     }
     if (ctx->mds0_ctrls.pruning_method_th) {
-        if (ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&
+        // Intra pictures run no ME / PME: md_me_dist and md_pme_dist are not set for their blocks and would hold
+        // what the last inter block of this thread left, which depends on the scheduling of the threads
+        if (pcs->slice_type != I_SLICE && ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&
             (MIN(ctx->md_me_dist, ctx->md_pme_dist) / (ctx->blk_geom->bwidth * ctx->blk_geom->bheight)) >
                 ctx->mds0_ctrls.pruning_method_th) {
             if (ctx->mds0_ctrls.per_class_dist_to_cost_th[cand_bf->cand->cand_class] != (uint16_t)~0 &&
