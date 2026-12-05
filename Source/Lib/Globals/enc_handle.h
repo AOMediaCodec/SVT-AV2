@@ -131,6 +131,8 @@ struct _EncHandle {
     bool eos_sent; // used to signal we sent the EOS to the app
     bool frame_received; // used to signal we received any frame from the app
     bool is_prev_valid; // whether the previous input is valid or not
+    bool initialized; // svt_av2_enc_init() succeeded: the pipeline is built
+    bool deinitialized; // svt_av2_enc_deinit() was called: the pipeline is shut down
     // number of pictures received from the app and posted to the encoder, EOS excluded
     uint64_t pictures_received;
 };

@@ -18,6 +18,8 @@
  * @author Cidana-Edmond, Cidana-Ryan, Cidana-Wenyao
  *
  ******************************************************************************/
+#include <vector>
+
 #include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 #include "SvtAv2EncApiTest.h"
@@ -81,27 +83,160 @@ TEST(EncApiTest, check_null_pointer) {
     // setup encoder parameters with null pointer
     EXPECT_EQ(SVT_ErrorBadParameter,
               svt_av2_enc_set_parameter(nullptr, nullptr));
-    // TODO: Some function will crash with nullptr input,
-    // and it will block test on linux platform. please refer to
-    // EncApiDeathTest-->check_null_pointer
-    // EXPECT_EQ(SVT_ErrorBadParameter,
-    //          svt_av2_enc_set_parameter(context.enc_handle,
-    //          nullptr));
     // open encoder with null pointer
     EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_init(nullptr));
-    // get end of sequence NAL with null pointer
-    // EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_send_picture(nullptr,
-    // nullptr)); EXPECT_EQ(SVT_ErrorBadParameter,
-    // svt_av2_enc_get_packet(nullptr, nullptr, 0));
-    // EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_get_recon(nullptr, nullptr)); No
-    // return value, just feed nullptr as parameter. release output buffer with
-    // null pointer
+    // send a picture, get a packet and get a recon picture with null pointers
+    SvtBufferHeaderType buffer{};
+    SvtBufferHeaderType *packet = nullptr;
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(nullptr, nullptr));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(nullptr, &buffer));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_get_packet(nullptr, nullptr, 0));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_get_packet(nullptr, &packet, 0));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_get_recon(nullptr, nullptr));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_get_recon(nullptr, &buffer));
+    // No return value, just feed nullptr as parameter. release output buffer
+    // with null pointer, and with a pointer to a null packet
     svt_av2_enc_release_out_buffer(nullptr);
+    svt_av2_enc_release_out_buffer(&packet);
     // close encoder with null pointer
     EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_deinit(nullptr));
     // destroy encoder handle with null pointer
     EXPECT_EQ(SVT_ErrorInvalidComponent, svt_av2_enc_deinit_handle(nullptr));
     SUCCEED();
+}
+
+/** @brief calls_out_of_sequence is a api test case
+ * EncApiTest.calls_out_of_sequence is a api test case for the calls that are
+ * made at the wrong time or with missing buffers.
+ *
+ * Test strategy: <br>
+ * Encode three small pictures and make each wrong call on the way: a call
+ * that needs a running encoder before svt_av2_enc_init() and after
+ * svt_av2_enc_deinit(), a second init, set_parameter after the init, a picture
+ * without planes or without buffer, a picture after the EOS, a second deinit.
+ *
+ * Expected result: <br>
+ * Each wrong call returns SVT_ErrorBadParameter, without a crash or a hang,
+ * and the encode itself is not disturbed.
+ */
+TEST(EncApiTest, calls_out_of_sequence) {
+    const uint32_t width = 64;
+    const uint32_t height = 64;
+    SvtAv2Context context{};
+    ASSERT_EQ(
+        SVT_ErrorNone,
+        svt_av2_enc_init_handle(&context.enc_handle, &context.enc_params));
+    context.enc_params.source_width = width;
+    context.enc_params.source_height = height;
+    context.enc_params.encoder_bit_depth = 8;
+    context.enc_params.encoder_color_format = SVT_YUV420;
+    context.enc_params.level_of_parallelism = 1;
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_set_parameter(context.enc_handle, nullptr));
+    ASSERT_EQ(
+        SVT_ErrorNone,
+        svt_av2_enc_set_parameter(context.enc_handle, &context.enc_params));
+
+    std::vector<uint8_t> luma(width * height, 128);
+    std::vector<uint8_t> chroma(width * height / 4, 128);
+    SvtIOFormat input_pic{};
+    input_pic.luma = luma.data();
+    input_pic.cb = chroma.data();
+    input_pic.cr = chroma.data();
+    input_pic.y_stride = width;
+    input_pic.cb_stride = width / 2;
+    input_pic.cr_stride = width / 2;
+    SvtBufferHeaderType input_buf{};
+    input_buf.size = sizeof(SvtBufferHeaderType);
+    input_buf.p_buffer = reinterpret_cast<uint8_t *>(&input_pic);
+    input_buf.n_filled_len = width * height * 3 / 2;
+    input_buf.n_alloc_len = input_buf.n_filled_len;
+    input_buf.pic_type = SVT_AV2_INVALID_PICTURE;
+    SvtBufferHeaderType eos_buf{};
+    eos_buf.size = sizeof(SvtBufferHeaderType);
+    eos_buf.flags = SVT_BUFFERFLAG_EOS;
+    eos_buf.pic_type = SVT_AV2_INVALID_PICTURE;
+    SvtBufferHeaderType *packet = nullptr;
+    SvtBufferHeaderType *header = nullptr;
+
+    // before the init: nothing that needs the pipeline
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_stream_header(context.enc_handle, &header));
+    EXPECT_EQ(nullptr, header);
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_get_packet(context.enc_handle, &packet, 0));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_get_recon(context.enc_handle, &input_buf));
+
+    // one init, and no set_parameter after it
+    ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_init(context.enc_handle));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_init(context.enc_handle));
+    EXPECT_EQ(
+        SVT_ErrorBadParameter,
+        svt_av2_enc_set_parameter(context.enc_handle, &context.enc_params));
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_stream_header(context.enc_handle, &header));
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_stream_header_release(header));
+
+    // a picture needs a buffer with its three planes
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, nullptr));
+    input_pic.luma = nullptr;
+    input_buf.pts = 1;
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    input_pic.luma = luma.data();
+    input_buf.p_buffer = nullptr;
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    input_buf.p_buffer = reinterpret_cast<uint8_t *>(&input_pic);
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    input_buf.pts = 2;
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+
+    // nothing but an EOS after the EOS
+    EXPECT_EQ(SVT_ErrorNone,
+              svt_av2_enc_send_picture(context.enc_handle, &eos_buf));
+    input_buf.pts = 3;
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+
+    // the three pictures and the EOS come out
+    int pictures = 0;
+    bool eos = false;
+    while (!eos) {
+        const SvtErrorType ret =
+            svt_av2_enc_get_packet(context.enc_handle, &packet, 1);
+        if (ret == SVT_NoErrorEmptyQueue)
+            continue;
+        ASSERT_EQ(SVT_ErrorNone, ret);
+        ASSERT_NE(nullptr, packet);
+        eos = (packet->flags & SVT_BUFFERFLAG_EOS) != 0;
+        pictures += packet->n_filled_len > 0;
+        svt_av2_enc_release_out_buffer(&packet);
+        packet = nullptr;
+    }
+    EXPECT_GE(pictures, 1);
+
+    // one deinit, and nothing that needs the pipeline after it
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(context.enc_handle));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_deinit(context.enc_handle));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_init(context.enc_handle));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_send_picture(context.enc_handle, &input_buf));
+    EXPECT_EQ(SVT_ErrorBadParameter,
+              svt_av2_enc_get_packet(context.enc_handle, &packet, 0));
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit_handle(context.enc_handle));
 }
 
 /** @brief check_normal_setup is a api test case
