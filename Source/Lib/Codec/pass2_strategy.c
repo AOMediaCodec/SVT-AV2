@@ -57,8 +57,9 @@ static int frame_max_bits(RATE_CONTROL* rc, EncodeContext* enc_ctx) {
     return (int)CLIP3(0, rc->max_frame_bandwidth, max_bits);
 }
 
-// @Madhu needs to be extended to QINDEX_RANGE
-static const double q_pow_term[(QINDEX_RANGE_8_BITS >> 5) + 1] = {0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95};
+// One term per 32 q-indices, over the extended q-index range of 10- and 12-bit video
+static const double q_pow_term[(QINDEX_RANGE >> 5) + 1] = {
+    0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95};
 #define ERR_DIVISOR 96.0
 
 static double calc_correction_factor(double err_per_mb, int q) {
