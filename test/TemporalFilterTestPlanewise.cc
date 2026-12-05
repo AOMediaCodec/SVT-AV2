@@ -252,6 +252,9 @@ class TemporalFilterTestPlanewiseMediumBase
     uint32_t stride[MAX_PLANES];
     uint32_t stride_pred[MAX_PLANES];
     float tf_decay_factor[MAX_PLANES];
+    // chroma subsampling of the block under test (4:2:0 by default)
+    int ss_x_ = 1;
+    int ss_y_ = 1;
 };
 
 class TemporalFilterTestPlanewiseMedium
@@ -299,8 +302,8 @@ class TemporalFilterTestPlanewiseMedium
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -321,8 +324,8 @@ class TemporalFilterTestPlanewiseMedium
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -381,8 +384,8 @@ class TemporalFilterTestPlanewiseMedium
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -420,8 +423,8 @@ class TemporalFilterTestPlanewiseMedium
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -456,7 +459,12 @@ class TemporalFilterTestPlanewiseMedium
 };
 
 TEST_P(TemporalFilterTestPlanewiseMedium, OperationCheck) {
-    RunTest(100);
+    // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
+    for (int format = 0; format < 3; format++) {
+        ss_x_ = format < 2;
+        ss_y_ = format < 1;
+        RunTest(100);
+    }
 }
 
 TEST_P(TemporalFilterTestPlanewiseMedium, DISABLED_Speed) {
@@ -523,8 +531,8 @@ class TemporalFilterZZTestPlanewiseMedium
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -540,8 +548,8 @@ class TemporalFilterZZTestPlanewiseMedium
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -595,8 +603,8 @@ class TemporalFilterZZTestPlanewiseMedium
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -629,8 +637,8 @@ class TemporalFilterZZTestPlanewiseMedium
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -665,7 +673,12 @@ class TemporalFilterZZTestPlanewiseMedium
 };
 
 TEST_P(TemporalFilterZZTestPlanewiseMedium, OperationCheck) {
-    RunTest(100);
+    // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
+    for (int format = 0; format < 3; format++) {
+        ss_x_ = format < 2;
+        ss_y_ = format < 1;
+        RunTest(100);
+    }
 }
 
 TEST_P(TemporalFilterZZTestPlanewiseMedium, DISABLED_Speed) {
@@ -835,6 +848,9 @@ class TemporalFilterTestPlanewiseMediumHbdBase
     uint32_t stride_pred[MAX_PLANES];
 
     float tf_decay_factor[MAX_PLANES];
+    // chroma subsampling of the block under test (4:2:0 by default)
+    int ss_x_ = 1;
+    int ss_y_ = 1;
     uint32_t encoder_bit_depth;
 };
 
@@ -884,8 +900,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -907,8 +923,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -955,8 +971,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -978,8 +994,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1040,8 +1056,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1066,8 +1082,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1131,8 +1147,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1157,8 +1173,8 @@ class TemporalFilterTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1195,7 +1211,12 @@ class TemporalFilterTestPlanewiseMediumHbd
 };
 
 TEST_P(TemporalFilterTestPlanewiseMediumHbd, OperationCheck) {
-    RunTest(100);
+    // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
+    for (int format = 0; format < 3; format++) {
+        ss_x_ = format < 2;
+        ss_y_ = format < 1;
+        RunTest(100);
+    }
 }
 
 TEST_P(TemporalFilterTestPlanewiseMediumHbd, DISABLED_Speed) {
@@ -1264,8 +1285,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1282,8 +1303,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1325,8 +1346,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1343,8 +1364,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1400,8 +1421,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1421,8 +1442,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1481,8 +1502,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     stride_pred[PLANE_U],
                     width,
                     height,
-                    1,  // subsampling
-                    1,  // subsampling
+                    ss_x_,
+                    ss_y_,
                     accum_ref_ptr[PLANE_Y],
                     count_ref_ptr[PLANE_Y],
                     accum_ref_ptr[PLANE_U],
@@ -1502,8 +1523,8 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           stride_pred[PLANE_U],
                           width,
                           height,
-                          1,  // subsampling
-                          1,  // subsampling
+                          ss_x_,
+                          ss_y_,
                           accum_tst_ptr[PLANE_Y],
                           count_tst_ptr[PLANE_Y],
                           accum_tst_ptr[PLANE_U],
@@ -1540,7 +1561,12 @@ class TemporalFilterZZTestPlanewiseMediumHbd
 };
 
 TEST_P(TemporalFilterZZTestPlanewiseMediumHbd, OperationCheck) {
-    RunTest(100);
+    // 4:2:0, 4:2:2 and 4:4:4: the chroma blocks are 16x16, 16x32 and 32x32
+    for (int format = 0; format < 3; format++) {
+        ss_x_ = format < 2;
+        ss_y_ = format < 1;
+        RunTest(100);
+    }
 }
 
 TEST_P(TemporalFilterZZTestPlanewiseMediumHbd, DISABLED_Speed) {

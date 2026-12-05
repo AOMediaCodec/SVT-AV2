@@ -101,14 +101,14 @@ static const int32_t expf_tab_fp16[] = {
     92,    86,    81,    76,    72,    67,    63,    59,    56,    52,    49,    46,    43,    41,    38,
     36,    34,    31,    30,    28,    26,    24,    23,    21};
 
-static void calculate_squared_errors_sum_2x8x8_no_div_neon(const uint8_t* s, int s_stride, const uint8_t* p,
-                                                           int p_stride, uint32_t* output) {
+static void calculate_squared_errors_sum_2x8xh_no_div_neon(const uint8_t* s, int s_stride, const uint8_t* p,
+                                                           int p_stride, unsigned int h, uint32_t* output) {
     int32x4_t sum_lo = vdupq_n_s32(0);
     int32x4_t sum_hi = vdupq_n_s32(0);
 
     const int32x2_t stride = vzip1_s32(vdup_n_s32(s_stride), vdup_n_s32(p_stride));
 
-    for (unsigned int i = 0; i < 8; i++) {
+    for (unsigned int i = 0; i < h; i++) {
         const int32x2_t offset = vmul_s32(stride, vdup_n_s32(i));
 
         const uint8x16_t s_8 = vld1q_u8(s + vget_lane_s32(offset, 0));
@@ -199,14 +199,23 @@ static void svt_av2_apply_temporal_filter_planewise_medium_partial_neon(
             y_src + y_src_stride * 16, y_src_stride, y_pre + y_pre_stride * 16, y_pre_stride);
         window_error_quad_fp8[3] = calculate_squared_errors_sum_no_div_16x16_neon(
             y_src + y_src_stride * 16 + 16, y_src_stride, y_pre + y_pre_stride * 16 + 16, y_pre_stride);
-    } else {
-        calculate_squared_errors_sum_2x8x8_no_div_neon(y_src, y_src_stride, y_pre, y_pre_stride, window_error_quad_fp8);
+    } else { // block_width == 16: 16x16 (4:2:0 chroma) or 16x32 (4:2:2 chroma)
+        // (((sum << 4) / bw_half) << 4) / bh_half
+        // 16x16: (((sum << 4) / 8) << 4) / 8 = sum << 2; 16x32: (((sum << 4) / 8) << 4) / 16 = sum << 1
+        const unsigned int bh_half = block_height >> 1;
+        const int32x4_t    shift   = vdupq_n_s32(block_height == 32 ? 1 : 2);
+        calculate_squared_errors_sum_2x8xh_no_div_neon(
+            y_src, y_src_stride, y_pre, y_pre_stride, bh_half, window_error_quad_fp8);
 
-        calculate_squared_errors_sum_2x8x8_no_div_neon(
-            y_src + y_src_stride * 8, y_src_stride, y_pre + y_pre_stride * 8, y_pre_stride, &window_error_quad_fp8[2]);
+        calculate_squared_errors_sum_2x8xh_no_div_neon(y_src + y_src_stride * bh_half,
+                                                       y_src_stride,
+                                                       y_pre + y_pre_stride * bh_half,
+                                                       y_pre_stride,
+                                                       bh_half,
+                                                       &window_error_quad_fp8[2]);
 
         uint32x4_t window_error_quad_fp8_v = vld1q_u32(window_error_quad_fp8);
-        window_error_quad_fp8_v            = vshlq_n_u32(window_error_quad_fp8_v, 2);
+        window_error_quad_fp8_v            = vshlq_u32(window_error_quad_fp8_v, shift);
 
         vst1q_u32(window_error_quad_fp8, window_error_quad_fp8_v);
     }
@@ -816,21 +825,25 @@ static void svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_neon(
                                                                                    16,
                                                                                    shift_factor);
 
-    } else {
+    } else { // block_width == 16: 16x16 (4:2:0 chroma) or 16x32 (4:2:2 chroma)
+        // (((sum << 4) / bw_half) << 4) / bh_half
+        // 16x16: (((sum << 4) / 8) << 4) / 8 = sum << 2; 16x32: (((sum << 4) / 8) << 4) / 16 = sum << 1
+        const unsigned int bh_half = block_height >> 1;
+        const int          shift   = block_height == 32 ? 1 : 2;
         calculate_squared_errors_sum_2x8xh_no_div_highbd_neon(
-            y_src, y_src_stride, y_pre, y_pre_stride, 8, shift_factor, window_error_quad_fp8);
+            y_src, y_src_stride, y_pre, y_pre_stride, bh_half, shift_factor, window_error_quad_fp8);
 
-        calculate_squared_errors_sum_2x8xh_no_div_highbd_neon(y_src + y_src_stride * 8,
+        calculate_squared_errors_sum_2x8xh_no_div_highbd_neon(y_src + y_src_stride * bh_half,
                                                               y_src_stride,
-                                                              y_pre + y_pre_stride * 8,
+                                                              y_pre + y_pre_stride * bh_half,
                                                               y_pre_stride,
-                                                              8,
+                                                              bh_half,
                                                               shift_factor,
                                                               &window_error_quad_fp8[2]);
-        window_error_quad_fp8[0] <<= 2;
-        window_error_quad_fp8[1] <<= 2;
-        window_error_quad_fp8[2] <<= 2;
-        window_error_quad_fp8[3] <<= 2;
+        window_error_quad_fp8[0] <<= shift;
+        window_error_quad_fp8[1] <<= shift;
+        window_error_quad_fp8[2] <<= shift;
+        window_error_quad_fp8[3] <<= shift;
     }
 
     if (is_chroma) {
