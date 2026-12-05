@@ -88,10 +88,12 @@ static inline void highbd_jnt_comp_avg_neon(const uint16_t* src_ptr, int src_str
 
     CONV_BUF_TYPE*   ref_ptr    = conv_params->dst;
     const int        ref_stride = conv_params->dst_stride;
-    const uint32x4_t offset_vec = vdupq_n_u32(offset);
+    const int32x4_t  offset_vec = vdupq_n_s32(offset);
     const uint16x8_t max        = vdupq_n_u16((1 << bd) - 1);
-    uint16x4_t       fwd_offset = vdup_n_u16(conv_params->fwd_offset);
-    uint16x4_t       bck_offset = vdup_n_u16(conv_params->bck_offset);
+    // The distance weights are signed: the same-side pairs of AV2 compound weighted prediction extrapolate with a
+    // negative weight. The compound values can exceed 1 << 15, so they are weighted in 32 bits.
+    const int32_t fwd_offset = conv_params->fwd_offset;
+    const int32_t bck_offset = conv_params->bck_offset;
 
     // Weighted averaging
     if (w == 4) {
@@ -99,10 +101,13 @@ static inline void highbd_jnt_comp_avg_neon(const uint16_t* src_ptr, int src_str
             const uint16x4_t src = vld1_u16(src_ptr);
             const uint16x4_t ref = vld1_u16(ref_ptr);
 
-            uint32x4_t wtd_avg = vmull_u16(ref, fwd_offset);
-            wtd_avg            = vmlal_u16(wtd_avg, src, bck_offset);
-            wtd_avg            = vshrq_n_u32(wtd_avg, DIST_PRECISION_BITS);
-            int32x4_t d0       = vreinterpretq_s32_u32(vsubq_u32(wtd_avg, offset_vec));
+            const int32x4_t src_s32 = vreinterpretq_s32_u32(vmovl_u16(src));
+            const int32x4_t ref_s32 = vreinterpretq_s32_u32(vmovl_u16(ref));
+
+            int32x4_t wtd_avg = vmulq_n_s32(ref_s32, fwd_offset);
+            wtd_avg           = vmlaq_n_s32(wtd_avg, src_s32, bck_offset);
+            wtd_avg           = vshrq_n_s32(wtd_avg, DIST_PRECISION_BITS);
+            int32x4_t d0      = vsubq_s32(wtd_avg, offset_vec);
 
             uint16x4_t d0_u16 = vqrshrun_n_s32(d0, ROUND_SHIFT);
             d0_u16            = vmin_u16(d0_u16, vget_low_u16(max));
@@ -123,15 +128,20 @@ static inline void highbd_jnt_comp_avg_neon(const uint16_t* src_ptr, int src_str
                 const uint16x8_t s = vld1q_u16(src);
                 const uint16x8_t r = vld1q_u16(ref);
 
-                uint32x4_t wtd_avg0 = vmull_u16(vget_low_u16(r), fwd_offset);
-                wtd_avg0            = vmlal_u16(wtd_avg0, vget_low_u16(s), bck_offset);
-                wtd_avg0            = vshrq_n_u32(wtd_avg0, DIST_PRECISION_BITS);
-                int32x4_t d0        = vreinterpretq_s32_u32(vsubq_u32(wtd_avg0, offset_vec));
+                const int32x4_t s_lo_s32 = vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(s)));
+                const int32x4_t s_hi_s32 = vreinterpretq_s32_u32(vmovl_u16(vget_high_u16(s)));
+                const int32x4_t r_lo_s32 = vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(r)));
+                const int32x4_t r_hi_s32 = vreinterpretq_s32_u32(vmovl_u16(vget_high_u16(r)));
 
-                uint32x4_t wtd_avg1 = vmull_u16(vget_high_u16(r), fwd_offset);
-                wtd_avg1            = vmlal_u16(wtd_avg1, vget_high_u16(s), bck_offset);
-                wtd_avg1            = vshrq_n_u32(wtd_avg1, DIST_PRECISION_BITS);
-                int32x4_t d1        = vreinterpretq_s32_u32(vsubq_u32(wtd_avg1, offset_vec));
+                int32x4_t wtd_avg0 = vmulq_n_s32(r_lo_s32, fwd_offset);
+                wtd_avg0           = vmlaq_n_s32(wtd_avg0, s_lo_s32, bck_offset);
+                wtd_avg0           = vshrq_n_s32(wtd_avg0, DIST_PRECISION_BITS);
+                int32x4_t d0       = vsubq_s32(wtd_avg0, offset_vec);
+
+                int32x4_t wtd_avg1 = vmulq_n_s32(r_hi_s32, fwd_offset);
+                wtd_avg1           = vmlaq_n_s32(wtd_avg1, s_hi_s32, bck_offset);
+                wtd_avg1           = vshrq_n_s32(wtd_avg1, DIST_PRECISION_BITS);
+                int32x4_t d1       = vsubq_s32(wtd_avg1, offset_vec);
 
                 uint16x8_t d01 = vcombine_u16(vqrshrun_n_s32(d0, ROUND_SHIFT), vqrshrun_n_s32(d1, ROUND_SHIFT));
                 d01            = vminq_u16(d01, max);

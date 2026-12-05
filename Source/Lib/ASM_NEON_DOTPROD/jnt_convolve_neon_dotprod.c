@@ -78,8 +78,8 @@ static inline void dist_wtd_convolve_x_dist_wtd_avg_neon_dotprod(const uint8_t* 
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t fwd_offset = conv_params->fwd_offset;
+    const int16_t bck_offset = conv_params->bck_offset;
 
     // Horizontal filter.
     const int16_t*  x_filter_ptr = av1_get_interp_filter_subpel_kernel(*filter_params_x, subpel_x_qn & SUBPEL_MASK);
@@ -806,8 +806,8 @@ static inline void dist_wtd_convolve_y_4tap_dist_wtd_avg_neon_dotprod(const uint
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t  fwd_offset = conv_params->fwd_offset;
+    const int16_t  bck_offset = conv_params->bck_offset;
     CONV_BUF_TYPE* dst_ptr    = conv_params->dst;
     const int32_t  dst_stride = conv_params->dst_stride;
 
@@ -1343,8 +1343,8 @@ static inline void dist_wtd_convolve_y_8tap_dist_wtd_avg_neon_dotprod(const uint
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t  fwd_offset = conv_params->fwd_offset;
+    const int16_t  bck_offset = conv_params->bck_offset;
     CONV_BUF_TYPE* dst_ptr    = conv_params->dst;
     const int32_t  dst_stride = conv_params->dst_stride;
 

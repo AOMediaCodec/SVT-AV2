@@ -288,8 +288,8 @@ static inline void dist_wtd_convolve_2d_copy_dist_wtd_avg_neon(const uint8_t* sr
     const uint16x8_t round_offset_vec = vdupq_n_u16(round_offset);
     const uint8x8_t  shift_by_bits    = vdup_n_u8(1 << (FILTER_BITS - ROUND0_BITS));
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t fwd_offset = conv_params->fwd_offset;
+    const int16_t bck_offset = conv_params->bck_offset;
 
     CONV_BUF_TYPE* dst        = conv_params->dst;
     const int      dst_stride = conv_params->dst_stride;
@@ -612,8 +612,8 @@ static inline void dist_wtd_convolve_x_dist_wtd_avg_neon(const uint8_t* src, int
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t fwd_offset = conv_params->fwd_offset;
+    const int16_t bck_offset = conv_params->bck_offset;
 
     // Horizontal filter.
     const int16_t* x_filter_ptr = av1_get_interp_filter_subpel_kernel(*filter_params_x, subpel_x_qn & SUBPEL_MASK);
@@ -1261,8 +1261,8 @@ static inline void dist_wtd_convolve_y_6tap_dist_wtd_avg_neon(const uint8_t* src
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t fwd_offset = conv_params->fwd_offset;
+    const int16_t bck_offset = conv_params->bck_offset;
 
     CONV_BUF_TYPE* dst_ptr    = conv_params->dst;
     const int      dst_stride = conv_params->dst_stride;
@@ -1747,8 +1747,8 @@ static inline void dist_wtd_convolve_y_8tap_dist_wtd_avg_neon(const uint8_t* src
         (1 << (offset_bits - COMPOUND_ROUND1_BITS - 1));
     const int16x8_t round_offset_vec = vdupq_n_s16(round_offset);
 
-    const uint16_t fwd_offset = conv_params->fwd_offset;
-    const uint16_t bck_offset = conv_params->bck_offset;
+    const int16_t fwd_offset = conv_params->fwd_offset;
+    const int16_t bck_offset = conv_params->bck_offset;
 
     CONV_BUF_TYPE* dst_ptr    = conv_params->dst;
     const int      dst_stride = conv_params->dst_stride;

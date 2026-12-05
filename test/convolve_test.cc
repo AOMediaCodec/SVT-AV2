@@ -439,13 +439,18 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
                         if (is_jnt_ == 0)
                             continue;
 
-                        const int quant_dist_lookup_table[2][4][2] = {
+                        // The AV1 distance weights, then the weight pairs of
+                        // AV2 compound weighted prediction, whose same-side
+                        // pairs extrapolate with a negative weight.
+                        const int quant_dist_lookup_table[4][4][2] = {
                             {{9, 7}, {11, 5}, {12, 4}, {13, 3}},
                             {{7, 9}, {5, 11}, {4, 12}, {3, 13}},
+                            {{8, 8}, {10, 6}, {6, 10}, {12, 4}},
+                            {{4, 12}, {20, -4}, {-4, 20}, {20, -4}},
                         };
                         // Test different combination of fwd and bck offset
                         // weights
-                        for (int k = 0; k < 2; ++k) {
+                        for (int k = 0; k < 4; ++k) {
                             for (int l = 0; l < 4; ++l) {
                                 conv_params_ref.use_jnt_comp_avg = 1;
                                 conv_params_tst.use_jnt_comp_avg = 1;
