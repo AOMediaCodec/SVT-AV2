@@ -165,6 +165,13 @@ SVT-AV2 parallelizes at three levels:
   processes, and in the same process when it has several threads. The picture
   manager releases a picture to the coding processes once its references are
   reconstructed, so independent pictures of a mini-GOP are coded concurrently.
+  The exceptions code one picture at a time, in decode order
+  (`enable_dec_order`): `--lp 1`, low delay, and the modes whose rate control
+  works from the sizes of the pictures coded so far (VBR, CBR and capped CRF,
+  except the first pass of a 2-pass encode). With several pictures in flight,
+  which sizes the rate control has when it takes a picture would depend on the
+  thread scheduling; coded one at a time, these modes give the same bitstream
+  at every `--lp` and from run to run.
 - **Segments.** Inside a picture, motion estimation, temporal filtering, TPL,
   mode decision, CDEF and restoration split the picture into segments that
   threads take from a shared queue (`set_segments_numbers()` in `enc_handle.c`).

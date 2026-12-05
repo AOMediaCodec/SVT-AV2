@@ -39,6 +39,12 @@ Decision Configuration processes (Figure 1). It receives two kinds of tasks
 - `RC_PACKETIZATION_FEEDBACK_RESULT`, from Packetization: update the RC state
   with the actual frame size (`rc_process_packetization_feedback()`).
 
+In the bitrate modes (VBR, CBR, capped CRF) the pictures are coded one at a
+time in decode order, and Packetization posts the feedback of a picture before
+it lets the Picture Manager start the next one. The rate control so always
+takes a picture with the sizes of all the pictures before it, whatever the
+number of threads.
+
 ![rc_figure1](./img/rc_figure1.PNG)
 
 ###### Figure 1. Encoder process data flow.

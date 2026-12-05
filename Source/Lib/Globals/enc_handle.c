@@ -3808,9 +3808,17 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         ? 0
         : scs->static_config.enable_overlays;
 
+    // The rate control of VBR, CBR and capped CRF works from the sizes of the pictures coded so far. With several
+    // pictures in the pipeline, which of them are coded when the rate control takes a picture depends on the number
+    // of threads and on their scheduling, and so does the output: these modes code one picture at a time, in decode
+    // order. The first pass of a 2-pass encode does not use the sizes.
+    const bool rc_uses_coded_sizes = (scs->static_config.rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF ||
+                                      scs->static_config.max_bit_rate != 0) &&
+        scs->static_config.pass != ENC_FIRST_PASS;
     // Enforce starting frame in decode order (at PicMgr)
     // Does not wait for feedback from PKT
-    if (scs->static_config.level_of_parallelism == 1 || scs->static_config.pred_structure == LOW_DELAY) {
+    if (scs->static_config.level_of_parallelism == 1 || scs->static_config.pred_structure == LOW_DELAY ||
+        rc_uses_coded_sizes) {
         scs->enable_pic_mgr_dec_order = 1;
     } else {
         scs->enable_pic_mgr_dec_order = 0;
@@ -3820,7 +3828,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 #if RC_NO_R2R
     scs->enable_dec_order = 1;
 #else
-    if (scs->static_config.level_of_parallelism == 1 || scs->static_config.pred_structure == LOW_DELAY) {
+    if (scs->static_config.level_of_parallelism == 1 || scs->static_config.pred_structure == LOW_DELAY ||
+        rc_uses_coded_sizes) {
         scs->enable_dec_order = 1;
     } else {
         scs->enable_dec_order = 0;
