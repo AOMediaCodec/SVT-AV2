@@ -1577,6 +1577,25 @@ void svt_av2_rc_postencode_update(PictureParentControlSet* ppcs) {
 //
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Step from the active worst quality to the q-index whose active quality is within 4 of target_active_quality. The
+// active quality can jump by more than 8 between neighboring q-indices (from 0 to about 50 at 10 bits), so also stop at
+// the step that crosses the target, which otherwise bounced between the two q-indices around it, and at the q-index
+// limits.
+static int get_q_for_active_quality(RATE_CONTROL* rc, int target_active_quality, int boost, int low, int high,
+                                    const int* low_motion_minq, const int* high_motion_minq) {
+    int        q              = rc->active_worst_quality;
+    int        active_quality = get_active_quality(q, boost, low, high, low_motion_minq, high_motion_minq);
+    const int  prev_dif       = abs(target_active_quality - active_quality);
+    const bool step_up        = active_quality <= target_active_quality;
+    while (abs(target_active_quality - active_quality) > 4 && abs(target_active_quality - active_quality) <= prev_dif &&
+           (active_quality <= target_active_quality) == step_up &&
+           (step_up ? q < rc->worst_quality : q > rc->best_quality)) {
+        q += step_up ? 1 : -1;
+        active_quality = get_active_quality(q, boost, low, high, low_motion_minq, high_motion_minq);
+    }
+    return q;
+}
+
 /**************************************************************************************************************
 * get_kf_q_tpl()
 * This function finds the q for a selected active quality for key frame. The functionality is the
@@ -1587,20 +1606,13 @@ static int get_kf_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDepth
     const int* kf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, kf_low_motion_minq_cqp);
     ASSIGN_MINQ_TABLE(bit_depth, kf_high_motion_minq);
-    int q              = rc->active_worst_quality;
-    int active_quality = get_active_quality(
-        q, rc->kf_boost, BOOST_KF_LOW, BOOST_KF_HIGH, kf_low_motion_minq_cqp, kf_high_motion_minq);
-    int prev_dif = abs(target_active_quality - active_quality);
-    while (abs(target_active_quality - active_quality) > 4 && abs(target_active_quality - active_quality) <= prev_dif) {
-        if (active_quality > target_active_quality) {
-            q--;
-        } else {
-            q++;
-        }
-        active_quality = get_active_quality(
-            q, rc->kf_boost, BOOST_KF_LOW, BOOST_KF_HIGH, kf_low_motion_minq_cqp, kf_high_motion_minq);
-    }
-    return q;
+    return get_q_for_active_quality(rc,
+                                    target_active_quality,
+                                    rc->kf_boost,
+                                    BOOST_KF_LOW,
+                                    BOOST_KF_HIGH,
+                                    kf_low_motion_minq_cqp,
+                                    kf_high_motion_minq);
 }
 
 /**************************************************************************************************************
@@ -1613,21 +1625,13 @@ static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDept
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_low_motion_minq);
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
 
-    int q              = rc->active_worst_quality;
-    int active_quality = get_active_quality(
-        q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
-
-    int prev_dif = abs(target_active_quality - active_quality);
-    while (abs(target_active_quality - active_quality) > 4 && abs(target_active_quality - active_quality) <= prev_dif) {
-        if (active_quality > target_active_quality) {
-            q--;
-        } else {
-            q++;
-        }
-        active_quality = get_active_quality(
-            q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
-    }
-    return q;
+    return get_q_for_active_quality(rc,
+                                    target_active_quality,
+                                    rc->gfu_boost,
+                                    BOOST_GF_LOW,
+                                    BOOST_GF_HIGH,
+                                    arfgf_low_motion_minq,
+                                    arfgf_high_motion_minq);
 }
 
 static double av1_get_compression_ratio(PictureParentControlSet* ppcs, size_t encoded_frame_size) {
