@@ -1806,6 +1806,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
                         }
                         ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
+                        // The context of the SB, which the palette color map costs (av2_cost_color_map()) point into
+                        md_ctx->av2x->e_mbd.tile_ctx = &pcs->ec_ctx_array[sb_index];
 
                         // Configure the SB
                         svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
