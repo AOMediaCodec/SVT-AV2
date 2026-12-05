@@ -4121,12 +4121,8 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     //TODO: check RC mode and set only when RC is enabled in the final version.
     scs->static_config.aq_mode = scs->static_config.lossless ? 0 : config_struct->aq_mode;
 
-    // TPL is disabled for allintra and LD encoding, and when aq_mode is 0
-    if (scs->static_config.max_bit_rate &&
-        (scs->static_config.aq_mode == 0 || scs->allintra || scs->static_config.pred_structure == LOW_DELAY)) {
-        scs->static_config.max_bit_rate = 0;
-        SVT_WARN("Maximum bit rate only supported with tpl on. max bit rate 0 is used instead.\n");
-    }
+    // The maximum bit rate needs TPL, which is off for all intra and low delay coding and when aq_mode is 0: the value
+    // is kept so that svt_av2_verify_settings() rejects it, instead of encoding without the cap
 
     const int32_t qindex_offset       = svt_av2_get_qindex_bit_depth_offset(config_struct->encoder_bit_depth);
     scs->static_config.max_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
