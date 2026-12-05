@@ -5891,7 +5891,14 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Bl
             int_mv        best;
             best.as_int = 0;
             int sme     = INT_MAX;
-            if (!hash_hit || hash_hit_search) {
+            // The diamond and mesh searches compute the distortion of every position of the zone, also of the ones
+            // that are not valid references. Above the SB row, the SBs after the above-right one may still be being
+            // coded by other threads: keep the search out of them, so that it only reads final samples
+            if (ibc_loop == 0 && dir == IBC_MOTION_ABOVE) {
+                const int coded_col_max = ((sb_col + 2) * pcs->ppcs->av2_cm->mib_size - mi_col) * MI_SIZE - w;
+                ms.mv_limits.col_max    = AOMMIN(ms.mv_limits.col_max, coded_col_max);
+            }
+            if ((!hash_hit || hash_hit_search) && ms.mv_limits.col_max >= ms.mv_limits.col_min) {
                 const FULLPEL_MV            start_mv          = get_fullmv_from_mv(&dv_ref_mv);
                 full_pixel_search_fp* const full_pixel_search = lbd ? av2_full_pixel_search_lbd : av2_full_pixel_search;
 
