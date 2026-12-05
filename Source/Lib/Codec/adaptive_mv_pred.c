@@ -506,9 +506,10 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
         }
 
-        // Without warp candidates: the warp reference list and bank are only read by warp blocks
+        // Without warp candidates: the warp reference list and bank are only read by warp blocks. The lists are
+        // kept for the single inter references only: not for intra (INTRA_FRAME) or TIP (TIP_FRAME) blocks.
         const bool warp_state = ctx->wm_ctrls.enabled;
-        if (warp_state) {
+        if (warp_state && ref_type >= 0 && ref_type < INTER_REFS_PER_FRAME) {
             memcpy(xd->warp_param_stack[ref_type],
                    blk_ptr->mbmi_ext_frame.warp_param_stack,
                    sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
