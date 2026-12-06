@@ -552,8 +552,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 
     p->seq_profile_idc            = (BITSTREAM_PROFILE)scs->static_config.profile;
     p->single_picture_header_flag = 0;
-    p->seq_max_level_idx          = set_bitstream_level_tier(
-        scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
 
     p->bit_depth     = (int)scs->static_config.encoder_bit_depth;
     p->subsampling_x = scs->subsampling_x;
@@ -571,21 +569,17 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                                               : BLOCK_64X64;
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
-    p->seq_max_level_idx                       = av2_single_tile_level(
-        p->seq_max_level_idx, p->seq_tier, p->max_frame_width, p->max_frame_height, p->mib_size_log2);
-    // DPB size: the 8 reference slots, and the decoder lowers the limit by one for a frame that uses global IntraBC
-    // unless it is a closed-loop key frame of a single-layer stream (av2_get_max_level_ref_frames() in AVM level.c).
-    // Multi-view streams take the level of svt_multiview_select_level() below, which counts that frame
-    if (p->seq_max_level_idx < SEQ_LEVELS && svt_aom_global_intrabc_on_intra_only(scs)) {
-        const int64_t pic_size = (int64_t)p->max_frame_width * p->max_frame_height;
-        int           idx      = p->seq_max_level_idx;
-        while (idx < SEQ_LEVELS &&
-               (!av2_level_defs[idx].max_picture_size ||
-                (int64_t)av2_level_defs[idx].max_picture_size * 8 / pic_size - 1 < 8)) {
-            idx++;
-        }
-        p->seq_max_level_idx = idx < SEQ_LEVELS ? (AV2_LEVEL)idx : SEQ_LEVEL_MAX;
-    }
+    // The lowest level whose Annex A limits the stream meets (picture size, MaxHSize/MaxVSize, sample and frame header
+    // rates, the tile limits of the one tile per frame, the DPB size): the multi-view level selection with one view. Its
+    // DPB check keeps one slot more than the given number, for a frame that uses global IntraBC, which the decoder counts
+    // unless it is a closed-loop key frame of a single-layer stream (av2_get_max_level_ref_frames() in AVM level.c): the
+    // 8 reference slots are 7 + 1 without such frames. A multi-view stream signals the level of its views (below).
+    p->seq_max_level_idx = (AV2_LEVEL)svt_multiview_select_level(p->max_frame_width,
+                                                                 p->max_frame_height,
+                                                                 scs->frame_rate,
+                                                                 1,
+                                                                 svt_aom_global_intrabc_on_intra_only(scs) ? 8 : 7,
+                                                                 scs->super_block_size);
     p->ref_frames                              = 8;
     p->ref_frames_log2                         = 3;
     p->order_hint_info.order_hint_bits_minus_1 = 6;
