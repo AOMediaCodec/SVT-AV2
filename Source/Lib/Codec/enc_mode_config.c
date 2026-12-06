@@ -1737,6 +1737,16 @@ uint16_t svt_aom_get_max_can_count(EncMode enc_mode) {
     return mem_max_can_count;
 }
 
+// Whether an I-frame that is not a closed-loop key frame may use global IntraBC: only CRAs are intra-only frames
+// (--irefresh-type 1; all-intra and --irefresh-type 2 code every I-frame as a key frame), and IntraBC is on for the
+// I-frames of screen content, and of any content at presets <= M2 (intrabc_level in
+// svt_aom_sig_deriv_multi_processes_default(); never in RTC). Speed control may lower the preset of a picture
+bool svt_aom_global_intrabc_on_intra_only(const SequenceControlSet* scs) {
+    const SvtAv2EncConfiguration* cfg = &scs->static_config;
+    return !scs->allintra && !cfg->rtc && cfg->intra_refresh_type == SVT_AV2_FWDKF_REFRESH &&
+        (cfg->screen_content_mode != 0 || cfg->enc_mode <= ENC_M2 || scs->speed_control_flag);
+}
+
 /******************************************************
 * Derive Multi-Processes Settings for OQ
 Input   : encoder mode and tune
