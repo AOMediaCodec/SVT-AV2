@@ -5029,6 +5029,12 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
             pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV2_KF_REFRESH)             ? pcs->idr_flag
                 : (pcs->scene_change_flag == true || pcs->input_ptr->pic_type == SVT_AV2_KEY_PICTURE) ? true
                                                                                                       : pcs->idr_flag;
+            // A forced key frame (--force-key-frames, or an API key picture) is a CRA with forward key frames, with or
+            // without an intra period, as a scene change is (perform_scene_change_detection())
+            if (!allintra && scs->static_config.intra_refresh_type == SVT_AV2_FWDKF_REFRESH &&
+                pcs->input_ptr->pic_type == SVT_AV2_KEY_PICTURE) {
+                pcs->cra_flag = true;
+            }
             if (!allintra && pcs->picture_number > 0 && scs->static_config.sframe_posi.sframe_posis &&
                 (pcs->cra_flag || pcs->idr_flag)) {
                 // if this key frame position is set to an S-frame by sframe-posi, replace this I frame with B frame,
