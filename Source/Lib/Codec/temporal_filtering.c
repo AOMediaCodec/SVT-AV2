@@ -2073,6 +2073,9 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     const uint32_t frame_update_type = svt_aom_get_frame_update_type(centre_pcs->scs, centre_pcs);
 
     if (scs->static_config.enable_tf > 1) {
+        // ctx (the ME thread's context) still holds the 64x64 error of the last block of another task: the strength must
+        // not depend on which thread runs the segment, so start from no error, as the thread's first segment does
+        ctx->tf_64x64_block_error        = 0;
         uint8_t adaptive_tf_shift_factor = calculate_tf_shift_factor(ctx);
         assert(adaptive_tf_shift_factor <= 14);
         const uint8_t kf_tf_shift_factor = CLIP3(0, 14, adaptive_tf_shift_factor + 1);
@@ -2603,6 +2606,9 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
     const uint32_t frame_update_type = svt_aom_get_frame_update_type(centre_pcs->scs, centre_pcs);
 
     if (scs->static_config.enable_tf > 1) {
+        // ctx (the ME thread's context) still holds the 64x64 error of the last block of another task: the strength must
+        // not depend on which thread runs the segment, so start from no error, as the thread's first segment does
+        ctx->tf_64x64_block_error        = 0;
         uint8_t adaptive_tf_shift_factor = calculate_tf_shift_factor(ctx);
         assert(adaptive_tf_shift_factor <= 14);
         const uint8_t kf_tf_shift_factor = CLIP3(0, 14, adaptive_tf_shift_factor + 1);
