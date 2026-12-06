@@ -982,7 +982,11 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     int32_t coef_cdf_category;
 #endif
 
-    frm_hdr->quantization_params.base_q_idx          = 124;
+    // Keep the q-index of the q-file, which the resource coordination kernel set before this reset: the CRF/CQP rate
+    // control takes it as is when qp_on_the_fly is set
+    if (!pcs->qp_on_the_fly) {
+        frm_hdr->quantization_params.base_q_idx = 124;
+    }
     frm_hdr->quantization_params.delta_q_ac[PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;
     frm_hdr->quantization_params.delta_q_ac[PLANE_U] = pcs->scs->static_config.chroma_u_ac_qindex_offset;
