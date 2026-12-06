@@ -484,7 +484,11 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->picture_control_set_pool_init_count       = 4;
         scs->pa_reference_picture_buffer_init_count    = 4;
         scs->tpl_reference_picture_buffer_init_count   = 0;
-        scs->output_recon_buffer_fifo_init_count       = 1;
+#if CONFIG_SINGLE_THREAD_KERNEL
+        // Keep the recon buffers of the synchronous --lp 1 pipeline set above: with fewer, it stalls
+        if (!(lp == PARALLEL_LEVEL_1 && scs->static_config.recon_enabled))
+#endif
+            scs->output_recon_buffer_fifo_init_count = 1;
         scs->reference_picture_buffer_init_count       = 2;
         scs->picture_control_set_pool_init_count_child = 1;
         scs->enc_dec_pool_init_count                   = 1;
