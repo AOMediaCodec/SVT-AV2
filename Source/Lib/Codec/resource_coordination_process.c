@@ -1684,6 +1684,14 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         // if (scs->enc_ctx->initial_picture)
         copy_sequence_control_set((SequenceControlSet*)context_ptr->scs_active->object_ptr,
                                   context_ptr->scs_instance->scs);
+        // The CfL ds filter is decided once for the stream (on the first active copy): keep it, the sequence header
+        // that signals it is not sent again on a change of the rate or the frame rate
+        if (prev_scs_wrapper != NULL) {
+            const SequenceControlSet* prev_scs = (const SequenceControlSet*)prev_scs_wrapper->object_ptr;
+            SequenceControlSet*       new_scs  = (SequenceControlSet*)context_ptr->scs_active->object_ptr;
+            new_scs->cfl_ds_filter_decided     = prev_scs->cfl_ds_filter_decided;
+            new_scs->cfl_ds_filter_index_auto  = prev_scs->cfl_ds_filter_index_auto;
+        }
 
         // Disable releaseFlag of new SequenceControlSet
         svt_object_release_disable(context_ptr->scs_active);

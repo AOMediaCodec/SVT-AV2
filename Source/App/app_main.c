@@ -434,14 +434,16 @@ static SvtErrorType encode(EncApp* enc_app, EncContext* enc_context) {
     while (is_active(&enc_context->channel)) {
         enc_channel_step(&enc_context->channel, enc_app, enc_context);
     }
-    // Buffered output may only fail to be written when it is flushed
+    // Buffered output may only fail to be written when it is flushed. A refused picture fails the app as well: the
+    // stream is complete, but it ends before the input does
     EncChannel* c = &enc_context->channel;
-    if (!svt_config_finish_outputs(c->app_cfg)) {
+    if (!svt_config_finish_outputs(c->app_cfg) || c->app_cfg->picture_refused) {
         c->exit_cond = APP_ExitConditionError;
     }
     print_summary(enc_context);
     print_performance(enc_context);
-    // An encode that ended on an error (reported by the encoder, or a failed write to an output file) fails the app
+    // An encode that ended on an error (reported by the encoder, a failed write to an output file, a refused picture)
+    // fails the app
     if (c->exit_cond != APP_ExitConditionFinished) {
         return_error = c->return_error != SVT_ErrorNone ? c->return_error : SVT_ErrorUndefined;
     }

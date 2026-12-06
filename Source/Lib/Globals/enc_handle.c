@@ -5100,6 +5100,12 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
                 return SVT_ErrorBadParameter;
             }
             if (node_data->seq_qp != 0) {
+                // The sequence header depends on the q-index (reduced TX partition set), and a new one is only sent
+                // with a key frame
+                if (input_ptr->pic_type != SVT_AV2_KEY_PICTURE) {
+                    SVT_ERROR("Q-index change on the fly not supported for non key frames\n");
+                    return SVT_ErrorBadParameter;
+                }
                 if (node_data->seq_qp > svt_av2_get_max_config_qindex()) {
                     SVT_ERROR("Q-index change on the fly requires a value less than or equal to %d\n",
                               svt_av2_get_max_config_qindex());

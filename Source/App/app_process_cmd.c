@@ -732,6 +732,15 @@ void process_input_buffer(EncChannel* channel) {
             // Send the picture (the pictures of all the views)
             if (send_time_instant(app_cfg, component_handle) != SVT_ErrorNone) {
                 return_value = APP_ExitConditionFinished;
+                // A refused picture (e.g. a change on the fly that is not supported) leaves the stream intact: end it
+                // here, the encoder only drains what it has after the end of stream (unless it ended it itself)
+                if (!(header_ptr->flags & SVT_BUFFERFLAG_EOS)) {
+                    fprintf(stderr,
+                            "\nError: The encoder refused picture %lld, ending the stream\n",
+                            (long long)header_ptr->pts);
+                    app_cfg->stop_encoder    = true;
+                    app_cfg->picture_refused = true;
+                }
                 // With several views the encoder may hold part of the time instant (a call that fails may have taken
                 // its picture), and then it refuses the end of stream: stop with an input error rather than wait for
                 // packets that cannot come
