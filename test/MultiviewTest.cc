@@ -1040,10 +1040,19 @@ TEST(MultiviewLevelTest, SelectLevel) {
     for (const auto& c : cases) {
         EXPECT_EQ(c.level,
                   svt_multiview_select_level(
-                      c.width, c.height, c.fps, c.num_views, REF_FRAMES))
+                      c.width, c.height, c.fps, c.num_views, REF_FRAMES, 0))
             << c.width << "x" << c.height << "@" << c.fps
             << " N=" << static_cast<int>(c.num_views);
     }
+    // The decoder counts the tile area in whole superblocks: 3840x2400 is
+    // 9216000 samples (within level 6.0) but 15 x 10 SB256 = 150 SBs, above
+    // the 144 of level 6.0
+    EXPECT_EQ(SEQ_LEVEL_6_0,
+              svt_multiview_select_level(3840, 2400, 24, 2, REF_FRAMES, 0));
+    EXPECT_GT(svt_multiview_select_level(3840, 2400, 24, 2, REF_FRAMES, 256),
+              SEQ_LEVEL_6_0);
+    EXPECT_EQ(SEQ_LEVEL_6_0,
+              svt_multiview_select_level(3840, 2400, 24, 2, REF_FRAMES, 128));
 }
 
 /* A configured level below the selected one is an error, one at or above it is
@@ -1072,6 +1081,18 @@ TEST(MultiviewLevelTest, ConfiguredLevel) {
         EXPECT_EQ(c.signalled,
                   scs.get()->multiview.lcr.local_lcr.seq_ptl.lcr_max_level_idx);
     }
+
+    // The check counts the tile area in the superblocks of the SB size, as
+    // the selection does: 2 views of 3840x2400 fit level 6.0 with SB128 but
+    // not with SB256 (150 SBs, above the 144 of level 6.0)
+    TestScs sb128(2, 3840, 2400, 24, 60);
+    sb128.get()->super_block_size = 128;
+    EXPECT_EQ(SVT_ErrorNone, svt_multiview_check_level(sb128.get()));
+    svt_multiview_init(sb128.get());
+    EXPECT_EQ(SEQ_LEVEL_6_0, sb128.get()->multiview.level);
+    TestScs sb256(2, 3840, 2400, 24, 60);
+    sb256.get()->super_block_size = 256;
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_multiview_check_level(sb256.get()));
 
     // No defined level allows 8 views at 240 fps: the level is unconstrained.
     // (Low delay: the DPB plan of random access does not hold 8 views.)

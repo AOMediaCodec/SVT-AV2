@@ -857,10 +857,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                 return_error = SVT_ErrorBadParameter;
             }
         }
+        // The configured level is checked once the SB size is known (svt_av2_enc_set_parameter())
         if (config->num_views > 1) {
-            if (svt_multiview_check_level(scs) != SVT_ErrorNone) {
-                return_error = SVT_ErrorBadParameter;
-            }
             if (svt_multiview_check_hierarchy(scs) != SVT_ErrorNone) {
                 return_error = SVT_ErrorBadParameter;
             }

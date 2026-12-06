@@ -4492,6 +4492,10 @@ SVT_API SvtErrorType svt_av2_enc_set_parameter(SvtComponentType*       svt_enc_c
     }
 
     set_param_based_on_input(scs);
+    // A configured multi-view level must allow the tile area in superblocks, which needs the SB size chosen above
+    if (scs->static_config.num_views > 1 && svt_multiview_check_level(scs) != SVT_ErrorNone) {
+        return SVT_ErrorBadParameter;
+    }
     // Initialize the Prediction Structure Group. Free any group from a previous
     // svt_av2_enc_set_parameter() call on this handle so it is not leaked.
     SVT_DELETE(enc_handle->scs_instance->enc_ctx->prediction_structure_group_ptr);
