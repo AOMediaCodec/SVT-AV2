@@ -1180,15 +1180,15 @@ def svt_level_lower_bound(w, h, fps):
 MAX_TILE_SIZE_HEADER_RATE = 547430400  # Annex A: 3840x2160 * 60 fps * 1.1
 
 
-def select_level(w, h, fps, n, ref_frames=16):
+def select_level(w, h, fps, n, ref_frames=16, sb_size=8):
     """The level of a multi-view stream, as svt_multiview_select_level() of multiview.c selects
     it: the lowest level, at or above the single-view level of the summed sample rate,
     that allows N views. Tier 0; every frame is one tile of the frame size rounded up to
-    a multiple of 8 (MiCols * MI_SIZE)."""
+    whole superblocks of sb_size (8: whole mode-info units, the SB size not known)."""
     lo = svt_level_lower_bound(w, h, fps * n)
     if lo == SEQ_LEVEL_MAX:
         return SEQ_LEVEL_MAX
-    tw, th = _align_pow2(w, 3), _align_pow2(h, 3)
+    tw, th = -(-w // sb_size) * sb_size, -(-h // sb_size) * sb_size
     for idx in range(lo, len(LEVELS)):
         _, mps, mh, mv, disp, dec, hdr = LEVELS[idx]
         if w * h > mps or w > mh or h > mv:
@@ -1208,12 +1208,12 @@ def select_level(w, h, fps, n, ref_frames=16):
     return SEQ_LEVEL_MAX
 
 
-def expected_level(w, h, fps, n, ref_frames=16):
+def expected_level(w, h, fps, n, ref_frames=16, sb_size=8):
     """The level of the sequence header: set_bitstream_level_tier() with one view,
     select_level() with several views."""
     if n == 1:
         return svt_level_lower_bound(w, h, fps)
-    return select_level(w, h, fps, n, ref_frames)
+    return select_level(w, h, fps, n, ref_frames, sb_size)
 
 
 # ----------------------------------------------------------------------------

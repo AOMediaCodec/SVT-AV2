@@ -79,8 +79,10 @@ uint8_t svt_multiview_profile(uint8_t num_views);
  * num_views views of width x height at fps frames per second, every frame coded as one tile, with a DPB of ref_frames
  * frames, or SEQ_LEVEL_MAX (no limit) when no defined level does. The limits are those of tier 0: picture size and
  * dimensions, display and decode sample rates, frame header rate (num_views * fps), tile width and area, tile area
- * times frame header rate, and the DPB size with the frame a global IntraBC frame takes. */
-uint8_t svt_multiview_select_level(uint32_t width, uint32_t height, double fps, uint8_t num_views, uint8_t ref_frames);
+ * times frame header rate, and the DPB size with the frame a global IntraBC frame takes. The tile is counted in
+ * superblocks of sb_size (0: not known yet, multiples of 8). */
+uint8_t svt_multiview_select_level(uint32_t width, uint32_t height, double fps, uint8_t num_views, uint8_t ref_frames,
+                                   uint32_t sb_size);
 
 /* Fills the local layer configuration record of a stream of num_views views, with the profile and level of its
  * sequence header. */
@@ -88,7 +90,7 @@ void svt_multiview_fill_lcr(LayerConfigurationRecord* lcr, uint8_t num_views, co
                             const uint8_t* view_ids, uint8_t profile, uint8_t level);
 
 /* Checks the configured level of a multi-view configuration: a level below the one svt_multiview_select_level() selects
- * for the views is an error. */
+ * for the views is an error. Call it once the SB size is set: the tile area is counted in superblocks. */
 SvtErrorType svt_multiview_check_level(const struct SequenceControlSet* scs);
 
 /* Checks that a multi-view configuration uses only what multi-view coding supports: 2 to 4 views coded in random access

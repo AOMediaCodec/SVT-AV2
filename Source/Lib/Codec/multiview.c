@@ -53,17 +53,20 @@ static const uint8_t multiview_tile_area_scale[SEQ_LEVELS]  = {4, 4, 4, 4, 4, 4,
 // of 3840x2160 at 60 fps, times 1.1
 #define MULTIVIEW_TILE_SIZE_HEADER_RATE 547430400
 
-uint8_t svt_multiview_select_level(uint32_t width, uint32_t height, double fps, uint8_t num_views, uint8_t ref_frames) {
+uint8_t svt_multiview_select_level(uint32_t width, uint32_t height, double fps, uint8_t num_views, uint8_t ref_frames,
+                                   uint32_t sb_size) {
     const int64_t w        = width;
     const int64_t h        = height;
     const int64_t pic_size = w * h;
     if (!pic_size) {
         return SEQ_LEVEL_MAX;
     }
-    // Every frame is one tile (av2_set_seq_tile_info()). A tile spans whole 4x4 mode-info units, and a frame has
-    // MiCols = 2 * ((FrameWidth + 7) >> 3) of them: the tile is the frame size rounded up to a multiple of 8.
-    const int64_t tile_width = (w + 7) & ~7;
-    const int64_t tile_size  = tile_width * ((h + 7) & ~7);
+    // Every frame is one tile (av2_set_seq_tile_info()). The decoder counts the tile width and area in whole
+    // superblocks (read_tile_info() in AVM v1.0.0 av2/decoder/decodeframe.c), so the tile is the frame size rounded up
+    // to the SB size, or to a multiple of 8 (whole mode-info units) while the SB size is not known yet.
+    const int64_t align      = sb_size ? (int64_t)sb_size : 8;
+    const int64_t tile_width = (w + align - 1) / align * align;
+    const int64_t tile_size  = tile_width * ((h + align - 1) / align * align);
     // The single-view level of the frame size at the frame rate of all views is a lower bound
     const int lower = set_bitstream_level_tier((int)width, (int)height, fps * num_views, NULL);
     for (int idx = lower; idx < SEQ_LEVELS; idx++) {
@@ -162,7 +165,8 @@ static uint8_t lowest_level(const SequenceControlSet* scs) {
                                       scs->seq_header.max_frame_height,
                                       scs->frame_rate,
                                       scs->static_config.num_views,
-                                      REF_FRAMES);
+                                      REF_FRAMES,
+                                      scs->super_block_size);
 }
 
 SvtErrorType svt_multiview_check_level(const SequenceControlSet* scs) {
@@ -430,7 +434,8 @@ void svt_multiview_init(SequenceControlSet* scs) {
 
     if (multiview->num_views > 1) {
         // Sequence header and layer configuration record, computed once so that every copy of the sequence header is
-        // identical. A configured level is used: svt_multiview_check_level() rejects one below the lowest level.
+        // identical. A configured level is used: svt_multiview_check_level(), run after this with the same SB size,
+        // rejects one below the lowest level.
         multiview->profile   = svt_multiview_profile(multiview->num_views);
         const uint8_t lowest = lowest_level(scs);
         const int     level  = config_level_idx(config->level);
