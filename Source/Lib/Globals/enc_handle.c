@@ -249,8 +249,11 @@ void set_segments_numbers(SequenceControlSet* scs) {
 
     const uint32_t seg_sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
 
+    // A picture one SB wide needs a single segment row (the segment dependencies assume 2 SB columns or more). Inter
+    // frames are coded with the sequence SB size, also when it is 256, so check the width in its units
     scs->enc_dec_segment_row_count_array = (lp == PARALLEL_LEVEL_1 ||
-                                            is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_width))
+                                            is_pic_dimension_single_sb(scs->super_block_size,
+                                                                       scs->max_input_luma_width))
         ? 1
         : MAX((int32_t)((scs->max_input_luma_height + seg_sb_size / 2) / seg_sb_size), 1);
     scs->enc_dec_segment_col_count_array = (lp == PARALLEL_LEVEL_1 ||
