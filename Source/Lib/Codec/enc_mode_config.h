@@ -80,6 +80,7 @@ uint8_t svt_aom_get_mv_traj_level(EncMode enc_mode, uint8_t fast_decode, Resolut
 uint8_t svt_aom_get_cdef_on_skip_txfm_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution);
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode);
 uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode);
+bool    svt_aom_global_intrabc_on_intra_only(const SequenceControlSet* scs);
 uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_rtc(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_allintra(EncMode enc_mode);
