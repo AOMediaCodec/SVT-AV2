@@ -167,14 +167,16 @@ void svt_av2_loop_restoration_save_boundary_lines(const Yv12BufferConfig* frame,
 
     for (int32_t p = 0; p < num_planes; ++p) {
         const int32_t                   is_uv       = p > 0;
-        int32_t                         crop_width  = frame->widths[is_uv];
-        int32_t                         crop_height = frame->crop_heights[is_uv];
-        uint8_t*                        src_buf     = REAL_PTR(use_highbd, frame->buffers[p]);
-        int32_t                         src_stride  = frame->strides[is_uv];
-        Sv1RestorationStripeBoundaries* boundaries  = &cm->child_pcs->rst_info[p].boundaries;
+        int32_t                         coded_width = frame->widths[is_uv];
+        // The coded (8-aligned) height, as the decoder's frame->heights[], not the source height: rows up to it are
+        // saved as stripe context
+        int32_t                         coded_height = frame->heights[is_uv];
+        uint8_t*                        src_buf      = REAL_PTR(use_highbd, frame->buffers[p]);
+        int32_t                         src_stride   = frame->strides[is_uv];
+        Sv1RestorationStripeBoundaries* boundaries   = &cm->child_pcs->rst_info[p].boundaries;
 
         svt_av2_save_tile_row_boundary_lines(
-            src_buf, src_stride, crop_width, crop_height, use_highbd, p, cm, after_cdef, boundaries);
+            src_buf, src_stride, coded_width, coded_height, use_highbd, p, cm, after_cdef, boundaries);
     }
 }
 
