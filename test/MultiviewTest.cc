@@ -1055,6 +1055,34 @@ TEST(MultiviewLevelTest, SelectLevel) {
               svt_multiview_select_level(3840, 2400, 24, 2, REF_FRAMES, 128));
 }
 
+/* A single view takes its level from the same selection with N = 1: every
+ * Annex A limit, not only the picture size and rate. The 8 reference slots are
+ * passed as 8 when intra-only frames can use global IntraBC (whose frame the
+ * selection keeps a slot for), 7 otherwise. */
+TEST(MultiviewLevelTest, SingleViewLevel) {
+    // MaxHSize: 1920 > 1720 (level 3.1), 720 > 640 (level 2.0)
+    EXPECT_EQ(SEQ_LEVEL_4_0,
+              svt_multiview_select_level(1920, 544, 30, 1, 8, 64));
+    EXPECT_EQ(SEQ_LEVEL_2_1,
+              svt_multiview_select_level(720, 200, 30, 1, 8, 64));
+    // MaxHeaderRate: 200 > 150 (levels 2.x and 3.x)
+    EXPECT_EQ(SEQ_LEVEL_4_0,
+              svt_multiview_select_level(320, 240, 200, 1, 8, 64));
+    // Tile area x header rate above 547430400 (tile area scale 4)
+    EXPECT_EQ(SEQ_LEVEL_7_0,
+              svt_multiview_select_level(3840, 2160, 120, 1, 8, 128));
+    // DPB: 8 slots and the global IntraBC reserve do not fit level 2.0 at
+    // 512x288
+    EXPECT_EQ(SEQ_LEVEL_2_1,
+              svt_multiview_select_level(512, 288, 30, 1, 8, 64));
+    EXPECT_EQ(SEQ_LEVEL_2_0,
+              svt_multiview_select_level(512, 288, 30, 1, 7, 64));
+    EXPECT_EQ(SEQ_LEVEL_4_0,
+              svt_multiview_select_level(1920, 1080, 30, 1, 8, 128));
+    // Frame width or height below 16: no defined level
+    EXPECT_EQ(SEQ_LEVEL_MAX, svt_multiview_select_level(8, 64, 30, 1, 8, 64));
+}
+
 /* A configured level below the selected one is an error, one at or above it is
  * signalled. With a single view the configured level is not used. */
 TEST(MultiviewLevelTest, ConfiguredLevel) {

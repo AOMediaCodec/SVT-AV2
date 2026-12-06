@@ -1186,7 +1186,7 @@ def select_level(w, h, fps, n, ref_frames=16, sb_size=8):
     that allows N views. Tier 0; every frame is one tile of the frame size rounded up to
     whole superblocks of sb_size (8: whole mode-info units, the SB size not known)."""
     lo = svt_level_lower_bound(w, h, fps * n)
-    if lo == SEQ_LEVEL_MAX:
+    if lo == SEQ_LEVEL_MAX or w < 16 or h < 16:  # Annex A: frame width and height >= 16
         return SEQ_LEVEL_MAX
     tw, th = -(-w // sb_size) * sb_size, -(-h // sb_size) * sb_size
     for idx in range(lo, len(LEVELS)):
@@ -1208,11 +1208,12 @@ def select_level(w, h, fps, n, ref_frames=16, sb_size=8):
     return SEQ_LEVEL_MAX
 
 
-def expected_level(w, h, fps, n, ref_frames=16, sb_size=8):
-    """The level of the sequence header: set_bitstream_level_tier() with one view,
-    select_level() with several views."""
-    if n == 1:
-        return svt_level_lower_bound(w, h, fps)
+def expected_level(w, h, fps, n, ref_frames=16, sb_size=8, intrabc_reserve=False):
+    """The level of the sequence header: select_level(), with one view as well. With one view
+    the encoder keeps the DPB slot of a global IntraBC frame only when intra-only frames can use
+    global IntraBC (intrabc_reserve), which the sequence header does not tell."""
+    if n == 1 and not intrabc_reserve:
+        ref_frames -= 1
     return select_level(w, h, fps, n, ref_frames, sb_size)
 
 

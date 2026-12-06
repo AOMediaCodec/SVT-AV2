@@ -735,8 +735,7 @@ def check_stream(a):
             if lv != a.expect_level:
                 det.append("level %s, expected %s" % (M.level_name(lv),
                                                       M.level_name(a.expect_level)))
-        # N=1: set_bitstream_level_tier(); N>1: the multi-view level selection
-        rule = "the multi-view level selection" if n > 1 else "set_bitstream_level_tier()"
+        rule = "the level selection"
         if a.fps:
             sel = M.expected_level(sh["max_frame_width"], sh["max_frame_height"], a.fps, n,
                                    sh["ref_frames"])

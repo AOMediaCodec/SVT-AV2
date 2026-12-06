@@ -58,7 +58,8 @@ uint8_t svt_multiview_select_level(uint32_t width, uint32_t height, double fps, 
     const int64_t w        = width;
     const int64_t h        = height;
     const int64_t pic_size = w * h;
-    if (!pic_size) {
+    // Every defined level requires a frame width and height of at least 16 (Annex A)
+    if (w < 16 || h < 16) {
         return SEQ_LEVEL_MAX;
     }
     // Every frame is one tile (av2_set_seq_tile_info()). The decoder counts the tile width and area in whole
