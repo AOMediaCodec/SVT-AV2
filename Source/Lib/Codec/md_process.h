@@ -1196,8 +1196,9 @@ typedef struct ModeDecisionContext {
     // SSIM_LVL_1: use ssim cost to find best candidate in product_full_mode_decision()
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
     SsimLevel tune_ssim_level;
-    uint16_t  pred_buf16[3][MAX_SB_SQUARE];
-    int       pred_stride16;
+    // Destination of inter predictors (e.g. svt2_mvd_sign_model_rd()): the SIMD copy kernels store aligned rows
+    DECLARE_ALIGNED(16, uint16_t, pred_buf16[3][MAX_SB_SQUARE]);
+    int pred_stride16;
 
     uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
     int     is_mi_coded_stride;
