@@ -23,7 +23,8 @@ themselves are described in the appendices listed in [section 11](#11-appendices
 
 ## 1. Introduction
 
-SVT-AV2 is an encoder for the AV2 video coding format
+SVT-AV2 is an open software encoder for the AV2 video coding format, and an
+Alliance for Open Media project of the Software Implementation Working Group
 ([AV2 specification v1.0.0](https://av2.aomedia.org/v1.0.0/index.html)). It is
 derived from SVT-AV1: the process-based architecture, the picture analysis,
 motion estimation, rate control and most of the encoder-side search framework come

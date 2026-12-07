@@ -2,8 +2,9 @@
 
 ## [v0.1-rc] - 2026-12-01
 
-First release candidate of SVT-AV2, the open-source AV2 encoder of the
-Alliance for Open Media. SVT-AV2 is derived from SVT-AV1: the encoder
+First release candidate of SVT-AV2, the open software AV2 encoder of the
+Alliance for Open Media, developed under the AOMedia Software Implementation
+Working Group. SVT-AV2 is derived from SVT-AV1: the encoder
 architecture, picture analysis, motion estimation and rate control come from
 SVT-AV1, and the AV2 coding tools are ported from libavm, the AV2 reference
 software. The library and the command-line application are both named

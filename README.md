@@ -1,8 +1,22 @@
 # Scalable Video Technology for AV2 (SVT-AV2)
 
-SVT-AV2 is an open-source software encoder for AV2, the video coding format of
-the Alliance for Open Media (AOMedia). It consists of the encoder library
+SVT-AV2 is an open software encoder for AV2, the video coding format of the
+Alliance for Open Media (AOMedia).
+
+**SVT-AV2 is an AOMedia project, developed under the AOMedia
+[Software Implementation Working Group](https://aomedia.org/about/organization/#software-implementation-working-group)
+(SIWG).**
+
+SVT-AV2 targets production use of video and image encoding: video on demand
+(VOD), real-time communication (RTC), live streaming and still images. It
+implements AV2 with a focus on productization, to lower the barrier to adopting
+AV2 and to make AV2 easy for everyone to use. It consists of the encoder library
 and the command-line application, both named `svtav2`.
+
+SVT-AV2 is a work in progress, and the team continues to develop it.
+Contributions are welcome: at this stage, a pull request or a precise bug
+report helps the project more than criticism. See
+[Contributing](#contributing).
 
 SVT-AV2 is derived from [SVT-AV1](https://github.com/AOMediaCodec/SVT-AV1). The
 encoder architecture, picture analysis, motion estimation and rate control come
@@ -13,12 +27,13 @@ The canonical URL for this project is <https://github.com/AOMediaCodec/SVT-AV2>.
 
 ## Status
 
-SVT-AV2 is a work-in-progress encoder. This is v0.1-rc, the release candidate
-of its first version; the [changelog](CHANGELOG.md) summarizes it. It is
-improved continuously, and more AV2 coding tools and features are being
-implemented (see [AV2 Feature Support](Docs/AV2-Feature-Support.md)). The
-output, the command-line options and the library API can change between
-commits.
+This is v0.1-rc, the release candidate of the first version; the
+[changelog](CHANGELOG.md) summarizes it. The encoder is improved continuously,
+and more AV2 coding tools and features are being implemented (see
+[AV2 Feature Support](Docs/AV2-Feature-Support.md)). Not every target use case
+is supported yet: random access (VOD) is the supported prediction structure
+today, and real-time mode is not available yet. The output, the command-line
+options and the library API can change between commits.
 
 - **Bitstream:** AV2, checked against libavm `v1.0.0`, the AV2
   reference decoder. The decoder must reproduce the encoder reconstruction
