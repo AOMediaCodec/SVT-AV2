@@ -12,7 +12,7 @@
 - [FFmpeg patches (libsvtav2)](../ffmpeg_plugin/README.md)
 
 ## Contributing
-- [Contribution Guide](Contribute.md)
+- [Contributing](../CONTRIBUTING.md)
 - [Coding Conventions](CodingConventions.md)
 - [Code Style](../STYLE.md)
 

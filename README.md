@@ -135,8 +135,19 @@ libavif support.
 - [Technical appendices](Docs/README.md#technical-appendices), one per coding tool
 
 **Contributing**
-- [Contribution Guide](Docs/Contribute.md)
+- [Contributing](CONTRIBUTING.md)
 - [Coding Conventions](Docs/CodingConventions.md) and [Code Style](STYLE.md)
+
+## Contributing
+
+Contributions are welcome, including the ones made with the help of LLM agents
+and other AI tools. In short: a person on the team reviews every pull request,
+so keep pull requests small (very large ones are closed); review your pull
+request yourself before you submit it; follow the
+[code guidelines](Docs/CodingConventions.md#code-guidelines); and the project
+keeps at most 10 pull requests open. See [CONTRIBUTING.md](CONTRIBUTING.md),
+which also covers the contributor agreement and the AOMedia policy on
+[contributions in the context of AI tools](https://aomedia.org/about/legal/#contributions-in-the-context-of-ai-tools).
 
 ## SVT-AV1 background
 
