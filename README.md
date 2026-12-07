@@ -164,13 +164,17 @@ keeps at most 10 pull requests open. See [CONTRIBUTING.md](CONTRIBUTING.md),
 which also covers the contributor agreement and the AOMedia policy on
 [contributions in the context of AI tools](https://aomedia.org/about/legal/#contributions-in-the-context-of-ai-tools).
 
-## SVT-AV1 background
+## Previous publications and awards
 
-SVT-AV2 builds on SVT-AV1. SVT-AV1 was founded by Intel in partnership with
-Netflix and was
+SVT-AV2 has no publications of its own yet. AV2 results, such as the common
+test conditions (CTC) results, will be added here when they are ready.
+
+SVT-AV2 builds on the SVT architecture of SVT-AV1. SVT-AV1 was founded by Intel
+in partnership with Netflix and was
 [adopted](https://aomedia.org/press%20releases/aomedia-software-implementation-working-group-to-bring-av1-to-more-video-platforms/)
 by the AOMedia Software Implementation Working Group in August 2020. The
-following material describes SVT-AV1, not SVT-AV2.
+following presentations, papers and awards are about SVT-AV1 and the SVT
+architecture, not about SVT-AV2.
 
 **Presentations**
 - [Big Apple Video 2019: SVT-AV1 Overview, Latest Performance Results and Roadmap](https://www.youtube.com/watch?v=lXqOaYNo8m0)
