@@ -737,7 +737,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     // Set hme-based me sr adjustment level
     uint8_t me_sr_adj_lvl = 0;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         me_sr_adj_lvl = 1;
     } else {
         me_sr_adj_lvl = 3;
@@ -756,7 +756,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
 
     bool me_mv_cost;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         me_mv_cost = true;
     } else {
         me_mv_cost = false;
@@ -1865,8 +1865,6 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
-    } else if (enc_mode <= ENC_M0) {
-        cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else if (enc_mode <= ENC_M5) {
         cdef_search_level = is_base ? 2 : 5;
     } else {
@@ -3540,7 +3538,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode, uint8_t sc_class1) {
             cwp_level = 0;
         }
     } else {
-        if (enc_mode <= ENC_M0) {
+        if (enc_mode <= ENC_MR) {
             cwp_level = 2;
         } else {
             cwp_level = 0;
@@ -4297,7 +4295,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode, uint8_t is_base, Resolu
 
     if (enc_mode <= ENC_MRS) {
         jmvd_level = 1;
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_MR) {
         jmvd_level = 2;
     } else if (enc_mode <= ENC_M1) {
         jmvd_level = is_base ? 2 : 0;
@@ -7566,7 +7564,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->md_me_refinement_level = 3;
     }
     // Set the level for PME search
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         pcs->md_pme_level = 1;
     } else if (enc_mode <= ENC_M1) {
         pcs->md_pme_level = 2;
