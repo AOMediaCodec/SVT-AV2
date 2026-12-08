@@ -45,8 +45,6 @@ PictureBufferDesc* svt_aom_get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 // Points xd->block_ref_scale_factors at the scale factors of the references of xd->mi[0]
 void svt_av2_set_block_ref_scale_factors(const AV2_COMMON* cm, MACROBLOCKD* xd);
-// Whether a reference of the frame has another size than the frame (scaled prediction)
-bool svt_av2_has_scaled_ref(const AV2_COMMON* cm);
 
 #ifdef __cplusplus
 }

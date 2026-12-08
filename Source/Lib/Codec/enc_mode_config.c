@@ -6,7 +6,6 @@
 #include "aom_dsp_rtcd.h"
 #include "mode_decision.h"
 #include "coding_loop.h"
-#include "enc_inter_prediction.h"
 #include "utility.h"
 #include "avm_compat/av2/encoder/pickcdef.h"
 #include "avm_compat/av2/common/intra_dip.h"
@@ -136,15 +135,12 @@ uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
     return gm_level;
 }
 
-uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool resize_off) {
+uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs) {
     uint8_t       gm_level  = 0;
     const EncMode enc_mode  = pcs->enc_mode;
     const uint8_t is_islice = pcs->slice_type == I_SLICE;
 
-    // disable global motion when reference scaling enabled,
-    // even if current pic is not scaled, because its reference
-    // pics might be scaled in different size
-    if (!is_islice && resize_off && pcs->av2_cm->seq_params.enable_global_motion) {
+    if (!is_islice && pcs->av2_cm->seq_params.enable_global_motion) {
         gm_level = svt_aom_get_gm_core_level(enc_mode);
     }
     return gm_level;
@@ -1761,8 +1757,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     const uint8_t is_not_last_layer = !pcs->is_highest_layer;
 
     UNUSED(is_base);
-    // Set GM ctrls assuming resize is off for gm-pp need
-    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));
+    // Set GM ctrls for gm-pp need
+    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs));
 
     // If enabled here, the hme enable flags should also be enabled in ResourceCoordinationProcess
     // to ensure that resources are allocated for the downsampled pictures used in HME
@@ -1959,8 +1955,8 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     const uint8_t sc_class1         = pcs->sc_class1;
     const uint8_t is_not_last_layer = !pcs->is_highest_layer;
     const bool    flat_rtc          = scs->use_flat_ipp;
-    // Set GM ctrls assuming resize is off for gm-pp need
-    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));
+    // Set GM ctrls for gm-pp need
+    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs));
 
     // If enabled here, the hme enable flags should also be enabled in ResourceCoordinationProcess
     // to ensure that resources are allocated for the downsampled pictures used in HME
@@ -7379,9 +7375,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
-    // No warp (and its model searches, which take the references as unscaled) with a reference of another size
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_resize_enabled || svt_av2_has_scaled_ref(av2_cm) ||
         (enc_mode >= ENC_M5 && ppcs->temporal_layer_index >= 3 && get_parent_warp_usage(pcs) < 60)) {
         pcs->wm_level = 0;
     } else {

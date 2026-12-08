@@ -406,6 +406,14 @@ static void setup_ref_scale_factors(AV2_COMMON* cm, bool is_inter) {
         assert(av2_is_valid_scale(sf));
     }
     av2_setup_scale_factors_for_frame(&cm->tip_ref.scale_factor, cm->width, cm->height, cm->width, cm->height);
+    // The global motion of a reference of another size is predicted with the scaled warp: its shear parameters do not
+    // select the affine filter, as the decoder computes them (read_global_motion_params()) with the scale factors
+    for (int i = 0; is_inter && i < cm->ref_frames_info.num_total_refs; ++i) {
+        const struct scale_factors* const sf = get_ref_scale_factors_const(cm, i);
+        if (sf && av2_is_scaled(sf) && cm->global_motion[i].wmtype != IDENTITY) {
+            av2_get_shear_params(&cm->global_motion[i], sf);
+        }
+    }
 }
 
 // The MFMV maps are allocated at the sequence max size. Their rows are those of the coded size of the frame (the

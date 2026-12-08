@@ -3846,8 +3846,7 @@ SvtErrorType svt_aom_send_picture_out(SequenceControlSet* scs, PictureParentCont
             svt_aom_init_resize_picture(scs, pcs);
         }
     }
-    bool resize_off = scs->static_config.resize_mode == RESIZE_NONE;
-    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, resize_off));
+    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs));
     pcs->me_processed_b64_count = 0;
 
     // NB: overlay frames should be non-ref

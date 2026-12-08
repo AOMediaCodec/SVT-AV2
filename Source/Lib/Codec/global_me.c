@@ -18,6 +18,7 @@
 #include "warped_motion.h"
 #include "utility.h"
 #include "global_motion.h"
+#include "resize.h"
 #include "corner_detect.h"
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/av2/common/cost.h"
@@ -181,8 +182,13 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
 void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBufferDesc* input_pic) {
     // Get downsampled pictures with a downsampling factor of 2 in each dimension
     PaReferenceObject* pa_reference_object   = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+    PictureBufferDesc* padded_picture_ptr    = pa_reference_object->input_padded_pic;
     PictureBufferDesc* quarter_picture_ptr   = pa_reference_object->quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
+    // A resized frame: the downsampled pictures of its downscaled source. As in AVM, the model is estimated at the size
+    // of the frame, with the references resampled to it
+    svt_aom_use_scaled_source_refs_if_needed(
+        pcs, input_pic, pa_reference_object, &padded_picture_ptr, &quarter_picture_ptr, &sixteenth_picture_ptr);
     WarpedMotionParams gm_params[INTER_REFS_PER_FRAME];
     // Initilize wmtype to be IDENTITY for all references frames
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
@@ -244,6 +250,8 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         PictureBufferDesc* ref_picture_ptr       = ref_object->input_padded_pic;
         PictureBufferDesc* quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
         PictureBufferDesc* sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
+        svt_aom_use_scaled_source_refs_if_needed(
+            pcs, input_pic, ref_object, &ref_picture_ptr, &quarter_ref_pic_ptr, &sixteenth_ref_pic_ptr);
 
         PictureBufferDesc* input_detection;
         PictureBufferDesc* input_refinement;

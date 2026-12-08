@@ -76,26 +76,19 @@ PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MV_REFERE
 
 // As the decoder sets them per block: a reference of a different size than the frame is predicted with its scale
 // factors (the TIP frame has the size of the frame). The second one of a single reference block is unused.
+// The local warp model of a reference of another size gets the shear parameters of the scaled warp (no affine filter),
+// as the decoder derives it (av2_get_shear_params() with the scale factors): the model searches take the references as
+// unscaled.
 void svt_av2_set_block_ref_scale_factors(const AV2_COMMON* cm, MACROBLOCKD* xd) {
-    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    MB_MODE_INFO* const mbmi = xd->mi[0];
     for (int ref = 0; ref < 2; ref++) {
         const MV_REFERENCE_FRAME          rf = mbmi->ref_frame[ref];
         const struct scale_factors* const sf = is_inter_ref_frame(rf) ? get_ref_scale_factors_const(cm, rf) : NULL;
         xd->block_ref_scale_factors[ref]     = sf ? sf : &cm->sf_identity;
-    }
-}
-
-bool svt_av2_has_scaled_ref(const AV2_COMMON* cm) {
-    if (frame_is_intra_only(cm)) {
-        return false;
-    }
-    for (int ref = 0; ref < cm->ref_frames_info.num_total_refs; ref++) {
-        const struct scale_factors* const sf = get_ref_scale_factors_const(cm, ref);
-        if (sf && av2_is_scaled(sf)) {
-            return true;
+        if (sf && av2_is_scaled(sf) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[ref].invalid) {
+            av2_get_shear_params(&mbmi->wm_params[ref], sf);
         }
     }
-    return false;
 }
 
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
