@@ -347,12 +347,12 @@ ok("--max-tx-size", [64])
 bad("--max-tx-size", [16, 32, 128])
 ok("--ac-bias", [0, 1.5, 8])
 bad("--ac-bias", [-1, 8.5])
-# Fixed and random resize are supported, with references of a different size; dynamic and random access resize and
-# frame resize events are not supported yet
-ok("--resize-mode", [0, 1, 2])
+# Fixed, random and pattern resize are supported, with references of a different size; dynamic and random access
+# resize and frame resize events are not supported yet
+ok("--resize-mode", [0, 1, 2, 5])
 ok("--resize-denom", [8, 16])
 ok("--resize-kf-denom", [8, 16])
-bad("--resize-mode", [3, 4, 5])
+bad("--resize-mode", [3, 4, 6])
 bad("--resize-denom", [7, 17])
 for denom in (9, 16):
     case("resize-mode=1@resize-denom=%d" % denom,
@@ -366,6 +366,12 @@ for kf_denom, denom in ((8, 16), (16, 9)):
 case("resize-kf-denom=8@resize-denom=13", ["--resize-mode", "1", "--resize-denom", "13", "--resize-kf-denom", "8",
                                            "--keyint", "8"], "conform", input="10bit")
 case("resize-mode=2", ["--resize-mode", "2"], "conform", input="10bit")
+# The AVM CTC pattern changes the size at frames 17 and 33 in random access, at every frame up to 8 in low delay
+case("resize-mode=5@frames=40", ["--resize-mode", "5"], "conform", frames=40)
+case("resize-mode=5@pred-struct=1", ["--resize-mode", "5", "--pred-struct", "1"], "conform", warn=EXPERIMENTAL,
+     frames=20)
+case("resize-mode=5@pred-struct=1", ["--resize-mode", "5", "--pred-struct", "1"], "conform", warn=EXPERIMENTAL,
+     frames=20, input="10bit")
 case("frame-resz-events", ["--resize-mode", "4", "--frame-resz-events", "5,10", "--frame-resz-kf-denoms", "8,12",
                            "--frame-resz-denoms", "16,8"], "reject", presets=[3])
 case("frame-resz-denoms=17", ["--resize-mode", "4", "--frame-resz-events", "5", "--frame-resz-kf-denoms", "8",

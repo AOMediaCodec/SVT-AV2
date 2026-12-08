@@ -122,6 +122,7 @@ typedef enum {
     RESIZE_RANDOM, // All frames are coded at a random scale.
     RESIZE_DYNAMIC, // Resize scale for a frame in dynamic.
     RESIZE_RANDOM_ACCESS, // Resize scale frame by event in random access
+    RESIZE_PATTERN, // The fixed resolution pattern of the AVM CTC (AVM --resize-mode=4), keyed on display order
     RESIZE_MODES
 } RESIZE_MODE;
 

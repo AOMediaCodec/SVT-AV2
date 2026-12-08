@@ -584,11 +584,11 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_WARN("Tune IQ with low delay prediction structure is experimental\n");
     }
 
-    if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
+    if (config->resize_mode >= RESIZE_MODES) {
         SVT_ERROR("Invalid resize-mode %d, should be in the range [%d - %d]\n",
                   config->resize_mode,
                   RESIZE_NONE,
-                  RESIZE_RANDOM_ACCESS);
+                  RESIZE_MODES - 1);
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -950,10 +950,9 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Recode loop %d (recode all frames) is not supported yet in SVT-AV2\n", ALLOW_RECODE);
         return_error = SVT_ErrorBadParameter;
     }
-    // Fixed and random resize: each frame is coded at its own size, with scaled references
-    if (config->resize_mode != RESIZE_NONE && config->resize_mode != RESIZE_FIXED &&
-        config->resize_mode != RESIZE_RANDOM) {
-        SVT_ERROR("Resize mode %d is not supported yet in SVT-AV2, use 0, 1 or 2\n", config->resize_mode);
+    // Fixed, random and pattern resize: each frame is coded at its own size, with scaled references
+    if (config->resize_mode == RESIZE_DYNAMIC || config->resize_mode == RESIZE_RANDOM_ACCESS) {
+        SVT_ERROR("Resize mode %d is not supported yet in SVT-AV2, use 0, 1, 2 or 5\n", config->resize_mode);
         return_error = SVT_ErrorBadParameter;
     }
     // The frames are resized in single-pass encoding only (svt_aom_init_resize_picture)

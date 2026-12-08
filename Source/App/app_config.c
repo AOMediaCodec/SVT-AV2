@@ -1183,7 +1183,8 @@ ConfigDescription config_entry_specific[] = {
      "S-Frame setup qp offset, a list separated by ',', QP offset value(s) set with S-Frame insertion"},
     // --- end: SWITCH_FRAME SUPPORT
     // --- start: REFERENCE SCALING SUPPORT
-    {RESIZE_MODE_INPUT, "Resize mode, default is 0 [0: none, 1: fixed, 2: random]"},
+    {RESIZE_MODE_INPUT,
+     "Resize mode, default is 0 [0: none, 1: fixed, 2: random, 5: pattern (the resolution pattern of the AVM CTC)]"},
     {RESIZE_DENOM, "Resize denominator, only applicable for mode == 1 [8-16]"},
     {RESIZE_KF_DENOM, "Resize denominator for key frames, only applicable for mode == 1 [8-16]"},
     {RESIZE_FRAME_EVTS,

@@ -1730,6 +1730,40 @@ void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControl
     SVT_DELETE(pcs->enhanced_downscaled_pic);
 }
 
+// The resolution pattern of the AVM CTC (AVM av2/encoder/scale.c, RESIZE_PATTERN) for low delay
+static uint8_t get_resolution_ratio_pattern1(const int display_order_hint) {
+    uint8_t       new_denom           = 8;
+    const uint8_t denom_indices8[8]   = {8, 10, 12, 14, 16, 15, 13, 9};
+    const uint8_t denom_indices16[16] = {8, 9, 10, 11, 12, 13, 14, 15, 16, 15, 14, 13, 12, 11, 10, 9};
+    int           chunk_size          = display_order_hint % 48;
+    if (chunk_size < 8) {
+        new_denom = denom_indices8[chunk_size];
+    } else if (chunk_size < 16) {
+        new_denom = 8;
+    } else if (chunk_size < 32) {
+        new_denom = denom_indices16[chunk_size - 16];
+    } else {
+        new_denom = 8;
+    }
+    return new_denom;
+}
+
+// The resolution pattern of the AVM CTC for random access
+static uint8_t get_resolution_ratio_pattern2(const int display_order_hint) {
+    uint8_t new_denom  = 8;
+    int     chunk_size = display_order_hint % 65;
+    if (chunk_size < 17) {
+        new_denom = 8;
+    } else if (chunk_size < 33) {
+        new_denom = 16;
+    } else if (chunk_size < 49) {
+        new_denom = 8;
+    } else {
+        new_denom = 12;
+    }
+    return new_denom;
+}
+
 static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const PictureParentControlSet* pcs) {
     // Choose an arbitrary random number
     static unsigned int seed = 56789;
@@ -1755,6 +1789,13 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
     case RESIZE_DYNAMIC:
         new_denom = scs->resize_pending_params.resize_denom;
         break;
+    case RESIZE_PATTERN: {
+        // As AVM: the display order from the last shown key frame, the low delay pattern without frame reordering
+        const int display_order_hint = (int)(pcs->picture_number - pcs->last_idr_picture);
+        new_denom = cfg->pred_structure == LOW_DELAY ? get_resolution_ratio_pattern1(display_order_hint)
+                                                     : get_resolution_ratio_pattern2(display_order_hint);
+        break;
+    }
     case RESIZE_RANDOM_ACCESS: {
         switch (pcs->resize_evt.scale_mode) {
         case RESIZE_NONE:
