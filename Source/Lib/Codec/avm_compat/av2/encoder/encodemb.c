@@ -912,6 +912,10 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     l = &args->tl[blk_row];
 
 
+    // Skip mode codes no residual, so the luma tx type is DCT_DCT (an entry left by an earlier candidate or
+    // block may not even be valid for this tx size)
+    if (plane == PLANE_TYPE_Y && mbmi->skip_mode == 1)
+        xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
     if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_txs_ctrls.inter_enabled) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {

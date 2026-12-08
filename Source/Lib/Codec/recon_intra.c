@@ -3279,7 +3279,8 @@ void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON *cm,
     }
     // The rows / columns of the block past the tile edge are not fetched (ref_height / ref_width stop there) but
     // the MHCCP prediction covers the whole transform block: repeat the last fetched row / column there, so the
-    // prediction of those (invisible) samples does not depend on what the buffer held before
+    // prediction of those (invisible) samples does not depend on what the buffer held before. The columns start at the
+    // line above the block, which the top tap (mh_dir 1) of the first row reads
     uint16_t *const buf = cfl->mhccp_ref_buf_q3[0];
     const int buf_stride = CFL_BUF_LINE * 2;
     const int blk_top = *above_lines >> sub_y;
@@ -3288,7 +3289,7 @@ void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON *cm,
     const int avail_h = *ref_height >> sub_y;
     const int avail_w = *ref_width >> sub_x;
     if (avail_w < blk_right) {
-      for (int r = blk_top; r < AVMMIN(avail_h, blk_bottom); ++r) {
+      for (int r = blk_top > 0 ? blk_top - 1 : 0; r < AVMMIN(avail_h, blk_bottom); ++r) {
         for (int c = avail_w; c < blk_right; ++c) {
           buf[r * buf_stride + c] = buf[r * buf_stride + avail_w - 1];
         }
@@ -3515,7 +3516,8 @@ void mhccp_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON *cm,
     }
     // The rows / columns of the block past the tile edge are not fetched (ref_height / ref_width stop there) but
     // the MHCCP prediction covers the whole transform block: repeat the last fetched row / column there, so the
-    // prediction of those (invisible) samples does not depend on what the buffer held before
+    // prediction of those (invisible) samples does not depend on what the buffer held before. The columns start at the
+    // line above the block, which the top tap (mh_dir 1) of the first row reads
     uint16_t *const buf = cfl->mhccp_ref_buf_q3[0];
     const int buf_stride = CFL_BUF_LINE * 2;
     const int blk_top = *above_lines >> sub_y;
@@ -3524,7 +3526,7 @@ void mhccp_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON *cm,
     const int avail_h = *ref_height >> sub_y;
     const int avail_w = *ref_width >> sub_x;
     if (avail_w < blk_right) {
-      for (int r = blk_top; r < AVMMIN(avail_h, blk_bottom); ++r) {
+      for (int r = blk_top > 0 ? blk_top - 1 : 0; r < AVMMIN(avail_h, blk_bottom); ++r) {
         for (int c = avail_w; c < blk_right; ++c) {
           buf[r * buf_stride + c] = buf[r * buf_stride + avail_w - 1];
         }

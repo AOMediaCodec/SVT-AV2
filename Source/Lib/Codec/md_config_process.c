@@ -194,6 +194,8 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     svt_av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context, av2_num_planes(cm));
 }
 
+static void set_primary_ref_frame(AV2_COMMON* const cm);
+
 // Perform initializations needed for MD
 void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->intra_coded_area   = 0;
@@ -206,6 +208,9 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->bawp_used_area     = 0;
     svt_av2_qm_init(pcs->ppcs);
 
+    // The decoder derives the primary and secondary reference frames from the q-index of the frame, which the recode
+    // changed
+    set_primary_ref_frame(pcs->ppcs->av2_cm);
     // Initialize the frame rate estimation tables
     init_frame_rate_tables(pcs);
 }

@@ -1666,7 +1666,9 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     if (!is_inter_mode(base_mbmi->mode) || is_intrabc_block(base_mbmi, xd->tree_type) || base_mbmi->skip_mode) {
         return;
     }
-    if (!svt_aom_is_valid_unipred_ref(ctx, INTER_INTRA_GROUP, base_mbmi->ref_frame[0])) {
+    // TIP allows no inter-intra (is_interintra_allowed_ref()) and has no entry in the ref-pruning tables
+    if (is_tip_ref_frame(base_mbmi->ref_frame[0]) ||
+        !svt_aom_is_valid_unipred_ref(ctx, INTER_INTRA_GROUP, base_mbmi->ref_frame[0])) {
         return;
     }
     const int is_warpmv = base_mbmi->mode == WARPMV;
@@ -6719,9 +6721,12 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 mbmi_ext_frame->warp_param_stack[warp_idx].wm_params = default_warp_params;
                 mbmi_ext_frame->warp_param_stack[warp_idx].proj_type = PROJ_DEFAULT;
             }
-            memcpy(mbmi_ext_frame->warp_param_stack,
-                   xd->warp_param_stack[ref_frame_type],
-                   sizeof(mbmi_ext_frame->warp_param_stack));
+            // The warp reference lists exist for the single inter references only (not for compound, intra or TIP)
+            if (ref_frame_type >= 0 && ref_frame_type < INTER_REFS_PER_FRAME) {
+                memcpy(mbmi_ext_frame->warp_param_stack,
+                       xd->warp_param_stack[ref_frame_type],
+                       sizeof(mbmi_ext_frame->warp_param_stack));
+            }
         }
     }
 

@@ -1158,7 +1158,8 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             max_qindex,
             bit_depth);
     }
-    qIndex = (qIndex + delta_qindex);
+    // The lossless q-index 0 has the q of q-index 17, so the delta from it can be negative
+    qIndex = AOMMAX(qIndex + delta_qindex, 0);
 
     const int rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
         pcs->av2_cm,
