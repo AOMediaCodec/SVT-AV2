@@ -52,8 +52,7 @@ static void update_qindex_for_skipped_sb(PictureControlSet* pcs) {
     const TilesInfo* const      tiles_info = &pcs->ppcs->av1_cm->tiles_info;
     CommonModeInfoParams* const mi_params  = &cm->mi_params;
     const int                   mib_size   = cm->mib_size;
-    const uint32_t              pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width,
-                                                                            block_size_wide[cm->sb_size]);
+    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->ppcs->aligned_width, block_size_wide[cm->sb_size]);
 
     for (int tile_row = 0; tile_row < tiles_info->tile_rows; ++tile_row) {
         for (int tile_col = 0; tile_col < tiles_info->tile_cols; ++tile_col) {

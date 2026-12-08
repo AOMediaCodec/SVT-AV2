@@ -247,9 +247,17 @@ SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_d
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_reference_object_reset(ReferenceObject* ref_object, SequenceControlSet* scs) {
-    ref_object->mi_rows = scs->max_input_luma_height >> MI_SIZE_LOG2;
-    ref_object->mi_cols = scs->max_input_luma_width >> MI_SIZE_LOG2;
+// width x height: the coded size of the frame the reference is reset for (below the allocated size when it is resized)
+SvtErrorType svt_reference_object_reset(ReferenceObject* ref_object, SequenceControlSet* scs, uint16_t width,
+                                        uint16_t height) {
+    ref_object->reference_picture->width  = width;
+    ref_object->reference_picture->height = height;
+    if (ref_object->reference_picture16b) {
+        ref_object->reference_picture16b->width  = width;
+        ref_object->reference_picture16b->height = height;
+    }
+    ref_object->mi_rows = height >> MI_SIZE_LOG2;
+    ref_object->mi_cols = width >> MI_SIZE_LOG2;
     sync_avm_ref_buf(ref_object, scs->static_config.encoder_bit_depth);
 
     return SVT_ErrorNone;
