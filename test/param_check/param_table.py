@@ -347,12 +347,19 @@ ok("--max-tx-size", [64])
 bad("--max-tx-size", [16, 32, 128])
 ok("--ac-bias", [0, 1.5, 8])
 bad("--ac-bias", [-1, 8.5])
-# Reference scaling is not supported yet
-ok("--resize-mode", [0])
+# Fixed resize is supported with the same denominator for all the frames; reference scaling is not supported yet
+ok("--resize-mode", [0, 1])
 ok("--resize-denom", [8, 16])
 ok("--resize-kf-denom", [8, 16])
-bad("--resize-mode", [1, 2, 3, 4, 5])
+bad("--resize-mode", [2, 3, 4, 5])
 bad("--resize-denom", [7, 17])
+for denom in (9, 16):
+    case("resize-mode=1@resize-denom=%d" % denom,
+         ["--resize-mode", "1", "--resize-denom", str(denom), "--resize-kf-denom", str(denom)], "conform")
+case("resize-mode=1@resize-denom=12", ["--resize-mode", "1", "--resize-denom", "12", "--resize-kf-denom", "12"],
+     "conform", input="10bit")
+case("resize-kf-denom=8@resize-denom=16", ["--resize-mode", "1", "--resize-denom", "16", "--resize-kf-denom", "8"],
+     "reject", presets=[3])
 case("frame-resz-events", ["--resize-mode", "4", "--frame-resz-events", "5,10", "--frame-resz-kf-denoms", "8,12",
                            "--frame-resz-denoms", "16,8"], "reject", presets=[3])
 case("frame-resz-denoms=17", ["--resize-mode", "4", "--frame-resz-events", "5", "--frame-resz-kf-denoms", "8",

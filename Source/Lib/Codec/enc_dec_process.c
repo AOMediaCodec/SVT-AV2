@@ -536,20 +536,23 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
             // End running the film grain
 #endif
 
-            // set output recon frame size to original size when enable resize feature
-            // easy to display in tool and analysis
-            uint16_t recon_w = recon_ptr->width;
-            uint16_t recon_h = recon_ptr->height;
-            if (scs->static_config.resize_mode != RESIZE_NONE) {
-                recon_w = recon_ptr->max_width; //ALIGN_POWER_OF_TWO(recon_ptr->width, 3);
-                recon_h = recon_ptr->max_height; //ALIGN_POWER_OF_TWO(recon_ptr->height, 3);
+            // The recon is output at the source size, in a buffer of the full res size, which stays the size of the
+            // first pictures when the resolution changes on the fly
+            const bool resized    = pcs->ppcs->frame_resize_enabled;
+            uint32_t   recon_w    = recon_ptr->width - scs->pad_right;
+            uint32_t   recon_h    = recon_ptr->height - scs->pad_bottom;
+            uint32_t   out_stride = pcs->scs->max_initial_input_luma_width - scs->pad_right;
+            uint32_t   out_w      = pcs->scs->max_initial_input_luma_width - scs->max_initial_input_pad_right;
+            uint32_t   out_h      = pcs->scs->max_initial_input_luma_height - scs->max_initial_input_pad_bottom;
+            if (resized) {
+                // A resized frame is output at its coded size, as the decoder outputs it (in fixed resize mode, all the
+                // frames are resized to the same size)
+                recon_w = out_stride = out_w = (uint32_t)pcs->ppcs->av2_cm->width;
+                recon_h = out_h = (uint32_t)pcs->ppcs->av2_cm->height;
             }
-            // Keep the recon at full resolution and show the lower resolution video on the top right part
             // Y Recon Samples
-            sample_total_count = ((pcs->scs->max_initial_input_luma_width - scs->max_initial_input_pad_right) *
-                                  (pcs->scs->max_initial_input_luma_height - scs->max_initial_input_pad_bottom))
-                << is_16bit;
-            recon_write_ptr = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
+            sample_total_count = (out_w * out_h) << is_16bit;
+            recon_write_ptr    = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
             // Reset the Luma buffer for the case on changing the resolution on the fly
             memset(recon_write_ptr, 0, sample_total_count);
             CHECK_REPORT_ERROR((output_recon_ptr->n_filled_len + sample_total_count <= output_recon_ptr->n_alloc_len),
@@ -558,23 +561,13 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
 
             // Initialize Y recon buffer
             svt_aom_picture_copy_kernel(
-                recon_ptr->y_buffer,
-                recon_ptr->y_stride,
-                recon_write_ptr,
-                pcs->scs->max_initial_input_luma_width - scs->pad_right, // use the full res stride
-                recon_w - scs->pad_right,
-                recon_h - scs->pad_bottom,
-                1 << is_16bit);
+                recon_ptr->y_buffer, recon_ptr->y_stride, recon_write_ptr, out_stride, recon_w, recon_h, 1 << is_16bit);
 
             output_recon_ptr->n_filled_len += sample_total_count;
 
             // U Recon Samples
-            // Keep the recon at full resolution and show the lower resolution video on the top right part
-            sample_total_count =
-                (((pcs->scs->max_initial_input_luma_width + ss_x - scs->max_initial_input_pad_right) >> ss_x) *
-                 ((pcs->scs->max_initial_input_luma_height + ss_y - scs->max_initial_input_pad_bottom) >> ss_y))
-                << is_16bit;
-            recon_write_ptr = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
+            sample_total_count = (((out_w + ss_x) >> ss_x) * ((out_h + ss_y) >> ss_y)) << is_16bit;
+            recon_write_ptr    = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
 
             // Reset the Chroma buffer for the case on changing the resolution on the fly
             memset(recon_write_ptr, 0, sample_total_count);
@@ -587,18 +580,15 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
             svt_aom_picture_copy_kernel(recon_ptr->u_buffer,
                                         recon_ptr->u_stride,
                                         recon_write_ptr,
-                                        (pcs->scs->max_initial_input_luma_width + ss_x - scs->pad_right) >> ss_x,
-                                        (recon_w + ss_x - scs->pad_right) >> ss_x,
-                                        (recon_h + ss_y - scs->pad_bottom) >> ss_y,
+                                        (out_stride + ss_x) >> ss_x,
+                                        (recon_w + ss_x) >> ss_x,
+                                        (recon_h + ss_y) >> ss_y,
                                         1 << is_16bit);
             output_recon_ptr->n_filled_len += sample_total_count;
 
             // V Recon Samples
-            sample_total_count =
-                (((pcs->scs->max_initial_input_luma_width + ss_x - scs->max_initial_input_pad_right) >> ss_x) *
-                 ((pcs->scs->max_initial_input_luma_height + ss_y - scs->max_initial_input_pad_bottom) >> ss_y))
-                << is_16bit;
-            recon_write_ptr = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
+            sample_total_count = (((out_w + ss_x) >> ss_x) * ((out_h + ss_y) >> ss_y)) << is_16bit;
+            recon_write_ptr    = &(output_recon_ptr->p_buffer[output_recon_ptr->n_filled_len]);
             // Reset the Chroma buffer for the case on changing the resolution on the fly
             memset(recon_write_ptr, 0, sample_total_count);
             CHECK_REPORT_ERROR((output_recon_ptr->n_filled_len + sample_total_count <= output_recon_ptr->n_alloc_len),
@@ -609,9 +599,9 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
             svt_aom_picture_copy_kernel(recon_ptr->v_buffer,
                                         recon_ptr->v_stride,
                                         recon_write_ptr,
-                                        (pcs->scs->max_initial_input_luma_width + ss_x - scs->pad_right) >> ss_x,
-                                        (recon_w + ss_x - scs->pad_right) >> ss_x,
-                                        (recon_h + ss_y - scs->pad_bottom) >> ss_y,
+                                        (out_stride + ss_x) >> ss_x,
+                                        (recon_w + ss_x) >> ss_x,
+                                        (recon_h + ss_y) >> ss_y,
                                         1 << is_16bit);
             output_recon_ptr->n_filled_len += sample_total_count;
             output_recon_ptr->pts = pcs->picture_number;
@@ -621,13 +611,13 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
             }
 
             // add metadata of resized frame size to app for rendering
-            if (pcs->ppcs->frame_resize_enabled) {
+            if (resized) {
                 SvtMetadataFrameSizeT frame_size = {0};
-                frame_size.width                 = recon_w;
-                frame_size.height                = recon_h;
-                frame_size.disp_width            = recon_ptr->width;
-                frame_size.disp_height           = recon_ptr->height;
-                frame_size.stride                = recon_w;
+                frame_size.width                 = (uint16_t)recon_w;
+                frame_size.height                = (uint16_t)recon_h;
+                frame_size.disp_width            = (uint16_t)recon_w;
+                frame_size.disp_height           = (uint16_t)recon_h;
+                frame_size.stride                = (uint16_t)recon_w;
                 frame_size.subsampling_x         = ss_x;
                 frame_size.subsampling_y         = ss_y;
                 svt_av2_add_metadata(
