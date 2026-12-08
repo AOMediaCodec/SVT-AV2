@@ -1875,6 +1875,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MRS) {
         cdef_search_level = 1;
+    } else if (enc_mode <= ENC_MR) {
+        cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else if (enc_mode <= ENC_M5) {
         cdef_search_level = is_base ? 2 : 5;
     } else {
