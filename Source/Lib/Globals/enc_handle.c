@@ -3635,12 +3635,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->static_config.source_width  = scs->max_input_luma_width;
     scs->static_config.source_height = scs->max_input_luma_height;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
-        if (scs->static_config.tile_rows || scs->static_config.tile_columns) {
-            // disable tiles if resize is on
-            SVT_WARN("Tiles will be disabled when resize is enabled!\n");
-            scs->static_config.tile_rows    = 0;
-            scs->static_config.tile_columns = 0;
-        }
         if (scs->static_config.resize_mode == RESIZE_RANDOM) {
             SVT_WARN(
                 "Resize random mode is designed for test and debugging purpose,\n"
@@ -3756,10 +3750,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->min_input_luma_dim = (uint16_t)MIN(scs->max_input_luma_width - scs->max_input_pad_right,
                                             scs->max_input_luma_height - scs->max_input_pad_bottom);
 
-    // when resize mode is used, use sb 64 because of a r2r when 128 is used
     // In low delay mode, sb size is set to 64
-    if (scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
-        scs->static_config.enable_variance_boost) {
+    if (scs->static_config.rtc || scs->static_config.enable_variance_boost) {
         scs->super_block_size = 64;
     } else {
         scs->super_block_size = select_sb_size(scs);
