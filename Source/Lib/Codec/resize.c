@@ -1357,6 +1357,78 @@ static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc*
 }
 
 /*
+ * The scaled copies of a reference live while frames use them. A frame takes the copies of its references at its size
+ * (svt_aom_scale_rec_references(), scale_source_references()) and releases them with its references
+ * (svt_aom_release_scaled_rec_refs(), svt_aom_release_scaled_source_refs()). Each take and release frees the copies of
+ * the other sizes that no frame uses, which keeps the last one used for the next frames of its size. The object frees
+ * the rest when it is recycled for a new picture.
+ */
+static void free_unused_source_copies(PaReferenceObject* obj, uint8_t keep_idx) {
+    for (uint8_t idx = 0; idx < NUM_RESIZE_SCALES + 1; idx++) {
+        if (idx == keep_idx) {
+            continue;
+        }
+        svt_block_on_mutex(obj->resize_mutex[idx]);
+        if (!obj->downscaled_users[idx]) {
+            SVT_DELETE(obj->downscaled_input_padded_picture_ptr[idx]);
+            SVT_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[idx]);
+            SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[idx]);
+            obj->downscaled_input_padded_picture_ptr[idx]          = NULL;
+            obj->downscaled_quarter_downsampled_picture_ptr[idx]   = NULL;
+            obj->downscaled_sixteenth_downsampled_picture_ptr[idx] = NULL;
+        }
+        svt_release_mutex(obj->resize_mutex[idx]);
+    }
+}
+
+static void free_unused_rec_copies(ReferenceObject* obj, uint8_t keep_idx) {
+    for (uint8_t idx = 0; idx < NUM_RESIZE_SCALES + 1; idx++) {
+        if (idx == keep_idx) {
+            continue;
+        }
+        svt_block_on_mutex(obj->resize_mutex[idx]);
+        if (!obj->downscaled_users[idx]) {
+            SVT_DELETE(obj->downscaled_reference_picture[idx]);
+            SVT_DELETE(obj->downscaled_reference_picture16b[idx]);
+            obj->downscaled_reference_picture[idx]    = NULL;
+            obj->downscaled_reference_picture16b[idx] = NULL;
+        }
+        svt_release_mutex(obj->resize_mutex[idx]);
+    }
+}
+
+// Release the copies of the PA references that the frame took in scale_source_references(), before the references
+void svt_aom_release_scaled_source_refs(PictureParentControlSet* pcs) {
+    const uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
+    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ref++) {
+        PaReferenceObject* ref_object = pcs->scaled_pa_ref_obj[ref];
+        if (ref_object) {
+            svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            ref_object->downscaled_users[resize_denom_idx]--;
+            svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            free_unused_source_copies(ref_object, resize_denom_idx);
+            pcs->scaled_pa_ref_obj[ref] = NULL;
+        }
+    }
+}
+
+// Release the copies of the recon references that the frame took in svt_aom_scale_rec_references(), before the
+// references
+void svt_aom_release_scaled_rec_refs(PictureControlSet* pcs) {
+    const uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->ppcs->resize_denom);
+    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ref++) {
+        ReferenceObject* ref_object = pcs->scaled_ref_obj[ref];
+        if (ref_object) {
+            svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            ref_object->downscaled_users[resize_denom_idx]--;
+            svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            free_unused_rec_copies(ref_object, resize_denom_idx);
+            pcs->scaled_ref_obj[ref] = NULL;
+        }
+    }
+}
+
+/*
  * Allocate memory and perform scaling of the source reference picture (references to the current picture)
  * and its decimated/filtered versions to match with the input picture resolution
  * This is used in the open-loop stage.
@@ -1423,8 +1495,11 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
 
                 ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
             }
+            ref_object->downscaled_users[resize_denom_idx]++;
 
             svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            pcs->scaled_pa_ref_obj[ref] = ref_object;
+            free_unused_source_copies(ref_object, resize_denom_idx);
         }
     }
 }
@@ -1481,6 +1556,9 @@ static void scale_input_references(PictureParentControlSet* pcs, resize_params_t
 
         src_object->downscaled_picture_number[resize_denom_idx] = pcs->picture_number;
     }
+    // The frame's own downscaled source stays until the object is recycled (svt_pa_reference_object_reset()): the frames
+    // of this size that use the picture as a reference read it, and a copy scaled from the reference would differ
+    src_object->downscaled_users[resize_denom_idx]++;
 
     svt_release_mutex(src_object->resize_mutex[resize_denom_idx]);
 }
@@ -1587,8 +1665,11 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
 
                 ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
             }
+            ref_object->downscaled_users[resize_denom_idx]++;
 
             svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            pcs->scaled_ref_obj[ref] = ref_object;
+            free_unused_rec_copies(ref_object, resize_denom_idx);
         }
     }
 }

@@ -40,6 +40,10 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
 
 void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* input_pic);
 
+void svt_aom_release_scaled_source_refs(PictureParentControlSet* pcs);
+
+void svt_aom_release_scaled_rec_refs(PictureControlSet* pcs);
+
 void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, PictureBufferDesc* input_pic,
                                            ReferenceObject* ref_obj, PictureBufferDesc** ref_pic, uint8_t hbd_md);
 

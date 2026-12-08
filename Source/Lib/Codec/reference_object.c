@@ -10,6 +10,7 @@
 */
 
 #include <stdlib.h>
+#include <assert.h>
 #include <string.h>
 
 #include "svt_threads.h"
@@ -19,6 +20,7 @@
 #include "enc_mode_config.h"
 #include "enc_ccso.h"
 #include "avm_compat/av2/common/blockd.h"
+#include "resize.h"
 
 // Link avm_ref_buf to the actual ref pic buffers
 static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
@@ -274,6 +276,14 @@ SvtErrorType svt_reference_object_reset(ReferenceObject* ref_object, SequenceCon
     ref_object->mi_rows = height >> MI_SIZE_LOG2;
     ref_object->mi_cols = width >> MI_SIZE_LOG2;
     sync_avm_ref_buf(ref_object, scs->static_config.encoder_bit_depth);
+    // A new picture: free the downscaled copies of the previous one, which no frame uses anymore
+    for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
+        assert(!ref_object->downscaled_users[resize_denom_idx]);
+        SVT_DELETE(ref_object->downscaled_reference_picture[resize_denom_idx]);
+        SVT_DELETE(ref_object->downscaled_reference_picture16b[resize_denom_idx]);
+        ref_object->downscaled_reference_picture[resize_denom_idx]    = NULL;
+        ref_object->downscaled_reference_picture16b[resize_denom_idx] = NULL;
+    }
 
     return SVT_ErrorNone;
 }
@@ -294,6 +304,20 @@ static void svt_pa_reference_object_dctor(Ptr p) {
             SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
         }
         SVT_DESTROY_MUTEX(obj->resize_mutex[resize_denom_idx]);
+    }
+}
+
+// A new picture: free the downscaled copies of the previous one, which no frame uses anymore (the frame's own downscaled
+// source was kept for the frames that used it as a reference)
+void svt_pa_reference_object_reset(PaReferenceObject* obj) {
+    for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
+        SVT_DELETE(obj->downscaled_input_padded_picture_ptr[resize_denom_idx]);
+        SVT_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx]);
+        SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
+        obj->downscaled_input_padded_picture_ptr[resize_denom_idx]          = NULL;
+        obj->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx]   = NULL;
+        obj->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx] = NULL;
+        obj->downscaled_users[resize_denom_idx]                             = 0;
     }
 }
 
@@ -467,6 +491,8 @@ SvtErrorType svt_tpl_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_in
 ************************************************/
 void svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     (void)scs;
+    // The scaled copies of the references go first: their objects may be recycled once released
+    svt_aom_release_scaled_source_refs(pcs);
     // PA Reference Pictures
     if (pcs->slice_type != I_SLICE) {
         // Release the PA reference Pictures from both lists

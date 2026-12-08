@@ -174,6 +174,8 @@ typedef struct PictureControlSet {
     CommonModeInfoParams* mi_params;
     // Reference Lists
     ObjectWrapper* ref_pic_ptr_array[INTER_REFS_PER_FRAME];
+    // The references whose copies at the size of the frame it uses (svt_aom_scale_rec_references())
+    struct ReferenceObject* scaled_ref_obj[INTER_REFS_PER_FRAME];
 
     uint16_t  ref_base_q_idx[INTER_REFS_PER_FRAME];
     SliceType ref_slice_type[INTER_REFS_PER_FRAME];
@@ -895,6 +897,8 @@ typedef struct PictureParentControlSet {
 
     TPLData        tpl_data;
     ObjectWrapper* ref_y8b_array[INTER_REFS_PER_FRAME];
+    // The PA references whose copies at the size of the frame it uses (scale_source_references())
+    struct PaReferenceObject* scaled_pa_ref_obj[INTER_REFS_PER_FRAME];
     // Pre Analysis
     ObjectWrapper* ref_pa_pic_ptr_array[INTER_REFS_PER_FRAME];
     uint64_t       ref_pic_poc_array[INTER_REFS_PER_FRAME];

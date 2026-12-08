@@ -1976,6 +1976,7 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
             pa_ref_obj->input_padded_pic->max_height != scs->max_input_luma_height) {
             svt_pa_reference_param_update(pa_ref_obj, scs);
         }
+        svt_pa_reference_object_reset(pa_ref_obj);
         PictureBufferDesc* input_padded_pic = (PictureBufferDesc*)pa_ref_obj->input_padded_pic;
         input_padded_pic->y_buffer          = buff_y8b;
         svt_object_inc_live_count(pcs->pa_ref_pic_wrapper, 1);

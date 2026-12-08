@@ -26,6 +26,7 @@ typedef struct ReferenceObject {
     PictureBufferDesc* downscaled_reference_picture16b[NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
+    uint32_t downscaled_users[NUM_RESIZE_SCALES + 1]; // the frames that use each downscaled picture
 
     Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
@@ -80,6 +81,7 @@ typedef struct PaReferenceObject {
     PictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
+    uint32_t downscaled_users[NUM_RESIZE_SCALES + 1]; // the frames that use each downscaled picture
     Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t picture_number;
     uint8_t  view_id; // the picture is (picture_number, view_id)
@@ -112,6 +114,7 @@ uint16_t     svt_aom_get_ref_border(uint16_t sb_size, bool resize);
 SvtErrorType svt_reference_object_reset(ReferenceObject* obj, SequenceControlSet* scs, uint16_t width, uint16_t height);
 
 SvtErrorType svt_pa_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+void         svt_pa_reference_object_reset(PaReferenceObject* obj);
 SvtErrorType svt_tpl_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 void         svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParentControlSet* pcs);
 SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);

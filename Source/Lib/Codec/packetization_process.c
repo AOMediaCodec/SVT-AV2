@@ -27,6 +27,7 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
+#include "resize.h"
 
 /**************************************
  * Context
@@ -872,7 +873,9 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     }
 #endif
 
-    // Retain references through final OBU packing
+    // Retain references through final OBU packing. The scaled copies of the references go first: their objects may be
+    // recycled once released
+    svt_aom_release_scaled_rec_refs(pcs);
     for (int ref = 0; ref < av2cm->ref_frames_info.num_total_refs; ++ref) {
         if (pcs->ref_pic_ptr_array[ref]) {
             svt_release_object(pcs->ref_pic_ptr_array[ref]);
