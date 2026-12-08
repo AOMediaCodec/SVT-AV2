@@ -615,7 +615,8 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->total_process_init_count += (scs->dlf_process_init_count = clamp(1, 1, max_dlf_proc));
         scs->total_process_init_count += (scs->cdef_process_init_count = clamp(6, 1, max_cdef_proc));
         scs->total_process_init_count += (scs->rest_process_init_count = clamp(1, 1, max_rest_proc));
-    } else if (lp <= PARALLEL_LEVEL_3) {
+    } else if (lp <= PARALLEL_LEVEL_3 ||
+               (scs->input_resolution <= INPUT_SIZE_1080p_RANGE && scs->static_config.pass != ENC_FIRST_PASS)) {
         const uint8_t pa_processes = scs->static_config.film_grain_denoise_strength ? 16 : 1;
         scs->total_process_init_count += (scs->source_based_operations_process_init_count = 1);
         scs->total_process_init_count += (scs->picture_analysis_process_init_count = clamp(
