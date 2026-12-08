@@ -1183,9 +1183,7 @@ ConfigDescription config_entry_specific[] = {
      "S-Frame setup qp offset, a list separated by ',', QP offset value(s) set with S-Frame insertion"},
     // --- end: SWITCH_FRAME SUPPORT
     // --- start: REFERENCE SCALING SUPPORT
-    {RESIZE_MODE_INPUT,
-     "Resize mode, 1 needs resize-kf-denom equal to resize-denom (reference scaling is not supported yet), "
-     "default is 0 [0: none, 1: fixed]"},
+    {RESIZE_MODE_INPUT, "Resize mode, default is 0 [0: none, 1: fixed, 2: random]"},
     {RESIZE_DENOM, "Resize denominator, only applicable for mode == 1 [8-16]"},
     {RESIZE_KF_DENOM, "Resize denominator for key frames, only applicable for mode == 1 [8-16]"},
     {RESIZE_FRAME_EVTS,

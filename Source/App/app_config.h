@@ -231,6 +231,11 @@ typedef struct Config {
     // Buffer Pools
     SvtBufferHeaderType* input_buffer_pool; // config.num_views input buffers, one per view
     SvtBufferHeaderType* recon_buffer;
+    // With resize, each recon picture has the size of its frame: they are written one after the other in pts order, as
+    // the decoder outputs them (avmdec --rawvideo), the ones that come before their turn held here
+    int64_t              recon_next_pts;
+    struct ReconPicture* recon_held;
+    uint32_t             recon_held_count;
 
     FILE*         roi_map_file;
     SvtAv2RoiMap* roi_map;

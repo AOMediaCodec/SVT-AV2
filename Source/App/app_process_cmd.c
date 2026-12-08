@@ -1268,6 +1268,71 @@ static FILE* get_recon_file(const Config* app_cfg, uint64_t pts, uint64_t* frame
     return app_cfg->recon_files[pts % num_views];
 }
 
+// A recon picture held until the ones before it in pts order are written
+typedef struct ReconPicture {
+    int64_t  pts;
+    uint32_t size;
+    uint8_t* data;
+} ReconPicture;
+
+void free_held_recon_pictures(Config* app_cfg) {
+    for (uint32_t i = 0; i < app_cfg->recon_held_count; i++) {
+        free(app_cfg->recon_held[i].data);
+    }
+    free(app_cfg->recon_held);
+    app_cfg->recon_held       = NULL;
+    app_cfg->recon_held_count = 0;
+}
+
+// With resize the recon pictures have the size of their frame, so the file position of a picture depends on the sizes
+// of the ones before it: they are written in pts order, one after the other. A picture that comes before its turn is
+// held (copied), the ones held are written as their turn comes, and all of them at the end of the stream.
+static bool write_recon_in_pts_order(Config* app_cfg, const SvtBufferHeaderType* header, bool eos) {
+    FILE* const recon_file = app_cfg->recon_files[0];
+    if (header->pts == app_cfg->recon_next_pts) {
+        if (fwrite(header->p_buffer, 1, header->n_filled_len, recon_file) != header->n_filled_len) {
+            return false;
+        }
+        app_cfg->recon_next_pts = header->pts + 1;
+    } else {
+        ReconPicture* const held = realloc(app_cfg->recon_held, (app_cfg->recon_held_count + 1) * sizeof(*held));
+        if (!held) {
+            return false;
+        }
+        app_cfg->recon_held     = held;
+        ReconPicture* const pic = &held[app_cfg->recon_held_count];
+        pic->pts                = header->pts;
+        pic->size               = header->n_filled_len;
+        pic->data               = malloc(header->n_filled_len);
+        if (!pic->data) {
+            return false;
+        }
+        memcpy(pic->data, header->p_buffer, header->n_filled_len);
+        app_cfg->recon_held_count++;
+    }
+    // The held pictures whose turn came, then at the end of the stream the others in pts order
+    while (app_cfg->recon_held_count) {
+        uint32_t next = 0;
+        for (uint32_t i = 1; i < app_cfg->recon_held_count; i++) {
+            if (app_cfg->recon_held[i].pts < app_cfg->recon_held[next].pts) {
+                next = i;
+            }
+        }
+        const ReconPicture pic = app_cfg->recon_held[next];
+        if (pic.pts != app_cfg->recon_next_pts && !eos) {
+            break;
+        }
+        app_cfg->recon_held[next] = app_cfg->recon_held[--app_cfg->recon_held_count];
+        const bool written        = fwrite(pic.data, 1, pic.size, recon_file) == pic.size;
+        free(pic.data);
+        if (!written) {
+            return false;
+        }
+        app_cfg->recon_next_pts = pic.pts + 1;
+    }
+    return true;
+}
+
 // Writes the next recon picture if there is one. Returns whether a picture was written and more can follow (no end of
 // stream, no error).
 bool process_output_recon_buffer(EncChannel* channel) {
@@ -1287,6 +1352,13 @@ bool process_output_recon_buffer(EncChannel* channel) {
         log_error_output(app_cfg->error_log_file, header_ptr->flags);
         channel->exit_cond_recon = APP_ExitConditionError;
         return false;
+    } else if (recon_status != SVT_NoErrorEmptyQueue && app_cfg->config.resize_mode != RESIZE_NONE) {
+        if (!write_recon_in_pts_order(app_cfg, header_ptr, (header_ptr->flags & SVT_BUFFERFLAG_EOS) != 0)) {
+            svt_config_report_write_error(app_cfg, "recon");
+            channel->exit_cond_recon = APP_ExitConditionError;
+            return false;
+        }
+        return_value = (header_ptr->flags & SVT_BUFFERFLAG_EOS) ? APP_ExitConditionFinished : APP_ExitConditionNone;
     } else if (recon_status != SVT_NoErrorEmptyQueue) {
         uint64_t frame_num  = 0;
         FILE*    recon_file = get_recon_file(app_cfg, header_ptr->pts, &frame_num);

@@ -20,5 +20,7 @@
  ********************************/
 SvtErrorType init_encoder(Config* app_cfg);
 SvtErrorType de_init_encoder(Config* app_cfg);
+// Frees the recon pictures held for their turn in pts order (resize)
+void free_held_recon_pictures(Config* app_cfg);
 
 #endif // app_context_h

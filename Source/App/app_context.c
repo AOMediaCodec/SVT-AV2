@@ -411,6 +411,7 @@ static void deallocate_buffers(Config* app_cfg) {
         free(app_cfg->recon_buffer->p_buffer);
         free(app_cfg->recon_buffer);
     }
+    free_held_recon_pictures(app_cfg);
 
     // Deallocate sequence buffer
     if (app_cfg->sequence_buffer) {
