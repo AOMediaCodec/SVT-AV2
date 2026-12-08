@@ -354,6 +354,47 @@ static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManage
     return release_status == SVT_ErrorNone ? output_status : release_status;
 }
 
+// The TIP frame buffer is allocated at the max (8-aligned) size; its size follows the 8-aligned size of the frame, which
+// is smaller when the frame is resized (its borders are extended from there)
+static void set_tip_frame_size(YV12_BUFFER_CONFIG* buf, int width, int height) {
+    if (!buf->strides[0]) {
+        return; // not allocated (TIP off)
+    }
+    for (int is_uv = 0; is_uv < 2; is_uv++) {
+        buf->widths[is_uv]       = width >> (is_uv ? buf->subsampling_x : 0);
+        buf->heights[is_uv]      = height >> (is_uv ? buf->subsampling_y : 0);
+        buf->crop_widths[is_uv]  = buf->widths[is_uv];
+        buf->crop_heights[is_uv] = buf->heights[is_uv];
+    }
+}
+
+// The crop (and render) size of a reference buffer is the frame size, as signalled (the buffer has the size padded to a
+// multiple of 8): the decoder takes the scale factors and the frame size from a reference from it
+static void set_ref_crop_size(YV12_BUFFER_CONFIG* buf, int width, int height) {
+    buf->y_crop_width   = width;
+    buf->y_crop_height  = height;
+    buf->uv_crop_width  = (width + buf->subsampling_x) >> buf->subsampling_x;
+    buf->uv_crop_height = (height + buf->subsampling_y) >> buf->subsampling_y;
+    buf->render_width   = width;
+    buf->render_height  = height;
+}
+
+// The MFMV maps are allocated at the sequence max size. Their rows are those of the coded size of the frame (the
+// stride is its number of 8x8 columns), as the offsets computed from cm->mi_params assume
+static void set_tpl_mvs_rows(PictureControlSet* pcs, int mi_rows, int mi_cols) {
+    const int tpl_rows = ROUND_POWER_OF_TWO(mi_rows, TMVP_SHIFT_BITS);
+    const int tpl_cols = ROUND_POWER_OF_TWO(mi_cols, TMVP_SHIFT_BITS);
+    for (int r = 0; r < tpl_rows; r++) {
+        pcs->tpl_mvs_rows[r] = pcs->tpl_mvs + r * tpl_cols;
+        for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
+            pcs->id_offset_map_rows[rf][r] = pcs->id_offset_map[rf] + r * tpl_cols;
+            for (int k = 0; k < 3; k++) {
+                pcs->blk_id_map_rows[k][rf][r] = pcs->blk_id_map[k][rf] + r * tpl_cols;
+            }
+        }
+    }
+}
+
 /*
   walks the ref picture list, and looks for a particular pic
   return NULL if not found.
@@ -839,7 +880,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     ref->reference_picture->max_height != entry_scs_ptr->max_input_luma_height) {
                     svt_reference_param_update(ref, entry_scs_ptr);
                 }
-                svt_reference_object_reset(ref, entry_scs_ptr);
+                svt_reference_object_reset(ref, entry_scs_ptr, entry_ppcs->aligned_width, entry_ppcs->aligned_height);
                 // Give the new Reference a nominal live_count of 1
                 svt_object_inc_live_count(entry_ppcs->ref_pic_wrapper, 1);
 #if SRM_REPORT
@@ -916,6 +957,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             // pointers which point to the actually allocated locations, so av2_cm doesn't
             // need to reallocate all the grids.
             memcpy(&av2_cm->mi_params, child_pcs->mi_params, sizeof(av2_cm->mi_params));
+            // The grids are allocated at the sequence max size; the frame is coded at av2_cm->width x height, which
+            // is smaller when it is resized (the stride stays at the max size). The mi grid has the size padded to 8
+            av2_cm->mi_params.mi_cols = ALIGN_POWER_OF_TWO(av2_cm->width, 3) >> MI_SIZE_LOG2;
+            av2_cm->mi_params.mi_rows = ALIGN_POWER_OF_TWO(av2_cm->height, 3) >> MI_SIZE_LOG2;
             av2_get_tile_limits(
                 &av2_cm->tiles, av2_cm->mi_params.mi_rows, av2_cm->mi_params.mi_cols, av2_cm->mib_size_log2);
             av2_cm->tiles.uniform_spacing = 1;
@@ -928,6 +973,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 av2_cm->cur_frame->mvs = NULL;
             }
             av2_cm->tip_ref.tip_frame = &child_pcs->tip_frame;
+            // Needed for resize only: the TIP buffer is allocated at the max size, a resized frame is smaller
+            set_tip_frame_size(&child_pcs->tip_frame.buf,
+                               av2_cm->mi_params.mi_cols << MI_SIZE_LOG2,
+                               av2_cm->mi_params.mi_rows << MI_SIZE_LOG2);
             // Dependent views keep the reference order picture decision gave them (no ranking)
             if (scs->implicit_ref_ctrls.enabled && scs->implicit_ref_ctrls.ranked_refs &&
                 entry_ppcs->slice_type == B_SLICE && !entry_ppcs->is_overlay && entry_ppcs->view_id == 0) {
@@ -952,6 +1001,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 av2_cm->cur_frame->mi_rows        = av2_cm->mi_params.mi_rows;
                 av2_cm->cur_frame->width          = av2_cm->width;
                 av2_cm->cur_frame->height         = av2_cm->height;
+                set_ref_crop_size(&av2_cm->cur_frame->buf, av2_cm->width, av2_cm->height);
                 av2_cm->cur_frame->num_ref_frames = av2_cm->ref_frames_info.num_total_refs;
                 for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
                     av2_cm->cur_frame->global_motion[ref] = av2_cm->global_motion[ref];
@@ -1115,8 +1165,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     cur_ref->base_qindex = ref_obj->base_q_idx;
                     cur_ref->disp_order      = (int)ref_obj->ref_poc;
                     cur_ref->frame_type  = ref_obj->frame_type;
-                    cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
-                    cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;
+                    cur_ref->height          = ref_obj->avm_ref_buf.buf.y_crop_height;
+                    cur_ref->width           = ref_obj->avm_ref_buf.buf.y_crop_width;
                     // The embedded layer of a reference is its view, as the decoder's init_ref_map_pair() sets it
                     cur_ref->mlayer_id = ref_obj->view_id;
 
@@ -1138,6 +1188,9 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 // MFMV fields are only needed in the closed loop, so they are allocated in the pcs
                 // to save memory. Since av2_cm is allocated in the ppcs, the fields must be linked
                 // so av2_cm can point to the proper allocated memory.
+                if (child_pcs->tpl_mvs) {
+                    set_tpl_mvs_rows(child_pcs, av2_cm->mi_params.mi_rows, av2_cm->mi_params.mi_cols);
+                }
                 av2_cm->tpl_mvs              = child_pcs->tpl_mvs;
                 av2_cm->tpl_mvs_rows         = child_pcs->tpl_mvs_rows;
                 av2_cm->tpl_mvs_mem_size_row = child_pcs->tpl_mvs_mem_size_row;
