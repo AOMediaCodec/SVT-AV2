@@ -530,7 +530,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     object_ptr->color_format                      = init_data_ptr->color_format;
     object_ptr->temp_lf_recon_pic_16bit           = NULL;
     object_ptr->temp_lf_recon_pic                 = NULL;
-    object_ptr->scaled_input_pic                  = NULL;
     bool enable_restoration                       = allintra
         ? svt_aom_get_enable_restoration_allintra(init_data_ptr->enc_mode,
                                                   init_data_ptr->static_config.enable_restoration_filtering)

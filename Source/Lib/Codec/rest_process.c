@@ -379,7 +379,6 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
                 SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
             }
         }
-        SVT_DELETE(pcs->scaled_input_pic);
 
         if (!ppcs->av2_cm->seq_params.enable_tip) {
             const SvtErrorType return_error = svt_av2_publish_reconstruction(

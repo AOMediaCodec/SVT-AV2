@@ -25,7 +25,6 @@
 #include "sequence_control_set.h"
 #include "utility.h"
 #include "pcs.h"
-#include "resize.h"
 #include "resize_util.h"
 
 static void set_unscaled_input_16bit(PictureControlSet* pcs) {
@@ -209,28 +208,6 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
                 svt_aom_get_recon_pic(pcs, &recon, is_16bit);
                 recon->width  = pcs->ppcs->render_width;
                 recon->height = pcs->ppcs->render_height;
-                if (is_lr) {
-                    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_unscaled_pic;
-
-                    svt_aom_assert_err(pcs->scaled_input_pic == NULL, "pcs_ptr->scaled_input_pic is not desctoried!");
-                    PictureBufferDesc* scaled_input_pic = NULL;
-                    // downscale input picture if recon is resized
-                    bool is_resized = recon->width != input_pic->width || recon->height != input_pic->height;
-                    if (is_resized) {
-                        resize_params_type spr_params = {recon->width, recon->height};
-                        svt_aom_downscaled_source_buffer_desc_ctor(&scaled_input_pic, input_pic, spr_params);
-                        svt_aom_resize_frame(input_pic,
-                                             scaled_input_pic,
-                                             scs->static_config.encoder_bit_depth,
-                                             av1_num_planes(&scs->seq_header.color_config),
-                                             scs->subsampling_x,
-                                             scs->subsampling_y,
-                                             input_pic->packed_flag,
-                                             PICTURE_BUFFER_DESC_FULL_MASK,
-                                             0); // is_2bcompress
-                        pcs->scaled_input_pic = scaled_input_pic;
-                    }
-                }
             }
 
             pcs->rest_segments_column_count = scs->rest_segment_column_count;

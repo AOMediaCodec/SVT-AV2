@@ -403,9 +403,6 @@ typedef struct PictureControlSet {
     uint8_t approx_inter_rate;
     uint8_t skip_intra;
 
-    // scaled input picture is only used in loop restoration for recon size is
-    // different with input frame when reference scaling is enabled
-    PictureBufferDesc* scaled_input_pic;
     // lossless[s] is true if segment 's' is coded losslessly.
     bool lossless[MAX_SEGMENTS];
     bool mimic_only_tx_4x4;
