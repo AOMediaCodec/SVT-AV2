@@ -172,6 +172,7 @@ set(all_files
         initial_rc_results.h
         inter_prediction.c
         inter_prediction.h
+        inter_prediction_scale.c
         intra_prediction.c
         intra_prediction.h
         inv_transforms.h

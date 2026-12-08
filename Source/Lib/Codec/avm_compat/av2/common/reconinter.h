@@ -455,11 +455,32 @@ static INLINE void highbd_inter_predictor(
   }
 }
 
-// 8-bit version of highbd_inter_predictor() for an unscaled, non-IntraBC block, with the same samples at bd = 8
+// 8-bit version of highbd_inter_predictor() for a non-IntraBC block, with the same samples at bd = 8
 static INLINE void inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
                                        const SubpelParams *subpel_params, int w, int h, ConvolveParams *conv_params,
                                        const InterpFilterParams *interp_filters[2]) {
     assert(conv_params->do_average == 0 || conv_params->do_average == 1);
+    if (has_scale(subpel_params->xs, subpel_params->ys)) {
+        if (conv_params->is_compound) {
+            assert(conv_params->dst != NULL);
+        }
+        svt_av2_convolve_2d_scale_lbd(src,
+                                      src_stride,
+                                      dst,
+                                      dst_stride,
+                                      w,
+                                      h,
+                                      interp_filters[0]->filter_ptr,
+                                      interp_filters[0]->taps,
+                                      interp_filters[1]->filter_ptr,
+                                      interp_filters[1]->taps,
+                                      subpel_params->subpel_x,
+                                      subpel_params->xs,
+                                      subpel_params->subpel_y,
+                                      subpel_params->ys,
+                                      conv_params);
+        return;
+    }
     SubpelParams sp = *subpel_params;
     revert_scale_extra_bits(&sp);
     av2_convolve_2d_facade_lbd(

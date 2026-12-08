@@ -3510,20 +3510,81 @@ void dec_calc_subpel_params(const MV *const src_mv,
   }
 }
 
-// 8-bit version of dec_calc_subpel_params() for an unscaled reference: *pre points into the 8-bit reference pre_lbd
+// 8-bit version of dec_calc_subpel_params(): *pre points into the 8-bit reference pre_lbd
 static void dec_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
                                        const MACROBLOCKD *const xd, int mi_x, int mi_y,
                                        const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
                                        SubpelParams *subpel_params, int *src_stride, PadBlock *block,
                                        int use_optflow_refinement, MV32 *scaled_mv, int *subpel_x_mv,
                                        int *subpel_y_mv) {
-    (void)mi_x;
-    (void)mi_y;
-    // No scaled reference in SVT (cm->sf_identity)
-    assert(!av2_is_scaled(inter_pred_params->scale_factors));
-
+    const struct scale_factors *sf = inter_pred_params->scale_factors;
     const int bw = inter_pred_params->original_pu_width;
     const int bh = inter_pred_params->original_pu_height;
+    if (av2_is_scaled(sf)) {
+        // As the 16-bit version: the scaled position of the block, the sizes of the 16-bit view of the reference
+        const struct buf_2d *pre_buf = &inter_pred_params->ref_frame_buf;
+        int ssx = inter_pred_params->subsampling_x;
+        int ssy = inter_pred_params->subsampling_y;
+        int orig_pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
+        int orig_pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
+        if (use_optflow_refinement) {
+            orig_pos_y += ROUND_POWER_OF_TWO_SIGNED(src_mv->row * (1 << SUBPEL_BITS), MV_REFINE_PREC_BITS + ssy);
+            orig_pos_x += ROUND_POWER_OF_TWO_SIGNED(src_mv->col * (1 << SUBPEL_BITS), MV_REFINE_PREC_BITS + ssx);
+        } else {
+            orig_pos_y += src_mv->row * (1 << (1 - ssy));
+            orig_pos_x += src_mv->col * (1 << (1 - ssx));
+        }
+        int pos_y = sf->scale_value_y(orig_pos_y, sf);
+        int pos_x = sf->scale_value_x(orig_pos_x, sf);
+        pos_x += SCALE_EXTRA_OFF;
+        pos_y += SCALE_EXTRA_OFF;
+
+        const int top    = -AVM_LEFT_TOP_MARGIN_SCALED(ssy);
+        const int left   = -AVM_LEFT_TOP_MARGIN_SCALED(ssx);
+        const int bottom = (pre_buf->height + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
+        const int right  = (pre_buf->width + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
+        pos_y            = clamp(pos_y, top, bottom);
+        pos_x            = clamp(pos_x, left, right);
+
+        subpel_params->subpel_x = pos_x & SCALE_SUBPEL_MASK;
+        subpel_params->subpel_y = pos_y & SCALE_SUBPEL_MASK;
+        subpel_params->xs       = sf->x_step_q4;
+        subpel_params->ys       = sf->y_step_q4;
+
+        // Get reference block top left coordinate.
+        block->x0 = pos_x >> SCALE_SUBPEL_BITS;
+        block->y0 = pos_y >> SCALE_SUBPEL_BITS;
+
+        // Get reference block bottom right coordinate.
+        block->x1 = ((pos_x + (inter_pred_params->block_width - 1) * subpel_params->xs) >> SCALE_SUBPEL_BITS) + 1;
+        block->y1 = ((pos_y + (inter_pred_params->block_height - 1) * subpel_params->ys) >> SCALE_SUBPEL_BITS) + 1;
+
+        MV temp_mv = clamp_mv_to_umv_border_sb(xd,
+                                               src_mv,
+                                               bw,
+                                               bh,
+                                               use_optflow_refinement,
+                                               inter_pred_params->subsampling_x,
+                                               inter_pred_params->subsampling_y);
+        *scaled_mv = av2_scale_mv(&temp_mv, mi_x, mi_y, sf);
+        scaled_mv->row += SCALE_EXTRA_OFF;
+        scaled_mv->col += SCALE_EXTRA_OFF;
+
+        *subpel_x_mv = scaled_mv->col & SCALE_SUBPEL_MASK;
+        *subpel_y_mv = scaled_mv->row & SCALE_SUBPEL_MASK;
+
+        *pre        = pre_lbd->buf0 + block->y0 * pre_lbd->stride + block->x0;
+        *src_stride = pre_lbd->stride;
+
+        if (inter_pred_params->border_data.enable_bacp) {
+            subpel_params->x0 = block->x0;
+            subpel_params->x1 = block->x1;
+            subpel_params->y0 = block->y0;
+            subpel_params->y1 = block->y1;
+        }
+        return;
+    }
+
     // Get block position in current frame.
     int pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
     int pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
@@ -5701,9 +5762,9 @@ static void build_inter_predictors_sub8x8_lbd(const AV2_COMMON *cm, MACROBLOCKD 
       int ref = 0;
       const RefCntBuffer *ref_buf =
           get_ref_frame_buf(cm, this_mbmi->ref_frame[ref]);
-      //const struct scale_factors *ref_scale_factors =
-      //    get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
-      const struct scale_factors* const sf = NULL;// ref_scale_factors;
+      const struct scale_factors *ref_scale_factors =
+          get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
+      const struct scale_factors *const sf = ref_scale_factors;
       const struct buf_2d pre_buf = {
         NULL,
         (plane == 1) ? ref_buf->buf.u_buffer : ref_buf->buf.v_buffer,
@@ -6353,10 +6414,8 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                     int mi_x, int mi_y, uint8_t *dst, int dst_stride,
                                     const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func) {
-    // Filters with taps > 8 are only for encoder-side use, and SVT has no scaled reference (cm->sf_identity)
+    // Filters with taps > 8 are only for encoder-side use
     assert(mi->interp_fltr <= BILINEAR);
-    assert(!xd->block_ref_scale_factors[0] || !av2_is_scaled(xd->block_ref_scale_factors[0]));
-    assert(!has_second_ref(mi) || !xd->block_ref_scale_factors[1] || !av2_is_scaled(xd->block_ref_scale_factors[1]));
     if (is_sub8x8_inter(cm, xd, mi, plane, is_intrabc_block(mi, xd->tree_type))) {
         build_inter_predictors_sub8x8_lbd(cm, xd, plane, mi, mi_x, mi_y, dst, dst_stride, calc_subpel_params_func);
     } else {

@@ -143,8 +143,8 @@ void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *con
             src_stride);
         return;
     }
-    if (!xd) {
-        // As the 16-bit version without xd (av2_enc_build_one_inter_predictor_lbd()), unscaled here
+    if (!xd || av2_is_scaled(inter_pred_params->scale_factors)) {
+        // As the 16-bit version: scaled, or without xd (av2_enc_build_one_inter_predictor_lbd())
         const struct scale_factors *sf         = inter_pred_params->scale_factors;
         const struct buf_2d        *pre_buf    = &inter_pred_params->ref_frame_buf;
         int                         ssx        = inter_pred_params->subsampling_x;
@@ -192,9 +192,6 @@ void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *con
         *src_stride = pre_lbd->stride;
         return;
     }
-    // No scaled reference in SVT (cm->sf_identity)
-    assert(!av2_is_scaled(inter_pred_params->scale_factors));
-
     // These are part of the function signature to use this function through a
     // function pointer. See typedef of 'CalcSubpelParamsLbdFunc'.
     (void)mi_x;

@@ -93,6 +93,7 @@ set(multi_arch_files
     AvmLbdDrPredTest.cc
     AvmLbdIntraPredTest.cc
     AvmLbdMotionSearchTest.cc
+    AvmLbdScaledPredTest.cc
     AvmOptflowRefineTest.cc
     AvmRefinemvPadMcBorderTest.cc
     AvmTrellisQuantTest.cc

@@ -1491,7 +1491,7 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
   }
 }
 
-// 8-bit version of av2_highbd_warp_plane(). As there, references are not scaled (sf is unused)
+// 8-bit version of av2_highbd_warp_plane()
 void av2_warp_plane_lbd(WarpedMotionParams *wm, const uint8_t *const ref,
                         int width, int height, int stride,
                         uint8_t *const pred, int p_col, int p_row,
@@ -1500,8 +1500,7 @@ void av2_warp_plane_lbd(WarpedMotionParams *wm, const uint8_t *const ref,
                         ConvolveParams *conv_params,
                         const struct scale_factors *sf, int use_warp_bd_box,
                         PadBlock *warp_bd_box) {
-  const int is_scaled = 0;//sf ? av2_is_scaled(sf) : 0;
-  (void)sf;
+  const int is_scaled = sf ? av2_is_scaled(sf) : 0;
   assert(wm->wmtype <= AFFINE);
   if (wm->wmtype == ROTZOOM) {
     wm->wmmat[5] = wm->wmmat[2];
@@ -1517,12 +1516,21 @@ void av2_warp_plane_lbd(WarpedMotionParams *wm, const uint8_t *const ref,
                  wm->use_affine_filter ==
                      is_affine_shear_allowed(alpha, beta, gamma, delta)));
 
+  assert(IMPLIES(is_scaled, !wm->use_affine_filter));
+
   if (!wm->use_affine_filter || p_width < 8 || p_height < 8 || is_scaled) {
     WarpedMotionParams wm_scaled = *wm;
-    av2_ext_warp_affine_lbd(&wm_scaled.wmmat[0], ref, width, height,
-                            stride, pred, p_col, p_row, p_width, p_height,
-                            p_stride, subsampling_x, subsampling_y,
-                            conv_params, use_warp_bd_box, warp_bd_box);
+    if (is_scaled) {
+      svt_av2_ext_warp_affine_scaled_lbd(
+          &wm_scaled.wmmat[0], ref, width, height, stride, pred, p_col, p_row,
+          p_width, p_height, p_stride, subsampling_x, subsampling_y,
+          conv_params, sf, use_warp_bd_box, warp_bd_box);
+    } else {
+      av2_ext_warp_affine_lbd(&wm_scaled.wmmat[0], ref, width, height,
+                              stride, pred, p_col, p_row, p_width, p_height,
+                              p_stride, subsampling_x, subsampling_y,
+                              conv_params, use_warp_bd_box, warp_bd_box);
+    }
   } else {
     av2_warp_affine_lbd(mat, ref, width, height, stride, pred, p_col, p_row,
                         p_width, p_height, p_stride, subsampling_x,

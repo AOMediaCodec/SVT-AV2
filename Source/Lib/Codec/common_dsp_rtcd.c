@@ -887,6 +887,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c, av2_ext_highbd_warp_affine_sse4_1);
     SET_AVX2(av2_warp_affine_lbd, av2_warp_affine_lbd_c, av2_warp_affine_lbd_avx2);
     SET_SSE41(av2_ext_warp_affine_lbd, av2_ext_warp_affine_lbd_c, av2_ext_warp_affine_lbd_sse4_1);
+    SET_ONLY_C(svt_av2_convolve_2d_scale_lbd, svt_av2_convolve_2d_scale_lbd_c);
+    SET_ONLY_C(svt_av2_ext_warp_affine_scaled_lbd, svt_av2_ext_warp_affine_scaled_lbd_c);
 
     // AV2 generic deblocking filter, ported from AVM.
     SET_SSE41(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c, avm_highbd_lpf_horizontal_generic_sse4_1);
@@ -1807,6 +1809,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c);
     SET_NEON_NEON_I8MM_SVE(av2_warp_affine_lbd, av2_warp_affine_lbd_c, av2_warp_affine_lbd_neon, av2_warp_affine_lbd_neon_i8mm, av2_warp_affine_lbd_sve);
     SET_ONLY_C(av2_ext_warp_affine_lbd, av2_ext_warp_affine_lbd_c);
+    SET_ONLY_C(svt_av2_convolve_2d_scale_lbd, svt_av2_convolve_2d_scale_lbd_c);
+    SET_ONLY_C(svt_av2_ext_warp_affine_scaled_lbd, svt_av2_ext_warp_affine_scaled_lbd_c);
 
     // AV2 generic deblocking filter, ported from AVM. No NEON kernel exists in AVM.
     SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
@@ -2712,6 +2716,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c);
     SET_ONLY_C(av2_warp_affine_lbd, av2_warp_affine_lbd_c);
     SET_ONLY_C(av2_ext_warp_affine_lbd, av2_ext_warp_affine_lbd_c);
+    SET_ONLY_C(svt_av2_convolve_2d_scale_lbd, svt_av2_convolve_2d_scale_lbd_c);
+    SET_ONLY_C(svt_av2_ext_warp_affine_scaled_lbd, svt_av2_ext_warp_affine_scaled_lbd_c);
 
     // AV2 generic deblocking filter, ported from AVM.
     SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
