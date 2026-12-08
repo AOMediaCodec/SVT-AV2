@@ -74,6 +74,30 @@ PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MV_REFERE
     return ((ReferenceObject*)(pcs->ref_pic_ptr_array[rf]->object_ptr))->reference_picture;
 }
 
+// As the decoder sets them per block: a reference of a different size than the frame is predicted with its scale
+// factors (the TIP frame has the size of the frame). The second one of a single reference block is unused.
+void svt_av2_set_block_ref_scale_factors(const AV2_COMMON* cm, MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    for (int ref = 0; ref < 2; ref++) {
+        const MV_REFERENCE_FRAME          rf = mbmi->ref_frame[ref];
+        const struct scale_factors* const sf = is_inter_ref_frame(rf) ? get_ref_scale_factors_const(cm, rf) : NULL;
+        xd->block_ref_scale_factors[ref]     = sf ? sf : &cm->sf_identity;
+    }
+}
+
+bool svt_av2_has_scaled_ref(const AV2_COMMON* cm) {
+    if (frame_is_intra_only(cm)) {
+        return false;
+    }
+    for (int ref = 0; ref < cm->ref_frames_info.num_total_refs; ref++) {
+        const struct scale_factors* const sf = get_ref_scale_factors_const(cm, ref);
+        if (sf && av2_is_scaled(sf)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
 
 /**
@@ -346,6 +370,7 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
 
         SAVE_MI(mi0org, xd->mi[0]);
         SET_MI(xd->mi[0], &cand->mbmi);
+        svt_av2_set_block_ref_scale_factors(pcs->ppcs->av2_cm, xd);
 
         for (int ref = 0; ref < 2; ref++) {
             const PictureBufferDesc* const ref_pic = ref ? ref_pic_1 : ref_pic_0;
@@ -416,6 +441,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
 
     SAVE_MI(mi0org, xd->mi[0]);
     SET_MI(xd->mi[0], &cand->mbmi);
+    svt_av2_set_block_ref_scale_factors(pcs->ppcs->av2_cm, xd);
 
     pd->pre[0].buf0        = (uint16_t*)ref_pic_0->y_buffer;
     pd->pre[0].buf         = (uint16_t*)ref_pic_0->y_buffer;
@@ -1248,6 +1274,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av2(uint8_t hbd_md, ModeDecisionContext
     if (!ctx->uv_inter_comp_only) {
         copy_cand_to_xd(cand_bf, xd);
     }
+    svt_av2_set_block_ref_scale_factors(pcs->ppcs->av2_cm, xd);
     assert(IMPLIES(ctx->uv_inter_comp_only,
                    xd->mi[0]->mv[0].as_int == cand->mbmi.mv[0].as_int &&
                        xd->mi[0]->ref_frame[0] == cand->mbmi.ref_frame[0] &&

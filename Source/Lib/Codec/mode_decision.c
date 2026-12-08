@@ -639,12 +639,18 @@ static bool is_valid_mv_diff(ModeDecisionContext* ctx, const AV2_COMMON* const c
 // False when the reference does not exist.
 static bool svt2_set_ref_view(PictureControlSet* pcs, const MACROBLOCKD* xd, struct buf_2d* pre,
                               MV_REFERENCE_FRAME rf) {
-    const bool               lbd     = xd->bd == AVM_BITS_8;
-    const PictureBufferDesc* ref_pic = lbd ? svt_aom_get_ref_pic_buffer(pcs, rf)
-                                           : svt_aom_get_ref_pic16b_buffer(pcs, rf);
+    const bool         lbd     = xd->bd == AVM_BITS_8;
+    PictureBufferDesc* ref_pic = lbd ? svt_aom_get_ref_pic_buffer(pcs, rf) : svt_aom_get_ref_pic16b_buffer(pcs, rf);
     if (!ref_pic) {
         return false;
     }
+    // The searches take their references as unscaled (cm->sf_identity): one of another size is searched in its copy at
+    // the size of the frame, as AVM searches (av2_scale_references()).
+    svt_aom_use_scaled_rec_refs_if_needed(pcs,
+                                          pcs->ppcs->enhanced_pic,
+                                          pcs->ref_pic_ptr_array[rf]->object_ptr,
+                                          &ref_pic,
+                                          lbd ? SVT_8_BIT_MD : SVT_10_BIT_MD);
     pre->buf0        = lbd ? NULL : (uint16_t*)ref_pic->y_buffer;
     pre->buf         = pre->buf0;
     pre->stride      = (int)ref_pic->y_stride;
@@ -715,6 +721,9 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     if (has_second_ref(&cand->mbmi) && !svt2_set_ref_view(pcs, xd, &pd->pre[1], cand->mbmi.ref_frame[1])) {
         return false;
     }
+    // The search references are taken as unscaled (svt2_set_ref_view())
+    xd->block_ref_scale_factors[0] = &cm->sf_identity;
+    xd->block_ref_scale_factors[1] = &cm->sf_identity;
     // Destination buffer (16-bit pred_buf16). ctx->pred_buf16 is a flat [MAX_SB_SQUARE]
     // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
     pd->dst.buf    = ctx->pred_buf16[0];
@@ -1384,6 +1393,9 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
         pd->pre[1] = saved_pre1;
         return;
     }
+    // The search references are taken as unscaled (svt2_set_ref_view())
+    xd->block_ref_scale_factors[0] = &cm->sf_identity;
+    xd->block_ref_scale_factors[1] = &cm->sf_identity;
 
     const MB_MODE_INFO saved_mi = *xd->mi[0];
     *xd->mi[0]                  = base_cand->mbmi;
@@ -1690,6 +1702,7 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     MB_MODE_INFO* mi0org;
     SAVE_MI(mi0org, xd->mi[0]);
     SET_MI(xd->mi[0], mbmi);
+    svt_av2_set_block_ref_scale_factors(cm, xd);
     const bool allowed = is_warpmv ? allow_warp_inter_intra(mbmi)
                                    : (motion_mode_allowed(cm, xd, NULL, mbmi) & (1 << INTERINTRA)) != 0;
     if (!allowed || !av2_check_newmv_joint_nonzero(cm, x)) {

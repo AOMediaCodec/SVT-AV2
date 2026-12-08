@@ -517,8 +517,7 @@ void av2_get_shear_params(WarpedMotionParams *wm, const struct scale_factors *sf
   const int16_t max_value = INT16_MAX - (1 << (WARP_PARAM_REDUCE_BITS - 1));
 
   // Always use 4x4 warp in scale of across-scale
-  (void)sf;
-  const int is_scaled = 0;// sf ? av2_is_scaled(sf) : 0;
+  const int is_scaled = sf ? av2_is_scaled(sf) : 0;
   const int32_t *mat = wm->wmmat;
 
   wm->alpha =
@@ -1454,7 +1453,7 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
                            ConvolveParams *conv_params,
                            const struct scale_factors *sf, int use_warp_bd_box,
                            PadBlock *warp_bd_box) {
-  const int is_scaled = 0;//sf ? av2_is_scaled(sf) : 0;
+  const int is_scaled = sf ? av2_is_scaled(sf) : 0;
   assert(wm->wmtype <= AFFINE);
   if (wm->wmtype == ROTZOOM) {
     wm->wmmat[5] = wm->wmmat[2];

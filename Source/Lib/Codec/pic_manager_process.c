@@ -152,6 +152,15 @@ static ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint
     return NULL;
 }
 
+// The implicit ref map is only used when every slot has the size of the frame: the ranking
+// (svt_av2_get_implicit_ref_frames()) gives each slot the size of the frame, and the resolution independent ranking that
+// the frame size from a reference takes with an implicit map is not ported. With resize, the frames that have a slot of
+// another size in the DPB have an explicit map.
+static bool ref_same_size(const ReferenceObject* ref_obj, const AV2_COMMON* cm) {
+    return ref_obj->mi_cols == cm->mi_params.mi_cols && ref_obj->mi_rows == cm->mi_params.mi_rows &&
+        ref_obj->avm_ref_buf.buf.y_crop_width == cm->width && ref_obj->avm_ref_buf.buf.y_crop_height == cm->height;
+}
+
 // Reorder the refs to the implicit ref ranking (done after ME, once the refs' base_q_idx is known)
 static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentControlSet* ppcs) {
     AV2_COMMON* const           cm     = ppcs->av2_cm;
@@ -182,7 +191,7 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
             return;
         }
         const ReferenceObject* ref_obj = (const ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
-        if (ref_obj->mi_cols != cm->mi_params.mi_cols || ref_obj->mi_rows != cm->mi_params.mi_rows) {
+        if (!ref_same_size(ref_obj, cm)) {
             return;
         }
         slots[slot].valid        = true;
@@ -313,7 +322,7 @@ static bool implicit_ref_frame_map_matches(EncodeContext* enc_ctx, PictureParent
             return false;
         }
         const ReferenceObject* ref_obj = (const ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
-        if (ref_obj->mi_cols != cm->mi_params.mi_cols || ref_obj->mi_rows != cm->mi_params.mi_rows) {
+        if (!ref_same_size(ref_obj, cm)) {
             return false;
         }
         slots[slot].valid        = true;
@@ -377,6 +386,26 @@ static void set_ref_crop_size(YV12_BUFFER_CONFIG* buf, int width, int height) {
     buf->uv_crop_height = (height + buf->subsampling_y) >> buf->subsampling_y;
     buf->render_width   = width;
     buf->render_height  = height;
+}
+
+// The scale factors of the references, from their signalled size, as the decoder sets them up
+// (read_uncompressed_header()). The TIP frame has the size of the frame. The slots that are not references are identity.
+static void setup_ref_scale_factors(AV2_COMMON* cm, bool is_inter) {
+    for (int i = 0; i < REF_FRAMES; i++) {
+        av2_setup_scale_factors_for_frame(&cm->ref_scale_factors[i], cm->width, cm->height, cm->width, cm->height);
+    }
+    for (int i = 0; is_inter && i < cm->ref_frames_info.num_total_refs; ++i) {
+        const RefCntBuffer* const ref_buf = get_ref_frame_buf(cm, i);
+        if (!ref_buf) {
+            continue;
+        }
+        struct scale_factors* const sf = get_ref_scale_factors(cm, i);
+        av2_setup_scale_factors_for_frame(
+            sf, ref_buf->buf.y_crop_width, ref_buf->buf.y_crop_height, cm->width, cm->height);
+        // The references are selected within 1/16x..2x of the frame size (valid_ref_frame_size())
+        assert(av2_is_valid_scale(sf));
+    }
+    av2_setup_scale_factors_for_frame(&cm->tip_ref.scale_factor, cm->width, cm->height, cm->width, cm->height);
 }
 
 // The MFMV maps are allocated at the sequence max size. Their rows are those of the coded size of the frame (the
@@ -1182,6 +1211,8 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
 #endif
                 }
             }
+
+            setup_ref_scale_factors(av2_cm, entry_ppcs->slice_type == B_SLICE);
 
             if (av2_cm->seq_params.order_hint_info.enable_ref_frame_mvs) {
                 // MFMV fields are only needed in the closed loop, so they are allocated in the pcs

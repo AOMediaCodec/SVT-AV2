@@ -139,8 +139,8 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
                               const SubpelParams *subpel_params) {
 //   assert(IMPLIES(inter_pred_params->conv_params.is_compound,
 //                  inter_pred_params->conv_params.dst != NULL));
-//   assert(IMPLIES(av2_is_scaled(inter_pred_params->scale_factors),
-//                  av2_is_valid_scale(inter_pred_params->scale_factors)));
+  assert(IMPLIES(av2_is_scaled(inter_pred_params->scale_factors),
+                 av2_is_valid_scale(inter_pred_params->scale_factors)));
   // TODO(jingning): av2_warp_plane() can be further cleaned up.
   if (inter_pred_params->mode == WARP_PRED) {
     av2_warp_plane(
@@ -3006,9 +3006,9 @@ static void build_inter_predictors_sub8x8(
       int ref = 0;
       const RefCntBuffer *ref_buf =
           get_ref_frame_buf(cm, this_mbmi->ref_frame[ref]);
-      //const struct scale_factors *ref_scale_factors =
-      //    get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
-      const struct scale_factors* const sf = NULL;// ref_scale_factors;
+      const struct scale_factors *ref_scale_factors =
+          get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
+      const struct scale_factors *const sf = ref_scale_factors;
       const struct buf_2d pre_buf = {
         NULL,
         (plane == 1) ? ref_buf->buf.u_buffer : ref_buf->buf.v_buffer,
@@ -3462,10 +3462,7 @@ void dec_calc_subpel_params(const MV *const src_mv,
     temp_mv = clamp_mv_to_umv_border_sb(
         xd, src_mv, bw, bh, use_optflow_refinement,
         inter_pred_params->subsampling_x, inter_pred_params->subsampling_y);
-    //*scaled_mv =  av2_scale_mv(&temp_mv, mi_x, mi_y, sf);
-    scaled_mv->row = temp_mv.row;
-    scaled_mv->col = temp_mv.col;
-
+    *scaled_mv = av2_scale_mv(&temp_mv, mi_x, mi_y, sf);
     scaled_mv->row += SCALE_EXTRA_OFF;
     scaled_mv->col += SCALE_EXTRA_OFF;
 

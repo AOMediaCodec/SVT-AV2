@@ -70,6 +70,13 @@ void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE m
                                               int bd);
 #define av2_build_compound_diffwtd_mask_highbd av2_build_compound_diffwtd_mask_highbd_c
 
+void av2_highbd_convolve_2d_scale_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                    const InterpFilterParams* filter_params_x,
+                                    const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                    const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
+                                    ConvolveParams* conv_params, int bd);
+#define av2_highbd_convolve_2d_scale av2_highbd_convolve_2d_scale_c
+
 void av2_fwd_cross_chroma_tx_block_c(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size, CctxType cctx_type,
                                      int bd);
 void av2_fwd_cross_chroma_tx_block_avx2(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size, CctxType cctx_type,

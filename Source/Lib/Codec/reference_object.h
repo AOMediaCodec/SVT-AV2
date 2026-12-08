@@ -22,6 +22,8 @@ typedef struct ReferenceObject {
     PictureBufferDesc* reference_picture;
     PictureBufferDesc* reference_picture16b; // 16-bit (uint16_t per sample) copy, used by AVM inter pred
     PictureBufferDesc* downscaled_reference_picture[NUM_RESIZE_SCALES + 1];
+    // 10-bit encodes: 16-bit copies of the downscaled reference pictures, for the 16-bit motion searches
+    PictureBufferDesc* downscaled_reference_picture16b[NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
 
@@ -106,6 +108,7 @@ typedef struct TplReferenceObjectDescInitData {
  * Extern Function Declarations
  **************************************/
 SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+uint16_t     svt_aom_get_ref_border(uint16_t sb_size, bool resize);
 SvtErrorType svt_reference_object_reset(ReferenceObject* obj, SequenceControlSet* scs, uint16_t width, uint16_t height);
 
 SvtErrorType svt_pa_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);

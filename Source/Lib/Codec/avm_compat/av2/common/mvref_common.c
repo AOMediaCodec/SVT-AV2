@@ -2311,7 +2311,7 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
                 const int valid_model = get_model_from_corner_mvs(
                     &cand_warp_param, pts, valid_points, mvs_32,
                     xd->mi[0]->sb_type[PLANE_TYPE_Y],
-                    NULL );//get_ref_scale_factors_const(cm, ref_frame));
+                    get_ref_scale_factors_const(cm, ref_frame));
                 if (valid_model && !cand_warp_param.invalid) {
                 insert_neighbor_warp_candidate(warp_param_stack, &cand_warp_param,
                                                 *valid_num_warp_candidates,

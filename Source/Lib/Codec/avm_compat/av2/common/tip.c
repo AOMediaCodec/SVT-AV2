@@ -254,8 +254,8 @@ static void tip_config_tip_parameter(AV2_COMMON *cm) {
   }
   tip_ref->ref_frame_buffer[0] = ref0_frame_buf;
   tip_ref->ref_frame_buffer[1] = ref1_frame_buf;
-  tip_ref->ref_scale_factor[0] = &cm->sf_identity;//get_ref_scale_factors_const(cm, nearest_rf[0]);
-  tip_ref->ref_scale_factor[1] = &cm->sf_identity;//get_ref_scale_factors_const(cm, nearest_rf[1]);
+  tip_ref->ref_scale_factor[0] = get_ref_scale_factors_const(cm, nearest_rf[0]);
+  tip_ref->ref_scale_factor[1] = get_ref_scale_factors_const(cm, nearest_rf[1]);
   tip_ref->ref_frames_offset_sf[0] =
       tip_derive_scale_factor(cur_to_ref0_offset, ref_frames_offset);
   tip_ref->ref_frames_offset_sf[1] =

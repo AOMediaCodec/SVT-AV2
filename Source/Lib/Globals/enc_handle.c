@@ -1200,12 +1200,8 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
     ref_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     ref_pic_buf_desc_init_data.sb_total_count     = scs->sb_total_count;
     ref_pic_buf_desc_init_data.b64_total_count    = scs->b64_total_count;
-    uint16_t padding                              = scs->super_block_size + 32;
-    if (scs->static_config.resize_mode > RESIZE_NONE) {
-        padding += scs->super_block_size;
-    }
-
-    ref_pic_buf_desc_init_data.border            = padding;
+    ref_pic_buf_desc_init_data.border            = svt_aom_get_ref_border(scs->super_block_size,
+                                                                          scs->static_config.resize_mode > RESIZE_NONE);
     ref_pic_buf_desc_init_data.mfmv              = scs->mfmv_enabled;
     // Hsan: split_mode is set @ eb_reference_object_ctor() as both unpacked reference and packed reference are needed for a 10BIT input; unpacked reference @ MD, and packed reference @ EP
 

@@ -1315,11 +1315,14 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // Point the search's reference plane at the reference, offset to this block: 8-bit encodes search at 8 bits on
     // the 8-bit reference and source views, 10-bit encodes on the 16-bit ones; each depth clears the other's
     // reference view. The source views of the block (8-bit and 16-bit) are set at the start of the block.
-    // Reference scaling is not handled here, matching svt_aom_inter_pu_prediction_av2(): the AV2
-    // prediction path does not support scaled references yet either.
+    // The search takes the reference as unscaled (cm->sf_identity): an 8-bit reference of another size is searched in
+    // its copy at the size of the frame, as AVM searches (av2_scale_references()).
     struct macroblockd_plane* const pd = &xd->plane[0];
+    xd->block_ref_scale_factors[0]     = &cm->sf_identity;
     if (xd->bd == AVM_BITS_8) {
-        PictureBufferDesc* const ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, ref);
+        PictureBufferDesc* ref_pic8 = svt_aom_get_ref_pic8_buffer(pcs, ref);
+        svt_aom_use_scaled_rec_refs_if_needed(
+            pcs, pcs->ppcs->enhanced_pic, pcs->ref_pic_ptr_array[ref]->object_ptr, &ref_pic8, SVT_8_BIT_MD);
         pd->pre[0].buf8        = ref_pic8->buffer[0] + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic8->y_stride;
         pd->pre[0].stride8     = ref_pic8->y_stride;
         pd->pre[0].buf0        = NULL;
@@ -1330,8 +1333,10 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
         pd->pre[0].crop_width  = ref_pic8->width;
         pd->pre[0].crop_height = ref_pic8->height;
     } else {
-        PictureBufferDesc* const ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, ref);
-        uint16_t* const          ref_base  = (uint16_t*)ref_pic16->buffer[0];
+        PictureBufferDesc* ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, ref);
+        svt_aom_use_scaled_rec_refs_if_needed(
+            pcs, pcs->ppcs->enhanced_pic, pcs->ref_pic_ptr_array[ref]->object_ptr, &ref_pic16, SVT_10_BIT_MD);
+        uint16_t* const ref_base           = (uint16_t*)ref_pic16->buffer[0];
         pd->pre[0].buf0                    = ref_base;
         pd->pre[0].buf                     = ref_base + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic16->y_stride;
         pd->pre[0].stride                  = ref_pic16->y_stride;

@@ -20,6 +20,7 @@
 #include "resource_coordination_process.h"
 #include "md_config_process.h"
 #include "enc_mode_config.h"
+#include "reference_object.h"
 #include "avm_compat/av2/common/gdf.h"
 #include "avm_compat/avm_scale/yv12config.h"
 #include "svt_malloc.h"
@@ -248,11 +249,9 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
     input_pic_buf_desc_init_data.bit_depth          = scs->encoder_bit_depth;
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     input_pic_buf_desc_init_data.color_format       = scs->static_config.encoder_color_format;
-    uint16_t padding                                = scs->super_block_size + 32;
-    if (scs->static_config.resize_mode > RESIZE_NONE) {
-        padding += scs->super_block_size;
-    }
-    input_pic_buf_desc_init_data.border     = padding;
+    // The border of the references, which are made from the recon
+    input_pic_buf_desc_init_data.border     = svt_aom_get_ref_border(scs->super_block_size,
+                                                                     scs->static_config.resize_mode > RESIZE_NONE);
     input_pic_buf_desc_init_data.split_mode = false;
 
     //  Reconstructed Picture Buffer
@@ -292,11 +291,9 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
     input_pic_buf_desc_init_data.bit_depth          = init_data_ptr->bit_depth;
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     input_pic_buf_desc_init_data.color_format       = init_data_ptr->color_format;
-    uint16_t padding                                = init_data_ptr->sb_size + 32;
-    if (init_data_ptr->is_scale) {
-        padding += init_data_ptr->sb_size;
-    }
-    input_pic_buf_desc_init_data.border     = padding;
+    // The border of the references, which are made from the recon
+    input_pic_buf_desc_init_data.border     = svt_aom_get_ref_border((uint16_t)init_data_ptr->sb_size,
+                                                                     init_data_ptr->is_scale);
     input_pic_buf_desc_init_data.split_mode = false;
 
     object_ptr->recon_pic_16bit = NULL;

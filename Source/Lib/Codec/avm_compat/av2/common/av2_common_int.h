@@ -64,6 +64,8 @@ extern "C" {
 /* clang-format off */
 
 //--- From scale.h
+#define REF_SCALE_SHIFT 14
+#define REF_NO_SCALE (1 << REF_SCALE_SHIFT)
 #define REF_INVALID_SCALE -1
 
 struct scale_factors {
@@ -78,6 +80,7 @@ struct scale_factors {
   int64_t (*scale_value_warp_y)(int64_t val, const struct scale_factors *sf);
 };
 
+MV32 av2_scale_mv(const MV *mv, int x, int y, const struct scale_factors *sf);
 
 void av2_setup_scale_factors_for_frame(struct scale_factors *sf, int other_w,
                                        int other_h, int this_w, int this_h);
@@ -89,10 +92,9 @@ static INLINE int av2_is_valid_scale(const struct scale_factors *sf) {
 }
 
 static INLINE int av2_is_scaled(const struct scale_factors *sf) {
-  (void)sf;
-  //assert(sf != NULL);
-  return 0;//av2_is_valid_scale(sf) &&
-         //(sf->x_scale_fp != REF_NO_SCALE || sf->y_scale_fp != REF_NO_SCALE);
+  assert(sf != NULL);
+  return av2_is_valid_scale(sf) &&
+         (sf->x_scale_fp != REF_NO_SCALE || sf->y_scale_fp != REF_NO_SCALE);
 }
 //--- From scale.h
 
@@ -2179,7 +2181,7 @@ typedef struct TIP_Buffer {
   /*!
    * Scale factors of tip frame.
    */
-  //struct scale_factors scale_factor;
+  struct scale_factors scale_factor;
 } TIP;
 
 /*!
@@ -2639,7 +2641,7 @@ typedef struct AV2Common {
    * for a reference frame, if it has different dimensions than the coded
    * dimensions of the current frame.
    */
-  //struct scale_factors ref_scale_factors[REF_FRAMES];
+  struct scale_factors ref_scale_factors[REF_FRAMES];
 
   /*!
    * For decoder, ref_frame_map[i] maps reference type 'i' to a pointer to
@@ -3591,23 +3593,23 @@ static INLINE RefCntBuffer *get_ref_frame_buf(
 
 // Both const and non-const versions of this function are provided so that it
 // can be used with a const AV2_COMMON if needed.
-// static INLINE const struct scale_factors *get_ref_scale_factors_const(
-//     const AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
-//   if (is_tip_ref_frame(ref_frame)) {
-//     return &cm->tip_ref.scale_factor;
-//   }
-//   const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
-//   return (map_idx != INVALID_IDX) ? &cm->ref_scale_factors[map_idx] : NULL;
-// }
+static INLINE const struct scale_factors *get_ref_scale_factors_const(
+    const AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
+  if (is_tip_ref_frame(ref_frame)) {
+    return &cm->tip_ref.scale_factor;
+  }
+  const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
+  return (map_idx != INVALID_IDX) ? &cm->ref_scale_factors[map_idx] : NULL;
+}
 
-// static INLINE struct scale_factors *get_ref_scale_factors(
-//     AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
-//   if (is_tip_ref_frame(ref_frame)) {
-//     return &cm->tip_ref.scale_factor;
-//   }
-//   const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
-//   return (map_idx != INVALID_IDX) ? &cm->ref_scale_factors[map_idx] : NULL;
-// }
+static INLINE struct scale_factors *get_ref_scale_factors(
+    AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
+  if (is_tip_ref_frame(ref_frame)) {
+    return &cm->tip_ref.scale_factor;
+  }
+  const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
+  return (map_idx != INVALID_IDX) ? &cm->ref_scale_factors[map_idx] : NULL;
+}
 
 // static INLINE RefCntBuffer *get_primary_ref_frame_buf(
 //     const AV2_COMMON *const cm, int primary_ref_frame) {
@@ -5775,16 +5777,15 @@ static INLINE int opfl_allowed_cur_refs_bsize(const AV2_COMMON *cm,
                            cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[1]]);
   }
 
-  // TODO: re-add is scaled logic
-  //if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-  //  if (av2_is_scaled(cm->tip_ref.ref_scale_factor[0]) ||
-  //      av2_is_scaled(cm->tip_ref.ref_scale_factor[1]))
-  //    return 0;
-  //} else {
-  //  if (av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[0])) ||
-  //      av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[1])))
-  //    return 0;
-  //}
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+    if (av2_is_scaled(cm->tip_ref.ref_scale_factor[0]) ||
+        av2_is_scaled(cm->tip_ref.ref_scale_factor[1]))
+      return 0;
+  } else {
+    if (av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[0])) ||
+        av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[1])))
+      return 0;
+  }
 
   // Allow for all two-sided refs
   return (d0 <= 0) ^ (d1 <= 0);

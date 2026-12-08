@@ -18,6 +18,7 @@
 #include "utility.h"
 #include "enc_mode_config.h"
 #include "enc_ccso.h"
+#include "avm_compat/av2/common/blockd.h"
 
 // Link avm_ref_buf to the actual ref pic buffers
 static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
@@ -109,8 +110,25 @@ static void svt_reference_object_dctor(Ptr p) {
         if (obj->downscaled_reference_picture[resize_denom_idx] != NULL) {
             SVT_DELETE(obj->downscaled_reference_picture[resize_denom_idx]);
         }
+        if (obj->downscaled_reference_picture16b[resize_denom_idx] != NULL) {
+            SVT_DELETE(obj->downscaled_reference_picture16b[resize_denom_idx]);
+        }
         SVT_DESTROY_MUTEX(obj->resize_mutex[resize_denom_idx]);
     }
+}
+
+// The border of the reference pictures. With resize, a reference of another size is predicted with the scaled position
+// of the block, which AVM clamps to AVM_LEFT_TOP_MARGIN_PX(0) = AVM_BORDER_IN_PIXELS - AVM_INTERP_EXTEND pixels above
+// and left of the picture (dec_calc_subpel_params()), and the filter reads 3 more. AVM's encoder has a border of
+// AVM_BORDER_IN_PIXELS for this; its decoder extends the edge pixels into a block buffer, which gives the same samples.
+// The recon pictures they are made from have the same border.
+uint16_t svt_aom_get_ref_border(uint16_t sb_size, bool resize) {
+    uint16_t padding = sb_size + 32;
+    if (resize) {
+        padding += sb_size;
+        padding = (uint16_t)AOMMAX(padding, AVM_BORDER_IN_PIXELS);
+    }
+    return padding;
 }
 
 /*
@@ -128,12 +146,8 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
     picture_buffer_desc_init_data_ptr.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     picture_buffer_desc_init_data_ptr.sb_total_count     = scs->sb_total_count;
     picture_buffer_desc_init_data_ptr.b64_total_count    = scs->b64_total_count;
-    uint16_t padding                                     = scs->super_block_size + 32;
-    if (scs->static_config.resize_mode > RESIZE_NONE) {
-        padding += scs->super_block_size;
-    }
-
-    picture_buffer_desc_init_data_ptr.border            = padding;
+    picture_buffer_desc_init_data_ptr.border = svt_aom_get_ref_border(scs->super_block_size,
+                                                                      scs->static_config.resize_mode > RESIZE_NONE);
     picture_buffer_desc_init_data_ptr.mfmv              = scs->mfmv_enabled;
 
     picture_buffer_desc_init_data_ptr.split_mode = false;
@@ -212,8 +226,9 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     // set all supplemental downscaled reference picture pointers to NULL
     const bool scaling_enabled = ref_init_ptr->static_config->resize_mode > RESIZE_NONE;
     for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
-        ref_object->downscaled_reference_picture[resize_denom_idx] = NULL;
-        ref_object->downscaled_picture_number[resize_denom_idx]    = (uint64_t)~0;
+        ref_object->downscaled_reference_picture[resize_denom_idx]    = NULL;
+        ref_object->downscaled_reference_picture16b[resize_denom_idx] = NULL;
+        ref_object->downscaled_picture_number[resize_denom_idx]       = (uint64_t)~0;
         if (scaling_enabled) {
             SVT_CREATE_MUTEX(ref_object->resize_mutex[resize_denom_idx]);
         }

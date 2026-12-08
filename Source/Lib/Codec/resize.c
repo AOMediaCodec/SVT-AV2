@@ -1485,6 +1485,22 @@ static void scale_input_references(PictureParentControlSet* pcs, resize_params_t
     svt_release_mutex(src_object->resize_mutex[resize_denom_idx]);
 }
 
+// 10-bit encodes: the 16-bit (non-split) copy of a reference picture at the size of the frame
+static SvtErrorType allocate_downscaled_reference_pic16b(PictureBufferDesc**      downscaled_reference_picture_ptr,
+                                                         PictureBufferDesc*       picture_ptr_for_reference,
+                                                         PictureParentControlSet* pcs) {
+    PictureBufferDescInitData init_data = {0};
+    init_data.max_width                 = pcs->frame_width;
+    init_data.max_height                = pcs->frame_height;
+    init_data.bit_depth                 = SVT_TEN_BIT;
+    init_data.color_format              = pcs->scs->static_config.encoder_color_format;
+    init_data.buffer_enable_mask        = PICTURE_BUFFER_DESC_FULL_MASK;
+    init_data.border                    = picture_ptr_for_reference->border;
+    init_data.split_mode                = false;
+    SVT_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
+    return SVT_ErrorNone;
+}
+
 /*
  * Allocate memory and perform scaling of the reconstructed reference pictures
  * to match with the input picture resolution
@@ -1531,6 +1547,13 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
                 down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
                 do_resize        = true;
             }
+            // 10-bit encodes: a 16-bit copy too, made from the 16-bit reference
+            if (ref_object->reference_picture16b && !ref_object->downscaled_reference_picture16b[resize_denom_idx]) {
+                allocate_downscaled_reference_pic16b(&ref_object->downscaled_reference_picture16b[resize_denom_idx],
+                                                     ref_object->reference_picture16b,
+                                                     ppcs);
+                do_resize = true;
+            }
 
             // skip the duplicated scaling on the same reference picture
             if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
@@ -1548,6 +1571,19 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
                                      down_ref_pic8bit->packed_flag,
                                      PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
                                      0); // is_2bcompress
+                PictureBufferDesc* const down_ref_pic16b =
+                    ref_object->downscaled_reference_picture16b[resize_denom_idx];
+                if (down_ref_pic16b) {
+                    svt_aom_resize_frame(ref_object->reference_picture16b,
+                                         down_ref_pic16b,
+                                         down_ref_pic16b->bit_depth,
+                                         num_planes,
+                                         ss_x,
+                                         ss_y,
+                                         down_ref_pic16b->packed_flag,
+                                         PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
+                                         0); // is_2bcompress
+                }
 
                 ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
             }
@@ -1565,8 +1601,11 @@ void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, PictureBuffer
                                            ReferenceObject* ref_obj, PictureBufferDesc** ref_pic, uint8_t hbd_md) {
     if ((*ref_pic)->width != input_pic->width) {
         uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->ppcs->resize_denom);
-        UNUSED(hbd_md);
-        {
+        // hbd_md: the 16-bit copy (10-bit encodes)
+        if (hbd_md) {
+            assert(ref_obj->downscaled_reference_picture16b[resize_denom_idx] != NULL);
+            *ref_pic = ref_obj->downscaled_reference_picture16b[resize_denom_idx];
+        } else {
             assert(ref_obj->downscaled_reference_picture[resize_denom_idx] != NULL);
             *ref_pic = ref_obj->downscaled_reference_picture[resize_denom_idx];
         }

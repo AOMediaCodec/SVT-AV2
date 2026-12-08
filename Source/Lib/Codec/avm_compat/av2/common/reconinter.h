@@ -418,9 +418,9 @@ void av2_init_warp_params(InterPredParams *inter_pred_params,
                           const WarpTypesAllowed *warp_types, int ref,
                           const MACROBLOCKD *xd, const MB_MODE_INFO *mi);
 //
-// static INLINE int has_scale(int xs, int ys) {
-//   return xs != SCALE_SUBPEL_SHIFTS || ys != SCALE_SUBPEL_SHIFTS;
-// }
+static INLINE int has_scale(int xs, int ys) {
+  return xs != SCALE_SUBPEL_SHIFTS || ys != SCALE_SUBPEL_SHIFTS;
+}
 
 static INLINE void revert_scale_extra_bits(SubpelParams *sp) {
   sp->subpel_x >>= SCALE_EXTRA_BITS;
@@ -439,20 +439,20 @@ static INLINE void highbd_inter_predictor(
     ConvolveParams *conv_params, const InterpFilterParams *interp_filters[2],
     int bd, int is_intrabc) {
   assert(conv_params->do_average == 0 || conv_params->do_average == 1);
-//   const int is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
-//   if (is_scaled) {
-//     assert(is_intrabc == 0);
-//     av2_highbd_convolve_2d_facade(
-//         src, src_stride, dst, dst_stride, w, h, interp_filters,
-//         subpel_params->subpel_x, subpel_params->xs, subpel_params->subpel_y,
-//         subpel_params->ys, 1, conv_params, bd, is_intrabc);
-//   } else {
+  const int is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
+  if (is_scaled) {
+    assert(is_intrabc == 0);
+    av2_highbd_convolve_2d_facade(
+        src, src_stride, dst, dst_stride, w, h, interp_filters,
+        subpel_params->subpel_x, subpel_params->xs, subpel_params->subpel_y,
+        subpel_params->ys, 1, conv_params, bd, is_intrabc);
+  } else {
     SubpelParams sp = *subpel_params;
     revert_scale_extra_bits(&sp);
      av2_highbd_convolve_2d_facade(
          src, src_stride, dst, dst_stride, w, h, interp_filters, sp.subpel_x,
          sp.xs, sp.subpel_y, sp.ys, 0, conv_params, bd, is_intrabc);
-//   }
+  }
 }
 
 // 8-bit version of highbd_inter_predictor() for an unscaled, non-IntraBC block, with the same samples at bd = 8
@@ -791,24 +791,23 @@ static INLINE int is_refinemv_allowed_reference(const AV2_COMMON *cm,
   // following logic for parsing is not reliable, so DMVR is disabled.
   if (frame_is_sframe(cm)) return 0;
 
-  // TODO: re-add is_scaled checks
-  //if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
-  //     get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
-  //    (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
-  //     get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
-  //  return 0;
+  if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
+       get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
+      (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
+       get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
+    return 0;
 
-  //// If one of the reference frame is different resolution than the current
-  //// frame, refinemv is disabled.
-  //const struct scale_factors *const sf0 =
-  //    is_tip ? cm->tip_ref.ref_scale_factor[0]
-  //           : get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
-  //const struct scale_factors *const sf1 =
-  //    is_tip ? cm->tip_ref.ref_scale_factor[1]
-  //           : get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
-  //if (av2_is_scaled(sf0) || av2_is_scaled(sf1)) {
-  //  return 0;
-  //}
+  // If one of the reference frame is different resolution than the current
+  // frame, refinemv is disabled.
+  const struct scale_factors *const sf0 =
+      is_tip ? cm->tip_ref.ref_scale_factor[0]
+             : get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+  const struct scale_factors *const sf1 =
+      is_tip ? cm->tip_ref.ref_scale_factor[1]
+             : get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
+  if (av2_is_scaled(sf0) || av2_is_scaled(sf1)) {
+    return 0;
+  }
 
   if (is_tip) {
     d0 = cm->tip_ref.ref_offset[0];
@@ -1315,23 +1314,22 @@ static INLINE int av2_allow_bawp(const AV2_COMMON *const cm,
   // following logic for parsing is not reliable, so we disable BAWP.
   if (frame_is_sframe(cm)) return 0;
 
-  // TODO: re-add logic for is scaled
-  //if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
-  //     get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
-  //    (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
-  //     get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
-  //  return 0;
+  if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
+       get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
+      (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
+       get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
+    return 0;
 
-  //// If one of the reference frame is different resolution than the current
-  //// frame, bawp is disabled.
-  //const struct scale_factors *const sf0 =
-  //    get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
-  //const struct scale_factors *const sf1 =
-  //    get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
-  //if ((sf0 != NULL && av2_is_scaled(sf0)) ||
-  //    (sf1 != NULL && av2_is_scaled(sf1))) {
-  //  return 0;
-  //}
+  // If one of the reference frame is different resolution than the current
+  // frame, bawp is disabled.
+  const struct scale_factors *const sf0 =
+      get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+  const struct scale_factors *const sf1 =
+      get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
+  if ((sf0 != NULL && av2_is_scaled(sf0)) ||
+      (sf1 != NULL && av2_is_scaled(sf1))) {
+    return 0;
+  }
   if (mbmi->mode == WARP_NEWMV) return 0;
   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y], mi_row,

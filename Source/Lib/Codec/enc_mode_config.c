@@ -6,6 +6,7 @@
 #include "aom_dsp_rtcd.h"
 #include "mode_decision.h"
 #include "coding_loop.h"
+#include "enc_inter_prediction.h"
 #include "utility.h"
 #include "avm_compat/av2/encoder/pickcdef.h"
 #include "avm_compat/av2/common/intra_dip.h"
@@ -7378,8 +7379,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
+    // No warp (and its model searches, which take the references as unscaled) with a reference of another size
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_resize_enabled ||
+        pcs->ppcs->frame_resize_enabled || svt_av2_has_scaled_ref(av2_cm) ||
         (enc_mode >= ENC_M5 && ppcs->temporal_layer_index >= 3 && get_parent_warp_usage(pcs) < 60)) {
         pcs->wm_level = 0;
     } else {
