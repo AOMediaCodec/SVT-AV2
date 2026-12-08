@@ -1684,6 +1684,89 @@ static SvtErrorType allocate_downscaled_reference_pic16b(PictureBufferDesc**    
     return SVT_ErrorNone;
 }
 
+// avm_highbd_convolve8_c() on 8-bit samples (the same arithmetic as at bd = 8): 2-D 8-tap convolution with steps in
+// 1/16 pel, for w x h up to 16 x 16
+void svt_av2_convolve8_scaled_8bit(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride,
+                                   const InterpKernel* filter, int x0_q4, int x_step_q4, int y0_q4, int y_step_q4,
+                                   int w, int h) {
+    uint8_t   temp[64 * 135];
+    const int intermediate_height = (((h - 1) * y_step_q4 + y0_q4) >> SUBPEL_BITS) + SUBPEL_TAPS;
+    assert(w <= 64 && h <= 64 && x_step_q4 <= 64 && (y_step_q4 <= 32 || (y_step_q4 <= 64 && h <= 32)));
+    const uint8_t* src_h = src - src_stride * (SUBPEL_TAPS / 2 - 1) - (SUBPEL_TAPS / 2 - 1);
+    for (int y = 0; y < intermediate_height; ++y) {
+        int x_q4 = x0_q4;
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* const src_x    = &src_h[x_q4 >> SUBPEL_BITS];
+            const int16_t* const x_filter = filter[x_q4 & SUBPEL_MASK];
+            int                  sum      = 0;
+            for (int k = 0; k < SUBPEL_TAPS; ++k) {
+                sum += src_x[k] * x_filter[k];
+            }
+            temp[y * 64 + x] = clip_pixel(ROUND_POWER_OF_TWO(sum, FILTER_BITS));
+            x_q4 += x_step_q4;
+        }
+        src_h += src_stride;
+    }
+    for (int x = 0; x < w; ++x) {
+        int y_q4 = y0_q4;
+        for (int y = 0; y < h; ++y) {
+            const uint8_t* const src_y    = &temp[(y_q4 >> SUBPEL_BITS) * 64 + x];
+            const int16_t* const y_filter = filter[y_q4 & SUBPEL_MASK];
+            int                  sum      = 0;
+            for (int k = 0; k < SUBPEL_TAPS; ++k) {
+                sum += src_y[k * 64] * y_filter[k];
+            }
+            dst[y * dst_stride + x] = clip_pixel(ROUND_POWER_OF_TWO(sum, FILTER_BITS));
+            y_q4 += y_step_q4;
+        }
+    }
+}
+
+// The copy at the size of the frame of an 8-bit reference of another size, made as AVM's encoder makes the copies its
+// searches use (av2_scale_references() -> av2_resize_and_extend_frame_c()): 8-tap convolutions by blocks of 16x16, the
+// filter and phase of encode_without_recode(), from the size of the frame against the source
+static void scale_reference_8bit(const PictureBufferDesc* src, PictureBufferDesc* dst, int src_w, int src_h, int dst_w,
+                                 int dst_h, int source_w, int source_h, int num_planes) {
+    // 2:1 bilinear (8-tap smooth at 320x180 and below), 4:3 bilinear, the others 8-tap smooth
+    const bool bilinear = ((dst_w << 1) == source_w && (dst_h << 1) == source_h && dst_w * dst_h > 320 * 180) ||
+        ((dst_w << 2) == 3 * source_w && (dst_h << 2) == 3 * source_h);
+    const InterpKernel* const kernel       = bilinear ? av2_bilinear_filters : av2_sub_pel_filters_8smooth;
+    const int                 phase_scaler = 8;
+    for (int i = 0; i < AOMMIN(num_planes, MAX_PLANES); ++i) {
+        const int            factor     = i == 0 ? 1 : 2;
+        const uint8_t* const src_buf    = i == 0 ? src->y_buffer : i == 1 ? src->u_buffer : src->v_buffer;
+        uint8_t* const       dst_buf    = i == 0 ? dst->y_buffer : i == 1 ? dst->u_buffer : dst->v_buffer;
+        const int            src_stride = i == 0 ? src->y_stride : i == 1 ? src->u_stride : src->v_stride;
+        const int            dst_stride = i == 0 ? dst->y_stride : i == 1 ? dst->u_stride : dst->v_stride;
+        for (int y = 0; y < dst_h; y += 16) {
+            const int y_q4 = y * (16 / factor) * src_h / dst_h + phase_scaler;
+            for (int x = 0; x < dst_w; x += 16) {
+                const int x_q4 = x * (16 / factor) * src_w / dst_w + phase_scaler;
+                svt_av2_convolve8_scaled_8bit(
+                    src_buf + (y / factor) * src_h / dst_h * src_stride + (x / factor) * src_w / dst_w,
+                    src_stride,
+                    dst_buf + (y / factor) * dst_stride + (x / factor),
+                    dst_stride,
+                    kernel,
+                    x_q4 & 0xf,
+                    16 * src_w / dst_w,
+                    y_q4 & 0xf,
+                    16 * src_h / dst_h,
+                    16 / factor,
+                    16 / factor);
+            }
+        }
+        // The searches read the border
+        const int ss = i == 0 ? 0 : 1;
+        svt_aom_generate_padding(dst_buf,
+                                 dst_stride,
+                                 (dst->width + ss) >> ss,
+                                 (dst->height + ss) >> ss,
+                                 (dst->border + ss) >> ss,
+                                 (dst->border + ss) >> ss);
+    }
+}
+
 /*
  * Allocate memory and perform scaling of the reconstructed reference pictures
  * to match with the input picture resolution
@@ -1744,16 +1827,30 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
             }
 
             if (do_resize) {
-                // downsample input padded picture buffer
-                svt_aom_resize_frame(ref_object->reference_picture,
-                                     down_ref_pic8bit,
-                                     down_ref_pic8bit->bit_depth,
-                                     num_planes,
-                                     ss_x,
-                                     ss_y,
-                                     down_ref_pic8bit->packed_flag,
-                                     PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
-                                     0); // is_2bcompress
+                if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
+                    // As AVM, from the signalled size of the reference to the size of the frame
+                    const YV12_BUFFER_CONFIG* const ref_buf = &ref_object->avm_ref_buf.buf;
+                    scale_reference_8bit(ref_object->reference_picture,
+                                         down_ref_pic8bit,
+                                         ref_buf->y_crop_width,
+                                         ref_buf->y_crop_height,
+                                         ppcs->av2_cm->width,
+                                         ppcs->av2_cm->height,
+                                         scs->max_input_luma_width - scs->max_input_pad_right,
+                                         scs->max_input_luma_height - scs->max_input_pad_bottom,
+                                         num_planes);
+                } else {
+                    // downsample input padded picture buffer
+                    svt_aom_resize_frame(ref_object->reference_picture,
+                                         down_ref_pic8bit,
+                                         down_ref_pic8bit->bit_depth,
+                                         num_planes,
+                                         ss_x,
+                                         ss_y,
+                                         down_ref_pic8bit->packed_flag,
+                                         PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
+                                         0); // is_2bcompress
+                }
                 PictureBufferDesc* const down_ref_pic16b =
                     ref_object->downscaled_reference_picture16b[resize_denom_idx];
                 if (down_ref_pic16b) {

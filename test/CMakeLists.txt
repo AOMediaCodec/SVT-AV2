@@ -108,6 +108,7 @@ set(multi_arch_files
     PackUnPackTest.cc
     PictureOperatorTest.cc
     ResidualTest.cc
+    ResizeResampleTest.cc
     SadTest.cc
     SatdTest.cc
     SpatialFullDistortionTest.cc

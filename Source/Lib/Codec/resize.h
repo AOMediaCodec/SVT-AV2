@@ -69,6 +69,10 @@ SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc** pict
 SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
                                   const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
                                   uint32_t buffer_enable_mask, uint8_t is_2bcompress);
+// avm_highbd_convolve8_c() on 8-bit samples, the convolution of AVM's resampling of the 8-bit search references
+void svt_av2_convolve8_scaled_8bit(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride,
+                                   const InterpKernel* filter, int x0_q4, int x_step_q4, int y0_q4, int y_step_q4,
+                                   int w, int h);
 // The resize of AVM's source downscale, with Lanczos filters (av2_resize_lanczos_and_extend_frame())
 SvtErrorType svt_aom_resize_frame_lanczos(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd,
                                           const int num_planes, const uint32_t ss_x, const uint32_t ss_y,
