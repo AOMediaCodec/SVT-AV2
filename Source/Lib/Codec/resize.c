@@ -26,6 +26,7 @@
 #include "random.h"
 #include "pic_operators.h"
 #include "pic_analysis_process.h"
+#include "lanczos_resample.h"
 
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
 
@@ -875,13 +876,82 @@ typedef SvtErrorType (*Av1HighbdResizePlane)(const uint16_t* const input, int he
 typedef SvtErrorType (*Av1ResizePlane)(const uint8_t* const input, int height, int width, int in_stride,
                                        uint8_t* output, int height2, int width2, int out_stride);
 
+// The Lanczos filters of AVM's source downscale (av2_resize_lanczos_and_extend_frame()): 5 lobes for all the planes
+#define LANCZOS_A_ENC_NONNORMATIVE 5
+
+// One plane resized by the rational factor num / denom with the Lanczos filters of AVM, from the 8-bit samples or the
+// 16-bit ones (src16, dst16) of 10-bit pictures
+static void resize_plane_lanczos(const PictureBufferDesc* src, PictureBufferDesc* dst, uint16_t* const src16[],
+                                 uint16_t* const dst16[], int plane, int bd, uint32_t ss_x, uint32_t ss_y, int num,
+                                 int denom) {
+    const int is_uv = plane > 0;
+    const int src_w = is_uv ? (src->width + ss_x) >> ss_x : src->width;
+    const int src_h = is_uv ? (src->height + ss_y) >> ss_y : src->height;
+    const int dst_w = is_uv ? (dst->width + ss_x) >> ss_x : dst->width;
+    const int dst_h = is_uv ? (dst->height + ss_y) >> ss_y : dst->height;
+    const int src_s = plane == 0 ? src->y_stride : plane == 1 ? src->u_stride : src->v_stride;
+    const int dst_s = plane == 0 ? dst->y_stride : plane == 1 ? dst->u_stride : dst->v_stride;
+    const int sub_x = is_uv ? (int)ss_x : 0;
+    const int sub_y = is_uv ? (int)ss_y : 0;
+    int       ok;
+    if (bd > 8) {
+        ok = svt_av2_resample_plane_2d_lanczos(src16[plane],
+                                               src_h,
+                                               src_w,
+                                               src_s,
+                                               dst16[plane],
+                                               dst_h,
+                                               dst_w,
+                                               dst_s,
+                                               sub_x,
+                                               sub_y,
+                                               bd,
+                                               denom,
+                                               num,
+                                               LANCZOS_A_ENC_NONNORMATIVE,
+                                               LANCZOS_A_ENC_NONNORMATIVE);
+    } else {
+        const uint8_t* src8 = plane == 0 ? src->y_buffer : plane == 1 ? src->u_buffer : src->v_buffer;
+        uint8_t*       dst8 = plane == 0 ? dst->y_buffer : plane == 1 ? dst->u_buffer : dst->v_buffer;
+        ok                  = svt_av2_resample_plane_2d_8b_lanczos(src8,
+                                                                   src_h,
+                                                                   src_w,
+                                                                   src_s,
+                                                                   dst8,
+                                                                   dst_h,
+                                                                   dst_w,
+                                                                   dst_s,
+                                                                   sub_x,
+                                                                   sub_y,
+                                                                   bd,
+                                                                   denom,
+                                                                   num,
+                                                                   LANCZOS_A_ENC_NONNORMATIVE,
+                                                                   LANCZOS_A_ENC_NONNORMATIVE);
+    }
+    assert(ok);
+    UNUSED(ok);
+}
+
 /*
  * Resize frame according to dst resolution.
  * Supports 8-bit / 10-bit and either packed or unpacked buffers
+ * lanczos: with the Lanczos filters of AVM's source downscale when the size ratio is a fraction with terms up to 16
  */
-SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
-                                  const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
-                                  uint32_t buffer_enable_mask, uint8_t is_2bcompress) {
+static SvtErrorType resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
+                                 const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
+                                 uint32_t buffer_enable_mask, uint8_t is_2bcompress, bool lanczos) {
+    // As AVM (av2_scale_if_required()), the factor from the widths, the AV1 resampler when there is none. The heights
+    // must give the same factor, as in avmdec's Lanczos scaling: a height clamped to 16 would be read past its end
+    int lanczos_num = -1, lanczos_denom = -1;
+    if (lanczos) {
+        int num_v = -1, denom_v = -1;
+        svt_av2_derive_scale_factor(dst->width, src->width, &lanczos_num, &lanczos_denom);
+        svt_av2_derive_scale_factor(dst->height, src->height, &num_v, &denom_v);
+        if (num_v != lanczos_num || denom_v != lanczos_denom) {
+            lanczos_num = lanczos_denom = -1;
+        }
+    }
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     uint16_t* src_buffer_highbd[MAX_PLANES];
     uint16_t* dst_buffer_highbd[MAX_PLANES];
@@ -959,6 +1029,28 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
 #endif
 
     for (int plane = 0; plane <= AOMMIN(num_planes, MAX_PLANES - 1); ++plane) {
+        if (lanczos_num > 0 && lanczos_denom > 0) {
+            const uint32_t plane_flag = plane == 0 ? PICTURE_BUFFER_DESC_Y_FLAG
+                : plane == 1                       ? PICTURE_BUFFER_DESC_Cb_FLAG
+                                                   : PICTURE_BUFFER_DESC_Cr_FLAG;
+            if (buffer_enable_mask & plane_flag) {
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+                resize_plane_lanczos(src,
+                                     dst,
+                                     src_buffer_highbd_start,
+                                     dst_buffer_highbd_start,
+                                     plane,
+                                     bd,
+                                     ss_x,
+                                     ss_y,
+                                     lanczos_num,
+                                     lanczos_denom);
+#else
+                resize_plane_lanczos(src, dst, NULL, NULL, plane, bd, ss_x, ss_y, lanczos_num, lanczos_denom);
+#endif
+            }
+            continue;
+        }
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (bd > 8) {
             Av1HighbdResizePlane resize_plane_func = (src->height == dst->height)
@@ -1152,6 +1244,19 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
     }
 #endif
     return SVT_ErrorNone;
+}
+
+SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
+                                  const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
+                                  uint32_t buffer_enable_mask, uint8_t is_2bcompress) {
+    return resize_frame(src, dst, bd, num_planes, ss_x, ss_y, is_packed, buffer_enable_mask, is_2bcompress, false);
+}
+
+SvtErrorType svt_aom_resize_frame_lanczos(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd,
+                                          const int num_planes, const uint32_t ss_x, const uint32_t ss_y,
+                                          uint8_t is_packed, uint8_t is_2bcompress) {
+    return resize_frame(
+        src, dst, bd, num_planes, ss_x, ss_y, is_packed, PICTURE_BUFFER_DESC_FULL_MASK, is_2bcompress, true);
 }
 
 int32_t svt_aom_get_frame_update_type(SequenceControlSet* scs, PictureParentControlSet* pcs) {
@@ -1882,15 +1987,15 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
         PictureBufferDesc source_pic  = *input_pic;
         source_pic.width              = source_width;
         source_pic.height             = source_height;
-        svt_aom_resize_frame(&source_pic,
-                             scaled_pic,
-                             scaled_pic->bit_depth,
-                             num_planes,
-                             ss_x,
-                             ss_y,
-                             scaled_pic->packed_flag,
-                             PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
-                             1); // is_2bcompress
+        // As AVM, with the Lanczos filters
+        svt_aom_resize_frame_lanczos(&source_pic,
+                                     scaled_pic,
+                                     scaled_pic->bit_depth,
+                                     num_planes,
+                                     ss_x,
+                                     ss_y,
+                                     scaled_pic->packed_flag,
+                                     1); // is_2bcompress
         scaled_pic->width  = spr_params.encoding_width;
         scaled_pic->height = spr_params.encoding_height;
         svt_aom_pad_picture_right_bottom(scaled_pic,

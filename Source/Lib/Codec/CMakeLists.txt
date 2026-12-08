@@ -176,6 +176,8 @@ set(all_files
         intra_prediction.c
         intra_prediction.h
         inv_transforms.h
+        lanczos_resample.c
+        lanczos_resample.h
         mathutils.h
         mcomp.c
         mcomp.h

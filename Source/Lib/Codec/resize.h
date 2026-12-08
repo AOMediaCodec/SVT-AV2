@@ -69,6 +69,10 @@ SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc** pict
 SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
                                   const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
                                   uint32_t buffer_enable_mask, uint8_t is_2bcompress);
+// The resize of AVM's source downscale, with Lanczos filters (av2_resize_lanczos_and_extend_frame())
+SvtErrorType svt_aom_resize_frame_lanczos(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd,
+                                          const int num_planes, const uint32_t ss_x, const uint32_t ss_y,
+                                          uint8_t is_packed, uint8_t is_2bcompress);
 
 #define filteredinterp_filters1000 svt_av2_resize_filter_normative
 
