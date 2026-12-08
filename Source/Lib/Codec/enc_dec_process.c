@@ -798,6 +798,41 @@ void free_temporal_filtering_buffer(PictureControlSet* pcs) {
     SVT_DELETE(pcs->ppcs->saved_src_pic);
 }
 
+// The source of a resized frame for its PSNR and SSIM, which are computed at its coded size as in AVM: the source
+// before temporal filtering, downscaled as the frame was (Lanczos). The source of a filtered frame is downscaled here, in
+// *scaled_src (to delete)
+static PictureBufferDesc* get_resized_stats_source(PictureControlSet* pcs, SequenceControlSet* scs,
+                                                   PictureBufferDesc** scaled_src) {
+    PictureParentControlSet* ppcs = pcs->ppcs;
+    *scaled_src                   = NULL;
+    if (!ppcs->do_tf) {
+        return ppcs->enhanced_downscaled_pic;
+    }
+    PictureBufferDesc* const src        = ppcs->saved_src_pic;
+    resize_params_type       spr_params = {ppcs->enhanced_downscaled_pic->width, ppcs->enhanced_downscaled_pic->height};
+    svt_aom_downscaled_source_buffer_desc_ctor(scaled_src, src, spr_params);
+    PictureBufferDesc source_view = *src;
+    source_view.width             = (uint16_t)(src->width - scs->pad_right);
+    source_view.height            = (uint16_t)(src->height - scs->pad_bottom);
+    (*scaled_src)->width          = (uint16_t)ppcs->av2_cm->width;
+    (*scaled_src)->height         = (uint16_t)ppcs->av2_cm->height;
+    svt_aom_resize_frame_lanczos(&source_view,
+                                 *scaled_src,
+                                 scs->static_config.encoder_bit_depth,
+                                 av1_num_planes(&scs->seq_header.color_config),
+                                 scs->subsampling_x,
+                                 scs->subsampling_y,
+                                 src->packed_flag,
+                                 0); // is_2bcompress
+    return *scaled_src;
+}
+
+// The SSE of a resized frame scaled to the number of samples of the source, which the PSNR of the app is computed
+// with: the PSNR is the one at the coded size
+static uint64_t scale_resized_sse(uint64_t sse, uint64_t coded_samples, uint64_t source_samples) {
+    return (uint64_t)((double)sse * (double)source_samples / (double)coded_samples + 0.5);
+}
+
 SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
     bool is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
@@ -805,12 +840,31 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     const uint32_t ss_y = scs->subsampling_y;
 
     PictureBufferDesc* recon_ptr;
-    PictureBufferDesc* input_pic = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* input_pic     = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* saved_src_pic = pcs->ppcs->saved_src_pic;
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
-    // upscale recon if resized
+    uint32_t           luma_w = scs->max_input_luma_width, luma_h = scs->max_input_luma_height;
+    uint32_t           chroma_w = scs->chroma_width, chroma_h = scs->chroma_height;
+    PictureBufferDesc* scaled_src = NULL;
+    if (pcs->ppcs->frame_resize_enabled) {
+        // At the coded size, against the source downscaled as the frame was (AVM)
+        PictureBufferDesc* const src = get_resized_stats_source(pcs, scs, &scaled_src);
+        if (pcs->ppcs->do_tf) {
+            saved_src_pic = src;
+        } else {
+            input_pic = src;
+        }
+        luma_w   = (uint32_t)pcs->ppcs->av2_cm->width;
+        luma_h   = (uint32_t)pcs->ppcs->av2_cm->height;
+        chroma_w = (luma_w + ss_x) >> ss_x;
+        chroma_h = (luma_h + ss_y) >> ss_y;
+    }
+
+    // upscale recon if resized (not a resized frame, whose stats are at the coded size)
     PictureBufferDesc* upscaled_recon = NULL;
-    bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
+    bool               is_resized     = !pcs->ppcs->frame_resize_enabled &&
+        (recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height);
     if (is_resized) {
         resize_params_type spr_params = {input_pic->width, input_pic->height};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
@@ -827,34 +881,22 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     }
 
     if (!is_16bit) {
-        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? saved_src_pic : input_pic;
 
-        pcs->ppcs->luma_ssim = aom_ssim2(src_pic->y_buffer,
-                                         src_pic->y_stride,
-                                         recon_ptr->y_buffer,
-                                         recon_ptr->y_stride,
-                                         scs->max_input_luma_width,
-                                         scs->max_input_luma_height);
+        pcs->ppcs->luma_ssim = aom_ssim2(
+            src_pic->y_buffer, src_pic->y_stride, recon_ptr->y_buffer, recon_ptr->y_stride, luma_w, luma_h);
 
-        pcs->ppcs->cb_ssim = aom_ssim2(src_pic->u_buffer,
-                                       src_pic->u_stride,
-                                       recon_ptr->u_buffer,
-                                       recon_ptr->u_stride,
-                                       scs->chroma_width,
-                                       scs->chroma_height);
+        pcs->ppcs->cb_ssim = aom_ssim2(
+            src_pic->u_buffer, src_pic->u_stride, recon_ptr->u_buffer, recon_ptr->u_stride, chroma_w, chroma_h);
 
-        pcs->ppcs->cr_ssim = aom_ssim2(src_pic->v_buffer,
-                                       src_pic->v_stride,
-                                       recon_ptr->v_buffer,
-                                       recon_ptr->v_stride,
-                                       scs->chroma_width,
-                                       scs->chroma_height);
+        pcs->ppcs->cr_ssim = aom_ssim2(
+            src_pic->v_buffer, src_pic->v_stride, recon_ptr->v_buffer, recon_ptr->v_stride, chroma_w, chroma_h);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
             SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
     } else {
-        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? saved_src_pic : input_pic;
 
         // If current source picture was temporally filtered, use an alternative buffer which stores
         // the original source picture. If the picture was not temporally filtered, the source picture
@@ -868,9 +910,9 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
         uint16_t v_stride_bit_inc = src_pic->v_stride_bit_inc;
 
         if (pcs->ppcs->do_tf == true) {
-            y_buffer_bit_inc = pcs->ppcs->saved_src_pic->y_buffer_bit_inc;
-            u_buffer_bit_inc = pcs->ppcs->saved_src_pic->u_buffer_bit_inc;
-            v_buffer_bit_inc = pcs->ppcs->saved_src_pic->v_buffer_bit_inc;
+            y_buffer_bit_inc = saved_src_pic->y_buffer_bit_inc;
+            u_buffer_bit_inc = saved_src_pic->u_buffer_bit_inc;
+            v_buffer_bit_inc = saved_src_pic->v_buffer_bit_inc;
         } else {
             // no need to uncompress padding
             uint32_t height_y = input_pic->height;
@@ -912,8 +954,8 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
                                                 y_stride_bit_inc,
                                                 (uint16_t*)recon_ptr->y_buffer,
                                                 recon_ptr->y_stride,
-                                                scs->max_input_luma_width,
-                                                scs->max_input_luma_height,
+                                                luma_w,
+                                                luma_h,
                                                 bd,
                                                 shift);
 
@@ -923,8 +965,8 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
                                               u_stride_bit_inc,
                                               (uint16_t*)recon_ptr->u_buffer,
                                               recon_ptr->u_stride,
-                                              scs->chroma_width,
-                                              scs->chroma_height,
+                                              chroma_w,
+                                              chroma_h,
                                               bd,
                                               shift);
 
@@ -934,8 +976,8 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
                                               v_stride_bit_inc,
                                               (uint16_t*)recon_ptr->v_buffer,
                                               recon_ptr->v_stride,
-                                              scs->chroma_width,
-                                              scs->chroma_height,
+                                              chroma_w,
+                                              chroma_h,
                                               bd,
                                               shift);
 
@@ -949,6 +991,7 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
         }
     }
     SVT_DELETE(upscaled_recon);
+    SVT_DELETE(scaled_src);
     return SVT_ErrorNone;
 }
 
@@ -976,12 +1019,14 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
     const uint32_t ss_y = scs->subsampling_y;
 
     PictureBufferDesc* recon_ptr;
-    PictureBufferDesc* input_pic = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* input_pic     = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* saved_src_pic = pcs->ppcs->saved_src_pic;
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
-    // upscale recon if resized
+    // upscale recon if resized (not a resized frame, whose stats are at the coded size)
     PictureBufferDesc* upscaled_recon = NULL;
-    bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
+    bool               is_resized     = !pcs->ppcs->frame_resize_enabled &&
+        (recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height);
     if (is_resized) {
         resize_params_type spr_params = {input_pic->width, input_pic->height};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
@@ -997,34 +1042,42 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
         recon_ptr = upscaled_recon;
     }
 
-    const int32_t pic_w = input_pic->width - scs->max_input_pad_right;
-    const int32_t pic_h = input_pic->height - scs->max_input_pad_bottom;
+    const int32_t      source_w = input_pic->width - scs->max_input_pad_right;
+    const int32_t      source_h = input_pic->height - scs->max_input_pad_bottom;
+    int32_t            pic_w = source_w, pic_h = source_h;
+    int32_t            uv_w = pic_w >> ss_x, uv_h = pic_h >> ss_y;
+    PictureBufferDesc* scaled_src = NULL;
+    if (pcs->ppcs->frame_resize_enabled) {
+        // At the coded size, against the source downscaled as the frame was (AVM)
+        PictureBufferDesc* const src = get_resized_stats_source(pcs, scs, &scaled_src);
+        if (pcs->ppcs->do_tf) {
+            saved_src_pic = src;
+        } else {
+            input_pic = src;
+        }
+        pic_w = pcs->ppcs->av2_cm->width;
+        pic_h = pcs->ppcs->av2_cm->height;
+        uv_w  = (pic_w + ss_x) >> ss_x;
+        uv_h  = (pic_h + ss_y) >> ss_y;
+    }
 
     if (!is_16bit) {
-        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? saved_src_pic : input_pic;
 
         pcs->ppcs->luma_sse = svt_aom_get_sse(
             src_pic->y_buffer, src_pic->y_stride, recon_ptr->y_buffer, recon_ptr->y_stride, pic_w, pic_h);
 
-        pcs->ppcs->cb_sse = svt_aom_get_sse(src_pic->u_buffer,
-                                            src_pic->u_stride,
-                                            recon_ptr->u_buffer,
-                                            recon_ptr->u_stride,
-                                            pic_w >> ss_x,
-                                            pic_h >> ss_y);
+        pcs->ppcs->cb_sse = svt_aom_get_sse(
+            src_pic->u_buffer, src_pic->u_stride, recon_ptr->u_buffer, recon_ptr->u_stride, uv_w, uv_h);
 
-        pcs->ppcs->cr_sse = svt_aom_get_sse(src_pic->v_buffer,
-                                            src_pic->v_stride,
-                                            recon_ptr->v_buffer,
-                                            recon_ptr->v_stride,
-                                            pic_w >> ss_x,
-                                            pic_h >> ss_y);
+        pcs->ppcs->cr_sse = svt_aom_get_sse(
+            src_pic->v_buffer, src_pic->v_stride, recon_ptr->v_buffer, recon_ptr->v_stride, uv_w, uv_h);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
             SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
     } else {
-        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? saved_src_pic : input_pic;
 
         // If current source picture was temporally filtered, use an alternative buffer which stores
         // the original source picture. If the picture was not temporally filtered, the source picture
@@ -1038,9 +1091,9 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
         uint16_t v_stride_bit_inc = src_pic->v_stride_bit_inc;
 
         if (pcs->ppcs->do_tf == true) {
-            y_buffer_bit_inc = pcs->ppcs->saved_src_pic->y_buffer_bit_inc;
-            u_buffer_bit_inc = pcs->ppcs->saved_src_pic->u_buffer_bit_inc;
-            v_buffer_bit_inc = pcs->ppcs->saved_src_pic->v_buffer_bit_inc;
+            y_buffer_bit_inc = saved_src_pic->y_buffer_bit_inc;
+            u_buffer_bit_inc = saved_src_pic->u_buffer_bit_inc;
+            v_buffer_bit_inc = saved_src_pic->v_buffer_bit_inc;
         } else {
             // no need to uncompress padding
             uint32_t height_y = input_pic->height;
@@ -1090,8 +1143,8 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
                                           u_stride_bit_inc,
                                           (uint16_t*)recon_ptr->u_buffer,
                                           recon_ptr->u_stride,
-                                          pic_w >> ss_x,
-                                          pic_h >> ss_y);
+                                          uv_w,
+                                          uv_h);
 
         pcs->ppcs->cr_sse = get_sse_10bit(src_pic->v_buffer,
                                           src_pic->v_stride,
@@ -1099,8 +1152,8 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
                                           v_stride_bit_inc,
                                           (uint16_t*)recon_ptr->v_buffer,
                                           recon_ptr->v_stride,
-                                          pic_w >> ss_x,
-                                          pic_h >> ss_y);
+                                          uv_w,
+                                          uv_h);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
             SVT_DELETE(pcs->ppcs->saved_src_pic);
@@ -1111,7 +1164,15 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
             SVT_FREE_ARRAY(v_buffer_bit_inc);
         }
     }
+    if (pcs->ppcs->frame_resize_enabled) {
+        const uint64_t uv_source = (uint64_t)(((source_w >> ss_x) * source_h) >> ss_y);
+        pcs->ppcs->luma_sse      = scale_resized_sse(
+            pcs->ppcs->luma_sse, (uint64_t)pic_w * pic_h, (uint64_t)source_w * source_h);
+        pcs->ppcs->cb_sse = scale_resized_sse(pcs->ppcs->cb_sse, (uint64_t)uv_w * uv_h, uv_source);
+        pcs->ppcs->cr_sse = scale_resized_sse(pcs->ppcs->cr_sse, (uint64_t)uv_w * uv_h, uv_source);
+    }
     SVT_DELETE(upscaled_recon);
+    SVT_DELETE(scaled_src);
     return SVT_ErrorNone;
 }
 
