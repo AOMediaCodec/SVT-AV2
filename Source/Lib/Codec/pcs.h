@@ -1084,6 +1084,8 @@ typedef struct PictureParentControlSet {
 
     int64_t            ext_mg_id;
     int64_t            ext_mg_size; // same as mg expect for MGops with [LDP-I] which are split into 2
+    // a delayed I whose next mini-GOP is a lone delayed I (key frames on adjacent pictures); set by picture decision
+    bool               next_mg_is_delayed_intra;
     uint8_t            tpl_valid_pic[MAX_TPL_EXT_GROUP_SIZE];
     uint8_t            used_tpl_frame_num;
     uint8_t            is_not_scaled;

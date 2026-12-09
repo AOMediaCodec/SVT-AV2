@@ -613,6 +613,12 @@ static SvtErrorType process_lad_queue(InitialRateControlContext* ctx, uint8_t pa
                 uint8_t target_mgs = svt_aom_is_delayed_intra(head_pcs) ? head_pcs->scs->lad_mg + 1
                                                                         : head_pcs->scs->lad_mg;
                 target_mgs++; //add one for the MG including the head
+                // A delayed I whose next MG is a lone delayed I: its TPL group stops at that I (see
+                // store_extended_group), and picture decision releases that I only once the MG after it is
+                // complete. When that I would end the window, waiting for it waits for an MG outside the window
+                if (svt_aom_is_delayed_intra(head_pcs) && head_pcs->next_mg_is_delayed_intra && target_mgs == 2) {
+                    target_mgs = 1;
+                }
                 {
                     uint8_t num_mgs =
                         0; //number of MGs accumulated so far in the queue including the MG where the head belongs
