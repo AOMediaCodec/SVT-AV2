@@ -3875,7 +3875,7 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
     if (enc_mode <= ENC_MR) {
         sdp_level = 2;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M2) {
         sdp_level = 4;
     } else if (enc_mode <= ENC_M6) {
         sdp_level = 1;
@@ -7257,8 +7257,6 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool 
             ii_level = 1;
         } else if (enc_mode <= ENC_M1) {
             ii_level = 2;
-        } else if (enc_mode <= ENC_M2) {
-            ii_level = 3;
         } else {
             ii_level = 0;
         }
