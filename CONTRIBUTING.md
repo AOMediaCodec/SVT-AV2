@@ -31,9 +31,11 @@ for Open Media Patent License 1.0 (see [LICENSE](LICENSE.md) and
   [Decode and verify](README.md#decode-and-verify)). If you change an option,
   update [Parameters](Docs/Parameters.md) and
   [test/param_check](test/param_check/README.md).
-- Commit with the email address of your contributor agreement, so that the
-  agreement check recognizes your commits. Any address works, a GitHub no-reply
-  address included, as long as it is the one on your agreement.
+- **Commit with the email address of your contributor agreement**. This is so
+  that the agreement check recognizes your commits. Alternative addresses are
+  allowed, but strongly discouraged. If you wish to use an alternative email
+  address, it should be communicated by email to @1480c1 using the email address
+  on your contributor agreement.
 - Maintainers merge with "rebase and merge", and use "squash and merge" only
   with the author's permission.
 
