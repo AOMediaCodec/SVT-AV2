@@ -98,71 +98,66 @@ static inline uint16x8_t highbd_convolve8_8_x(const int16x8_t s[8], const int16x
     return vminq_u16(res, max);
 }
 
-static inline void highbd_convolve_x_sr_4tap_w4_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr,
-                                                     int dst_stride, int h, const int16_t* x_filter_ptr, int bd) {
-    const int16x4_t x_filter = vld1_s16(x_filter_ptr + 2);
-    // This shim allows us to do only one rounding shift instead of two.
-    const int32x4_t offset = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-
-    const uint16x4_t max = vdup_n_u16((1 << bd) - 1);
-    const int16_t*   s   = (const int16_t*)src_ptr;
-    uint16_t*        d   = dst_ptr;
-
-    do {
-        int16x4_t s0[4], s1[4], s2[4], s3[4];
-        load_s16_4x4(s + 0 * src_stride, 1, &s0[0], &s0[1], &s0[2], &s0[3]);
-        load_s16_4x4(s + 1 * src_stride, 1, &s1[0], &s1[1], &s1[2], &s1[3]);
-        load_s16_4x4(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3]);
-        load_s16_4x4(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3]);
-
-        uint16x4_t d0 = highbd_convolve4_4(s0, x_filter, offset, max);
-        uint16x4_t d1 = highbd_convolve4_4(s1, x_filter, offset, max);
-        uint16x4_t d2 = highbd_convolve4_4(s2, x_filter, offset, max);
-        uint16x4_t d3 = highbd_convolve4_4(s3, x_filter, offset, max);
-
-        store_u16_4x4(d, dst_stride, d0, d1, d2, d3);
-
-        s += 4 * src_stride;
-        d += 4 * dst_stride;
-        h -= 4;
-    } while (h != 0);
-}
-
 static inline void highbd_convolve_x_sr_4tap_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr,
                                                   int dst_stride, int w, int h, const int16_t* x_filter_ptr, int bd) {
     const int16x4_t x_filter = vld1_s16(x_filter_ptr + 2);
     // This shim allows us to do only one rounding shift instead of two.
-    const int32x4_t  offset = vdupq_n_s32(1 << (ROUND0_BITS - 1));
-    const uint16x8_t max    = vdupq_n_u16((1 << bd) - 1);
+    const int32x4_t offset = vdupq_n_s32(1 << (ROUND0_BITS - 1));
 
-    do {
-        int            width = w;
-        const int16_t* s     = (const int16_t*)src_ptr;
-        uint16_t*      d     = dst_ptr;
+    if (w == 4) {
+        const uint16x4_t max = vdup_n_u16((1 << bd) - 1);
+        const int16_t*   s   = (const int16_t*)src_ptr;
+        uint16_t*        d   = dst_ptr;
 
         do {
-            int16x8_t s0[4], s1[4], s2[4], s3[4];
-            load_s16_8x4(s + 0 * src_stride, 1, &s0[0], &s0[1], &s0[2], &s0[3]);
-            load_s16_8x4(s + 1 * src_stride, 1, &s1[0], &s1[1], &s1[2], &s1[3]);
-            load_s16_8x4(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3]);
-            load_s16_8x4(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3]);
+            int16x4_t s0[4], s1[4], s2[4], s3[4];
+            load_s16_4x4(s + 0 * src_stride, 1, &s0[0], &s0[1], &s0[2], &s0[3]);
+            load_s16_4x4(s + 1 * src_stride, 1, &s1[0], &s1[1], &s1[2], &s1[3]);
+            load_s16_4x4(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3]);
+            load_s16_4x4(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3]);
 
-            uint16x8_t d0 = highbd_convolve4_8(s0, x_filter, offset, max);
-            uint16x8_t d1 = highbd_convolve4_8(s1, x_filter, offset, max);
-            uint16x8_t d2 = highbd_convolve4_8(s2, x_filter, offset, max);
-            uint16x8_t d3 = highbd_convolve4_8(s3, x_filter, offset, max);
+            uint16x4_t d0 = highbd_convolve4_4(s0, x_filter, offset, max);
+            uint16x4_t d1 = highbd_convolve4_4(s1, x_filter, offset, max);
+            uint16x4_t d2 = highbd_convolve4_4(s2, x_filter, offset, max);
+            uint16x4_t d3 = highbd_convolve4_4(s3, x_filter, offset, max);
 
-            store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
+            store_u16_4x4(d, dst_stride, d0, d1, d2, d3);
 
-            s += 8;
-            d += 8;
-            width -= 8;
-        } while (width != 0);
+            s += 4 * src_stride;
+            d += 4 * dst_stride;
+            h -= 4;
+        } while (h != 0);
+    } else {
+        const uint16x8_t max = vdupq_n_u16((1 << bd) - 1);
+        do {
+            int            width = w;
+            const int16_t* s     = (const int16_t*)src_ptr;
+            uint16_t*      d     = dst_ptr;
 
-        src_ptr += 4 * src_stride;
-        dst_ptr += 4 * dst_stride;
-        h -= 4;
-    } while (h != 0);
+            do {
+                int16x8_t s0[4], s1[4], s2[4], s3[4];
+                load_s16_8x4(s + 0 * src_stride, 1, &s0[0], &s0[1], &s0[2], &s0[3]);
+                load_s16_8x4(s + 1 * src_stride, 1, &s1[0], &s1[1], &s1[2], &s1[3]);
+                load_s16_8x4(s + 2 * src_stride, 1, &s2[0], &s2[1], &s2[2], &s2[3]);
+                load_s16_8x4(s + 3 * src_stride, 1, &s3[0], &s3[1], &s3[2], &s3[3]);
+
+                uint16x8_t d0 = highbd_convolve4_8(s0, x_filter, offset, max);
+                uint16x8_t d1 = highbd_convolve4_8(s1, x_filter, offset, max);
+                uint16x8_t d2 = highbd_convolve4_8(s2, x_filter, offset, max);
+                uint16x8_t d3 = highbd_convolve4_8(s3, x_filter, offset, max);
+
+                store_u16_8x4(d, dst_stride, d0, d1, d2, d3);
+
+                s += 8;
+                d += 8;
+                width -= 8;
+            } while (width != 0);
+
+            src_ptr += 4 * src_stride;
+            dst_ptr += 4 * dst_stride;
+            h -= 4;
+        } while (h != 0);
+    }
 }
 
 static inline void highbd_convolve_x_sr_6tap_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr,
@@ -250,14 +245,8 @@ void av2_highbd_convolve_x_sr_neon(const uint16_t* src, int src_stride, uint16_t
     const int16_t* x_filter_ptr = av2_get_interp_filter_subpel_kernel(filter_params_x, subpel_x_qn & SUBPEL_MASK);
 
     src -= horiz_offset;
-
-    if (w == 4) {
-        assert(av2_get_filter_tap(filter_params_x, subpel_x_qn) <= 4);
-        highbd_convolve_x_sr_4tap_w4_neon(src + 2, src_stride, dst, dst_stride, h, x_filter_ptr, bd);
-        return;
-    }
-
     const int x_filter_taps = av2_get_filter_tap(filter_params_x, subpel_x_qn);
+    assert(w >= 8 || x_filter_taps <= 4);
 
     if (x_filter_taps <= 4) {
         highbd_convolve_x_sr_4tap_neon(src + 2, src_stride, dst, dst_stride, w, h, x_filter_ptr, bd);
@@ -1279,7 +1268,9 @@ void av2_highbd_convolve_2d_sr_neon(const uint16_t* src, int src_stride, uint16_
     // Single-reference rounding fits the intermediate buffer.
     assert(bd + FILTER_BITS + 2 - ROUND0_BITS <= 16);
 
-    // The vector loops process four rows and either four or eight columns.
+    // The SIMD implementations only support the following block dimensions:
+    // - Width == 4 or a multiple of 8 for both horizontal and vertical passes.
+    // - Height must be a multiple of 4 for the vertical pass.
     if ((w != 4 && (w & 7) != 0) || (h & 3) != 0) {
         av2_highbd_convolve_2d_sr_c(src,
                                     src_stride,
@@ -1300,7 +1291,7 @@ void av2_highbd_convolve_2d_sr_neon(const uint16_t* src, int src_stride, uint16_
 
     const int x_filter_taps  = av2_get_filter_tap(filter_params_x, subpel_x_qn);
     const int clamped_x_taps = x_filter_taps < 4 ? 4 : x_filter_taps;
-    assert(w != 4 || x_filter_taps <= 4);
+    assert(w >= 8 || x_filter_taps <= 4);
 
     const int y_filter_taps  = av2_get_filter_tap(filter_params_y, subpel_y_qn);
     const int clamped_y_taps = y_filter_taps < 4 ? 4 : y_filter_taps;

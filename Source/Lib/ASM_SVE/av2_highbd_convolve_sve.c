@@ -124,6 +124,7 @@ void av2_highbd_convolve_x_sr_sve(const uint16_t* src, int src_stride, uint16_t*
     }
 
     const int x_filter_taps = av2_get_filter_tap(filter_params_x, subpel_x_qn);
+    assert(w >= 8 || x_filter_taps <= 4);
 
     if (x_filter_taps > 4) {
         av2_highbd_convolve_x_sr_neon(
