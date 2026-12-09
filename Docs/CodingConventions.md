@@ -45,19 +45,19 @@ generated it; see also
 Follow the names already used in the code. Common objects have short names,
 which keep the code compact and familiar:
 
-| Name | Meaning |
-| ---- | ------- |
-| `scs` | `SequenceControlSet` |
-| `pcs` | `PictureControlSet` |
-| `ppcs` | `PictureParentControlSet` |
-| `ctx` | the context of the current process, e.g. `ModeDecisionContext` in mode decision; `md_ctx`, `ed_ctx` (`EncDecContext`) and `me_ctx` (`MeContext`) when several are in scope |
-| `cm` | `AV2_COMMON` |
-| `xd` | `MACROBLOCKD` |
-| `mbmi` | `MB_MODE_INFO` |
-| `blk_geom`, `blk_ptr` | `BlockGeom`, `BlkStruct` |
-| `bsize`, `tx_size` | block size, transform size |
-| `sb`, `md`, `me`, `tf`, `tpl`, `rc` | superblock, mode decision, motion estimation, temporal filtering, temporal dependency model, rate control |
-| `*_ctrls`, `*_lvl` | the control structure of a feature and the level that selects it |
+| Name                                | Meaning                                                                                                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scs`                               | `SequenceControlSet`                                                                                                                                                       |
+| `pcs`                               | `PictureControlSet`                                                                                                                                                        |
+| `ppcs`                              | `PictureParentControlSet`                                                                                                                                                  |
+| `ctx`                               | the context of the current process, e.g. `ModeDecisionContext` in mode decision; `md_ctx`, `ed_ctx` (`EncDecContext`) and `me_ctx` (`MeContext`) when several are in scope |
+| `cm`                                | `AV2_COMMON`                                                                                                                                                               |
+| `xd`                                | `MACROBLOCKD`                                                                                                                                                              |
+| `mbmi`                              | `MB_MODE_INFO`                                                                                                                                                             |
+| `blk_geom`, `blk_ptr`               | `BlockGeom`, `BlkStruct`                                                                                                                                                   |
+| `bsize`, `tx_size`                  | block size, transform size                                                                                                                                                 |
+| `sb`, `md`, `me`, `tf`, `tpl`, `rc` | superblock, mode decision, motion estimation, temporal filtering, temporal dependency model, rate control                                                                  |
+| `*_ctrls`, `*_lvl`                  | the control structure of a feature and the level that selects it                                                                                                           |
 
 - Code ported from libavm keeps the libavm names, so that it can be compared
   with the reference.
