@@ -211,6 +211,8 @@ typedef struct SequenceControlSet {
     VqCtrls       vq_ctrls;
     uint8_t       calc_hist;
     TfControls    tf_params_per_type[3]; // [I_SLICE][BASE][L1]
+    // Scale of the TF decay with --tf-strength (fixed point 8, 256 = 1): fades the automatic strength between QP bands
+    uint32_t         tf_strength_scale_fp8;
     MrpCtrls      mrp_ctrls;
     ImplicitRefCtrls implicit_ref_ctrls;
     TipCtrls      tip_ctrls;

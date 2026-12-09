@@ -593,24 +593,26 @@ int32_t svt_aom_noise_log1p_fp16(int32_t noise_level_fp16) {
     }
 }
 
+// n_decay * n_decay * q_decay >> shift_factor, scaled by scale_fp8 (256 = 1)
+static inline uint32_t tf_decay_fp16(int32_t n_decay_fp10, uint32_t q_decay_fp8, uint8_t shift_factor,
+                                     uint32_t scale_fp8) {
+    const int64_t n_decay_sq = (int64_t)n_decay_fp10 * n_decay_fp10;
+    return (uint32_t)((n_decay_sq * q_decay_fp8 * scale_fp8) >> (shift_factor + 8));
+}
+
 // Calculate decay factor for temporal filtering
 static inline void svt_av2_calculate_decay_factor(uint32_t* tf_decay_factor_fp16, int32_t* n_decay_fp10,
                                                   uint32_t q_decay_fp8, int decay_control_cu, int decay_control_cv,
                                                   const int32_t  const_0dot7_fp16,
                                                   const int32_t* noise_levels_log1p_fp16, const uint8_t shift_factor,
-                                                  uint8_t tf_chroma) {
-    *(tf_decay_factor_fp16 +
-      PLANE_Y) = (uint32_t)((((((int64_t)*n_decay_fp10) * ((int64_t)*n_decay_fp10))) * q_decay_fp8) >> shift_factor);
+                                                  const uint32_t scale_fp8, uint8_t tf_chroma) {
+    tf_decay_factor_fp16[PLANE_Y] = tf_decay_fp16(*n_decay_fp10, q_decay_fp8, shift_factor, scale_fp8);
 
     if (tf_chroma) {
         *n_decay_fp10 = (decay_control_cu * (const_0dot7_fp16 + noise_levels_log1p_fp16[PLANE_U])) / ((int32_t)1 << 6);
-        *(tf_decay_factor_fp16 +
-          PLANE_U)    = (uint32_t)((((((int64_t)*n_decay_fp10) * ((int64_t)*n_decay_fp10))) * q_decay_fp8) >>
-                                shift_factor);
+        tf_decay_factor_fp16[PLANE_U] = tf_decay_fp16(*n_decay_fp10, q_decay_fp8, shift_factor, scale_fp8);
         *n_decay_fp10 = (decay_control_cv * (const_0dot7_fp16 + noise_levels_log1p_fp16[PLANE_V])) / ((int32_t)1 << 6);
-        *(tf_decay_factor_fp16 +
-          PLANE_V)    = (uint32_t)((((((int64_t)*n_decay_fp10) * ((int64_t)*n_decay_fp10))) * q_decay_fp8) >>
-                                shift_factor);
+        tf_decay_factor_fp16[PLANE_V] = tf_decay_fp16(*n_decay_fp10, q_decay_fp8, shift_factor, scale_fp8);
     }
 }
 
@@ -2094,6 +2096,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            kf_tf_shift_factor,
+                                           256,
                                            ctx->tf_chroma);
         } else {
             svt_av2_calculate_decay_factor(ctx->tf_decay_factor_fp16,
@@ -2104,6 +2107,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            adaptive_tf_shift_factor,
+                                           256,
                                            ctx->tf_chroma);
         }
     } else {
@@ -2137,6 +2141,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            kf_tf_shift_factor,
+                                           scs->tf_strength_scale_fp8,
                                            ctx->tf_chroma);
         } else {
             svt_av2_calculate_decay_factor(ctx->tf_decay_factor_fp16,
@@ -2147,6 +2152,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            tf_shift_factor,
+                                           scs->tf_strength_scale_fp8,
                                            ctx->tf_chroma);
         }
     }
@@ -2627,6 +2633,7 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            kf_tf_shift_factor,
+                                           256,
                                            ctx->tf_chroma);
         } else {
             svt_av2_calculate_decay_factor(ctx->tf_decay_factor_fp16,
@@ -2637,6 +2644,7 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            adaptive_tf_shift_factor,
+                                           256,
                                            ctx->tf_chroma);
         }
     } else {
@@ -2670,6 +2678,7 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            kf_tf_shift_factor,
+                                           scs->tf_strength_scale_fp8,
                                            ctx->tf_chroma);
         } else {
             svt_av2_calculate_decay_factor(ctx->tf_decay_factor_fp16,
@@ -2680,6 +2689,7 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                            const_0dot7_fp16,
                                            noise_levels_log1p_fp16,
                                            tf_shift_factor,
+                                           scs->tf_strength_scale_fp8,
                                            ctx->tf_chroma);
         }
     }

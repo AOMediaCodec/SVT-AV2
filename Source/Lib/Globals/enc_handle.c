@@ -3177,18 +3177,31 @@ static void derive_vq_params(SequenceControlSet* scs) {
 /*
  * Derive TF Params
  */
+#define TF_STRENGTH_FADE_START 135
+#define TF_STRENGTH_FADE_END 160
 static void derive_tf_params(SequenceControlSet* scs) {
     const uint32_t hierarchical_levels = scs->static_config.hierarchical_levels;
     // Do not perform TF if LD or 1 Layer or 1st pass
     const bool    do_tf    = scs->static_config.enable_tf && hierarchical_levels >= 1 && !scs->static_config.lossless;
     const EncMode enc_mode = scs->static_config.enc_mode;
     uint8_t       tf_level = 0;
-    // QP-banding: weaker TF at low QP (q-index <= 135).
+    // QP-banding: weaker TF at low QP. The strength is 1 up to q-index 135 and 3 from q-index 160, and fades from one to
+    // the other in between: strength 3 is 4x the decay of strength 1, and a step from one q-index to the next made a
+    // higher CRF cost more bits for a lower quality on content that the strong filter blurs (e.g. screen content)
+    scs->tf_strength_scale_fp8 = 256;
     if (scs->static_config.tf_strength == TF_STRENGTH_AUTO) {
-        scs->static_config.tf_strength = !scs->static_config.rtc &&
-                scs->static_config.qp <= 135 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)
-            ? 1
-            : 3;
+        const int32_t q = (int32_t)scs->static_config.qp -
+            svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
+        if (scs->static_config.rtc || q >= TF_STRENGTH_FADE_END) {
+            scs->static_config.tf_strength = 3;
+        } else if (q <= TF_STRENGTH_FADE_START) {
+            scs->static_config.tf_strength = 1;
+        } else {
+            // Strength 3 with its decay scaled from 1/4 (= strength 1) to 1
+            const int32_t span             = TF_STRENGTH_FADE_END - TF_STRENGTH_FADE_START;
+            scs->static_config.tf_strength = 3;
+            scs->tf_strength_scale_fp8     = 64 + (192 * (q - TF_STRENGTH_FADE_START) + span / 2) / span;
+        }
     }
     if (scs->static_config.pred_structure == LOW_DELAY) {
         // For LD, only use TF for non-SC content in RTC mode; the TF is tuned for RTC content
