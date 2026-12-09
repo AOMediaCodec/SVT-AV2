@@ -4665,7 +4665,9 @@ static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext
     if (ctx->prev_delayed_intra) {
         pcs                     = ctx->prev_delayed_intra;
         ctx->prev_delayed_intra = NULL;
-        const SvtErrorType status = svt_aom_send_picture_out(scs, pcs, ctx);
+        // The mini-GOP that releases it is a lone delayed I: held here until the mini-GOP after it is complete
+        pcs->next_mg_is_delayed_intra = mg_size == 1 && svt_aom_is_delayed_intra(ctx->mg_pictures_array[0]);
+        const SvtErrorType status     = svt_aom_send_picture_out(scs, pcs, ctx);
         if (status != SVT_ErrorNone) {
             return status;
         }
