@@ -166,6 +166,8 @@ void svt_av2_twopass_zero_stats(FIRSTPASS_STATS* section) {
     section->coded_error = 0.0;
     section->count       = 0.0;
     section->duration    = 1.0;
+    section->me_dist     = 0.0;
+    section->me_var      = 0.0;
     memset(&section->stat_struct, 0, sizeof(StatStruct));
 }
 
@@ -174,6 +176,8 @@ void svt_av2_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* f
     section->coded_error += frame->coded_error;
     section->count += frame->count;
     section->duration += frame->duration;
+    section->me_dist += frame->me_dist;
+    section->me_var += frame->me_var;
 }
 
 void svt_av2_end_first_pass(PictureParentControlSet* pcs) {
@@ -217,6 +221,8 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
     // something less than the full time between subsequent values of
     // cpi->source_time_stamp.
     fps.duration = (double)ts_duration;
+    fps.me_dist  = 0;
+    fps.me_var   = 0;
     memset(&fps.stat_struct, 0, sizeof(StatStruct));
     fps.stat_struct.poc                  = stat_struct->poc;
     fps.stat_struct.qindex               = stat_struct->qindex;

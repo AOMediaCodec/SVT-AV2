@@ -759,6 +759,8 @@ static void set_1pvbr_param(PictureParentControlSet* pcs) {
         (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->coded_error = (double)avg_me_dist *
             pcs->b64_total_count * weight / VBR_CODED_ERROR_FACTOR;
         (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->stat_struct.poc = pcs->picture_number;
+        (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->me_dist         = (double)avg_me_dist;
+        (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->me_var = (double)avg_variance_me_dist;
     }
     svt_release_mutex(scs->twopass.stats_buf_ctx->stats_in_write_mutex);
 }

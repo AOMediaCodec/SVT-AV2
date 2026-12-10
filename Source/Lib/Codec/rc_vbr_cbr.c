@@ -1189,6 +1189,11 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
         unsigned int r0_weight_idx = !SV1_frame_is_intra_only(ppcs);
         assert(r0_weight_idx <= 2);
         double weight      = svt_av2_r0_weight[r0_weight_idx];
+        // adjust the weight for base layer frames with shorter minigops, as CRF does
+        if (scs->lad_mg && !SV1_frame_is_intra_only(ppcs) &&
+            (ppcs->tpl_group_size < (uint32_t)(2 << hierarchical_levels))) {
+            weight = MIN(weight + 0.1, 1);
+        }
         double qstep_ratio = sqrt(ppcs->r0) * weight *
             svt_av2_qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
         if (scs->static_config.qp_scale_compress_strength) {
@@ -1215,6 +1220,11 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
             int w2              = svt_av2_non_base_qindex_weight_wq[hierarchical_levels];
             active_best_quality = (w1 * active_best_quality + (w2 * active_worst_quality) + ((w1 + w2) / 2)) /
                 (w1 + w2);
+        }
+        // Leaf frames take the active worst quality, as CRF codes them at the CRF q-index. Averaging with the parent q
+        // flattened the top of the pyramid and spent the leaves' bits there.
+        if (ppcs->is_highest_layer && !ppcs->is_overlay) {
+            active_best_quality = active_worst_quality;
         }
         // For alt_ref and GF frames (including internal arf frames) adjust the
         // worst allowed quality as well. This insures that even on hard
