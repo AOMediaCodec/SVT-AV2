@@ -769,10 +769,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
-    int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
-                   : scs->static_config.rtc
-        ? get_partition_level_rtc(scs->static_config.enc_mode)
-        : get_partition_level_default(scs->static_config.enc_mode, scs->input_resolution, 1);
+    int part_level               = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc ? get_partition_level_rtc(scs->static_config.enc_mode)
+                                 : get_partition_level_default(scs->static_config.enc_mode, scs->input_resolution, 1);
     PartitionCtrls part_ctrls    = {0};
     set_partition_ctrls(NULL, &part_ctrls, part_level, NULL);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
