@@ -45,7 +45,13 @@ typedef struct {
    * 1.0 if stats are for a single frame, OR
    * Number of frames in this collection for which the stats are accumulated.
    */
-    double     count;
+    double count;
+    /*!
+   * One-pass VBR only (0 otherwise and for intra frames): average ME distortion and average 8x8 ME cost variance
+   * per 64x64 block, summed over the frames of a collection.
+   */
+    double     me_dist;
+    double     me_var;
     StatStruct stat_struct;
 } FIRSTPASS_STATS;
 

@@ -26,6 +26,8 @@ typedef struct {
     double     gf_group_raw_error;
     double     gf_group_skip_pct;
     double     gf_group_inactive_zone_rows;
+    double     gf_group_me_dist;
+    double     gf_group_me_var;
 } GF_GROUP_STATS;
 
 void svt_av2_init_second_pass(struct SequenceControlSet* scs);

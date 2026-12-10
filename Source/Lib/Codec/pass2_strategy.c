@@ -9,6 +9,7 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 #include <stdint.h>
+#include <math.h>
 
 #include "definitions.h"
 #include "pass2_strategy.h"
@@ -17,6 +18,7 @@
 #include "sequence_control_set.h"
 #include "entropy_coding.h"
 #include "pd_process.h"
+#include "utility.h"
 
 // Calculate a modified Error used in distributing bits between easier and
 // harder frames.
@@ -49,6 +51,8 @@ static void subtract_stats(FIRSTPASS_STATS* section, FIRSTPASS_STATS* frame) {
     section->coded_error -= frame->coded_error;
     section->count -= frame->count;
     section->duration -= frame->duration;
+    section->me_dist -= frame->me_dist;
+    section->me_var -= frame->me_var;
 }
 
 // This function returns the maximum target rate per frame.
@@ -57,39 +61,53 @@ static int frame_max_bits(RATE_CONTROL* rc, EncodeContext* enc_ctx) {
     return (int)CLIP3(0, rc->max_frame_bandwidth, max_bits);
 }
 
-// One term per 32 q-indices, over the extended q-index range of 10- and 12-bit video
-static const double q_pow_term[(QINDEX_RANGE >> 5) + 1] = {
-    0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95};
 #define ERR_DIVISOR 96.0
 
-static double calc_correction_factor(double err_per_mb, int q) {
-    double error_term = err_per_mb / ERR_DIVISOR;
-    int    index      = q >> 5;
-    // Adjustment to power term based on qindex
-    double power_term = q_pow_term[index] + (((q_pow_term[index + 1] - q_pow_term[index]) * (q % 32)) / 32.0);
-    assert(error_term >= 0.0);
-    return fclamp(pow(error_term, power_term), 0.05, 5.0);
-}
-
-static int qbpm_enumerator(int rate_err_tol) {
-    return 1250000 + ((300000 * AOMMIN(75, AOMMAX(rate_err_tol - 25, 0))) / 75);
+// Bits per macroblock (in 1 << BPER_MB_NORMBITS units) of an inter frame at q-index q, as a function of the 1-pass VBR
+// error per macroblock. Fitted to M5 CRF encodes (18 clips, 6 q-indices, 16-frame mini-GOPs without the key frame) in
+// the form
+//   log2(bits_per_mb * q_step) = c0 + c1 * e + c2 * t + c3 * e * t + c4 * low_res
+//   + c5 * v
+// with e = log2(err_per_mb / ERR_DIVISOR), t = (8-bit q-index - 160) / 24, low_res = 1 up to 480p, where the error
+// is an 8x8 ME distortion instead of a 16x16 one, and v = log2(ME cost variance / ME distortion) of the section.
+// It replaces the AV1 model enumerator * (err / 96)^p(q) / q, whose rate fell too slowly with q and too fast with
+// the error for AV2, and which missed the content offset that v captures (flat, static content codes in fewer bits
+// than its ME distortion suggests).
+static double bits_per_mb_model(double err_per_mb, double me_var_ratio, int q, SvtBitDepth bit_depth, int low_res,
+                                int rate_err_tol) {
+    const double c0     = 19.1592;
+    const double c1     = 0.9577;
+    const double c2     = -0.5124;
+    const double c3     = -0.1267;
+    const double c4     = -0.6671;
+    const double c5     = 0.5273;
+    const int    q_8bit = CLIP3(0, MAXQ_8_BITS, q - svt_av2_get_qindex_bit_depth_offset(bit_depth));
+    // the fit covers e in [-3.3, 0.6]; the clamp keeps the rate decreasing with q
+    const double e = fclamp(log2(AOMMAX(err_per_mb, 1e-6) / ERR_DIVISOR), -4.0, 1.5);
+    const double t = (q_8bit - 160) / 24.0;
+    // the fit covers v in [-2.5, 2.3]
+    const double v = fclamp(me_var_ratio, -3.0, 3.0);
+    // a larger rate error tolerance raises the estimate, as the previous enumerator did (by up to a third)
+    const double tol_scale = 1.0 + AOMMIN(75, AOMMAX(rate_err_tol - 25, 0)) / 225.0;
+    return exp2(c0 + c1 * e + c2 * t + c3 * e * t + c4 * low_res + c5 * v) * tol_scale /
+        svt_av2_convert_qindex_to_q(q, bit_depth);
 }
 
 // Similar to find_qindex_by_rate() function in ratectrl.c, but includes
 // calculation of a correction_factor.
 static int find_qindex_by_rate_with_correction(int desired_bits_per_mb, SvtBitDepth bit_depth, double error_per_mb,
-                                               double group_weight_factor, int rate_err_tol, int best_qindex,
-                                               int worst_qindex) {
+                                               double me_var_ratio, double group_weight_factor, int rate_err_tol,
+                                               int low_res, int best_qindex, int worst_qindex) {
     assert(best_qindex <= worst_qindex);
+    assert(error_per_mb >= 0.0);
     int low  = best_qindex;
     int high = worst_qindex;
 
     while (low < high) {
         int    mid             = (low + high) >> 1;
-        double mid_factor      = calc_correction_factor(error_per_mb, mid);
-        double q               = svt_av2_convert_qindex_to_q(mid, bit_depth);
-        int    enumerator      = qbpm_enumerator(rate_err_tol);
-        int    mid_bits_per_mb = (int)((enumerator * mid_factor * group_weight_factor) / q);
+        double mid_bits        = bits_per_mb_model(error_per_mb, me_var_ratio, mid, bit_depth, low_res, rate_err_tol) *
+            group_weight_factor;
+        int mid_bits_per_mb = (int)AOMMIN(mid_bits, (double)INT_MAX);
 
         if (mid_bits_per_mb > desired_bits_per_mb) {
             low = mid + 1;
@@ -124,8 +142,13 @@ static int find_qindex_by_rate_with_correction(int desired_bits_per_mb, SvtBitDe
  *
  * \return The maximum Q for frames in the group.
  */
-static int get_twopass_worst_quality(PictureParentControlSet* pcs, double section_err, double inactive_zone,
-                                     int section_target_bandwidth, double group_weight_factor) {
+// log2(ME cost variance / ME distortion) of a section; 0 (about the average) when there is no ME data
+static double me_var_ratio(double me_dist, double me_var) {
+    return (me_dist > 0.0 && me_var > 0.0) ? log2(me_var / me_dist) : 0.0;
+}
+
+static int get_twopass_worst_quality(PictureParentControlSet* pcs, double section_err, double section_me_var_ratio,
+                                     double inactive_zone, int section_target_bandwidth, double group_weight_factor) {
     SequenceControlSet* scs     = pcs->scs;
     EncodeContext*      enc_ctx = scs->enc_ctx;
     RATE_CONTROL*       rc      = &enc_ctx->rc;
@@ -160,8 +183,10 @@ static int get_twopass_worst_quality(PictureParentControlSet* pcs, double sectio
     int q = find_qindex_by_rate_with_correction(target_norm_bits_per_mb,
                                                 scs->encoder_bit_depth,
                                                 av_err_per_mb,
+                                                section_me_var_ratio,
                                                 group_weight_factor,
                                                 rate_err_tol,
+                                                scs->input_resolution <= INPUT_SIZE_480p_RANGE,
                                                 rc->best_quality,
                                                 rc->worst_quality);
     return q;
@@ -170,6 +195,8 @@ static int get_twopass_worst_quality(PictureParentControlSet* pcs, double sectio
 static void accumulate_this_frame_stats(FIRSTPASS_STATS* stats, double mod_frame_err, GF_GROUP_STATS* gf_stats) {
     gf_stats->gf_group_err += mod_frame_err;
     gf_stats->gf_group_raw_error += stats->coded_error;
+    gf_stats->gf_group_me_dist += stats->me_dist;
+    gf_stats->gf_group_me_var += stats->me_var;
 }
 
 // Calculate the total bits to allocate in this GF/ARF group.
@@ -308,6 +335,15 @@ static void allocate_gf_group_bits(PictureParentControlSet* pcs, RATE_CONTROL* r
     }
 }
 
+// Two-pass VBR picks q-indices by scaling the bits of the first pass, coded at its q-index with a faster preset, to
+// the final pass: bits = k * first_pass_bits * (first_pass_q / q)^E. Fitted to M5 final passes against their M9 first
+// passes (per mini-GOP for the GF group, per clip for the sequence): the final pass codes in fewer bits than the first
+// pass at the same q (k < 1), and its rate falls a little faster than 1/q. The AV1 model was k = 1, E = 1.
+#define VBR_2P_GF_BITS_K 0.79
+#define VBR_2P_GF_BITS_Q_EXP 1.25
+#define VBR_2P_SEQ_BITS_K 0.83
+#define VBR_2P_SEQ_BITS_Q_EXP 1.25
+
 #define RC_FACTOR_MIN_GOP_CONST 0.5
 #define RC_FACTOR_MIN_1P_VBR 1
 #define RC_FACTOR_MIN 0.75
@@ -334,6 +370,8 @@ static void init_gf_stats(GF_GROUP_STATS* gf_stats) {
     gf_stats->gf_group_raw_error            = 0.0;
     gf_stats->gf_group_skip_pct             = 0.0;
     gf_stats->gf_group_inactive_zone_rows   = 0.0;
+    gf_stats->gf_group_me_dist              = 0.0;
+    gf_stats->gf_group_me_var               = 0.0;
 }
 
 /***********************************************************************************
@@ -427,8 +465,12 @@ static void calculate_active_worst_quality(PictureParentControlSet* ppcs, GF_GRO
                 rc_factor = AOMMIN(RC_FACTOR_MAX, (double)(100 - rate_error) / 100.0);
             }
         }
-        tmp_q = get_twopass_worst_quality(
-            ppcs, group_av_err, (group_av_skip_pct + group_av_inactive_zone), vbr_group_bits_per_frame, rc_factor);
+        tmp_q = get_twopass_worst_quality(ppcs,
+                                          group_av_err,
+                                          me_var_ratio(gf_stats.gf_group_me_dist, gf_stats.gf_group_me_var),
+                                          (group_av_skip_pct + group_av_inactive_zone),
+                                          vbr_group_bits_per_frame,
+                                          rc_factor);
         if (scs->twopass.passes == 2) {
             int     ref_qindex           = gf_stats.gf_stat_struct.worst_qindex;
             double  ref_q                = svt_av2_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
@@ -441,7 +483,8 @@ static void calculate_active_worst_quality(PictureParentControlSet* ppcs, GF_GRO
                 while (low < high) {
                     int    mid      = (low + high) >> 1;
                     double q        = svt_av2_convert_qindex_to_q(mid, scs->encoder_bit_depth);
-                    int    mid_bits = (int)(ref_gf_group_bits * ref_q * rc_factor / q);
+                    int64_t mid_bits = (int64_t)(ref_gf_group_bits * VBR_2P_GF_BITS_K *
+                                                 pow(ref_q / q, VBR_2P_GF_BITS_Q_EXP) * rc_factor);
 
                     if (mid_bits > target_gf_group_bits) {
                         low = mid + 1;
@@ -791,7 +834,8 @@ static void process_first_pass_stats(PictureParentControlSet* pcs, FIRSTPASS_STA
                 while (low < high) {
                     int    mid      = (low + high) >> 1;
                     double q        = svt_av2_convert_qindex_to_q(mid, scs->encoder_bit_depth);
-                    int    mid_bits = (int)(ref_gf_group_bits * ref_q / q);
+                    int64_t mid_bits = (int64_t)(ref_gf_group_bits * VBR_2P_SEQ_BITS_K *
+                                                 pow(ref_q / q, VBR_2P_SEQ_BITS_Q_EXP));
 
                     if (mid_bits > target_gf_group_bits) {
                         low = mid + 1;
@@ -802,7 +846,13 @@ static void process_first_pass_stats(PictureParentControlSet* pcs, FIRSTPASS_STA
                 tmp_q = low;
             }
         } else {
-            tmp_q = get_twopass_worst_quality(pcs, section_error, 0, section_target_bandwidth, DEFAULT_GRP_WEIGHT);
+            tmp_q = get_twopass_worst_quality(pcs,
+                                              section_error,
+                                              me_var_ratio(twopass->stats_buf_ctx->total_left_stats->me_dist,
+                                                           twopass->stats_buf_ctx->total_left_stats->me_var),
+                                              0,
+                                              section_target_bandwidth,
+                                              DEFAULT_GRP_WEIGHT);
         }
 
         rc->active_worst_quality          = tmp_q;
@@ -1188,7 +1238,20 @@ void svt_av2_twopass_postencode_update(PictureParentControlSet* ppcs) {
     // of subsequent frames, to try and push it back towards 0. This method
     // is designed to prevent extreme behaviour at the end of a clip
     // or group of frames.
-    rc->vbr_bits_off_target += ppcs->base_frame_target - ppcs->projected_frame_size;
+    if (scs->lap_rc && SV1_frame_is_intra_only(ppcs) && ppcs->idr_flag &&
+        ppcs->base_frame_target > ppcs->projected_frame_size) {
+        // One-pass VBR: the key frame budget comes from a boost that is often capped (about 44% of the key frame group),
+        // while the key frame is coded near its CRF-like q-index floor and often spends only a fifth to two thirds of
+        // it. The rest of the group was given only what was left after the budget, so return the unspent part to the
+        // key frame group, to be spread over the mini-GOPs that are still to be allocated, instead of carrying it as a
+        // rate error that the pinned non-base q-indices cannot act on. An overspend is kept as a rate error: taking it
+        // from the rest of the group starved the frames after a key frame that holds most of the bits.
+        svt_block_on_mutex(enc_ctx->stat_file_mutex);
+        ppcs->rate_control_param_ptr->kf_group_bits += ppcs->base_frame_target - ppcs->projected_frame_size;
+        svt_release_mutex(enc_ctx->stat_file_mutex);
+    } else {
+        rc->vbr_bits_off_target += ppcs->base_frame_target - ppcs->projected_frame_size;
+    }
     // Target vs actual bits for this arf group.
     int rate_error_estimate_target = 0;
     // Calculate the pct rc error.
