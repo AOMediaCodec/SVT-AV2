@@ -97,7 +97,7 @@ the "not supported yet" block in `Source/Lib/Globals/enc_settings.c`.
 
 `build_decoders.sh` pins both decoders:
 
-- **libavm** `v1.0.0`, the AV2 reference decoder (the first AV2 release; same decoder as `research-v15.0.0`). It decides conformance.
+- **libavm** `v1.0.0`, the AV2 reference decoder (the first AV2 release). It decides conformance.
 - **dav2d** `d0c7beaf`, from the `demo_branch_gitlab` branch of
   `code.videolan.org/salomethirot-arm/dav2d`. It includes the per-frame
   `explicit_ref_frame_map` fix. Its mismatches are reported but do not fail a run

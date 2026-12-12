@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-# Pinned revisions. SVT-AV2 targets libavm v1.0.0, the first AV2 release (same decoder as research-v15.0.0).
+# Pinned revisions. SVT-AV2 targets libavm v1.0.0, the first AV2 release.
 AVM_REPO=https://github.com/AOMediaCodec/avm.git
 AVM_TAG=v1.0.0
 DAV2D_REPO=https://code.videolan.org/salomethirot-arm/dav2d.git
