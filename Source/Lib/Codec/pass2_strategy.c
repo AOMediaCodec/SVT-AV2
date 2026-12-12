@@ -1125,7 +1125,17 @@ void svt_av2_twopass_postencode_update_gop_const(PictureParentControlSet* ppcs) 
     // of subsequent frames, to try and push it back towards 0. This method
     // is designed to prevent extreme behaviour at the end of a clip
     // or group of frames.
-    rc_param_ptr->vbr_bits_off_target += ppcs->base_frame_target - ppcs->projected_frame_size;
+    if (scs->lap_rc && SV1_frame_is_intra_only(ppcs) && ppcs->idr_flag &&
+        ppcs->base_frame_target > ppcs->projected_frame_size) {
+        // As in the VBR update: the unspent key frame budget goes back to the key frame group, which is rescaled when
+        // the group turns out shorter than the key frame interval (end of the clip). As a rate error it was not
+        // rescaled, and spent by the remaining frames.
+        svt_block_on_mutex(enc_cont->stat_file_mutex);
+        rc_param_ptr->kf_group_bits += ppcs->base_frame_target - ppcs->projected_frame_size;
+        svt_release_mutex(enc_cont->stat_file_mutex);
+    } else {
+        rc_param_ptr->vbr_bits_off_target += ppcs->base_frame_target - ppcs->projected_frame_size;
+    }
     // Target vs actual bits for this arf group.
     int rate_error_estimate_target = 0;
     // Calculate the pct rc error.
