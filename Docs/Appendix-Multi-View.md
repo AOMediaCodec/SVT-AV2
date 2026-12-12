@@ -320,7 +320,10 @@ view 0 (which decodes alone) and to cut a stream at a key temporal unit; its
 BD-rate of multi-view coding against coding each view as a separate
 single-view stream, for 2 views of 130 frames (128 for ParkJoy) at preset 8,
 random access CQP with q-indices 110 to 200 (negative numbers are savings). The
-views are pseudo-stereo pairs made from 2D test sequences:
+views are pseudo-stereo pairs made from 2D test sequences. These results were
+measured when the multi-view support was added; presets above M5 are now
+mapped to M5, so current encodes at `--preset 8` are M5 encodes and can give
+different numbers:
 
 | Views                                                  | Total  | View 0 | View 1 | CPU time |
 | ------------------------------------------------------ | ------ | ------ | ------ | -------- |

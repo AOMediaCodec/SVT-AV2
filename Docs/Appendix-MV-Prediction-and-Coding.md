@@ -388,7 +388,9 @@ Notes on the search:
   searches (TIP `NEWMV`, compound, JMVD, AMVD, warp) use the diamond pattern
   at MR to M5 (`cm->fast_mv_search`, `mv_search_method` = `DIAMOND`) and the
   n-step pattern (`NSTEP`) at MRS and on screen content pictures
-  (`sc_class1`). Blocks with a 256-sample side take a faster pattern
+  (`sc_class1`). When the shorter side of the picture is 2160 or more,
+  `cm->fast_mv_search` is turned off on temporal layers 0 and 1 (the search
+  method stays `DIAMOND`). Blocks with a 256-sample side take a faster pattern
   (`get_faster_search_method()`, `mcomp2.c`).
 - **Reference pruning.** `svt_aom_set_dist_based_ref_pruning_controls()`
   prunes, per candidate group, the references whose ME/PME distortion

@@ -271,16 +271,16 @@ No command line option controls entropy coding.
 
 ##### Table 3. Levels at the supported presets.
 
-| **Preset** | **enable_avg_cdf (avg_cdf_level)** | **update_cdf_level (RA, LD)** | **update_cdf_level (all intra)** | **pri_ref_search (RA, LD)** |
-| ---------- | ---------------------------------- | ----------------------------- | -------------------------------- | --------------------------- |
-| MRS        | 1                                  | 1                             | - (mapped to M0)                 | 1                           |
-| MR         | 1                                  | 1                             | - (mapped to M0)                 | 1                           |
-| M0         | 1                                  | 1                             | 1                                | 1                           |
-| M1         | 1                                  | 1                             | 1                                | 1                           |
-| M2         | 1                                  | 1                             | 1                                | 1                           |
-| M3         | 1                                  | 1                             | 1                                | 1                           |
-| M4         | 1                                  | 0 (1 at 4K and above)         | 0                                | 0                           |
-| M5         | 1                                  | 0 (1 at 4K and above)         | 0                                | 0                           |
+| **Preset** | **enable_avg_cdf (avg_cdf_level)** | **update_cdf_level (RA, LD)**                         | **update_cdf_level (all intra)** | **pri_ref_search (RA, LD)** |
+| ---------- | ---------------------------------- | ----------------------------------------------------- | -------------------------------- | --------------------------- |
+| MRS        | 1                                  | 1                                                     | - (mapped to M0)                 | 1                           |
+| MR         | 1                                  | 1                                                     | - (mapped to M0)                 | 1                           |
+| M0         | 1                                  | 1                                                     | 1                                | 1                           |
+| M1         | 1                                  | 1                                                     | 1                                | 1                           |
+| M2         | 1                                  | 1                                                     | 1                                | 1                           |
+| M3         | 1                                  | 1                                                     | 1                                | 1                           |
+| M4         | 1                                  | 0 (1 at 4K and above, and on screen content pictures) | 0                                | 0                           |
+| M5         | 1                                  | 0 (1 at 4K and above, and on screen content pictures) | 0                                | 0                           |
 
 Presets above M5 are mapped to M5 (all intra: MRS and MR to M0, above M9 to M9).
 
