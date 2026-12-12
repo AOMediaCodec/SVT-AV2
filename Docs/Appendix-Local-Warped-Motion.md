@@ -123,7 +123,7 @@ refinement, below). `WARP_STAGE_OFF` means that the mode is not injected.
     `av2_single_motion_search()` (range 16), which adds the optical flow
     MV iterations when screen content tools are on (see the
     [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
-    The search pattern follows `fast_mv_search`: diamond at M0 to M5 on
+    The search pattern follows `fast_mv_search`: diamond at MR to M5 on
     pictures that are not screen content (NSTEP on the two lowest temporal
     layers from 2160p), NSTEP otherwise.
   - It is then refined with `av2_refine_mv_for_base_param_warp_model()`.
@@ -242,7 +242,7 @@ On Arm, these AVM kernels use the C versions.
   `pcs->wm_level`:
   - 0 for key frames, intra-only frames, error resilient frames and frames
     with reference scaling or super-resolution (`frame_resize_enabled`).
-  - 0 at M5 on temporal layer 3 and above when the parent picture
+  - 0 at M4 and M5 on temporal layer 3 and above when the parent picture
     coded less than 6% of its inter area with warp (`get_parent_warp_usage()`).
     The parent is the first list 0 reference, or the first list 1 reference
     when it is on a higher temporal layer. The usage (`warp_usage`, in 1/1000
@@ -336,29 +336,30 @@ Screen content pictures (`sc_class1`) use their own levels.
 | **Preset** | **Base layer** | **Middle layers** | **Top layer** | **Screen content: base / middle / top** |
 | ---------- | -------------- | ----------------- | ------------- | --------------------------------------- |
 | MRS        | 1              | 1                 | 1             | 1 / 1 / 1                               |
-| MR         | 3              | 3                 | 7             | 4 / 4 / 0                               |
+| MR         | 2              | 2                 | 2             | 2 / 2 / 2                               |
 | M0         | 3              | 3                 | 7             | 4 / 4 / 0                               |
 | M1         | 4              | 5                 | 7             | 4 / 5 / 0                               |
-| M2         | 6              | 7                 | 0             | 5 / 7 / 0                               |
+| M2         | 4              | 5                 | 7             | 5 / 7 / 0                               |
 | M3         | 6              | 7                 | 0             | 5 / 7 / 0                               |
 | M4         | 6              | 7                 | 0             | 5 / 7 / 0                               |
 | M5         | 6              | 7                 | 0             | 6 / 7 / 0                               |
 
-At M5, a picture on temporal layer 3 or above uses level 0 when its parent
-coded less than 6% of its inter area with warp (section 2.3).
+At M4 and M5, a picture on temporal layer 3 or above uses level 0 when its
+parent coded less than 6% of its inter area with warp (section 2.3).
 
-QP banding: except at MRS and MR, when the sequence QP (`static_config.qp`)
-is at or below 120 plus the bit-depth qindex offset
-(`svt_av2_get_qindex_bit_depth_offset()`), every non-zero level becomes 8
-(`MAX_WARP_LVL`).
+QP banding (`seq_qp_mod`), on the sequence QP (`static_config.qp`) plus the
+bit-depth qindex offset (`svt_av2_get_qindex_bit_depth_offset()`): at M1, when
+the QP is at or below 190, every non-zero level is raised to at least 5; at
+M3 to M5, when it is at or below 120, every non-zero level becomes 8
+(`MAX_WARP_LVL`). MRS to M0 and M2 have no QP banding.
 
 Presets above M5 are mapped to M5. Low delay uses the same function and is
 experimental. The all-intra and rtc paths set the level to 0.
 
 ### 3.3 8-bit and 10-bit
 
-The levels are the same for both bit depths; the QP-banding threshold
-includes the bit-depth offset, so it is the same in the 8-bit qindex domain.
+The levels are the same for both bit depths; the QP-banding thresholds
+include the bit-depth offset, so they are the same in the 8-bit qindex domain.
 The predictions use the 8-bit or 16-bit kernels of section 2.2. The warp
 searches of 8-bit encodes run at 8 bits, on the 8-bit source and references,
 with the 8-bit twins of the `mcomp2.c` searches: `av2_refine_warped_mv_lbd()`,

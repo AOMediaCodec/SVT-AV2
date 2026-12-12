@@ -68,7 +68,9 @@ After all superblocks are boosted, `svt_av2_variance_adjust_qp()` limits the
 spread of the superblock q-index values: it takes the midpoint between the
 lowest and highest superblock q-index and clamps every superblock to +/-40
 around it (an 80-wide window). The frame `base_q_idx` is not changed. The
-superblock q-index stays in [1, `MAXQ`]: q-index 0 (lossless) is never used.
+superblock q-index stays in [1, 255] at 8-bit and [1, 303] at 10-bit, the
+range the decoder clamps it to (`sb_max_qindex()` in `rc_aq.c`): q-index 0
+(lossless) is never used.
 
 `delta_q_present_flag` is set for the frame, and `delta_q_res` is chosen from
 the input q-index (`resource_coordination_process.c: get_delta_q_res()`): 8 for

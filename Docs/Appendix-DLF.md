@@ -209,9 +209,9 @@ search controls. Presets above M5 are mapped to M5.
 
 | **Configuration**                                                                           | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ------------------------------------------------------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, `--fast-decode` 0-1 or <= 360p, temporal layer 0                 | 1       | 1      | 1      | 1      | 1      | 1      | 2      | 2      |
-| Random access / low delay, `--fast-decode` 0-1 or <= 360p, middle temporal layers           | 1       | 1      | 1      | 1      | 1      | 1      | 2      | 2      |
-| Random access / low delay, `--fast-decode` 0-1 or <= 360p, highest temporal layer           | 1       | 1      | 1      | 1      | 1      | 1      | 4      | 4      |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, temporal layer 0                 | 1       | 1      | 1      | 1      | 1      | 2      | 2      | 3      |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, middle temporal layers           | 1       | 1      | 1      | 1      | 1      | 2      | 2      | 4      |
+| Random access / low delay, `--fast-decode` 0-1 or <= 360p, highest temporal layer           | 1       | 1      | 1      | 1      | 1      | 4      | 4      | 4      |
 | Random access / low delay, `--fast-decode` 2 and > 360p, all but the highest temporal layer | 2       | 2      | 2      | 2      | 2      | 2      | 2      | 2      |
 | Random access / low delay, `--fast-decode` 2 and > 360p, highest temporal layer             | off     | off    | off    | off    | off    | off    | off    | off    |
 | All intra, `--fast-decode` 0-1 or <= 360p                                                   | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |

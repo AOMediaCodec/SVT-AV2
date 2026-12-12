@@ -87,9 +87,9 @@ The TIP frame buffer is allocated per picture in `pcs.c` with
 `avm_realloc_tip_frame_buffer()` (`enc_rest.c`) when the TIP level is
 nonzero.
 
-TMVP gating matters for TIP. TMVP is on for every inter frame at MRS to M3,
-and at M4 and M5 at 360p and below (MFMV level 1, `mfmv_controls()`). Above
-360p, M4 and M5 (MFMV level 4) and `--fast-decode` 1 and 2 (MFMV level 5) turn
+TMVP gating matters for TIP. TMVP is on for every inter frame at MRS to M2,
+and at M3 to M5 at 360p and below (MFMV level 1, `mfmv_controls()`). Above
+360p, M3 to M5 (MFMV level 4) and `--fast-decode` 1 and 2 (MFMV level 5) turn
 TMVP on adaptively: on base-layer frames whose TPL `r0` is below a threshold
 (0.10 and 0.07), and on frames whose closest reference used TMVP. Without
 TPL, these levels keep TMVP on. TIP is off on frames without TMVP.
@@ -122,8 +122,9 @@ reference buffers in 10-bit encodes), and by the AVM
 prediction code in `avm_compat/av2/common/reconinter.c` (per-unit TIP MVs,
 DMVR, optical flow, implicit mask blending). TIP blocks use the sharp filter
 and are never inter-intra, BAWP or warped. At M4 and M5
-(`opfl_ctrls.md_start_stage` = `MD_STAGE_1`), MD stage 0 predicts TIP blocks
-without optical flow refinement, like the other candidates (see
+(`opfl_ctrls.md_start_stage` = `MD_STAGE_1`, or `MD_STAGE_2` at M5 from 4K),
+MD stage 0 predicts TIP blocks without optical flow refinement, like the
+other candidates (see
 [Appendix-Optical-Flow-and-MV-Refinement.md](Appendix-Optical-Flow-and-MV-Refinement.md)). TIP blocks with MV refinement
 store their refined MVs in the TMVP buffer through
 `svt_refinemv_rebuild_subblock_mvs()` and `av2_copy_frame_refined_mvs()`
@@ -341,10 +342,10 @@ TIP has no command line token. The TIP level depends only on the preset.
 | ---------- | ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | MRS        | 2             | - (no PD_PASS_0)     | 2: `skip_breakout` = 2                                                                                                    |
 | MR, M0     | 2             | - (no PD_PASS_0)     | 3 (≤240p) or 4: `skip_breakout` = 2                                                                                       |
-| M1         | 3             | - (no PD_PASS_0)     | 5 (6 on the highest temporal layer): `skip_breakout` = 2, `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15 |
+| M1         | 3             | No                   | 5 (6 on the highest temporal layer): `skip_breakout` = 2, `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15 |
 | M2, M3     | 3             | No                   | 5 (6 on the highest temporal layer): same as level 5                                                                      |
-| M4         | 5             | No                   | 6: same as level 5                                                                                                        |
-| M5         | 5             | No                   | 6: same as level 5; 0 at q-index ≤ 125 (`skip_breakout` = 2, `part_rate_vs_none_rate_th_tip` = 15)                        |
+| M4         | 5             | No                   | 5 (6 on the highest temporal layer): same as level 5                                                                      |
+| M5         | 5             | No                   | 6: same as level 5                                                                                                        |
 
 In PD_PASS_0 the partition level is at least 8 (`skip_breakout` = 2,
 `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15); no TIP

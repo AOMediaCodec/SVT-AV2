@@ -134,6 +134,12 @@ For each plane, `derive_ccso_filter()` runs these steps:
    (15) rounds:
     - `derive_lut_offset()` picks the offset of each class from the
       `Ccso_Offset` table;
+    - with `ccso_dist_from_stats` (set at every level), the distortion of
+      each unit after filtering is computed from the class statistics, without
+      filtering the plane (`dist_from_class_stats()`): the unfiltered
+      distortion plus offset * (offset * count - 2 * error) of every class.
+      It is exact except where the filter clips a sample to the pixel range.
+      Without it, the plane is filtered and the distortion measured;
     - `derive_blk_md()` turns each unit on or off by RD cost, including the
       `ccso_blk` symbol cost from the frame CDFs;
     - the loop stops when the cost no longer improves.
@@ -180,6 +186,7 @@ CCSO has no command line token.
 | `ccso_terminate_search_chroma_pass_count` | Picture                      | Same for the chroma planes.                                                                                  |
 | `ccso_eo_band_mask`                       | Picture                      | Ranked search: bit n set tests `ccso_max_band_log2` = n in edge mode (15: all).                              |
 | `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 4, 3 at level 5).                                       |
+| `ccso_dist_from_stats`                    | Picture                      | Training distortion from the class statistics instead of a filtered plane (1 at every level).                |
 | `SHUT_CCSO`                               | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                            |
 
 ## 3. Optimization of the algorithm
@@ -207,17 +214,16 @@ M5 are mapped to M5.
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**                           |
-| ------------------------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | -------------------------------- |
-| Random access / low delay | 1       | 1      | 1      | 3      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) |
-| All intra                 | 2       | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off)                          |
+| **Configuration**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
+| ------------------------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
+| Random access / low delay | 1       | 1      | 1      | 3      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5       |
+| All intra                 | 2       | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off) |
 
 Other rules:
 
 - In all intra, MRS and MR are mapped to M0.
-- At M3 to M5, level 4 turns CCSO off on the two highest temporal layers.
-  Level 5 (CCSO off on the three highest temporal layers) is not used at the
-  supported presets.
+- At M3 and M4, level 4 turns CCSO off on the two highest temporal layers.
+  At M5, level 5 turns it off on the three highest temporal layers.
 - In all intra, CCSO is off at M4 and M5, and `enable_ccso` is 0 in the
   sequence header.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.

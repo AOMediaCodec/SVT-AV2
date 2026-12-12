@@ -138,8 +138,8 @@ of the block is below it.
    `hash_hit_search` is nonzero, `av2_full_pixel_search()` runs a full-pixel
    search from `dv_ref`: the n-step diamond search (`NSTEP`) when `use_nstep`
    is 1, otherwise the MV search method of the frame (`NSTEP` in screen
-   content pictures and at MRS and MR, `DIAMOND` in natural content pictures
-   at M0 to M5, `NSTEP` in all intra). Only `NSTEP` is followed by an
+   content pictures and at MRS, `DIAMOND` in natural content pictures at MR
+   to M5, `NSTEP` in all intra). Only `NSTEP` is followed by an
    exhaustive mesh search with `mesh_patterns` (+-range full pels around the diamond
    result) when the residual variance exceeds `exhaustive_mesh_thresh`
    (scaled by the block size). The mesh is skipped when the diamond result
@@ -310,7 +310,7 @@ the mesh.
 | **Mode / picture**                                                     | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ---------------------------------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
 | Random access / low delay, screen content, I picture                   | 1       | 2      | 2      | 2      | 2      | 3      | 3      | 3      |
-| Random access / low delay, screen content, inter picture, base layer   | 1       | 4      | 4      | 4      | 4      | 5      | 5      | 0      |
+| Random access / low delay, screen content, inter picture, base layer   | 1       | 4      | 4      | 4      | 4      | 5      | 5      | 5      |
 | Random access / low delay, screen content, inter picture, other layers | 1       | 5      | 5      | 0      | 0      | 0      | 0      | 0      |
 | Random access / low delay, natural content, I picture                  | 2       | 2      | 2      | 3      | 3      | 0      | 0      | 0      |
 | Random access / low delay, natural content, inter picture              | 0       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
@@ -331,7 +331,9 @@ subsampling.
 
 Morph prediction is only used in intra frames with IntraBC on. `enable_bawp`
 comes from `svt_aom_get_bawp_level_default()` (random access / low delay)
-or `svt_aom_get_bawp_level_allintra()` (all intra, always 0).
+or `svt_aom_get_bawp_level_allintra()` (all intra, always 0). With `--scm 1`
+it is also 1 at M4 and M5 (the screen content levels, which allow BAWP up to
+M5).
 
 The levels do not depend on the bit depth. 10-bit encodes search and predict
 on the 16-bit reconstruction, 8-bit encodes on the 8-bit reconstruction.
@@ -342,7 +344,7 @@ on the 16-bit reconstruction, 8-bit encodes on the 8-bit reconstruction.
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `seq_max_bvp_drl_bits_minus_1`                                                       | Sequence                                                                                   | 2 (`def_max_bvp_drl_bits` = 3, up to 4 BV predictors)                        |
 | `allow_frame_max_bvp_drl_bits`                                                       | Sequence                                                                                   | 0                                                                            |
-| `enable_bawp`                                                                        | Sequence                                                                                   | 1 at MRS to M3 (random access / low delay), else 0                           |
+| `enable_bawp`                                                                        | Sequence                                                                                   | 1 at MRS to M3 (random access / low delay; to M5 with `--scm 1`), else 0     |
 | `seq_choose_screen_content_tools`, `seq_choose_integer_mv`                           | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax))   | 1, 1                                                                         |
 | `allow_screen_content_tools`, `force_integer_mv`                                     | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0 \|\| allow_intrabc`; 0                                   |
 | `allow_intrabc`                                                                      | Frame ([5.18.3.4](https://av2.aomedia.org/v1.0.0/index.html#intrabc_params_syntax))        | `intrabc_level != 0`, or 0 when no block of a single-tile frame uses IntraBC |
@@ -381,8 +383,7 @@ because `allow_frame_max_bvp_drl_bits` is 0.
   I pictures of natural content at MRS to M2 (level 2 at MRS to M0, level 3
   at M1 and M2; all intra: M0 and M1, level 3).
 - Inter frame IntraBC (local only) is searched in all inter pictures at MRS
-  to M0, and in base layer inter pictures only at M1 to M4. At M5 only I
-  pictures use IntraBC.
+  to M0, and in base layer inter pictures only at M1 to M5.
 - At MRS to M3, local BVs never point into the current superblock
   (`ibc_cur_sb` = 0).
 - The AV1-era figures of this appendix (256-pixel delay, call graph) do not

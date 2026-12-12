@@ -98,6 +98,9 @@ Related options:
 - `--enable-stat-report 1` prints the PSNR and SSIM of the encode at the end.
   Add `--stat-file file` to also write the values for each picture.
 
+If a write to the bitstream, recon or statistics file fails (for example on a
+full disk), the encoder reports it and exits with a non-zero code.
+
 ## Presets
 
 `--preset` trades encoding speed against compression efficiency. Lower presets
@@ -154,7 +157,9 @@ svtav2 -i input.y4m -b output.ivf --crf 120 --mbr 2000
 ```
 
 `--mbr` (kbps) caps the bitrate of a CRF encode. `--mbr-overshoot-pct` sets
-how much the rate may exceed the cap (default 50%).
+how much the rate may exceed the cap (default 50%). Capped CRF needs random
+access and adaptive quantization: `--mbr` is rejected with all intra, low
+delay and `--cqp` (`--aq-mode 0`).
 
 ### VBR, one pass
 
@@ -165,7 +170,8 @@ svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 2000
 `--rc 1` selects VBR and `--tbr` sets the target bitrate in kbps.
 `--undershoot-pct`, `--overshoot-pct`, `--min-qp`, `--max-qp` and
 `--gop-constraint-rc` tune it; see [Parameters](Parameters.md#rate-control-options).
-VBR needs a finite GOP (`--keyint` greater than 0, or the default).
+VBR needs random access and a finite GOP (`--keyint` greater than 1, or the
+default): it is rejected with low delay and all intra coding.
 
 ### VBR, two passes
 
@@ -185,6 +191,9 @@ svtav2 -i input.y4m -b output.ivf --rc 1 --tbr 2000 --pass 2 --stats stats.log
 
 Two-pass encoding needs VBR, random access and closed GOPs (`--irefresh-type 2`,
 the default), and a file input rather than a pipe. CRF is always one pass.
+The second pass rejects a statistics file that is not the output of a first
+pass, and ends the stream with an error at the first picture that has no
+first-pass statistics.
 
 ### CBR
 
@@ -199,7 +208,9 @@ experimental.
 - `--irefresh-type` selects closed GOPs with key frames (`2`, the default) or
   open GOPs with forward key frames (`1`).
 - `--force-key-frames` inserts key frames at given frames (`100f`) or times
-  (`4.5s`), as a comma-separated list. It is not available with VBR.
+  (`4.5s`, or `4.5` without a suffix), as a comma-separated list; any other
+  specifier is an error. With `--irefresh-type 1` the forced key frames are
+  forward key frames. It is not available with VBR.
 - `--hierarchical-levels` sets the depth of the hierarchical prediction
   structure; the mini-GOP has `2^levels` pictures. By default the encoder
   chooses it, and with `--enable-dg 1` (default) it adapts the mini-GOP size to
@@ -357,9 +368,13 @@ svtav2 -i input.y4m -b output.obu -o recon.yuv
 
 `--lp` (0 to 6) selects one of six thread configurations; it is not a thread
 count. 0, the default, picks a level from the number of cores. Lower levels use
-fewer threads and less memory. The
+fewer threads and less memory. Up to 1080p, levels 4 to 6 use the thread
+counts of level 3, except in the first pass of a 2-pass encode. The
 [encoder design](svt-av2-encoder-design.md#5-parallelism) lists the number of
 threads of each process at each level.
+
+VBR, CBR and capped CRF code one picture at a time, in decode order, so that
+their output does not depend on the number of threads.
 
 ### A.2 Color description and HDR metadata
 

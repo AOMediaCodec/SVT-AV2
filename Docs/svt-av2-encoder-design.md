@@ -60,22 +60,22 @@ the encoder uses.
 
 ## 2. Terminology
 
-| Term            | Meaning                                                                                                                                                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Superblock (SB) | The largest coding block: 256x256, 128x128 or 64x64 in AV2. SVT-AV2 uses 128x128 below 720p and 256x256 from 720p at presets MRS to M4, and 128x128 below 4K and 256x256 from 4K at M5, reduced to fit the shorter frame side (`select_sb_size()` in `enc_handle.c`). Variance boost uses 64x64. |
-| B64             | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size.                                                                                                                                                                                       |
-| Mini-GOP        | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures.                                                                                                                                                                                        |
-| Temporal layer  | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer.                                                                                                                                                                                                      |
-| Segment         | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5).                                                                                                                                                                               |
-| SCS             | Sequence control set: sequence-wide state and the validated configuration.                                                                                                                                                                                                                       |
-| PPCS            | Picture parent control set: per-picture state for the pre-analysis part of the pipeline.                                                                                                                                                                                                         |
-| PCS             | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding).                                                                                                                                                                                    |
-| MD              | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms.                                                                                                                                                                                                |
-| PD pass         | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1).                                                                                                                                                               |
-| MDS0 to MDS3    | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages.                                                                                                                                                     |
-| TPL             | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer.                                                                                                                                                                             |
-| TF              | Temporal filtering of the source of ALT-REF (base layer) and key pictures.                                                                                                                                                                                                                       |
-| `lp`            | Level of parallelism, `--lp` (section 5).                                                                                                                                                                                                                                                        |
+| Term            | Meaning                                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Superblock (SB) | The largest coding block: 256x256, 128x128 or 64x64 in AV2. SVT-AV2 uses 128x128 below 720p and 256x256 from 720p at presets MRS to M2, and 128x128 below 4K and 256x256 from 4K at M3 to M5, reduced to fit the shorter frame side (`select_sb_size()` in `enc_handle.c`). Variance boost uses 64x64. |
+| B64             | A 64x64 block. Picture analysis, motion estimation and TPL work on a 64x64 grid regardless of the SB size.                                                                                                                                                                                             |
+| Mini-GOP        | The group of pictures coded with one hierarchical prediction structure, `2^hierarchical_levels` pictures.                                                                                                                                                                                              |
+| Temporal layer  | The depth of a picture in the hierarchical prediction structure. Layer 0 is the base layer.                                                                                                                                                                                                            |
+| Segment         | A rectangular group of B64s or SBs that one thread processes as a unit inside a picture-level process (section 5).                                                                                                                                                                                     |
+| SCS             | Sequence control set: sequence-wide state and the validated configuration.                                                                                                                                                                                                                             |
+| PPCS            | Picture parent control set: per-picture state for the pre-analysis part of the pipeline.                                                                                                                                                                                                               |
+| PCS             | Picture control set: per-picture state for the coding part of the pipeline (mode decision to entropy coding).                                                                                                                                                                                          |
+| MD              | Mode decision: the rate-distortion search that picks partitions, prediction modes and transforms.                                                                                                                                                                                                      |
+| PD pass         | Partitioning decision pass. MD runs a fast first pass (PD_PASS_0) that prunes the partition tree, then the final pass (PD_PASS_1).                                                                                                                                                                     |
+| MDS0 to MDS3    | The mode decision stages: candidates are evaluated with an increasingly accurate (and costly) cost at each stage, and pruned between stages.                                                                                                                                                           |
+| TPL             | Temporal dependency model: estimates how much each block is referenced by future pictures to modulate the quantizer.                                                                                                                                                                                   |
+| TF              | Temporal filtering of the source of ALT-REF (base layer) and key pictures.                                                                                                                                                                                                                             |
+| `lp`            | Level of parallelism, `--lp` (section 5).                                                                                                                                                                                                                                                              |
 
 ## 3. Library API and configuration flow
 
@@ -194,18 +194,20 @@ process. 0 picks a level from the number of cores: 1 core gives 1, 2 cores give
 2, up to 5 cores give 3, up to 11 give 4, up to 23 give 5, and more give 6
 (`get_default_level_of_parallelism()`). The level is not a thread count.
 
-| Process                     | lp 1 | lp 2 | lp 3             | lp 4-5, or lp 6 up to 1080p     | lp 6 above 1080p |
-| --------------------------- | ---- | ---- | ---------------- | ------------------------------- | ---------------- |
-| Picture analysis            | 1    | 1    | 1                | 4                               | 16               |
-| Motion estimation           | 1    | 20   | 8                | 25                              | 25               |
-| TPL dispenser               | 1    | 6    | 6                | 6                               | 12               |
-| Mode decision configuration | 1    | 1    | 2                | 3                               | 8                |
-| Mode decision / EncDec      | 1    | 3    | 4 (6 from 1080p) | 12 (lp 4), 16 (lp 5), 20 (lp 6) | 20               |
-| Deblocking                  | 1    | 1    | 2                | 3                               | 8                |
-| CDEF                        | 1    | 6    | 6                | 6                               | 8                |
-| Restoration                 | 1    | 1    | 2                | 4                               | 10               |
-| Entropy coding              | 1    | 1    | 2                | 4                               | 10               |
+| Process                     | lp 1 | lp 2 | lp 3, or lp 4-6 up to 1080p | lp 4-5 above 1080p   | lp 6 above 1080p |
+| --------------------------- | ---- | ---- | --------------------------- | -------------------- | ---------------- |
+| Picture analysis            | 1    | 1    | 1                           | 4                    | 16               |
+| Motion estimation           | 1    | 20   | 8                           | 25                   | 25               |
+| TPL dispenser               | 1    | 6    | 6                           | 6                    | 12               |
+| Mode decision configuration | 1    | 1    | 2                           | 3                    | 8                |
+| Mode decision / EncDec      | 1    | 3    | 4 (6 from 1080p)            | 12 (lp 4), 16 (lp 5) | 20               |
+| Deblocking                  | 1    | 1    | 2                           | 3                    | 8                |
+| CDEF                        | 1    | 6    | 6                           | 6                    | 8                |
+| Restoration                 | 1    | 1    | 2                           | 4                    | 10               |
+| Entropy coding              | 1    | 1    | 2                           | 4                    | 10               |
 
+The first pass of a 2-pass encode does not use the lp 3 counts at lp 4 to 6 up
+to 1080p: it takes the counts of lp 4-5, with 20 mode decision threads at lp 6.
 Each count is also capped by the amount of work available (segments and pictures
 in flight). The six single-instance processes (resource coordination, picture
 decision, initial rate control, picture manager, rate control, packetization)
@@ -395,7 +397,7 @@ depth:
 | Inter-intra and CWP searches                                                                                                | 8-bit                                                                                                                                                                                                                                 | 16-bit                                                                                                                   |
 | Masked compound search                                                                                                      | 8-bit (`use_8bit_search`)                                                                                                                                                                                                             | 16-bit                                                                                                                   |
 | Transform, quantization and distortion                                                                                      | 8-bit (`xd->bd` = 8)                                                                                                                                                                                                                  | 16-bit                                                                                                                   |
-| Palette                                                                                                                     | Searched (I pictures only at M5), `svt_av2_search_palette_luma()`                                                                                                                                                                     | Searched at MRS to M1 only, `svt_av2_search_palette_luma_hbd()`                                                          |
+| Palette                                                                                                                     | Searched (I pictures only at M4 and M5), `svt_av2_search_palette_luma()`                                                                                                                                                              | Searched at MRS to M1 only, `svt_av2_search_palette_luma_hbd()`                                                          |
 
 The AVM motion searches that MD sets up with `svt2_setup_subpel_ms_params()`
 (`mode_decision.c`) read the 8-bit source (`enhanced_pic`) and references
@@ -488,9 +490,9 @@ All intra coding is the exception: it runs MRS and MR as M0, and uses the
 
 MRS (-2) and MR (-1) are research presets. MRS has the most thorough level of
 each search; MR uses the M0 levels except for a few features where it keeps
-the MRS level or has its own (for example AMVD, TCQ, PME, the CDEF search, the
-compound MV search and the MV search method), and its mode decision keeps up
-to 2000 candidates (4000 at MRS, 1225 at M0 to M5,
+the MRS level or has its own (for example AMVD, the CDEF search, the TX type
+and TX size searches, the NIC level, CWP and SDP), and its mode decision keeps
+up to 2000 candidates (4000 at MRS, 1225 at M0 to M5,
 `svt_aom_get_max_can_count()`).
 
 ## 10. Source code organization and provenance

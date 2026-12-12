@@ -282,9 +282,9 @@ access, and low delay, which is experimental) and
 
 | **Configuration**                              | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ---------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, temporal layer 0    | 1       | 1      | 2      | 2      | 2      | 2      | 2      | 6      |
-| Random access / low delay, temporal layers 1-2 | 1       | 1      | 2      | 5      | 5      | 5      | 5      | 6      |
-| Random access / low delay, temporal layer >= 3 | 1       | 1      | 3      | 5      | 5      | 5      | 5      | 6      |
+| Random access / low delay, temporal layer 0    | 1       | 2      | 2      | 2      | 2      | 2      | 2      | 2      |
+| Random access / low delay, temporal layers 1-2 | 1       | 2      | 5      | 5      | 5      | 5      | 5      | 5      |
+| Random access / low delay, temporal layer >= 3 | 1       | 3      | 5      | 5      | 5      | 5      | 5      | 5      |
 | All intra                                      | 3       | 3      | 3      | 3      | 3      | 3      | 5      | 5      |
 
 Other rules:

@@ -51,11 +51,13 @@ of each tool in its appendix.
   target bitrate is needed.
 - **CQP** (`--cqp`) uses a fixed q-index per picture, with offsets that depend
   only on the prediction structure.
-- **Capped CRF** (`--crf` with `--mbr`) is CRF with a maximum bitrate.
+- **Capped CRF** (`--crf` with `--mbr`) is CRF with a maximum bitrate, in
+  random access.
 - **VBR** (`--rc 1 --tbr <kbps>`) targets an average bitrate, in one or two
-  passes. `--undershoot-pct` and `--overshoot-pct` control how far the rate may
-  move from the target. `--gop-constraint-rc 1` matches the target over each GOP
-  instead of over the whole sequence; it needs a GOP longer than 119 frames.
+  passes, in random access. `--undershoot-pct` and `--overshoot-pct` control
+  how far the rate may move from the target. `--gop-constraint-rc 1` matches
+  the target over each GOP instead of over the whole sequence; it needs a GOP
+  longer than 119 frames.
 - **CBR** (`--rc 2`) is only available with low delay (`--pred-struct 1`), which
   is experimental.
 
@@ -122,6 +124,8 @@ on segments of each picture. It does not need tiles for parallelism; tiles
 the default, picks a level from the number of cores. Higher levels use more
 threads and more memory. The
 [encoder design](svt-av2-encoder-design.md#5-parallelism) describes the levels.
+VBR, CBR and capped CRF code one picture at a time, so that their output does
+not depend on the number of threads.
 
 The slowest presets have more dependencies between stages, so they use the
 available cores less fully. To use many cores, encode several parts of a video

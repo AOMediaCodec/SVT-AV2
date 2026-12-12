@@ -50,7 +50,8 @@ options and the library API can change between commits.
 - **Prediction structures:** random access (the default) is supported. Low
   delay and all intra are experimental. Real-time mode (`--rtc`) is rejected.
 - **Rate control:** CRF (default), CQP, capped CRF, and VBR in one or two
-  passes. CBR is only available with low delay.
+  passes. Capped CRF and VBR need random access. CBR is only available with
+  low delay.
 - **Input:** 8-bit or 10-bit, as raw YUV or Y4M. 4:2:0, 4:2:2 and 4:4:4.
 - **Multi-view:** 2 to 4 views of 4:2:0 input coded into one stream
   (`--num-views`), in random access with CRF or CQP; see
@@ -58,8 +59,8 @@ options and the library API can change between commits.
 - **Output:** IVF (default) or raw OBUs.
 - **Not supported yet:** film grain synthesis, HDR metadata, color description
   signaling, resize and reference scaling, switch frames, lossless coding and
-  segmentation (`--aq-mode 1`). The encoder rejects these options; see
-  [Parameters](Docs/Parameters.md#not-supported-yet).
+  segmentation (`--aq-mode 1`, ROI maps). The encoder rejects these options;
+  see [Parameters](Docs/Parameters.md#not-supported-yet).
 
 [AV2 Feature Support](Docs/AV2-Feature-Support.md) lists which AV2 coding tools
 the encoder uses at each preset.

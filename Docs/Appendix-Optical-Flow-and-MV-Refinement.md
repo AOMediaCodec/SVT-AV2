@@ -133,7 +133,8 @@ approximation. OPFL is applied exactly from the MD stage set by
   also predicts with OPFL.
 
 `md_start_stage` is `MD_STAGE_0` (every stage) at MRS to M3, and
-`MD_STAGE_1` at M4 and M5, where only MD stage 0 skips OPFL (see also
+`MD_STAGE_1` at M4 and M5, where only MD stage 0 skips OPFL (`MD_STAGE_2` at
+M5 from 4K, where MD stages 0 and 1 skip it; see also
 [Appendix-Mode-Decision.md](Appendix-Mode-Decision.md)). At M4 and M5, MD
 stage 0 TIP candidates can also take the TIP frame instead of a prediction (see
 [Appendix-TIP.md](Appendix-TIP.md)); the approximate ones are marked
@@ -249,13 +250,15 @@ above 360p.
 
 ##### Table 4. Settings per supported preset (random access).
 
-| **Preset** | **OPFL level**                            | **RefineMV level**                      | **AMVD OPFL injection**                                |
-| ---------- | ----------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| MRS, MR    | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
-| M0-M3      | 1 (0 with `--fast-decode` 1/2 above 360p) | 1 (2 with `--fast-decode 2` above 360p) | AMVD off                                               |
-| M4, M5     | 3 (0 with `--fast-decode` 1/2 above 360p) | 1 (2 with `--fast-decode 2` above 360p) | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
+| **Preset** | **OPFL level**                                       | **RefineMV level**                      | **AMVD OPFL injection**                                |
+| ---------- | ---------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| MRS, MR    | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
+| M0, M1     | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 0 (AMVD level 3) |
+| M2, M3     | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | AMVD off                                               |
+| M4         | 3 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
+| M5         | 3, 4 from 4K (0 with `--fast-decode` 1/2 above 360p) | 1 (2 with `--fast-decode 2` above 360p) | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
 
-OPFL levels 2, 4 and 5 are not used by any supported preset. RefineMV level 2
+OPFL levels 2 and 5 are not used by any supported preset. RefineMV level 2
 (`--fast-decode 2` above 360p, `svt_aom_get_refinemv_level()`) adds a bias
 against decoder work to the MD cost: the cost of a
 candidate grows by `srch_bias` % times the share of its pixels in 16x16

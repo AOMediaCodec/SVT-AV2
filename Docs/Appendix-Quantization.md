@@ -240,10 +240,10 @@ mapped to M5.
 
 ##### Table 3. Levels per preset (random access and low delay).
 
-| **Level**  | **MRS** | **MR** | **M0**                     | **M1**                     | **M2**                     | **M3**                     | **M4**                     | **M5** |
-| ---------- | ------- | ------ | -------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- | ------ |
-| rdoq_level | 1       | 1      | 1                          | 1                          | 1                          | 1                          | 1                          | 1      |
-| tcq_level  | 1       | 1      | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 2      |
+| **Level**  | **MRS** | **MR**                     | **M0**                     | **M1**                     | **M2**                     | **M3**                     | **M4** | **M5** |
+| ---------- | ------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- | ------ | ------ |
+| rdoq_level | 1       | 1                          | 1                          | 1                          | 1                          | 1                          | 1      | 1      |
+| tcq_level  | 1       | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 2      | 2      |
 
 All intra (experimental) maps MRS and MR to M0 and runs presets M6 to M9
 without mapping them to M5. It uses tcq_level 1 at M0 and 2 at M1 to M9, and
