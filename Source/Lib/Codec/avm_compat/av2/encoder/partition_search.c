@@ -6295,13 +6295,17 @@ static void dlk_rd_copy_to_16bit(const uint8_t* plane, uint32_t plane_stride, bo
         return;
     }
     if (hbd) {
-        const uint16_t* const src = (const uint16_t*)plane + (size_t)y * plane_stride + x;
+        const uint16_t* const src = (const uint16_t*)plane + (ptrdiff_t)y * (ptrdiff_t)plane_stride + x;
         for (int r = 0; r < h; r++) {
             svt_memcpy(dst + (size_t)r * dst_stride, src + (size_t)r * plane_stride, sizeof(uint16_t) * w);
         }
     } else {
-        svt_convert_8bit_to_16bit(
-            (uint8_t*)plane + (size_t)y * plane_stride + x, plane_stride, dst, dst_stride, (uint32_t)w, (uint32_t)h);
+        svt_convert_8bit_to_16bit((uint8_t*)plane + (ptrdiff_t)y * (ptrdiff_t)plane_stride + x,
+                                  plane_stride,
+                                  dst,
+                                  dst_stride,
+                                  (uint32_t)w,
+                                  (uint32_t)h);
     }
 }
 
@@ -6446,7 +6450,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
     uint16_t* const area_org = blk_org + (v_start - y0) * (int)stride + (h_start - x0);
 
     // 16-bit source of the measured area (8-bit MD widens it once into the MD scratch)
-    uint16_t* area_src        = (uint16_t*)src->y_buffer + (size_t)v_start * src->y_stride + h_start;
+    uint16_t* area_src        = (uint16_t*)src->y_buffer + (ptrdiff_t)v_start * (ptrdiff_t)src->y_stride + h_start;
     int       area_src_stride = (int)src->y_stride;
     if (!hbd) {
         dlk_rd_copy_to_16bit(src->y_buffer, src->y_stride, false, h_start, v_start, ctx->dlk_rd_src, stride, area_w, area_h);

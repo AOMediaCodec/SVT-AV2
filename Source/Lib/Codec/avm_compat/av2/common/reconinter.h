@@ -1161,7 +1161,7 @@ int is_out_of_frame_block(InterPredParams const *inter_pred_params,
 
     const int x = (MI_SIZE * mi_col) >> subsampling_x;
     const int y = (MI_SIZE * mi_row) >> subsampling_y;
-    dst->buf = src + scaled_buffer_offset(x, y, stride, scale);
+    dst->buf = src ? src + scaled_buffer_offset(x, y, stride, scale) : NULL;
     dst->buf0 = src;
     dst->width = width;
     dst->height = height;

@@ -3502,7 +3502,9 @@ void dec_calc_subpel_params(const MV *const src_mv,
     *subpel_x_mv = scaled_mv->col & SUBPEL_MASK;
     *subpel_y_mv = scaled_mv->row & SUBPEL_MASK;
   }
-  *pre = pre_buf->buf0 + block->y0 * pre_buf->stride + block->x0;
+  *pre = pre_buf->buf0
+             ? pre_buf->buf0 + block->y0 * pre_buf->stride + block->x0
+             : NULL;
   *src_stride = pre_buf->stride;
 
   if (inter_pred_params->border_data.enable_bacp) {
