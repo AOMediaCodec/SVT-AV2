@@ -950,8 +950,22 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Recode loop %d (recode all frames) is not supported yet in SVT-AV2\n", ALLOW_RECODE);
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->resize_mode != RESIZE_NONE || config->frame_scale_evts.evt_num) {
-        SVT_ERROR("Reference scaling (resize-mode, frame-resz-*) is not supported yet in SVT-AV2\n");
+    // Fixed resize is supported when every frame is coded at the same size: no reference is scaled
+    if (config->resize_mode != RESIZE_NONE && config->resize_mode != RESIZE_FIXED) {
+        SVT_ERROR("Resize mode %d is not supported yet in SVT-AV2, use 0 or 1\n", config->resize_mode);
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->resize_mode == RESIZE_FIXED && config->resize_kf_denom != config->resize_denom) {
+        SVT_ERROR("Reference scaling (resize-kf-denom different from resize-denom) is not supported yet in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    // The frames are resized in single-pass encoding only (svt_aom_init_resize_picture)
+    if (config->resize_mode != RESIZE_NONE && config->pass > 0) {
+        SVT_ERROR("Resize is not supported yet with multi-pass encoding in SVT-AV2\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->frame_scale_evts.evt_num) {
+        SVT_ERROR("Reference scaling (frame-resz-*) is not supported yet in SVT-AV2\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_dist > 0 || config->sframe_posi.sframe_num) {

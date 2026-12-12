@@ -199,7 +199,8 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
             if (needs_boundary_save) {
                 svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 1);
             }
-            if (is_lr && is_16bit) {
+            // A resized frame keeps its scaled source: its recon is not upscaled
+            if (is_lr && is_16bit && !ppcs->frame_resize_enabled) {
                 set_unscaled_input_16bit(pcs);
             }
 
