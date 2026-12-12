@@ -2176,6 +2176,17 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
     *cand_total_cnt = cand_idx;
 }
 
+// Points a reference at the block origin, its 8-bit view too for 8-bit encodes. 8-bit encodes have no 16-bit
+// reference (NULL), which is left as is.
+static INLINE void set_ref_at_block(struct buf_2d* pre, bool lbd, int blk_org_y, int blk_org_x) {
+    if (pre->buf0) {
+        pre->buf = pre->buf0 + (ptrdiff_t)blk_org_y * pre->stride + blk_org_x;
+    }
+    if (lbd) {
+        pre->buf8 = pre->buf8_0 + (ptrdiff_t)blk_org_y * pre->stride8 + blk_org_x;
+    }
+}
+
 // Refine the NEW MV(s) of a compound candidate against the other reference's prediction: new_idx 0 / 1 searches
 // that side only, 2 searches both jointly. The candidate keeps its MVs if the result can not be signalled.
 static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
@@ -2201,11 +2212,7 @@ static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionCont
         const bool lbd = xd->bd == AVM_BITS_8;
         for (int i = 0; i < 2; i++) {
             if (new_idx == 2 || i == new_idx) {
-                struct buf_2d* const pre = &xd->plane[0].pre[i];
-                pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
-                if (lbd) {
-                    pre->buf8 = pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * pre->stride8 + ctx->blk_org_x;
-                }
+                set_ref_at_block(&xd->plane[0].pre[i], lbd, ctx->blk_org_y, ctx->blk_org_x);
             }
         }
         const int_mv start_mv[2] = {cand->mbmi.mv[0], cand->mbmi.mv[1]};
@@ -2943,12 +2950,8 @@ static bool svt2_jmvd_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx
     }
 
     // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at 8 bits
-    const bool           lbd      = xd->bd == AVM_BITS_8;
-    struct buf_2d* const base_pre = &xd->plane[0].pre[jmvd_base_ref_list];
-    base_pre->buf                 = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
-    if (lbd) {
-        base_pre->buf8 = base_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride8 + ctx->blk_org_x;
-    }
+    const bool lbd = xd->bd == AVM_BITS_8;
+    set_ref_at_block(&xd->plane[0].pre[jmvd_base_ref_list], lbd, ctx->blk_org_y, ctx->blk_org_x);
 
     int rate_mv = 0;
 
@@ -3128,12 +3131,8 @@ static bool svt2_amvd_near_new_mv_search(PictureControlSet* pcs, ModeDecisionCon
 
     // The searched reference at the block; 8-bit encodes move its 8-bit view too and search
     // at 8 bits
-    const bool           lbd        = xd->bd == AVM_BITS_8;
-    struct buf_2d* const search_pre = &xd->plane[0].pre[new_ref_idx];
-    search_pre->buf = search_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride + ctx->blk_org_x;
-    if (lbd) {
-        search_pre->buf8 = search_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride8 + ctx->blk_org_x;
-    }
+    const bool lbd = xd->bd == AVM_BITS_8;
+    set_ref_at_block(&xd->plane[0].pre[new_ref_idx], lbd, ctx->blk_org_y, ctx->blk_org_x);
 
     int_mv cur_mv[2];
     cur_mv[new_ref_idx].as_int = 0;
@@ -3191,11 +3190,7 @@ static bool svt2_amvd_joint_mv_search(PictureControlSet* pcs, ModeDecisionContex
     // 8-bit encodes move their 8-bit views too and search at 8 bits
     const bool lbd = xd->bd == AVM_BITS_8;
     for (int ref = 0; ref < 2; ref++) {
-        struct buf_2d* const pre = &xd->plane[0].pre[ref];
-        pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
-        if (lbd) {
-            pre->buf8 = pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * pre->stride8 + ctx->blk_org_x;
-        }
+        set_ref_at_block(&xd->plane[0].pre[ref], lbd, ctx->blk_org_y, ctx->blk_org_x);
     }
 
     int_mv cur_mv[2];
@@ -3250,12 +3245,8 @@ static bool svt2_amvd_jmvd_mv_search(PictureControlSet* pcs, ModeDecisionContext
 
     // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at
     // 8 bits
-    const bool           lbd      = xd->bd == AVM_BITS_8;
-    struct buf_2d* const base_pre = &xd->plane[0].pre[jmvd_base_ref_list];
-    base_pre->buf                 = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
-    if (lbd) {
-        base_pre->buf8 = base_pre->buf8_0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride8 + ctx->blk_org_x;
-    }
+    const bool lbd = xd->bd == AVM_BITS_8;
+    set_ref_at_block(&xd->plane[0].pre[jmvd_base_ref_list], lbd, ctx->blk_org_y, ctx->blk_org_x);
 
     int rate_mv = 0;
 
@@ -3378,13 +3369,8 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                     &src_struct)) {
                         // The searched reference at the block; 8-bit encodes move its 8-bit view too and search at
                         // 8 bits
-                        const bool lbd          = xd->bd == AVM_BITS_8;
-                        xd->plane[0].pre[0].buf = xd->plane[0].pre[0].buf0 +
-                            (ptrdiff_t)ctx->blk_org_y * xd->plane[0].pre[0].stride + ctx->blk_org_x;
-                        if (lbd) {
-                            xd->plane[0].pre[0].buf8 = xd->plane[0].pre[0].buf8_0 +
-                                (ptrdiff_t)ctx->blk_org_y * xd->plane[0].pre[0].stride8 + ctx->blk_org_x;
-                        }
+                        const bool lbd = xd->bd == AVM_BITS_8;
+                        set_ref_at_block(&xd->plane[0].pre[0], lbd, ctx->blk_org_y, ctx->blk_org_x);
                         assert(cand->mbmi.pb_mv_precision == cand->mbmi.max_mv_precision);
                         int_mv best_mv;
                         best_mv.as_int = INVALID_MV;

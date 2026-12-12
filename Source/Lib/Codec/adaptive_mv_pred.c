@@ -95,7 +95,9 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
                         xd->plane[1].subsampling_x,
                         xd->plane[1].subsampling_y);
     set_plane_n4(xd, bw, bh, num_planes, chroma_ref_info);
-    set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
+    if (xd->above_entropy_context[0]) {
+        set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
+    }
 
     // Distance of Mb to the various image edges. These are specified to 8th pel
     // as they are always compared to values that are in 1/8th pel units
