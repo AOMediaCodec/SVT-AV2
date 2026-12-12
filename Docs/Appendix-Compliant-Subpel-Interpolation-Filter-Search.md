@@ -278,14 +278,15 @@ experimental). Presets above M5 are mapped to M5.
 | **Signal**                   | **MRS (-2)** | **MR (-1)** | **M0**   | **M1**   | **M2**   | **M3**   | **M4**   | **M5**   | **Set in**                                         |
 | ---------------------------- | ------------ | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------------------------------------------------- |
 | ME sub-pel level, PD_PASS_1  | 1            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
-| ME sub-pel level, PD_PASS_0  | -            | -           | -        | -        | 6        | 6        | 6        | 6        | `svt_aom_sig_deriv_enc_dec_default()`              |
+| ME sub-pel level, PD_PASS_0  | -            | -           | -        | 6        | 6        | 6        | 6        | 6        | `svt_aom_sig_deriv_enc_dec_default()`              |
 | PME sub-pel level            | 1            | 1           | 1        | 1        | 1        | 1        | 1        | 1        | `svt_aom_sig_deriv_enc_dec_default()`              |
 | `interpolation_search_level` | 2 (MDS1)     | 4 (MDS3)    | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | 4 (MDS3) | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| IFS in PD_PASS_0             | -            | -           | -        | -        | off      | off      | off      | off      | `svt_aom_sig_deriv_enc_dec_default()`              |
+| IFS in PD_PASS_0             | -            | -           | -        | off      | off      | off      | off      | off      | `svt_aom_sig_deriv_enc_dec_default()`              |
 
-"-": MRS to M1 run a single partitioning pass (multi-pass PD is off,
+"-": MRS to M0 run a single partitioning pass (multi-pass PD is off,
 `multi_pass_pd_level` in `svt_aom_sig_deriv_multi_processes_default()`), so
-they have no PD_PASS_0.
+they have no PD_PASS_0. Screen content pictures also have no PD_PASS_0 at M1
+and M2.
 
 The PME sub-pel level only matters when PME is enabled (`md_pme_level`, set
 in the same function). All intra: `interpolation_search_level` is 0

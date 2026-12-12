@@ -10,7 +10,7 @@ options and install are in the [Build Guide](Build-Guide.md).
 
 - CMake 3.16 or later.
 - GCC or Clang. Use a recent compiler: the CMake configure step disables the
-  extensions (DotProd, I8MM, SVE, SVE2) that the compiler cannot build.
+  extensions (RDM, DotProd, I8MM, SVE, SVE2) that the compiler cannot build.
 - NASM is not needed.
 
 ## Native builds
@@ -83,6 +83,7 @@ default, and turned off automatically when the compiler does not support them.
 | Option                | Extension              |
 | --------------------- | ---------------------- |
 | `ENABLE_NEON`         | Armv8-A Neon           |
+| `ENABLE_NEON_RDM`     | Armv8.1-A Neon RDM     |
 | `ENABLE_NEON_DOTPROD` | Armv8.2-A Neon DotProd |
 | `ENABLE_NEON_I8MM`    | Armv8.2-A Neon I8MM    |
 | `ENABLE_SVE`          | Armv8.2-A SVE          |
@@ -95,4 +96,4 @@ default, and turned off automatically when the compiler does not support them.
 The encoder detects the CPU features at run time and uses the fastest code that
 the CPU supports. To limit the instruction set, for example to compare
 outputs or measure speed, use `--asm` with one of `c`, `neon`, `crc32`,
-`neon_dotprod`, `neon_i8mm`, `sve`, `sve2` or `max` (the default).
+`neon_rdm`, `neon_dotprod`, `neon_i8mm`, `sve`, `sve2` or `max` (the default).

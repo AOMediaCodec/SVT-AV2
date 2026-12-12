@@ -162,7 +162,10 @@ access, `--aq-mode 2`).
 With `--rc 1` and one pass, `lap_rc` is 1. The lookahead statistics come from
 the Initial Rate Control process (`initial_rc_process.c: set_1pvbr_param()`):
 the frame "error" is the average 64x64 ME distortion, scaled up for frames with
-a high 8x8 distortion variance and for resolutions up to 480p. The default
+a high 8x8 distortion variance and for resolutions up to 480p. The average ME
+distortion and the average 8x8 ME cost variance of the 64x64 blocks are also
+stored (`me_dist`, `me_var`; 0 for intra frames) for the q-index model of
+`get_twopass_worst_quality()` (see Frame q-index). The default
 lookahead is (1 + mini-GOP size) x 3 + 7 frames, at most 120
 (`compute_default_look_ahead()`, `RC_DEFAULT_LAD_MG`); the default prediction
 structure for VBR is 5 layers.
@@ -187,7 +190,11 @@ The first pass (`--pass 1`) is a CRF encode (`set_multi_pass_params()`):
 
 The second pass (`--pass 2`) reads these statistics
 (`svt_av2_init_second_pass()`) and uses the actual bits of the first pass
-instead of an error estimate.
+instead of an error estimate. To pick the maximum q-index of the sequence and
+of each mini-GOP, it scales the first pass bits, coded at the first pass
+q-index with the faster preset, to the final pass as
+`k * first_pass_bits * (first_pass_q / q)^1.25`, with `k` = 0.83 for the
+sequence and 0.79 for a mini-GOP (`pass2_strategy.c`, `VBR_2P_*_BITS_*`).
 
 #### Bit allocation
 
@@ -222,12 +229,19 @@ state to and from the picture to support frame-level parallelism.
 from `r0` for key, GF and ARF frames. `rc_pick_q_and_bounds()` (VBR) then:
 
 - Base layer frames: r0-based `active_best_quality` (weights 0.75 for intra,
-  0.9 for base), as in CRF, from `active_worst_quality`.
+  0.9 for base), as in CRF, from `active_worst_quality`. With a lookahead,
+  base layer inter frames of a short TPL group use weight + 0.1, as in CRF.
 - Other frames: the previous layer's `active_best_quality` + 1, moved towards
   `active_worst_quality` (`get_active_best_quality()` for layer depth <= 1).
+  Leaf (highest layer) frames take `active_best_quality` =
+  `active_worst_quality`, as CRF codes them at the CRF q-index.
 - `active_worst_quality` comes from the mini-GOP bits per 16x16 block
   (`calculate_active_worst_quality()`, `get_twopass_worst_quality()`), updated
-  by `extend_minq` / `extend_maxq`.
+  by `extend_minq` / `extend_maxq`. In 1 pass, `bits_per_mb_model()` gives the
+  bits per block at a q-index from the error per block and
+  log2(`me_var` / `me_dist`) of the mini-GOP, with a model fitted to AV2
+  encodes (it replaces the AV1 `enumerator * (err / 96)^p(q) / q` model). In
+  2 passes, the scaled first pass bits are used (see 2-pass VBR).
 - `get_q()` / `av1_rc_regulate_q()` pick the q-index in
   [`active_best_quality`, `active_worst_quality`] whose estimated size is
   closest to the target, using `svt_av2_rc_bits_per_mb()`
@@ -245,7 +259,10 @@ below its references (25 x 4, or 6 x 4 on high motion or a larger `r0`).
 `svt_av2_rc_postencode_update()` and `svt_av2_twopass_postencode_update()`
 (packetization feedback) update the rate correction factors,
 `vbr_bits_off_target`, and `rate_error_estimate = vbr_bits_off_target * 100 /
-total_actual_bits`. When the encoder undershoots by more than
+total_actual_bits`. In 1-pass VBR, the bits that a key frame does not spend
+of its target are not counted in `vbr_bits_off_target`: they are returned to
+the GOP (`kf_group_bits`), for the mini-GOPs still to be allocated. An
+overspend is counted as usual. When the encoder undershoots by more than
 `--undershoot-pct`, `extend_minq` lowers the minimum q-index; when it
 overshoots by more than `--overshoot-pct`, `extend_maxq` raises the maximum.
 The VBR defaults are 50 % undershoot and 25 % overshoot.

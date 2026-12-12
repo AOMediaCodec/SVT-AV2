@@ -151,38 +151,39 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
 - **Frame MV precision**: with `allow_screen_content_tools` and flexible MV
   resolution, eighth-pel is not used from 1080p (`set_frame_mv_precision()`).
-- **Motion estimation**: HME level 2 is enabled up to M3 (instead of MRS
+- **Motion estimation**: HME level 2 is enabled up to M5 (instead of MRS
   only), and `sc_class_me_boost` is set: 1 at MRS to M3, 2 at M4 and M5
   (`svt_aom_sig_deriv_me()`). The AVM full-pel MV search keeps the NSTEP
-  search: `fast_mv_search` (diamond search) is used at M0 to M5 for natural
+  search: `fast_mv_search` (diamond search) is used at MR to M5 for natural
   content only (`svt_aom_sig_deriv_mode_decision_config_default()`).
-- **Partition search**: the multi-pass PD depth refinement level is 2 at M2
-  and M3, 4 at M4 and 6 at M5 (Multi-Pass PD is off at MRS to M1), instead of
-  the natural content levels, and the QP banding of the level (higher levels
-  when the sequence q-index is 125 or lower) is not applied (see the
+- **Partition search**: Multi-Pass PD is off at MRS to M2 (natural content:
+  MRS to M0), and its depth refinement level is 2 at M3 to M5 instead of the
+  natural content levels; the QP banding of the level (higher levels at low
+  sequence q-index) is not applied (see the
   [mode decision appendix](Appendix-Mode-Decision.md),
   `svt_aom_sig_deriv_enc_dec_common()`). At MRS, MR and M0 the extended
   recursive depth is off (`ext_recur_depth_level` = 0,
   `svt_aom_sig_deriv_enc_dec_default()`). The deblocking-aware partition
   search is not used (`dlk_rd_allowed()`, `product_coding_loop.c`).
 - **Transform partition search**: the QP banding of the TXS level is not
-  applied, M3 to M5 use TXS level 8 (square transform partitions only)
-  instead of no TXS search (`svt_aom_get_txs_level_default()`), and blocks
-  with a 4:1 or larger aspect ratio keep the inter TX partition search
+  applied, M2 to M4 use TXS level 6 and M5 TXS level 8 (square transform
+  partitions only) instead of no TXS search
+  (`svt_aom_get_txs_level_default()`), and blocks with a 4:1 or larger aspect
+  ratio keep the inter TX partition search
   (`aspect_ratio_th`, see the [TX search appendix](Appendix-TX-Search.md)).
 - **Transform type search**: at MRS to M0, IDTX and the 1D DCTs are still
   tested after the SATD early exit (`satd_early_exit_keep_idtx_1d`).
-- **Inter tools**: a separate warp level ladder at MR to M5
-  (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 instead of MRS to M0
-  (`svt_aom_get_cwp_level_default()`), inter-intra at MRS to M5 instead of
-  MRS to M2 (`svt_aom_get_inter_intra_level()`), and no SAD early
+- **Inter tools**: a separate warp level ladder at M0 to M5
+  (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 instead of MRS and MR
+  (`svt_aom_get_cwp_level_default()`), inter-intra at MRS to M3 instead of
+  MRS to M1 (`svt_aom_get_inter_intra_level()`), and no SAD early
   termination in the one-sided optical flow MV refinement at MRS to M1
   (`svt_omvs_early_term_off`).
 - **Reference pruning**: the distance-based reference pruning is off at MR
   and M0 and level 2 at M1, except on the highest temporal layer (level 3)
   (`svt_aom_sig_deriv_mode_decision_config_default()`).
-- **TPL**: lighter TPL group and parameter levels at MR to M4 (group level 2,
-  parameter level 3; `svt_aom_get_tpl_group_level()`,
+- **TPL**: lighter TPL group level at MR to M4 (2,
+  `svt_aom_get_tpl_group_level()`) and parameter level at MR to M2 (3,
   `get_tpl_params_level()`), the TPL superblock q-index offset clamped to
   ±16 (`svt_aom_sb_qp_derivation_tpl_la()`), and the TPL lambda scaling
   dependency term capped at 2 (`generate_lambda_scaling_factor()`).
@@ -194,7 +195,7 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   and a larger cyclic refresh in CBR (`svt_aom_cyclic_refresh_init()`).
 
 `--scm` 1 or 2 also has one effect that does not depend on `sc_class1`: at
-M1 to M4 in random access and low delay, the sequence header allows 8:1
+M1 to M5 in random access and low delay, the sequence header allows 8:1
 partitions (`max_pb_aspect_ratio_log2_m1` = 2,
 `av2_fill_sequence_header_defaults()`) instead of 4:1.
 
@@ -221,8 +222,8 @@ partitions (`max_pb_aspect_ratio_log2_m1` = 2,
 | M1         | Full          | 1                     | 2                               | 4                                          | Off                                   |
 | M2         | Full          | 1                     | 2                               | 4                                          | Off                                   |
 | M3         | Fast          | 1                     | 3                               | 5                                          | Off                                   |
-| M4         | Fast          | 1                     | 3                               | 5                                          | Off                                   |
-| M5         | Fast          | 2 (intra frames only) | 3                               | Off                                        | Off                                   |
+| M4         | Fast          | 2 (intra frames only) | 3                               | 5                                          | Off                                   |
+| M5         | Fast          | 2 (intra frames only) | 3                               | 5                                          | Off                                   |
 
 Palette level 1 is the most thorough palette search (all frames). Level 2
 uses every second palette size for the dominant colors. In 10-bit

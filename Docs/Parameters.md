@@ -51,7 +51,8 @@ its parameter table in a few seconds.
 - **Multi-view:** 2 to 4 views (`--num-views`) of 4:2:0 input, in random
   access with CRF or CQP; see [Multi-view Options](#multi-view-options).
 - **Rate control:** CRF/CQP (default), capped CRF (`--mbr`), VBR (1-pass and
-  2-pass). CBR is only available with low delay.
+  2-pass). Capped CRF and VBR need random access. CBR is only available with
+  low delay.
 
 ## Rules between options
 
@@ -61,7 +62,8 @@ The encoder rejects these combinations (`svt_av2_verify_settings()`):
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `--tbr` needs `--rc 1` or `--rc 2`.                                                                                                                                                                                                                                                | Target Bitrate only supported when --rc is 1/2                               |
 | `--mbr` needs `--rc 0` (capped CRF), random access and adaptive quantization: it is rejected with all intra, low delay and `--aq-mode 0`.                                                                                                                                          | Max Bitrate ...                                                              |
-| `--rc 2` (CBR) needs `--pred-struct 1`; `--rc 1` (VBR) does not allow it.                                                                                                                                                                                                          | CBR / VBR Rate control is currently not supported for ...                    |
+| `--rc 2` (CBR) needs `--pred-struct 1`; `--rc 1` (VBR) does not allow it, nor all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`).                                                                                                                                             | CBR / VBR Rate control is currently not supported for ...                    |
+| `--force-key-frames` is not available with VBR.                                                                                                                                                                                                                                    | Force key frames is not supported for VBR mode                               |
 | `--aq-mode 0` needs `--rc 0`.                                                                                                                                                                                                                                                      | Adaptive quantization can not be turned OFF when RC ON                       |
 | `--passes 2` and `--pass` need VBR, closed GOP (`--irefresh-type 2`) and random access.                                                                                                                                                                                            | CRF does not support multi-pass / Multi-pass encode only supports closed-gop |
 | `--keyint -1` is CRF only.                                                                                                                                                                                                                                                         | keyint = -1 is not supported for modes other than CRF                        |
@@ -122,26 +124,26 @@ differently from the encoder, or had no effect on the output.
 
 ### Encoder Global Options
 
-| Option                      | Config file key            | Description                                                                                                                                              |
-| --------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--width`, `-w`             | `SourceWidth`              | Frame width in pixels, inferred if y4m, default is 0 [1-16384]                                                                                           |
-| `--height`, `-h`            | `SourceHeight`             | Frame height in pixels, inferred if y4m, default is 0 [1-8704]                                                                                           |
-| `--forced-max-frame-width`  | `ForcedMaximumFrameWidth`  | Maximum frame width value to force, only the source width is supported, default is 0 [0: source width]                                                   |
-| `--forced-max-frame-height` | `ForcedMaximumFrameHeight` | Maximum frame height value to force, only the source height is supported, default is 0 [0: source height]                                                |
-| `--frames`, `-n`            | `FrameToBeEncoded`         | Number of frames to encode. If `n` is larger than the input, the encoder will loop back and continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`] |
-| `--skip`                    | `FrameToBeSkipped`         | Number of frames to skip. Default is 0 [0: don`t skip, 1-`(2^63)-1`]                                                                                     |
-| `--nb`                      | `BufferedInput`            | Buffer `n` input frames into memory and use them to encode, default is -1 [-1: no frames buffered, 1-`(2^31)-1`]                                         |
-| `--color-format`            | `EncoderColorFormat`       | Color format, yuv400 is not supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: yuv422, 3: yuv444]                                            |
-| `--profile`                 | `Profile`                  | Bitstream profile, default is 0 [0-2: main 4:2:0 10-bit interoperability point 0-2, 3: main 4:2:2 10-bit, 4: main 4:4:4 10-bit, 31: configurable]        |
-| `--level`                   | `Level`                    | Bitstream level, defined in Annex A of the AV2 spec, default is 0 [0: autodetect from input, 2.0-7.3]                                                    |
-| `--fps-num`                 | `FrameRateNumerator`       | Input video frame rate numerator, inferred if y4m, default is 60000 [1-2^32-1], frame rate up to 240 fps                                                 |
-| `--fps-denom`               | `FrameRateDenominator`     | Input video frame rate denominator, inferred if y4m, default is 1000 [1-2^32-1]                                                                          |
-| `--input-depth`             | `EncoderBitDepth`          | Input video file and output bitstream bit-depth, default is 8 [8, 10]                                                                                    |
-| `--inj`                     | `Injector`                 | Inject pictures to the library at defined frame rate, default is 0 [0-1]                                                                                 |
-| `--inj-frm-rt`              | `InjectorFrameRate`        | Set injector frame rate, only applicable with `--inj 1`, default is 60 [0-240]                                                                           |
-| `--enable-stat-report`      | `StatReport`               | Calculates and outputs PSNR SSIM metrics at the end of encoding, default is 0 [0-1]                                                                      |
-| `--asm`                     | `Asm`                      | Limit assembly instruction set, default is max [c, neon, crc32, neon_dotprod, neon_i8mm, sve, sve2, max]                                                 |
-| `--lp`                      | `LevelOfParallelism`       | Amount of parallelism to use. 0 means choose the level based on machine core count. Refer to Appendix A.1 of the user guide, default is 0 [0, 6]         |
+| Option                      | Config file key            | Description                                                                                                                                                                                                            |
+| --------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--width`, `-w`             | `SourceWidth`              | Frame width in pixels, inferred if y4m, default is 0 [1-16384]                                                                                                                                                         |
+| `--height`, `-h`            | `SourceHeight`             | Frame height in pixels, inferred if y4m, default is 0 [1-8704]                                                                                                                                                         |
+| `--forced-max-frame-width`  | `ForcedMaximumFrameWidth`  | Maximum frame width value to force, only the source width is supported, default is 0 [0: source width]                                                                                                                 |
+| `--forced-max-frame-height` | `ForcedMaximumFrameHeight` | Maximum frame height value to force, only the source height is supported, default is 0 [0: source height]                                                                                                              |
+| `--frames`, `-n`            | `FrameToBeEncoded`         | Number of frames to encode. If `n` is larger than the input, the encoder will loop back and continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`]                                                               |
+| `--skip`                    | `FrameToBeSkipped`         | Number of frames to skip. Default is 0 [0: don`t skip, 1-`(2^63)-1`]                                                                                                                                                   |
+| `--nb`                      | `BufferedInput`            | Buffer `n` input frames into memory and use them to encode, default is -1 [-1: no frames buffered, 1-`(2^31)-1`]                                                                                                       |
+| `--color-format`            | `EncoderColorFormat`       | Color format, yuv400 is not supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: yuv422, 3: yuv444]                                                                                                          |
+| `--profile`                 | `Profile`                  | Bitstream profile, default is 0 [0-2: main 4:2:0 10-bit interoperability point 0-2, 3: main 4:2:2 10-bit, 4: main 4:4:4 10-bit, 31: configurable]                                                                      |
+| `--level`                   | `Level`                    | Bitstream level, defined in Annex A of the AV2 spec, default is 0 [0: autodetect from input, 2.0-7.3]                                                                                                                  |
+| `--fps-num`                 | `FrameRateNumerator`       | Input video frame rate numerator, inferred if y4m, default is 60000 [1-2^32-1], frame rate up to 240 fps                                                                                                               |
+| `--fps-denom`               | `FrameRateDenominator`     | Input video frame rate denominator, inferred if y4m, default is 1000 [1-2^32-1]                                                                                                                                        |
+| `--input-depth`             | `EncoderBitDepth`          | Input video file and output bitstream bit-depth, default is 8 [8, 10]                                                                                                                                                  |
+| `--inj`                     | `Injector`                 | Inject pictures to the library at defined frame rate, default is 0 [0-1]                                                                                                                                               |
+| `--inj-frm-rt`              | `InjectorFrameRate`        | Set injector frame rate, only applicable with `--inj 1`, default is 60 [0-240]                                                                                                                                         |
+| `--enable-stat-report`      | `StatReport`               | Calculates and outputs PSNR SSIM metrics at the end of encoding, default is 0 [0-1]                                                                                                                                    |
+| `--asm`                     | `Asm`                      | Limit assembly instruction set, default is max [x86-64: c, mmx, sse, sse2, sse3, ssse3, sse4_1, sse4_2, avx, avx2, avx512, avx512icl, max; AArch64: c, neon, crc32, neon_rdm, neon_dotprod, neon_i8mm, sve, sve2, max] |
+| `--lp`                      | `LevelOfParallelism`       | Amount of parallelism to use. 0 means choose the level based on machine core count. Refer to Appendix A.1 of the user guide, default is 0 [0, 6]                                                                       |
 
 ### Rate Control Options
 
@@ -185,7 +187,7 @@ differently from the encoder, or had no effect on the output.
 | `--chroma-qm-min`                  | `MinChromaQmLevel`           | Min chroma quant matrix flatness, default is 8 [0-15]                                                                                                                                                                                                                   |
 | `--chroma-qm-max`                  | `MaxChromaQmLevel`           | Max chroma quant matrix flatness, default is 15 [0-15]                                                                                                                                                                                                                  |
 | `--roi-map-file`                   | `RoiMapFile`                 | Enable Region Of Interest and specify a picture based QP Offset map file, not supported yet, default is off                                                                                                                                                             |
-| `--tf-strength`                    | `TemporalFilteringStrength`  | Adjust temporal filtering strength, default is 3 [0-4]                                                                                                                                                                                                                  |
+| `--tf-strength`                    | `TemporalFilteringStrength`  | Adjust temporal filtering strength, default is automatic: 1 up to q-index 135, 3 from q-index 160, faded from 1 to 3 in between [0-4]                                                                                                                                   |
 | `--luminance-qp-bias`              | `LuminanceQpBias`            | Adjusts a frame's QP based on its average luma value, default is 0 [0-100]                                                                                                                                                                                              |
 | `--sharpness`                      | `Sharpness`                  | Bias towards decreased/increased sharpness, default is 0 [-7 to 7]                                                                                                                                                                                                      |
 
@@ -328,7 +330,12 @@ svtav2 --num-views 2 -i left.y4m -i right.y4m --multiview-view-types left,right 
 
 `--lp` does not set a number of threads. It selects one of six thread
 configurations, described in the [encoder design](svt-av2-encoder-design.md#5-parallelism).
-0 picks a level from the number of cores.
+0 picks a level from the number of cores. Up to 1080p (below 5.46 million luma
+samples per picture), levels 4 to 6 use the thread counts of level 3, except in
+the first pass of a 2-pass encode.
+
+VBR, CBR and capped CRF code one picture at a time, in decode order, so that
+their output does not depend on the number of threads.
 
 ## Library-only fields
 

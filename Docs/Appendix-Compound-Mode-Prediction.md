@@ -168,7 +168,7 @@ encodes use the 16-bit path.
 `av2_inject_cwp_candidates()` runs after each `NEAR_NEARMV` candidate, each
 `JOINT_NEWMV` candidate (`av2_inject_jmvd_candidates()`) and each AMVD
 `JOINT_NEWMV` candidate (`av2_inject_amvd_candidates()`, AMVD is on at MRS
-and MR) when
+to M1) when
 `cwp_ctrls.enabled` and `enable_cwp` are set and `is_cwp_allowed()` holds.
 `is_cwp_allowed()` also requires `jmvd_scale_mode` = 0.
 `is_cwp_allowed()` fails for a `NEAR_NEARMV` candidate that uses RefineMV.
@@ -327,30 +327,33 @@ search, `do_me`, `do_pme` and `do_3x3_bi` all enable the search of every
 | **Preset** | **Inter compound** | **Inter-intra**        | **CWP**   | **Compound MV search** | **`enable_imp_msk_bld`** |
 | ---------- | ------------------ | ---------------------- | --------- | ---------------------- | ------------------------ |
 | MRS        | 1                  | 1                      | 2         | 1                      | 1                        |
-| MR         | 1                  | 2                      | 2         | 1                      | 1                        |
-| M0         | 1                  | 2                      | 2         | 2                      | 1                        |
+| MR         | 1                  | 1 (SC: 2)              | 2         | 2                      | 1                        |
+| M0         | 1                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
 | M1         | 1                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
-| M2         | 1                  | 3 (SC: 2, top layer 3) | 0 (SC: 2) | 0                      | 1                        |
-| M3         | 1                  | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 0                      | 1                        |
-| M4         | 2                  | 0 (SC: 2, top layer 3) | 0         | 0                      | 1                        |
-| M5         | 0                  | 0 (SC: 3)              | 0         | 0                      | 1                        |
+| M2         | 1                  | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 2                      | 1                        |
+| M3         | 2 (SC: 1)          | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 0                      | 1                        |
+| M4         | 2 (SC: 1)          | 0                      | 0 (SC: 2) | 0                      | 1                        |
+| M5         | 0 (SC: 2)          | 0                      | 0         | 0                      | 1                        |
 
 "SC" is the level of screen content pictures (`sc_class1`) when it differs.
 Presets above M5 are mapped to M5.
 
-At M4, inter compound level 2 searches the masked types in MD stage 1. At
-M5, inter compound level 0 keeps only the average compound candidates:
-no difference-weighted or wedge candidate is built. Inter-intra level 0
+At M3 and M4, and at M5 on screen content pictures, inter compound level 2
+searches the masked types in MD stage 1. At M5, inter compound level 0 keeps
+only the average compound candidates: no difference-weighted or wedge
+candidate is built. Inter-intra level 0
 injects no inter-intra candidate.
 
-The sequence header follows these levels. Its CWP and inter-intra levels use
-the screen content levels whenever `screen_content_mode` is not 0, as with
-the default `--scm 2`:
+The sequence header follows these levels. Its inter compound and inter-intra
+levels use the screen content levels whenever `screen_content_mode` is not 0,
+as with the default `--scm 2`; its CWP level uses them with `--scm 1`, and
+with `--scm 2` at MRS to M3 only:
 
-- `enable_cwp` = 1 at MRS to M3 (MRS to M0 with `--scm 0`);
-- `enable_masked_compound` = 1 at MRS to M4, 0 at M5;
+- `enable_cwp` = 1 at MRS to M3 (MRS to M4 with `--scm 1`, MRS and MR with
+  `--scm 0`);
+- `enable_masked_compound` = 1 at MRS to M5 (MRS to M4 with `--scm 0`);
 - inter-intra (`seq_enabled_motion_modes[INTERINTRA]`) is enabled at MRS to
-  M5 (MRS to M2 with `--scm 0`).
+  M3 (MRS to M1 with `--scm 0`).
 
 The levels do not depend on the bit depth. 8-bit encodes run the masked
 compound, inter-intra and CWP searches at 8 bits. 4:2:2 and 4:4:4 use the
@@ -377,13 +380,13 @@ Low delay uses the same levels. All intra uses no inter tools.
 Sequence header (5.4.6,
 [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
 
-| **Syntax element**                     | **MRS** | **MR** | **M0** | **M1-M2**            | **M3**               | **M4**               | **M5**               |
-| -------------------------------------- | ------- | ------ | ------ | -------------------- | -------------------- | -------------------- | -------------------- |
-| `seq_enabled_motion_modes[INTERINTRA]` | 1       | 1      | 1      | 1                    | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) |
-| `enable_masked_compound`               | 1       | 1      | 1      | 1                    | 1                    | 1                    | 0                    |
-| `num_same_ref_compound` (2 bits)       | 0       | 0      | 0      | 0                    | 0                    | 0                    | 0                    |
-| `enable_cwp`                           | 1       | 1      | 1      | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 0                    | 0                    |
-| `enable_imp_msk_bld`                   | 1       | 1      | 1      | 1                    | 1                    | 1                    | 1                    |
+| **Syntax element**                     | **MRS** | **MR** | **M0**               | **M1**               | **M2**               | **M3**               | **M4**               | **M5**               |
+| -------------------------------------- | ------- | ------ | -------------------- | -------------------- | -------------------- | -------------------- | -------------------- | -------------------- |
+| `seq_enabled_motion_modes[INTERINTRA]` | 1       | 1      | 1                    | 1                    | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 0                    | 0                    |
+| `enable_masked_compound`               | 1       | 1      | 1                    | 1                    | 1                    | 1                    | 1                    | 1 (0 with `--scm 0`) |
+| `num_same_ref_compound` (2 bits)       | 0       | 0      | 0                    | 0                    | 0                    | 0                    | 0                    | 0                    |
+| `enable_cwp`                           | 1       | 1      | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 1 (0 with `--scm 0`) | 0 (1 with `--scm 1`) | 0                    |
+| `enable_imp_msk_bld`                   | 1       | 1      | 1                    | 1                    | 1                    | 1                    | 1                    | 1                    |
 
 `seq_frame_motion_modes_present_flag` is 0, so every inter frame uses the
 sequence motion modes, `INTERINTRA` included. A picture with inter-intra
@@ -427,10 +430,11 @@ Block level, written by `entropy_coding.c`:
 - Masked compound replaces the average candidate based on an SSE estimate.
   The average and masked versions of the same MVs are never both fully
   evaluated in the later MD stages.
-- CWP is searched at MRS to M0, and up to M3 on screen content pictures,
+- CWP is searched at MRS and MR, and up to M4 on screen content pictures,
   for `NEAR_NEARMV` and `JOINT_NEWMV` (AMVD included).
-- At M5 masked compound is off in the sequence header. With `--scm 0`,
-  inter-intra is off in the sequence header at M3 to M5.
+- Inter-intra is off in the sequence header at M4 and M5 (M2 to M5 with
+  `--scm 0`). With `--scm 0`, masked compound is off in the sequence header
+  at M5.
 - Same-reference compound is off (`num_same_ref_compound` = 0).
 
 ## References

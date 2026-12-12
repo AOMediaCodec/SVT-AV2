@@ -157,7 +157,7 @@ and the search areas are set in ```svt_aom_set_prehme_ctrls()```. ME and HME
 search areas are set in ```set_me_search_params()``` and
 ```set_hme_search_params()``` (`enc_mode_config.c`). The search areas are also
 scaled with the QP when `qp_based_th_scaling_ctrls` is enabled (the HME and
-ME scaling is on from M0, off at MRS and MR).
+ME scaling is on from M1, off at MRS to M0).
 
 When `mv_based_sa_adj` is enabled (level 2), the ME search width (height) of
 the first two references of the list is doubled when the horizontal
@@ -165,21 +165,21 @@ the first two references of the list is doubled when the horizontal
 
 ##### Table 1. ME settings per preset (random access, before the QP scaling).
 
-| **Setting**                                                       | **MRS**                      | **MR**                       | **M0**                       | **M1**                       | **M2**                       | **M3**              | **M4**   | **M5**              |
-| ----------------------------------------------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ------------------- | -------- | ------------------- |
-| `prehme_level`                                                    | 2                            | 2                            | 2                            | 2                            | 2                            | 2                   | 2        | 2                   |
-| HME level 0 area, min / max                                       | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192            | 32 / 192 | 32 / 192            |
-| HME level 2                                                       | On                           | Screen content only          | Screen content only          | Screen content only          | Screen content only          | Screen content only | Off      | Off                 |
-| HME level 1 and 2 areas                                           | 16x16                        | 8x3                          | 8x3                          | 8x3                          | 8x3                          | 8x3                 | 8x3      | 8x3                 |
-| ME area, min / max                                                | 96 / 256                     | 84 / 224                     | 84 / 224                     | 84 / 224                     | 24 / 88                      | 24 / 88             | 24 / 88  | 24 / 88             |
-| ME search region adjustment level (`distance_based_hme_resizing`) | 1 (0)                        | 1 (0)                        | 1 (0)                        | 3 (1)                        | 3 (1)                        | 3 (1)               | 3 (1)    | 3 (1)               |
-| `mv_based_sa_adj` level                                           | 2                            | 2                            | 2                            | 2                            | 2                            | 2                   | 2        | 2                   |
-| HME/ME reference pruning level, base / other layers               | 0 / 0                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4               | 0 / 4    | 1 / 7               |
-| `prune_me_candidates_th`, base / other layers                     | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0 / 65   | 65                  |
-| `me_early_exit_th`                                                | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0        | 64x64x8 (0 from 4K) |
+| **Setting**                                                       | **MRS**                      | **MR**                       | **M0**                       | **M1**                       | **M2**                       | **M3**              | **M4**              | **M5**              |
+| ----------------------------------------------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ---------------------------- | ------------------- | ------------------- | ------------------- |
+| `prehme_level`                                                    | 2                            | 2                            | 2                            | 2                            | 2                            | 2                   | 2                   | 2                   |
+| HME level 0 area, min / max                                       | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192 (240 / 480 from 4K) | 32 / 192            | 32 / 192            | 32 / 192            |
+| HME level 2                                                       | On                           | Screen content only          | Screen content only          | Screen content only          | Screen content only          | Screen content only | Screen content only | Screen content only |
+| HME level 1 and 2 areas                                           | 16x16                        | 8x3                          | 8x3                          | 8x3                          | 8x3                          | 8x3                 | 8x3                 | 8x3                 |
+| ME area, min / max                                                | 96 / 256                     | 84 / 224                     | 84 / 224                     | 84 / 224                     | 24 / 88                      | 24 / 88             | 24 / 88             | 24 / 88             |
+| ME search region adjustment level (`distance_based_hme_resizing`) | 1 (0)                        | 1 (0)                        | 3 (1)                        | 3 (1)                        | 3 (1)                        | 3 (1)               | 3 (1)               | 3 (1)               |
+| `mv_based_sa_adj` level                                           | 2                            | 2                            | 2                            | 2                            | 2                            | 2                   | 2                   | 2                   |
+| HME/ME reference pruning level, base / other layers               | 0 / 0                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4               | 1 / 7               | 1 / 7               |
+| `prune_me_candidates_th`, base / other layers                     | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0 / 65              | 65                  |
+| `me_early_exit_th`                                                | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0                   | 64x64x8             |
 
 A single number is a square area (width = height). HME level 1 is on at every
-preset; HME level 2 runs on screen content (class 1) pictures at MR to M3, and
+preset; HME level 2 runs on screen content (class 1) pictures at MR to M5, and
 on every picture at MRS. Presets above M5 are mapped to M5. Low delay is
 experimental; the rtc path has its own areas.
 
@@ -189,7 +189,7 @@ The HME-level-0 search region can also be adjusted. HME adjustment is done
 based on the distance of the reference frames and the results of previously
 processed reference frames. Reducing the search area based on distance from the
 current frame is controlled by ```distance_based_hme_resizing``` (a field of
-the ME search region adjustment controls; 0 at MRS to M0, 1 at M1 to M5). When
+the ME search region adjustment controls; 0 at MRS and MR, 1 at M0 to M5). When
 it is set, the HME-level-0 search area is also divided by a factor that grows
 with the reference index.
 
@@ -244,8 +244,8 @@ $`\frac{`Curr\_frame\_SAD - Best\_frame\_SAD`}{Best\_frame\_SAD}>TH`$
 
 Reference pruning controls are set in ```svt_aom_set_me_hme_ref_prune_ctrls()```,
 with the following controls. The first two references in the list are never
-pruned. The pruning level is 0 at MRS. At MR to M4 it is 0 for base-layer
-pictures and 4 for the other pictures. At M5 it is 1 for base-layer
+pruned. The pruning level is 0 at MRS. At MR to M3 it is 0 for base-layer
+pictures and 4 for the other pictures. At M4 and M5 it is 1 for base-layer
 pictures and 7 for the other pictures. Level 1 prunes on an HME SAD
 deviation above 80%. Level 4 uses an HME SAD deviation of 15% and an ME SAD
 deviation of 60%. Level 7 uses 5% and 40%, and adds the zero-MV rule
@@ -263,7 +263,7 @@ deviation of 60%. Level 7 uses 5% and 40%, and adds the zero-MV rule
 After ME, `construct_me_candidate_array()` (`motion_estimation.c`) also drops,
 per block, the ME candidate of a reference whose SAD is more than
 `prune_me_candidates_th` percent above the best SAD of the block (65 at M5 and
-on the non-base layers of M4, off otherwise). A reference without a result
+on the non-base layers of M4, off otherwise and on screen content pictures). A reference without a result
 keeps the sentinel MV `ME_CAND_INVALID_MV`.
 
 
@@ -273,7 +273,7 @@ If the (0,0) SAD is low, pre-HME and HME can be skipped, and the ME search area
 can be reduced. The feature is controlled by ```me_early_exit_th```, which is
 the threshold used to determine if the (0,0) SAD is low enough to apply the
 optimizations. It is 0 (off) at MRS to M4. At M5 it is 64x64x8 (a mean
-(0,0) SAD of 8 per pixel over a 64x64 block) below 4K, and 0 from 4K. For each reference, the (0,0) SAD of the
+(0,0) SAD of 8 per pixel over a 64x64 block). For each reference, the (0,0) SAD of the
 64x64 block is compared with the threshold: pre-HME is skipped below the
 threshold, HME level 0 below a quarter of it, and the ME search area is
 reduced to one position below a sixth of it.

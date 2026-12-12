@@ -170,8 +170,11 @@ factor computed per plane:
   - `--enable-tf 1`: `shift_factor = 10 + (4 - tf_strength)`. When
     `--tf-strength` is not set, `derive_tf_params()` picks strength 1 (shift
     factor 13, weaker filtering) when the input q-index is 135 or lower on the
-    8-bit scale (183 for 10-bit), and strength 3 (shift factor 11) otherwise.
-    Each step of `--tf-strength` halves or doubles the
+    8-bit scale (183 for 10-bit), and strength 3 (shift factor 11) from 160
+    (208 for 10-bit). In between, it uses strength 3 with the decay scaled
+    (`tf_strength_scale_fp8`) linearly from 1/4 (the decay of strength 1) at
+    q-index 135 to 1 at 160, so the filter does not get 4 times stronger in one
+    q-index step. Each step of `--tf-strength` halves or doubles the
     filtering. Key frames use `shift_factor + 1` with `--tune 0`, and are not
     filtered when their shift factor reaches 14.
   - `--enable-tf 2` (adaptive): `calculate_tf_shift_factor()` picks 12, 13
@@ -208,12 +211,12 @@ luma noise level. The low-delay path also has a zero-motion variant
 
 ##### Table 1. Command line options.
 
-| **Option**          | **Range (validated)**             | **Default**                                                                | **Description**                                                                                                           |
-| ------------------- | --------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `--enable-tf`       | 0-2 (`svt_av2_verify_settings()`) | 1                                                                          | 0: off, 1: on with fixed strength, 2: on with adaptive strength. Forced to 0 for all intra and for 4:2:2 and 4:4:4 input. |
-| `--enable-kf-tf`    | 0-1                               | 1                                                                          | Filter key frames. Has no effect when `--enable-tf 0`.                                                                    |
-| `--tf-strength`     | 0-4 (`svt_av2_verify_settings()`) | auto (`TF_STRENGTH_AUTO`): 1 at q-index 135 or lower (8-bit scale), else 3 | Fixed strength used by `--enable-tf 1`. 4 is the strongest. The app help still says "default is 3".                       |
-| `--enable-overlays` | 0                                 | 0                                                                          | 1 is rejected (not supported yet).                                                                                        |
+| **Option**          | **Range (validated)**             | **Default**                                                                                      | **Description**                                                                                                           |
+| ------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `--enable-tf`       | 0-2 (`svt_av2_verify_settings()`) | 1                                                                                                | 0: off, 1: on with fixed strength, 2: on with adaptive strength. Forced to 0 for all intra and for 4:2:2 and 4:4:4 input. |
+| `--enable-kf-tf`    | 0-1                               | 1                                                                                                | Filter key frames. Has no effect when `--enable-tf 0`.                                                                    |
+| `--tf-strength`     | 0-4 (`svt_av2_verify_settings()`) | auto (`TF_STRENGTH_AUTO`): 1 at q-index 135 or lower (8-bit scale), 3 from 160, faded in between | Fixed strength used by `--enable-tf 1`. 4 is the strongest. The app help still says "default is 3".                       |
+| `--enable-overlays` | 0                                 | 0                                                                                                | 1 is rejected (not supported yet).                                                                                        |
 
 ##### Table 2. Main TF control signals (`TfControls`, `definitions.h`).
 
@@ -240,13 +243,13 @@ luma noise level. The low-delay path also has a zero-motion variant
 ## 3. Optimization of the algorithm
 
 `derive_tf_params()` selects the TF level from the preset. Only levels 0, 1
-(MRS to M4) and 2 (M5) are reached with the supported presets.
+(MRS to M3) and 2 (M4 and M5) are reached with the supported presets.
 
 ##### Table 3. TF level per configuration.
 
 | **Configuration**        | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ------------------------ | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access            | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 2      |
+| Random access            | 1       | 1      | 1      | 1      | 1      | 1      | 2      | 2      |
 | Low delay (experimental) | 0       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 | All intra (experimental) | off     | off    | off    | off    | off    | off    | off    | off    |
 
@@ -275,13 +278,13 @@ At level 1, base pictures use 1 + 5 pictures per side, or 1 + 6
 (`TF_MAX_EXTENSION`) when the key frame filtering ratio is high, capped by the
 maximum.
 
-Level 2 (M5) keeps the number of pictures, the maximums and `chroma_lvl` of
+Level 2 (M4 and M5) keeps the number of pictures, the maximums and `chroma_lvl` of
 level 1, and changes these signals (`tf_controls()`):
 
-| **Signal**                      | **Level 2 (M5)** |
-| ------------------------------- | ---------------- |
-| modulate_pics (key / base / L1) | 1 / 2 / 1        |
-| pred_error_32x32_th             | 8 * 32 * 32      |
+| **Signal**                      | **Level 2 (M4 and M5)** |
+| ------------------------------- | ----------------------- |
+| modulate_pics (key / base / L1) | 1 / 2 / 1               |
+| pred_error_32x32_th             | 8 * 32 * 32             |
 
 The other signals of Table 4 are the same at level 2.
 

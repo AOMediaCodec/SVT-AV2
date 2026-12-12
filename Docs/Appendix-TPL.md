@@ -129,8 +129,10 @@ For each block (`tpl_mc_flow_dispenser_sb_generic()`):
    1 at TPL level 6, where only the ME vector is used). From each start
    point, the AVM sub-pel search
    (`tpl_av2_subpel_search()`, `av2_find_best_sub_pixel_tree()`) refines the
-   vector down to `subpel_depth` (1/8 pel at MRS to M4, 1/4 pel at M5 and
-   for screen content pictures at MR to M4) within
+   vector down to `subpel_depth` (Table 3: 1/8 pel at MRS and for natural
+   content at MR to M2, 1/4 pel for screen content at MR to M2, at M3 and on
+   the base layer at M4 and M5, 1/2 pel or full pel on the other layers at M4
+   and M5) within
    +/-2 pels, using `subpel_search_type` taps. The prediction uses the AVM
    8-tap regular filter (`tpl_av2_inter_pred()`). The best reference is kept
    (SATD of the DCT residual, or SAD).
@@ -286,22 +288,25 @@ applied by `svt_aom_set_tpl_group()`) and the dispenser level
 
 ##### Table 3. TPL levels for the supported presets.
 
-| **Preset**               | **Group level** | **reduced_tpl_group**                                     | **synth_blk_size** | **Dispenser level** | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps** |
-| ------------------------ | --------------- | --------------------------------------------------------- | ------------------ | ------------------- | ---------------- | ------------------ | ------------------------------ | ----------------------- |
-| MRS                      | 1               | -1                                                        | 16                 | 1                   | 1                | PAETH_PRED         | 1                              | 1/8 pel, 4 taps         |
-| MR to M4                 | 1               | -1                                                        | 16                 | 2                   | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps         |
-| MR to M4, screen content | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                   | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps         |
-| M5                       | 2               | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                   | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps         |
+| **Preset**               | **Group level**       | **reduced_tpl_group**                                     | **synth_blk_size** | **Dispenser level**                                | **compute_rate** | **intra_mode_end** | **intra_use_recon_neighbours** | **subpel_depth / taps**                                          |
+| ------------------------ | --------------------- | --------------------------------------------------------- | ------------------ | -------------------------------------------------- | ---------------- | ------------------ | ------------------------------ | ---------------------------------------------------------------- |
+| MRS                      | 1                     | -1                                                        | 16                 | 1                                                  | 1                | PAETH_PRED         | 1                              | 1/8 pel, 4 taps                                                  |
+| MR to M2                 | 1                     | -1                                                        | 16                 | 2                                                  | 1                | PAETH_PRED         | 0                              | 1/8 pel, 4 taps                                                  |
+| MR to M2, screen content | 2                     | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | 3                                                  | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps                                                  |
+| M3                       | 1 (screen content: 2) | -1 (screen content: as M5)                                | 16                 | 3                                                  | 0                | DC_PRED            | 0                              | 1/4 pel, 2 taps                                                  |
+| M4                       | 1 (screen content: 2) | -1 (screen content: as M5)                                | 16                 | 3 (base layer), 6 (layers 1-3), 5 (layers 4 and 5) | 0                | DC_PRED            | 0                              | 1/4 pel (level 3), 1/2 pel (level 6), full pel (level 5); 2 taps |
+| M5                       | 2                     | -1 (intra); 4 (6 layers) or 3 (other inter base pictures) | 16                 | As M4                                              | 0                | DC_PRED            | 0                              | As M4                                                            |
 
 The group level depends on the preset and, at MR to M4, on the screen content
 class of the base layer picture (`sc_class1`, `svt_aom_get_tpl_group_level()`).
-The dispenser level depends on the preset and, at MR to M4, on the screen
-content class of each TPL picture (`get_tpl_params_level()`). Every supported
-preset uses `dispenser_search_level` 0 (16x16) and `max_mv_starts` 3.
-Dispenser levels 1 and 2 set `use_sad_in_src_search` 0 and
-`disable_intra_pred_nref` 0; level 3 sets both to 1. Dispenser levels 4 to 6
-and group levels 3 and 4 are only used by the presets above M5 and by the
-first pass of a two-pass encode.
+The dispenser level depends on the preset and, at MR to M2, on the screen
+content class of each TPL picture, and at M4 and M5 on its temporal layer
+(`get_tpl_params_level()`). Dispenser level 5 uses 32x32 dispenser blocks
+(`dispenser_search_level` 1) and level 6 a single sub-pel start point
+(`max_mv_starts` 1); the other levels use 16x16 and 3. Dispenser levels 1 and
+2 set `use_sad_in_src_search` 0 and `disable_intra_pred_nref` 0; levels 3, 5
+and 6 set both to 1. Dispenser level 4 and group levels 3 and 4 are only used
+by the presets above M5 and by the first pass of a two-pass encode.
 
 At group level 2 (M5, and screen content at MR to M4), the TPL group of a
 base layer inter picture drops the highest temporal layer of 5- and 6-layer

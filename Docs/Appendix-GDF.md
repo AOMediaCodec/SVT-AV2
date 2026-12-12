@@ -158,7 +158,7 @@ the signals of Table 2. Presets above M5 are mapped to M5.
 
 | **Configuration**                                              | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | -------------------------------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay, `--fast-decode` 0, or input <= 360p | 1       | 1      | 1      | 1      | 2      | 2      | 2      | 2      |
+| Random access / low delay, `--fast-decode` 0, or input <= 360p | 1       | 1      | 1      | 1      | 1      | 2      | 2      | 2      |
 | All intra, `--fast-decode` 0, or input <= 360p                 | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 0      |
 | `--fast-decode` 1-2 and input > 360p                           | 0       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 

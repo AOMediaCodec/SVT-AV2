@@ -206,9 +206,10 @@ The encoder writes a local LCR (`lcr_local_id` 1) with:
 
 The encoder signals the lowest level whose limits allow all the views: the
 picture size, N times the sample rate, N times the frame rate as the frame
-header rate, the tile limits (every frame is one tile), and the 16-frame DPB
-with one more frame, which the decoder reserves for frames that use global
-IntraBC. Examples:
+header rate, the tile limits (every frame is one tile, counted in whole
+superblocks, as the decoder counts it), and the 16-frame DPB with one more
+frame, which the decoder reserves for frames that use global IntraBC. Examples,
+with the default superblock size:
 
 | Views | Size      | Frames per second | Level |
 | ----- | --------- | ----------------- | ----- |
@@ -216,7 +217,7 @@ IntraBC. Examples:
 | 3     | 448x264   | 60                | 4.0   |
 | 2     | 1280x720  | 30                | 4.0   |
 | 2     | 1920x1080 | 30 or 60          | 5.0   |
-| 2     | 3840x2160 | up to 33          | 6.0   |
+| 2     | 3840x2160 | up to 30          | 6.0   |
 | 2     | 3840x2160 | 60                | 7.0   |
 | 2     | 7680x4320 | 30                | 8.0   |
 

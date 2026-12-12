@@ -152,10 +152,11 @@ this frame as primary reference.
 - `md_config_process.c: set_primary_ref_frame()` runs in the Mode Decision
   Configuration process, after rate control, because the derivation depends on
   the frame q-index. It calls `choose_primary_secondary_ref_frame()` (AVM).
+  A recode re-derives it from the new q-index (`mdc_init_qp_update()`).
   Mode decision builds its rate tables from this derived primary reference
   (section 2.5).
 - **Primary reference frame search** (`pri_ref_search`, on for random access
-  and low delay at MRS to M2, off at M3 to M5 and for all intra and rtc;
+  and low delay at MRS to M3, off at M4 and M5 and for all intra and rtc;
   `ec_process.c`). For each inter
   frame that has a primary reference and cross-frame contexts, every tile is
   coded once from the frame context of each candidate reference (without the
@@ -254,17 +255,17 @@ No command line option controls entropy coding.
 
 ##### Table 2. Control flags.
 
-| **Flag**             | **Level** | **Description**                                                                                                                                                                         |
-| -------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| enable_avg_cdf       | Sequence  | CDF averaging on/off (`svt_aom_get_avg_cdf_level()`).                                                                                                                                   |
-| avg_cdf_type         | Sequence  | 0: blend primary and secondary reference CDFs. 1: average the tile CDFs (used only with `single_picture_header_flag`).                                                                  |
-| cross_frame_context  | Frame     | Always `CROSS_FRAME_CONTEXT_FORWARD`.                                                                                                                                                   |
-| disable_cdf_update   | Frame     | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2).                                                                                              |
-| primary_ref_frame    | Frame     | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference.                                         |
-| pri_ref_search       | Picture   | 1: code the tiles once per candidate primary reference and keep the smallest (random access and low delay, MRS to M2). 0: use the derived primary reference (M3 to M5, all intra, rtc). |
-| cdf_ctrl.update_se   | Picture   | Update the mode decision CDFs and the mode/MV cost tables per superblock.                                                                                                               |
-| cdf_ctrl.update_coef | Picture   | Update the coefficient CDFs and cost tables per superblock.                                                                                                                             |
-| USE_AV2_COEFF_COST   | Build     | 1: AVM coefficient cost model in mode decision (default).                                                                                                                               |
+| **Flag**             | **Level** | **Description**                                                                                                                                                                       |
+| -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| enable_avg_cdf       | Sequence  | CDF averaging on/off (`svt_aom_get_avg_cdf_level()`).                                                                                                                                 |
+| avg_cdf_type         | Sequence  | 0: blend primary and secondary reference CDFs. 1: average the tile CDFs (used only with `single_picture_header_flag`).                                                                |
+| cross_frame_context  | Frame     | Always `CROSS_FRAME_CONTEXT_FORWARD`.                                                                                                                                                 |
+| disable_cdf_update   | Frame     | Always 0 (CDFs adapt), except for BRU-inactive or bridge frames (not produced by SVT-AV2).                                                                                            |
+| primary_ref_frame    | Frame     | Derived (`set_primary_ref_frame()`), then searched at entropy coding (`pri_ref_search`). Signaled only when the search picks another reference.                                       |
+| pri_ref_search       | Picture   | 1: code the tiles once per candidate primary reference and keep the smallest (random access and low delay, MRS to M3). 0: use the derived primary reference (M4, M5, all intra, rtc). |
+| cdf_ctrl.update_se   | Picture   | Update the mode decision CDFs and the mode/MV cost tables per superblock.                                                                                                             |
+| cdf_ctrl.update_coef | Picture   | Update the coefficient CDFs and cost tables per superblock.                                                                                                                           |
+| USE_AV2_COEFF_COST   | Build     | 1: AVM coefficient cost model in mode decision (default).                                                                                                                             |
 
 ## 3. Optimization of the algorithm
 
@@ -277,7 +278,7 @@ No command line option controls entropy coding.
 | M0         | 1                                  | 1                             | 1                                | 1                           |
 | M1         | 1                                  | 1                             | 1                                | 1                           |
 | M2         | 1                                  | 1                             | 1                                | 1                           |
-| M3         | 1                                  | 1                             | 1                                | 0                           |
+| M3         | 1                                  | 1                             | 1                                | 1                           |
 | M4         | 1                                  | 0 (1 at 4K and above)         | 0                                | 0                           |
 | M5         | 1                                  | 0 (1 at 4K and above)         | 0                                | 0                           |
 

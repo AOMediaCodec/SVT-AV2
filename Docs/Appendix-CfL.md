@@ -229,9 +229,9 @@ MHCCP has two levels: 0 (off) and 1 (all 3 directions evaluated).
 | **Signal**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ------------------ | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
 | `cfl_level`        | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
-| `mhccp_level`      | 1       | 1      | 1      | 1      | 1      | 0      | 0      | 0      |
+| `mhccp_level`      | 1       | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
 | `enable_cfl_intra` | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
-| `enable_mhccp`     | 1       | 1      | 1      | 1      | 1      | 0      | 0      | 0      |
+| `enable_mhccp`     | 1       | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
 
 Random access, low delay and all intra (experimental) all use the default
 level functions for CfL and MHCCP, for 8-bit and 10-bit input, and for 4:2:0,
@@ -246,7 +246,7 @@ transform RD). 10-bit encodes run it on 16-bit samples.
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | `enable_cfl_intra`                              | Sequence ([5.4.5](https://av2.aomedia.org/v1.0.0/index.html#sequence_intra_config_syntax)) | 1 at MRS to M5                                               |
 | `cfl_ds_filter_index`                           | Sequence (2 bits, not for monochrome)                                                      | Result of `av2_set_downsample_filter_options()`              |
-| `enable_mhccp`                                  | Sequence                                                                                   | 1 at MRS to M2, 0 at M3 to M5                                |
+| `enable_mhccp`                                  | Sequence                                                                                   | 1 at MRS to M3, 0 at M4 and M5                               |
 | `is_cfl`                                        | Block ([5.20.5.6](https://av2.aomedia.org/v1.0.0/index.html#read_intra_uv_mode_syntax))    | When CfL or MHCCP is allowed for the block                   |
 | `cfl_mhccp`                                     | Block ([5.20.7.32](https://av2.aomedia.org/v1.0.0/index.html#read_cfl_alphas_syntax))      | When both CfL and MHCCP are allowed                          |
 | `cfl_index`                                     | Block                                                                                      | `CFL_EXPLICIT` or `CFL_DERIVED_ALPHA` when MHCCP is not used |

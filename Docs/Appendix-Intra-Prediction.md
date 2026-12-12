@@ -366,7 +366,7 @@ after MDS0.
 | `dist_based_ang_intra_level`                | 0                       | 0                       | 0          | 0 (1 on the highest layer) | 0 (1 on the highest layer) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) | 0 (base layer), 1 (other layers) |
 | `skip_intra`                                | 0                       | 0                       | 0          | 0                          | 0                          | 0                                | 0                                | 0                                |
 | chroma mode search (`uv_mode_search_ctrls`) | 1                       | 0                       | 0          | 0                          | 0                          | 0                                | 0                                | 0                                |
-| `intra_max_size_level`                      | 0 (< 720p), 1 (>= 720p) | 0 (< 720p), 2 (>= 720p) | same as MR | same as MR                 | same as MR                 | 0                                | 0                                | 0                                |
+| `intra_max_size_level`                      | 0 (< 720p), 1 (>= 720p) | 0 (< 720p), 2 (>= 720p) | same as MR | same as MR                 | same as MR                 | same as MR                       | 0                                | 0                                |
 | `mrls_level`                                | 2                       | 3                       | 3          | 3                          | 3                          | 3                                | 3                                | 3                                |
 | `dip_level`                                 | 1                       | 1                       | 1          | 1                          | 1                          | 1                                | 1                                | 1                                |
 | `enable_mrls` / `enable_ibp` / `enable_dip` | 1 / 1 / 1               | 1 / 1 / 1               | 1 / 1 / 1  | 1 / 1 / 1                  | 1 / 1 / 1                  | 1 / 1 / 1                        | 1 / 1 / 1                        | 1 / 1 / 1                        |
@@ -381,15 +381,15 @@ the luma intra path supports yet (`CHKN_UV422_TEMP` in `md_config_process.c`).
 
 MRS and MR are mapped to M0 in all intra.
 
-| **Signal**                                  | **MRS** | **MR** | **M0**        | **M1**        | **M2**        | **M3** | **M4** | **M5** |
-| ------------------------------------------- | ------- | ------ | ------------- | ------------- | ------------- | ------ | ------ | ------ |
-| `intra_level`                               | as M0   | as M0  | 1             | 1             | 1             | 1      | 1      | 1      |
-| `dist_based_ang_intra_level`                | as M0   | as M0  | 0             | 0             | 0             | 0      | 0      | 0      |
-| `intra_max_size_level`                      | as M0   | as M0  | as in Table 5 | as in Table 5 | as in Table 5 | 0      | 0      | 0      |
-| `mrls_level`                                | as M0   | as M0  | 3             | 0             | 0             | 0      | 0      | 0      |
-| `dip_level` / `enable_dip`                  | as M0   | as M0  | 1             | 1             | 1             | 0      | 0      | 0      |
-| `enable_mrls`                               | as M0   | as M0  | 1             | 1             | 1             | 1      | 1      | 1      |
-| chroma mode search (`uv_mode_search_ctrls`) | as M0   | as M0  | 1             | 0             | 0             | 0      | 0      | 0      |
+| **Signal**                                  | **MRS** | **MR** | **M0**        | **M1**        | **M2**        | **M3**        | **M4** | **M5** |
+| ------------------------------------------- | ------- | ------ | ------------- | ------------- | ------------- | ------------- | ------ | ------ |
+| `intra_level`                               | as M0   | as M0  | 1             | 1             | 1             | 1             | 1      | 1      |
+| `dist_based_ang_intra_level`                | as M0   | as M0  | 0             | 0             | 0             | 0             | 0      | 0      |
+| `intra_max_size_level`                      | as M0   | as M0  | as in Table 5 | as in Table 5 | as in Table 5 | as in Table 5 | 0      | 0      |
+| `mrls_level`                                | as M0   | as M0  | 3             | 0             | 0             | 0             | 0      | 0      |
+| `dip_level` / `enable_dip`                  | as M0   | as M0  | 1             | 1             | 1             | 0             | 0      | 0      |
+| `enable_mrls`                               | as M0   | as M0  | 1             | 1             | 1             | 1             | 1      | 1      |
+| chroma mode search (`uv_mode_search_ctrls`) | as M0   | as M0  | 1             | 0             | 0             | 0             | 0      | 0      |
 
 In all intra, `enable_mrls` comes from the default MRLS level, so it is 1 at
 M1 to M5 although MD never tests MRLS there. `mrl_index` is still signaled

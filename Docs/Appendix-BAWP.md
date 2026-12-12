@@ -155,7 +155,11 @@ BAWP has no command line token.
 | ------------------ | -------------- | -------------------------- |
 | MRS                | 1              | 1                          |
 | MR, M0, M1, M2, M3 | 2              | 1                          |
-| M4, M5             | 0              | 0                          |
+| M4, M5             | 0 (SC: 2)      | 0 (1 with `--scm 1`)       |
+
+"SC" is the level of screen content pictures (`sc_class1`). The sequence
+flag uses the screen content level with `--scm 1`, and with the default
+`--scm 2` at MRS to M3 only (`av2_fill_sequence_header_defaults()`).
 
 The level does not depend on the bit depth, the resolution or the chroma
 format: 4:2:2 and 4:4:4 use the same levels as 4:2:0. 8-bit encodes
@@ -168,7 +172,7 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 - **Sequence header** (5.4.6,
   [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
   `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MRS to M3, and 0
-  at M4 and M5.
+  at M4 and M5 (1 with `--scm 1`).
 - **Frame header** (5.18.2,
   [Frame header info syntax](https://av2.aomedia.org/v1.0.0/index.html#frame_header_info_syntax)):
   `allow_bawp` on inter frames when `enable_bawp` = 1. SVT-AV2 writes 0 on

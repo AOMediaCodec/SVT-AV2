@@ -19,7 +19,7 @@ and the [Arm Build Guide](ARM-Build-Guide.md).
 The encoder runs on any 64-bit CPU through its C code, and has SIMD code for:
 
 - **x86-64:** SSE2, SSSE3, SSE4.1, AVX2 and AVX-512.
-- **AArch64:** Neon (including DotProd and I8MM), SVE and SVE2.
+- **AArch64:** Neon (including RDM, DotProd and I8MM), SVE and SVE2.
 
 The fastest code that the CPU supports is selected at run time; `--asm` limits
 it (see [Parameters](Parameters.md#encoder-global-options)). The supported
