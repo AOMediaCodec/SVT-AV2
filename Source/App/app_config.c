@@ -998,7 +998,7 @@ ConfigDescription config_entry_global_options[] = {
      "max]"
 #else
      "Limit assembly instruction set, only applicable to x86, default is max [c, mmx, sse, sse2, sse3, ssse3, "
-     "sse4_1, sse4_2, avx, avx2, avx512, max]"
+     "sse4_1, sse4_2, avx, avx2, avx512, avx512icl, max]"
 #endif
     },
     {THREAD_MGMNT,
@@ -1087,7 +1087,9 @@ ConfigDescription config_entry_rc[] = {
     {ROI_MAP_FILE_TOKEN,
      "Enable Region Of Interest and specify a picture based QP Offset map file, not supported yet, default is off"},
     // TF Strength
-    {TF_STRENGTH_FILTER_TOKEN, "Adjust temporal filtering strength, default is 3 [0-4]"},
+    {TF_STRENGTH_FILTER_TOKEN,
+     "Adjust temporal filtering strength, default is automatic (1 up to q-index 135, 3 from q-index 160, faded in "
+     "between) [0-4]"},
     // Frame-level luminance-based QP bias
     {LUMINANCE_QP_BIAS_TOKEN, "Adjusts a frame's QP based on its average luma value, default is 0 [0-100]"},
     // Sharpness
