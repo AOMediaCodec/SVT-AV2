@@ -28,8 +28,8 @@ endif()
 
 enable_language(C CXX)
 
-# Release candidate of v0.1: the version string is v0.1-rc, the numeric version stays 0.1.0
-set(VERSION_TAG "rc")
+# Second release candidate of v0.1: the version string is v0.1-rc2, the numeric version stays 0.1.0
+set(VERSION_TAG "rc2")
 
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 # Default build type to release if the generator does not has its own set of build types

@@ -1,5 +1,91 @@
 # Changelog
 
+## [v0.1-rc2] - 2026-12-11
+
+Second release candidate of v0.1. The version string is `v0.1-rc2`; the
+library version stays 0.1.0. It fixes the bugs found in the v0.1-rc release
+tests, retunes the presets and adds Arm SIMD. Streams are still checked
+against libavm `v1.0.0`.
+
+Changes in behavior
+
+- VBR and capped CRF are rejected for all intra coding, and capped CRF is
+  rejected with low delay and with CQP (`--aq-mode 0`) (#517, #539).
+- ROI maps are rejected: they need segmentation, which is not supported yet
+  (#527).
+- Integer option values that overflow, malformed `--force-key-frames`
+  specifiers, and a regular input file with no complete frame when `-n` is
+  given are rejected (#534, #540).
+- The first-pass statistics are validated before the second pass uses them
+  (#531).
+- Bitstream, recon and statistics write errors are reported, and `svtav2`
+  exits with a non-zero code (#535). The IVF header holds the number of frame
+  records (#541).
+- Library API calls made out of sequence, or without the buffers they need,
+  return an error (#536).
+- VBR, CBR and capped CRF code one picture at a time in decode order, so they
+  give the same bitstream at every `--lp` and from run to run (#533, #553).
+- With `--irefresh-type 1`, forced key frames (`--force-key-frames` or an API
+  key picture) are coded as CRAs instead of inter frames (#573).
+- `--lp` 4 to 6 use the thread counts of `--lp 3` up to 1080p.
+- A q-index change on the fly is rejected on a non-key picture, as a
+  resolution change is (#576).
+- FFmpeg wrapper: `-g 1` selects all intra coding (#542).
+
+Encoder
+
+- Presets MR and M0 to M4 retuned. Adaptive MVD is used at M0.
+- The encode CPU time is monotonic in the q-index at M0 to M5 (#506), and the
+  QP banding of the partitioning was removed.
+- The automatic TF strength fades from strength 1 at q-index 135 to strength 3
+  at q-index 160, instead of jumping at q-index 136 (#538).
+- VBR uses a new rate model fitted to AV2, and a CBR frame can no longer take
+  more bits than the buffer holds (#537).
+- The level chosen holds the frames that global IntraBC needs in its DPB
+  (#566); the multi-view level counts the tile area in superblocks (#567).
+
+Fixes
+
+- Non-conformant streams: VBR and capped CRF with recode loop level 2 (#524,
+  #548), loop restoration at the bottom of the picture (#565), changes on the
+  fly in low-delay CBR (#576), and the Arm Neon bugs below.
+- Crashes, hangs and out-of-bounds accesses: all intra 1-pass VBR hang (#517),
+  low `--max-qp` (#518), 2-pass with MR or MRS (#519), cctx type map (#529),
+  chroma block size of blocks without chroma (#550), warp reference lists
+  (#528, #544), a NULL CDF context in mode decision (#551), AVIF with `--lp 1`
+  and recon output (#569), SB256 pictures one superblock wide (#570), adjacent
+  forced key frames with a short lookahead (#587).
+- CRF output that depended on the thread count with several key frames (#532).
+- Undefined behavior reported by UBSan on the default encode path: pointer
+  arithmetic on NULL bases and negative unsigned offsets (#597).
+- Rate control and quantization: the capped CRF q-index search after a recode
+  (#552), the 10-bit VBR correction factor (#546), the superblock q-index range
+  (#526), the TPL q-index for lossless (#547), the q-file q-index (#574), the
+  `--enable-tf 2` strength (#571).
+- x86: SSE4.1 high bit-depth `quantize_fp` dequantization shift (#520).
+- Arm: Neon high bit-depth convolution for MV refinement block sizes (#543),
+  negative CWP weights in compound averaging (#545), 10-bit variance of the
+  largest blocks, TF of 4:2:2 chroma, and the tap number checks of the high
+  bit-depth SR convolution.
+
+Arm
+
+- Neon, I8MM and SVE `warp_affine`, and Neon and SVE high bit-depth SR and
+  8-tap convolutions, ported from SVT-AV1 and libaom.
+
+Build, tests and documentation
+
+- C-only builds (`-DCOMPILE_C_ONLY=ON`) build with the unit tests.
+- The Big Buck Bunny 3D stereo test vectors are available for the multi-view
+  tests.
+- One contributing guide, `CONTRIBUTING.md`, with the review rules for pull
+  requests and contributions made with AI tools; code guidelines in
+  `Docs/CodingConventions.md`. The README states the goals and status of the
+  project, an AOMedia project developed under the Software Implementation
+  Working Group, and describes SVT-AV2 as AV2 on the Scalable Video Technology
+  architecture. The feature table, the parameters and the appendices follow
+  the code of this release.
+
 ## [v0.1-rc] - 2026-12-01
 
 First release candidate of SVT-AV2, the open software AV2 encoder of the

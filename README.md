@@ -34,7 +34,7 @@ The canonical URL for this project is <https://github.com/AOMediaCodec/SVT-AV2>.
 
 ## Status
 
-This is v0.1-rc, the release candidate of the first version; the
+This is v0.1-rc2, the second release candidate of the first version; the
 [changelog](CHANGELOG.md) summarizes it. The encoder is improved continuously,
 and more AV2 coding tools and features are being implemented (see
 [AV2 Feature Support](Docs/AV2-Feature-Support.md)). Not every target use case

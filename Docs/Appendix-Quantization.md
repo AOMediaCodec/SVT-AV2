@@ -288,7 +288,7 @@ elements by `encode_quantization()`, `encode_qm_params()` and the delta q code i
 ## Notes
 
 The feature settings that are described in this document were compiled at
-v0.1-rc of the code and may not reflect the current status of the code. The
+v0.1-rc2 of the code and may not reflect the current status of the code. The
 description in this document represents an example showing how features would
 interact with the SVT architecture. For the most up-to-date settings, it's
 recommended to review the section of the code implementing this feature.
