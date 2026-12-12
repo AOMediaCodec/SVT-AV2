@@ -25,14 +25,19 @@ themselves are described in the appendices listed in [section 11](#11-appendices
 
 SVT-AV2 is an open software encoder for the AV2 video coding format, and an
 Alliance for Open Media project of the Software Implementation Working Group
-([AV2 specification v1.0.0](https://av2.aomedia.org/v1.0.0/index.html)). It is
-derived from SVT-AV1: the process-based architecture, the picture analysis,
-motion estimation, rate control and most of the encoder-side search framework come
-from SVT-AV1. The AV2 coding tools, and much of the AV2 common code (prediction,
+([AV2 specification v1.0.0](https://av2.aomedia.org/v1.0.0/index.html)). It
+implements AV2 on the Scalable Video Technology (SVT) architecture, which the
+project started from with SVT-AV1: the process-based architecture, the picture
+analysis, motion estimation, rate control and most of the encoder-side search
+framework (multi-stage mode decision, feature levels per preset) come from
+SVT-AV1. The AV2 coding tools, and much of the AV2 common code (prediction,
 transforms, in-loop filters, bitstream syntax), are ported from libavm, the AV2
-reference software (`v1.0.0`, whose codec code is the same as
-`research-v15.0.0`), and live under
-`Source/Lib/Codec/avm_compat`.
+reference software (`v1.0.0`), and live under `Source/Lib/Codec/avm_compat`.
+They are adapted and optimized for the SVT architecture: their encoder searches
+run in the SVT mode decision with levels set per preset, many are restructured
+or have faster searches and early exits, and SVT-AV2 adds 8-bit paths and SIMD
+kernels (x86-64 and AArch64) that libavm does not have. Section 10 and the
+appendices give the origin of each part of the code.
 
 Current scope:
 

@@ -18,10 +18,17 @@ Contributions are welcome: at this stage, a pull request or a precise bug
 report helps the project more than criticism. See
 [Contributing](#contributing).
 
-SVT-AV2 is derived from [SVT-AV1](https://github.com/AOMediaCodec/SVT-AV1). The
-encoder architecture, picture analysis, motion estimation and rate control come
-from SVT-AV1. The AV2 coding tools are ported from libavm, the AV2 reference
-software.
+SVT-AV2 implements AV2 on the Scalable Video Technology (SVT) architecture,
+which the project started from with
+[SVT-AV1](https://github.com/AOMediaCodec/SVT-AV1): the multi-threaded,
+process-based encoder pipeline, picture analysis, motion estimation, the
+multi-stage mode decision, the presets and rate control. The AV2 coding tools
+are ported from libavm, the AV2 reference software, then adapted and optimized
+for the SVT architecture: their searches run inside the SVT mode decision and
+are tuned per preset, many have faster searches and early exits, and the
+encoder adds 8-bit paths and SIMD kernels for x86-64 and AArch64. The
+[encoder design](Docs/svt-av2-encoder-design.md) and its appendices describe
+each tool and where its code comes from.
 
 The canonical URL for this project is <https://github.com/AOMediaCodec/SVT-AV2>.
 
