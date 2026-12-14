@@ -8010,11 +8010,14 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->rdoq_level = 1;
     }
 
-    // Set TCQ level
+    // Set TCQ level (off at presets 8 and 9, where the sequence header signals no TCQ: see
+    // av2_fill_sequence_header_defaults())
     if (enc_mode <= ENC_M0) {
         pcs->tcq_level = 1;
-    } else {
+    } else if (enc_mode <= ENC_M7) {
         pcs->tcq_level = 2;
+    } else {
+        pcs->tcq_level = 0;
     }
 
     // Set the rate estimation level
