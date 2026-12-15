@@ -130,8 +130,13 @@ threshold to 10/9 of the step (`use_tcq_deadzone_boost` in
 
 **Parity hiding.** `USE_AV2_PH` = 1 compiles the parity hiding path
 (`parity_hiding_trellis_off()`, parity hiding inside `av2_optimize_txb_new()`),
-but SVT-AV2 always enables TCQ (`TCQ_8ST`), so `enable_parity_hiding` and
-`allow_parity_hiding` are 0 and parity hiding is never used.
+and parity hiding and `TCQ_8ST` are mutually exclusive. SVT-AV2 enables TCQ
+(`TCQ_8ST`) at every preset of random access and low delay, and in all intra
+up to M7: there `enable_parity_hiding` and `allow_parity_hiding` are 0. All
+intra at M8 and M9 disables TCQ (`TCQ_DISABLE`) and signals
+`enable_parity_hiding` and `allow_parity_hiding` 1, so the encoder hides the
+parity of the coefficients: in the trellis on pictures with RDOQ, with
+`parity_hiding_trellis_off()` on the others.
 
 The SVT-AV1 quantization and RDOQ path (`svt_aom_quantize_inv_quantize()`,
 `full_loop.c`) and the AV1 quantization matrices of the picture control set
@@ -230,13 +235,13 @@ mapped to M5.
 
 ##### Table 2. RDOQ and TCQ levels.
 
-| **Level**    | **Settings**                                                |
-| ------------ | ----------------------------------------------------------- |
-| rdoq_level 0 | RDOQ off (PD_PASS_0).                                       |
-| rdoq_level 1 | RDOQ on.                                                    |
-| tcq_level 0  | TCQ off in MD (PD_PASS_0).                                  |
-| tcq_level 1  | TCQ on, no dead-zone boost.                                 |
-| tcq_level 2  | TCQ on, dead-zone boost below q-index 185 (233 at 10 bits). |
+| **Level**    | **Settings**                                                                 |
+| ------------ | ---------------------------------------------------------------------------- |
+| rdoq_level 0 | RDOQ off (PD_PASS_0).                                                        |
+| rdoq_level 1 | RDOQ on.                                                                     |
+| tcq_level 0  | TCQ off: in MD (PD_PASS_0), and on the whole picture at all intra M8 and M9. |
+| tcq_level 1  | TCQ on, no dead-zone boost.                                                  |
+| tcq_level 2  | TCQ on, dead-zone boost below q-index 185 (233 at 10 bits).                  |
 
 ##### Table 3. Levels per preset (random access and low delay).
 
@@ -246,24 +251,28 @@ mapped to M5.
 | tcq_level  | 1       | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 1 (base layer), 2 (others) | 2      | 2      |
 
 All intra (experimental) maps MRS and MR to M0 and runs presets M6 to M9
-without mapping them to M5. It uses tcq_level 1 at M0 and 2 at M1 to M9, and
-rdoq_level 1 (at M8 and M9, 0 for pictures with a high coefficient level). TCQ is enabled in the sequence header for every preset and bit depth.
+without mapping them to M5. It uses tcq_level 1 at M0, 2 at M1 to M7 and 0 at
+M8 and M9, and rdoq_level 1 (at M8 and M9, 0 for pictures with a high
+coefficient level). TCQ is enabled in the sequence header for every preset and
+bit depth, except all intra at M8 and M9: TCQ only runs with RDOQ, which these
+presets turn off on some pictures, and `TCQ_8ST` has no per-frame flag, so they
+signal `TCQ_DISABLE` and use parity hiding instead.
 
 ## 4. Signaling
 
-| **Syntax element**                                                | **Value written by SVT-AV2**                                          |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------- |
-| enable_tcq / choose_tcq_per_frame                                 | 1 / 0 (`TCQ_8ST`)                                                     |
-| enable_parity_hiding                                              | Not coded, inferred 0                                                 |
-| separate_uv_delta_q                                               | 0                                                                     |
-| equal_ac_dc_q                                                     | 1 (no DC base deltas coded)                                           |
-| base_uv_ac_delta_q / uv_ac_delta_q_enabled                        | 0 / 0                                                                 |
-| base_q_idx                                                        | Frame q-index, f(8) at 8 bits, f(9) at 10 bits                        |
-| DeltaQ*                                                           | Not coded (the `*_delta_q_enabled` flags are 0)                       |
-| using_qmatrix                                                     | 0                                                                     |
-| delta_q_present, delta_q_res                                      | 1 with SB delta q (see above), `delta_q_res` = log2 of the resolution |
-| allow_tcq / allow_parity_hiding                                   | Not coded, inferred 1 / 0                                             |
-| delta_q_abs, delta_q_rem_bits, delta_q_abs_bits, delta_q_sign_bit | Per SB when `delta_q_present` is 1 (`write_delta_qindex()`)           |
+| **Syntax element**                                                | **Value written by SVT-AV2**                                                              |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| enable_tcq / choose_tcq_per_frame                                 | 1 / 0 (`TCQ_8ST`); all intra M8 and M9: 0 (`TCQ_DISABLE`), choose_tcq_per_frame not coded |
+| enable_parity_hiding                                              | Not coded, inferred 0; all intra M8 and M9: 1                                             |
+| separate_uv_delta_q                                               | 0                                                                                         |
+| equal_ac_dc_q                                                     | 1 (no DC base deltas coded)                                                               |
+| base_uv_ac_delta_q / uv_ac_delta_q_enabled                        | 0 / 0                                                                                     |
+| base_q_idx                                                        | Frame q-index, f(8) at 8 bits, f(9) at 10 bits                                            |
+| DeltaQ*                                                           | Not coded (the `*_delta_q_enabled` flags are 0)                                           |
+| using_qmatrix                                                     | 0                                                                                         |
+| delta_q_present, delta_q_res                                      | 1 with SB delta q (see above), `delta_q_res` = log2 of the resolution                     |
+| allow_tcq / allow_parity_hiding                                   | Not coded, inferred 1 / 0; all intra M8 and M9: TCQ off / 1 (coded)                       |
+| delta_q_abs, delta_q_rem_bits, delta_q_abs_bits, delta_q_sign_bit | Per SB when `delta_q_present` is 1 (`write_delta_qindex()`)                               |
 
 The sequence elements are written by
 `write_sequence_transform_quant_entropy_group_tool_flags()` and the frame

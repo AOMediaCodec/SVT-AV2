@@ -358,7 +358,10 @@ has its own RC state (`restore_two_pass_param()`), so extra or missing bits
 are not carried to the next GOP. Overshoot and undershoot are set to 0
 (`svt_aom_set_rc_param()`), and the post-encode updates use
 `svt_av2_rc_postencode_update_gop_const()` /
-`svt_av2_twopass_postencode_update_gop_const()`.
+`svt_av2_twopass_postencode_update_gop_const()`. In 1 pass, the latter also
+returns the bits that a key frame does not spend of its target to the GOP
+(`kf_group_bits`) instead of counting them in `vbr_bits_off_target`, as 1-pass
+VBR does (2.6).
 
 ### Control tokens/flags
 
