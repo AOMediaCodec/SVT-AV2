@@ -194,7 +194,9 @@ instead of an error estimate. To pick the maximum q-index of the sequence and
 of each mini-GOP, it scales the first pass bits, coded at the first pass
 q-index with the faster preset, to the final pass as
 `k * first_pass_bits * (first_pass_q / q)^1.25`, with `k` = 0.83 for the
-sequence and 0.79 for a mini-GOP (`pass2_strategy.c`, `VBR_2P_*_BITS_*`).
+sequence and 0.79 for a mini-GOP (`pass2_strategy.c`, `VBR_2P_*_BITS_*`). For
+a mini-GOP the result is also scaled by `rc_factor`, which corrects for the
+rate error so far (`vbr_bits_off_target`).
 
 #### Bit allocation
 
@@ -233,7 +235,7 @@ from `r0` for key, GF and ARF frames. `rc_pick_q_and_bounds()` (VBR) then:
   base layer inter frames of a short TPL group use weight + 0.1, as in CRF.
 - Other frames: the previous layer's `active_best_quality` + 1, moved towards
   `active_worst_quality` (`get_active_best_quality()` for layer depth <= 1).
-  Leaf (highest layer) frames take `active_best_quality` =
+  Leaf (highest layer) frames other than overlays take `active_best_quality` =
   `active_worst_quality`, as CRF codes them at the CRF q-index.
 - `active_worst_quality` comes from the mini-GOP bits per 16x16 block
   (`calculate_active_worst_quality()`, `get_twopass_worst_quality()`), updated

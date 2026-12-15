@@ -124,8 +124,11 @@ refinement, below). `WARP_STAGE_OFF` means that the mode is not injected.
     MV iterations when screen content tools are on (see the
     [optical flow appendix](Appendix-Optical-Flow-and-MV-Refinement.md)).
     The search pattern follows `fast_mv_search`: diamond at MR to M5 on
-    pictures that are not screen content (NSTEP on the two lowest temporal
-    layers from 2160p), NSTEP otherwise.
+    pictures that are not screen content, NSTEP otherwise. Blocks with a
+    256-sample side change pattern as in the other AVM motion searches (NSTEP
+    on temporal layers 0 and 1 when the shorter side of the picture is 2160
+    or more; see the
+    [MV prediction appendix](Appendix-MV-Prediction-and-Coding.md)).
   - It is then refined with `av2_refine_mv_for_base_param_warp_model()`.
 
   Candidates whose prediction would leave the frame are skipped

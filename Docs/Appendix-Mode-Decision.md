@@ -372,8 +372,9 @@ TIP threshold applies when NONE is a TIP block). Skip breakout skips all
 partitions but SPLIT (and SPLIT too with `skip_breakout_split`) when NONE has
 no coefficients and a low rate and distortion (`skip_breakout()`). The TIP
 breakouts are forced off when the TIP level has no `part_breakout`. At MR to
-M5 (`partition_qp_based_th_scaling`), the thresholds are offset by up to 30,
-from a q-index based weight (`svt_aom_get_qp_based_th_scaling_factors()`): the
+M5 (`partition_qp_based_th_scaling`), the thresholds are offset by up to 25:
+30 times 1 minus a q-index based weight of at least 40/255
+(`svt_aom_get_qp_based_th_scaling_factors()`). The
 split cost and 4B prune cost thresholds are lowered, but not below 30; the H/V
 rate threshold is raised up to 60 and the extended-partition rate threshold up
 to 30; the partition / NONE rate threshold is raised by twice the offset, up
@@ -396,7 +397,7 @@ in PD_PASS_1 (`ext_recur_depth_level` = 0). For all intra, the levels are 3
 | Max intra block in I-slices, ≥ 720p            | 256              | 128               | 128               | 128                        | 128                        | 128                                                                 | 64                         | 64                                                              |
 | Multi-Pass PD                                  | Off              | Off               | Off               | On (SC class 1: Off)       | On (SC class 1: Off)       | On                                                                  | On                         | On                                                              |
 | Partition level (Table 5)                      | 2                | 3 (up to 240p), 4 | 3 (up to 240p), 4 | 5 (6 on the highest layer) | 5 (6 on the highest layer) | 5 (6 on the highest layer)                                          | 5 (6 on the highest layer) | 6                                                               |
-| Depth refinement level                         | -                | -                 | -                 | 3                          | 3                          | 4 (highest layer: 6; 4K: 12, or 7 for the low coefficient levels)   | As M3                      | High coefficient level: 13; others: 7 (12 on the highest layer) |
+| Depth refinement level                         | -                | -                 | -                 | 3                          | 3                          | 4 (highest layer: 6, at 4K 12, or 7 for the low coefficient levels) | As M3                      | High coefficient level: 13; others: 7 (12 on the highest layer) |
 | Depth refinement level, screen content class 1 | -                | -                 | -                 | -                          | -                          | 2                                                                   | 2                          | 2                                                               |
 | Depth refinement level, QP banding (not SC)    | -                | -                 | -                 | At least 5 (q-index ≤ 125) | At least 5 (q-index ≤ 170) | At least 10 / 9 / 8 / 6 / 5 (q-index ≤ 125 / 150 / 160 / 170 / 180) | As M3                      | At least 11 / 8 (q-index ≤ 150 / 170)                           |
 | Depth removal (Table 11)                       | Off              | Off               | Off               | Off                        | Off                        | Off                                                                 | On                         | On                                                              |

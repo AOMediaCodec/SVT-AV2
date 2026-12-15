@@ -173,9 +173,10 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   (`aspect_ratio_th`, see the [TX search appendix](Appendix-TX-Search.md)).
 - **Transform type search**: at MRS to M0, IDTX and the 1D DCTs are still
   tested after the SATD early exit (`satd_early_exit_keep_idtx_1d`).
-- **Inter tools**: a separate warp level ladder at M0 to M5
-  (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 instead of MRS and MR
-  (`svt_aom_get_cwp_level_default()`), inter-intra at MRS to M3 instead of
+- **Inter tools**: a separate warp level ladder at M0 to M4
+  (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 (MRS to M4 with
+  `--scm 1`) instead of MRS and MR (`svt_aom_get_cwp_level_default()`),
+  inter-intra at MRS to M3 instead of
   MRS to M1 (`svt_aom_get_inter_intra_level()`), and no SAD early
   termination in the one-sided optical flow MV refinement at MRS to M1
   (`svt_omvs_early_term_off`).
@@ -194,10 +195,12 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   (`get_intra_q_and_bounds()`) and in one-pass VBR (`rc_pick_q_and_bounds()`),
   and a larger cyclic refresh in CBR (`svt_aom_cyclic_refresh_init()`).
 
-`--scm` 1 or 2 also has one effect that does not depend on `sc_class1`: at
-M1 to M5 in random access and low delay, the sequence header allows 8:1
-partitions (`max_pb_aspect_ratio_log2_m1` = 2,
-`av2_fill_sequence_header_defaults()`) instead of 4:1.
+`--scm` 1 or 2 also sets sequence header flags that do not depend on
+`sc_class1` (`av2_fill_sequence_header_defaults()`): at M1 to M5 in random
+access and low delay, the sequence header allows 8:1 partitions
+(`max_pb_aspect_ratio_log2_m1` = 2) instead of 4:1, and the enables of warped
+motion, inter-intra, CWP, masked compound and BAWP follow the screen content
+levels (see the appendices of these tools).
 
 ### Control tokens/flags
 

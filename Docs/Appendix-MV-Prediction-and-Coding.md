@@ -388,10 +388,15 @@ Notes on the search:
   searches (TIP `NEWMV`, compound, JMVD, AMVD, warp) use the diamond pattern
   at MR to M5 (`cm->fast_mv_search`, `mv_search_method` = `DIAMOND`) and the
   n-step pattern (`NSTEP`) at MRS and on screen content pictures
-  (`sc_class1`). When the shorter side of the picture is 2160 or more,
-  `cm->fast_mv_search` is turned off on temporal layers 0 and 1 (the search
-  method stays `DIAMOND`). Blocks with a 256-sample side take a faster pattern
-  (`get_faster_search_method()`, `mcomp2.c`).
+  (`sc_class1`). Blocks with a 256-sample side take the next faster pattern
+  (`get_faster_search_method()`, `mcomp2.c`): `DIAMOND` instead of `NSTEP`,
+  and the big diamond (`BIGDIA`) instead of `DIAMOND`. Flexible MV precision
+  (on at MRS to M5) supports `BIGDIA` only at one-pel precision with
+  `cm->fast_mv_search` 1: otherwise these blocks fall back to `DIAMOND`, or to
+  `NSTEP` when `cm->fast_mv_search` is 0. When the shorter side of the picture
+  is 2160 or more, `cm->fast_mv_search` is turned off on temporal layers 0 and
+  1 while the search method stays `DIAMOND`, so only the blocks with a
+  256-sample side change: they use `NSTEP`.
 - **Reference pruning.** `svt_aom_set_dist_based_ref_pruning_controls()`
   prunes, per candidate group, the references whose ME/PME distortion
   deviates from the best one by more than `max_dev_to_best` percent;
