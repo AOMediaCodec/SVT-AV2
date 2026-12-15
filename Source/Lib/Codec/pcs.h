@@ -231,15 +231,15 @@ typedef struct PictureControlSet {
     // TIP-first: the picture skips its normal encode and is coded as TIP direct output
     bool tip_first_skip;
     // TIP-first: number of tile groups done with the skipped EncDec (the last one posts the results)
-    uint16_t          tip_first_tg_done;
+    uint16_t tip_first_tg_done;
     // TIP-first: state of the picture's layer, read from the previous picture of the layer in MD config and updated
     // with the picture's own outcome in EC
     TipFirstLayerState tip_first_state;
-    uint32_t          tot_seg_searched_rest;
-    Handle            rest_search_mutex;
-    uint16_t          rest_segments_total_count;
-    uint8_t           rest_segments_column_count;
-    uint8_t           rest_segments_row_count;
+    uint32_t           tot_seg_searched_rest;
+    Handle             rest_search_mutex;
+    uint16_t           rest_segments_total_count;
+    uint8_t            rest_segments_column_count;
+    uint8_t            rest_segments_row_count;
     // flag to indicate whether the frame is extended for restoration search
     bool rest_extend_flag[3];
 
@@ -314,6 +314,7 @@ typedef struct PictureControlSet {
     uint8_t comp_mv_search_level; // compound motion search level
     uint8_t amvd_level; // adaptive MVD resolution level
     uint8_t txt_level;
+    uint8_t inter_ist_level; // inter IST search speed level (IstCtrls)
     uint8_t cctx_level;
     uint8_t tx_shortcut_level;
     uint8_t interpolation_search_level;
@@ -349,10 +350,10 @@ typedef struct PictureControlSet {
     //SB0 in row: zero out the  bank ,  update from top, then update in the sb.
     //next SB1 in same row: keep prior bank contents, only reset per-SB hit counters,  add above-row candidates
     //use the array below to keep update correct when using multiple enc dec threads
-    REF_MV_BANK*                    ref_mv_bank_array;
-    WARP_PARAM_BANK*                warp_param_bank_array;
-    FRAME_CONTEXT                   md_frame_context;
-    CdfControls                     cdf_ctrl;
+    REF_MV_BANK*     ref_mv_bank_array;
+    WARP_PARAM_BANK* warp_param_bank_array;
+    FRAME_CONTEXT    md_frame_context;
+    CdfControls      cdf_ctrl;
     // Primary ref frame search (libavm set_primary_ref_frame + the search in encode_frame_to_data_rate): 0 = use the
     // derived primary ref frame; 1 = code the tile data once per valid inter ref frame context and signal the one
     // giving the smallest frame (ties keep the derived one)
@@ -845,11 +846,11 @@ typedef struct PictureParentControlSet {
     // TIP-first: decode order of the previous picture of the same temporal layer; -1 for the first one
     int64_t tip_first_prev_decode_order;
     // TIP-first: an intra-only frame was coded since that picture, so the picture starts from an empty state
-    bool tip_first_reset;
-    int64_t tip_first_parent_decode_order;
-    bool    tip_first_parent_taken;
-    bool    tip_first_parent_tip;
-    int64_t tip_first_wait_child_decode_order;
+    bool     tip_first_reset;
+    int64_t  tip_first_parent_decode_order;
+    bool     tip_first_parent_taken;
+    bool     tip_first_parent_tip;
+    int64_t  tip_first_wait_child_decode_order;
     uint64_t temporal_unit_decode_order; // decode order of the time instant of the picture (decode_order with one view)
 
     bool similar_brightness_refs; //whether closest references have similar brightness
@@ -961,8 +962,8 @@ typedef struct PictureParentControlSet {
     // stored in the first one only and empties the others (as the decoder does)
     bool dpb_ref_valid[REF_FRAMES];
     // Ref index before (index) and after (value) the implicit ref reordering
-    uint8_t    ref_order_remap[INTER_REFS_PER_FRAME];
-    bool       has_show_existing;
+    uint8_t ref_order_remap[INTER_REFS_PER_FRAME];
+    bool    has_show_existing;
     /* maps fb_idx to reference slot */
     int32_t ref_frame_map[SV1_REF_FRAMES];
     // index of picture in the mg
@@ -974,13 +975,13 @@ typedef struct PictureParentControlSet {
 #endif
 
     // Global quant matrix tables
-    int32_t      min_qmlevel;
-    int32_t      max_qmlevel;
-    int32_t      min_chroma_qmlevel;
-    int32_t      max_chroma_qmlevel;
+    int32_t min_qmlevel;
+    int32_t max_qmlevel;
+    int32_t min_chroma_qmlevel;
+    int32_t max_chroma_qmlevel;
     // Encoder
     uint64_t frame_offset;
-    int32_t monochrome;
+    int32_t  monochrome;
 
     PictureControlSet* child_pcs;
     EncDecSet*         enc_dec_ptr;
@@ -1082,8 +1083,8 @@ typedef struct PictureParentControlSet {
     // actual size of extended group
     uint32_t ext_group_size;
 
-    int64_t            ext_mg_id;
-    int64_t            ext_mg_size; // same as mg expect for MGops with [LDP-I] which are split into 2
+    int64_t ext_mg_id;
+    int64_t ext_mg_size; // same as mg expect for MGops with [LDP-I] which are split into 2
     // a delayed I whose next mini-GOP is a lone delayed I (key frames on adjacent pictures); set by picture decision
     bool               next_mg_is_delayed_intra;
     uint8_t            tpl_valid_pic[MAX_TPL_EXT_GROUP_SIZE];

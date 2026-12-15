@@ -3343,6 +3343,21 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
     }
 }
 
+// Inter IST search speed level: 0 off, 1 DCT_DCT IST pruned by the primary RD
+uint8_t svt_aom_get_inter_ist_level_default(EncMode enc_mode) {
+    if (enc_mode <= ENC_MR) {
+        return 0;
+    } else {
+        return 1;
+    }
+}
+
+void svt_aom_set_ist_controls(ModeDecisionContext* ctx, uint8_t inter_ist_level) {
+    IstCtrls* ist_ctrls = &ctx->ist_ctrls;
+
+    ist_ctrls->inter_prune_by_dct_rd = inter_ist_level >= 1;
+}
+
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t cctx_level;
 
@@ -6716,6 +6731,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_ist_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_ist_level);
     ctx->txt_ctrls.satd_early_exit_keep_idtx_1d = ppcs->sc_class1 && enc_mode <= ENC_M0;
     ctx->av2x->svt_omvs_early_term_off          = ppcs->sc_class1 && enc_mode <= ENC_M1;
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
@@ -6836,6 +6852,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_ist_controls(ctx, 0);
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
@@ -6941,6 +6958,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_ist_controls(ctx, 0);
     svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, 0);
@@ -7448,6 +7466,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->txt_level = 5;
     }
+
+    pcs->inter_ist_level = svt_aom_get_inter_ist_level_default(enc_mode);
 
     pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode, is_base);
 

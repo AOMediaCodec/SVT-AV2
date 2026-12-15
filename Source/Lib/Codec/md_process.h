@@ -1090,6 +1090,7 @@ typedef struct ModeDecisionContext {
     // Disable multiway TX partitions in the current MD stage
     uint8_t              mds_disable_multiway_tx_part;
     TxtControls          txt_ctrls;
+    IstCtrls             ist_ctrls;
     CctxControls         cctx_ctrls;
     PartitionCtrls       part_ctrls;
     DepthRefinementCtrls depth_refinement_ctrls;

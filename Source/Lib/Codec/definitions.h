@@ -612,6 +612,13 @@ typedef struct TxtControls {
     bool    satd_early_exit_keep_idtx_1d;
 } TxtControls;
 
+// IST (secondary transform) search speed features
+typedef struct IstCtrls {
+    // Inter: skip the IST trials of DCT_DCT when its primary trial is worse than ref_best_rd, or than the skip RD
+    // when there is no ref_best_rd
+    bool inter_prune_by_dct_rd;
+} IstCtrls;
+
 typedef struct TcqCtrls {
     uint8_t enabled;
     int     dead_zoning_q_th;

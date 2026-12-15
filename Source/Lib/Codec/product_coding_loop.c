@@ -59,7 +59,7 @@ void av2_find_mode_ctx(const AV2_COMMON* cm, const MACROBLOCKD* xd, int16_t* mod
 
 #define INIT_BIT_EST 6000
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
-void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
+void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av2};
@@ -164,8 +164,8 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
         }
     }
     if (has_chroma) {
-        uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
-        uint8_t* const vp = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
+        uint8_t* const up    = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
+        uint8_t* const vp    = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
         const int      ss_x  = get_chroma_ssx(ctx->color_format);
         const int      ss_y  = get_chroma_ssy(ctx->color_format);
         const int      n_uvx = n >> ss_x;
@@ -199,10 +199,10 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        blk_origin_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
     const BLOCK_SIZE bsize_uv        = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
     // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
-    const int        bwidth_uv       = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
-    const int        bheight_uv      = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
-    const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
-    const bool       has_luma        = pc_tree->tree_type != CHROMA_PART;
+    const int  bwidth_uv  = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
+    const int  bheight_uv = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
+    const bool has_chroma = pc_tree->chroma_ref_info.is_chroma_ref;
+    const bool has_luma   = pc_tree->tree_type != CHROMA_PART;
 
     PARTITION_CONTEXT  above   = partition_context_lookup[bsize].above;
     PARTITION_CONTEXT  left    = partition_context_lookup[bsize].left;
@@ -340,9 +340,9 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int        blk_org_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> ss_y;
     const BLOCK_SIZE bsize_uv     = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, ss_x, ss_y);
     // A block without chroma can have no chroma block size (e.g. the first 4xN block of a pair in 4:2:2)
-    const int        bwidth_uv    = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
-    const int        bheight_uv   = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
-    const bool       has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
+    const int  bwidth_uv  = bsize_uv == BLOCK_INVALID ? 0 : block_size_wide[bsize_uv];
+    const int  bheight_uv = bsize_uv == BLOCK_INVALID ? 0 : block_size_high[bsize_uv];
+    const bool has_chroma = pc_tree->chroma_ref_info.is_chroma_ref;
 
     svt_aom_copy_neigh_arr_pu(pcs->mdleaf_partition_na[src_idx][tile_idx],
                               pcs->mdleaf_partition_na[dst_idx][tile_idx],
@@ -1966,9 +1966,9 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     const BLOCK_SIZE       bsize_base     = cri->bsize_base;
     const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(
         bsize_base, get_chroma_ssx(ctx->color_format), get_chroma_ssy(ctx->color_format));
-    const int              uv_w           = block_size_wide[plane_bsize_uv];
-    const int              uv_h           = block_size_high[plane_bsize_uv];
-    shift                                 = uv_h > 8 ? 2 : uv_h > 4 ? 1 : 0; // no shift for 4x4
+    const int uv_w = block_size_wide[plane_bsize_uv];
+    const int uv_h = block_size_high[plane_bsize_uv];
+    shift          = uv_h > 8 ? 2 : uv_h > 4 ? 1 : 0; // no shift for 4x4
 
     if (!ctx->hbd_md) {
         y_dist = svt_nxm_sad_kernel(input_pic->y_buffer + loc->input_origin_index,
@@ -2107,6 +2107,13 @@ static void init_txs_stage_history(ModeDecisionContext* ctx) {
 // Track the best full cost of the current MD stage
 static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
+}
+
+// Set the current MD stage. No inter IST search before MDS3: MDS2 tests the inter TX partitions with
+// DCT_DCT only
+static INLINE void set_md_stage(ModeDecisionContext* ctx, MdStage md_stage) {
+    ctx->md_stage               = md_stage;
+    ctx->av2x->svt_no_inter_ist = md_stage < MD_STAGE_3;
 }
 
 // Fast TXS settings of the early MD stages, on top of the signals derived for the last stage
@@ -2390,7 +2397,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     bool          mrl_exit    = false;
     uint64_t      best_cost   = MAX_CU_COST;
     // Same ranking as svt_aom_product_full_mode_decision(): the first lowest full cost
-    uint64_t tx_set_best_cost = UINT64_MAX;
+    uint64_t                tx_set_best_cost = UINT64_MAX;
     const AV2_COMMON* const cm               = pcs->ppcs->av2_cm;
     const uint8_t           max_tip_delta    = pcs->scs->tip_ctrls.mds3_max_tip_delta;
     bool                    cut_found        = false;
@@ -2961,11 +2968,11 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
     loc.input_cb_origin_in_index = (ctx->round_origin_y >> get_chroma_ssy(ctx->color_format)) * input_pic->u_stride +
         (ctx->round_origin_x >> get_chroma_ssx(ctx->color_format));
-    BlkStruct* blk_ptr           = ctx->blk_ptr;
-    cand_bf_ptr_array            = &(cand_bf_ptr_array_base[0]);
-    ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
-    ctx->tune_ssim_level         = SSIM_LVL_0;
-    ctx->ref_costs_initialized   = 0;
+    BlkStruct* blk_ptr         = ctx->blk_ptr;
+    cand_bf_ptr_array          = &(cand_bf_ptr_array_base[0]);
+    ctx->blk_lambda_tuning     = pcs->ppcs->blk_lambda_tuning;
+    ctx->tune_ssim_level       = SSIM_LVL_0;
+    ctx->ref_costs_initialized = 0;
 
     ctx->mrl_nbr_staged_hbd = -1;
     ctx->mrl_nbr_staged_lbd = false;
@@ -3055,7 +3062,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         }
     }
     uint32_t fast_candidate_total_count;
-    ctx->md_stage = MD_STAGE_0;
+    set_md_stage(ctx, MD_STAGE_0);
     generate_md_stage_0_cand(pcs, ctx, pc_tree, &fast_candidate_total_count);
     CandClass cand_class_it;
     uint32_t  buffer_start_idx = 0;
@@ -3160,7 +3167,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     if (ctx->bypass_md_stage_1 == false) {
         best_md_stage_cost = (uint64_t)~0;
     }
-    ctx->md_stage = MD_STAGE_1;
+    set_md_stage(ctx, MD_STAGE_1);
     init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
@@ -3195,7 +3202,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         post_mds1_nic_pruning(pcs, ctx, best_md_stage_cost);
     }
     // 2nd Full-Loop
-    ctx->md_stage = MD_STAGE_2;
+    set_md_stage(ctx, MD_STAGE_2);
     init_txs_stage_history(ctx);
     // If MDS2 is bypassed, don't update the best MD stage cost because the cost will be used in
     // the post-mds2 pruning, which relies on the cost.  Pruning is done on the full_cost, which
@@ -3240,7 +3247,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     assert(ctx->md_stage_3_total_count > 0);
 
     // 3rd Full-Loop
-    ctx->md_stage        = MD_STAGE_3;
+    set_md_stage(ctx, MD_STAGE_3);
     ctx->tune_ssim_level = ((pcs->scs->static_config.tune == TUNE_SSIM || pcs->scs->static_config.tune == TUNE_IQ) &&
                             pcs->slice_type != I_SLICE)
         ? SSIM_LVL_3
@@ -3286,9 +3293,9 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
     loc.input_cb_origin_in_index = (ctx->round_origin_y >> get_chroma_ssy(ctx->color_format)) * input_pic->u_stride +
         (ctx->round_origin_x >> get_chroma_ssx(ctx->color_format));
-    ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
-    ctx->tune_ssim_level         = SSIM_LVL_0;
-    ctx->ref_costs_initialized   = 0;
+    ctx->blk_lambda_tuning     = pcs->ppcs->blk_lambda_tuning;
+    ctx->tune_ssim_level       = SSIM_LVL_0;
+    ctx->ref_costs_initialized = 0;
     assert(pc_tree->tree_type == CHROMA_PART && ctx->has_uv);
 
     // Lambda of the block, as in md_encode_block()
@@ -3305,7 +3312,7 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
         : CFL_DISALLOWED_FOR_CHROMA;
 
     // Final-stage (MDS3) transform settings, as md_stage_3() sets them
-    ctx->md_stage = MD_STAGE_3;
+    set_md_stage(ctx, MD_STAGE_3);
     const bool lossless = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
     ctx->mds_do_ifs     = false;
     disable_mds_txs(ctx);
@@ -3317,8 +3324,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
 
     // One candidate: the luma-tree mode info at the top-left of the block, whose chroma fields are searched
     ModeDecisionCandidate* const cand = &ctx->fast_cand_array[0];
-    cand->cand_class            = CAND_CLASS_0;
-    cand->palette_map_idx       = 0;
+    cand->cand_class                  = CAND_CLASS_0;
+    cand->palette_map_idx             = 0;
     memset(cand->cctx_type, CCTX_NONE, sizeof(cand->cctx_type));
     svt_memcpy(&cand->mbmi, xd->mi[0], sizeof(MB_MODE_INFO));
 
