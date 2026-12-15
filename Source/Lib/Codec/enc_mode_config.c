@@ -3379,10 +3379,15 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
 
     switch (cctx_level) {
     case 0:
-        cctx_ctrls->enabled = 0;
+        cctx_ctrls->enabled       = 0;
+        cctx_ctrls->rot_rho_th    = 0;
+        cctx_ctrls->rot_sign_only = false;
         break;
     case 1:
-        cctx_ctrls->enabled = 1;
+        // Level 1 with the rotations gated by the U/V coefficient correlation
+        cctx_ctrls->enabled       = 1;
+        cctx_ctrls->rot_rho_th    = 20;
+        cctx_ctrls->rot_sign_only = true;
         break;
     default:
         assert(0);

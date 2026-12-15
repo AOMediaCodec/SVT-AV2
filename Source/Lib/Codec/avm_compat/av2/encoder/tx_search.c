@@ -3182,8 +3182,24 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   memcpy(orig_coeff_c2, p_c2->coeff + BLOCK_OFFSET(block),
          sizeof(tran_low_t) * max_eob);
 
+  // CCTX search optimization using rho. rho is the normalized correlation of the U and V coefficients.
+  bool svt_skip_rot = false;
+  int svt_rot_sign = 0;  // 1: positive angles only, -1: negative angles only
+  if (x->svt_cctx_rot_rho_th || x->svt_cctx_rot_sign_only) {
+    int64_t s11 = 0, s22 = 0, s12 = 0;
+    for (int i = 0; i < max_eob; i++) {
+      s11 += (int64_t)orig_coeff_c1[i] * orig_coeff_c1[i];
+      s22 += (int64_t)orig_coeff_c2[i] * orig_coeff_c2[i];
+      s12 += (int64_t)orig_coeff_c1[i] * orig_coeff_c2[i];
+    }
+    const double th = x->svt_cctx_rot_rho_th;
+    svt_skip_rot = (double)s12 * s12 * 10000.0 < th * th * (double)s11 * (double)s22;
+    if (x->svt_cctx_rot_sign_only && s12) svt_rot_sign = s12 > 0 ? 1 : -1;
+  }
   // Iterate through all transform type candidates.
   for (CctxType cctx_type = CCTX_START; cctx_type < CCTX_TYPES; ++cctx_type) {
+    if (svt_skip_rot) break;
+    if (svt_rot_sign && (cctx_type >= CCTX_MINUS45) != (svt_rot_sign < 0)) continue;
     RD_STATS this_rd_stats;
     av2_invalid_rd_stats(&this_rd_stats);
 
