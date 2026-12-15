@@ -1300,6 +1300,13 @@ void svt_av2_twopass_postencode_update(PictureParentControlSet* ppcs) {
             --twopass->extend_minq;
             if (rc->rolling_target_bits < rc->rolling_actual_bits) {
                 twopass->extend_maxq += (scs->is_short_clip) ? rate_error_estimate_target < -100 ? 10 : 2 : 1;
+                // One-pass VBR: a frame that took more than twice its target shows that the rate model is far off for
+                // this content (seen on synthetic clips), and one step per frame is too slow to recover within a short
+                // clip. Widen the range by the size of the miss instead.
+                if (scs->lap_rc && ppcs->this_frame_target > 0 &&
+                    ppcs->projected_frame_size > 2 * ppcs->this_frame_target) {
+                    twopass->extend_maxq += AOMMIN(8, ppcs->projected_frame_size / ppcs->this_frame_target);
+                }
             }
         } else {
             // Adjustment for extreme local overshoot.
