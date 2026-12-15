@@ -12,6 +12,8 @@ uint16_t svt_aom_get_ref_sb_min_sq_size(PictureControlSet* pcs, uint32_t sb_inde
 void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_level);
 
 void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth);
+uint8_t svt_aom_get_inter_ist_level_default(EncMode enc_mode);
+void    svt_aom_set_ist_controls(ModeDecisionContext* ctx, uint8_t inter_ist_level);
 void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t temporal_layer_index);
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, uint8_t sc_class1,
                                      int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod);

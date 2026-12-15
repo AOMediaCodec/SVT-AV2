@@ -1771,6 +1771,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
     x->txt_ctrls              = ctx->txt_ctrls;
+    x->ist_ctrls              = ctx->ist_ctrls;
     x->tcq_ctrls              = ctx->tcq_ctrls;
     x->svt_cctx_enabled       = ctx->cctx_ctrls.enabled;
     x->svt_cctx_rot_rho_th    = ctx->cctx_ctrls.rot_rho_th;
@@ -2059,6 +2060,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
     x->txt_ctrls              = ctx->txt_ctrls;
+    x->ist_ctrls              = ctx->ist_ctrls;
     x->tcq_ctrls              = ctx->tcq_ctrls;
     x->svt_cctx_enabled       = ctx->cctx_ctrls.enabled;
     x->svt_cctx_rot_rho_th    = ctx->cctx_ctrls.rot_rho_th;

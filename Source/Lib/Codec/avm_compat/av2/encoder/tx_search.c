@@ -2426,7 +2426,8 @@ typedef struct {
 } TxSearchCtx;
 
 // Evaluates one transform type candidate and updates the best candidate.
-static AVM_FORCE_INLINE void evaluate_tx_candidate(
+// Returns the RD cost of the trial, or INT64_MAX when the trial was pruned before its RD cost.
+static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
     const TxSearchCtx *ctx, PRIMARY_TX_TYPE primary_tx_type, int stx,
     uint16_t stx_set, TxfmParam *txfm_param, QUANT_PARAM *quant_param,
     int skip_trellis, int skip_trellis_in, int *skip_trellis_based_on_satd,
@@ -2466,7 +2467,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   if (prune_sec_txfm_rd_eval(sec_tx_sse_to_be_coded, ctx->block_sse, *best_rd,
                              x->rdmult,
                              /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->txt_ctrls.prune_tx_rd_eval_sec_tx_sse)) {
-    return;
+    return INT64_MAX;
   }
   // SATD early exit: skip the quantization and RD of a primary TX type whose
   // transform SATD is well above the best SATD of the TX block.
@@ -2480,7 +2481,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                 primary_tx_type == H_DCT)) &&
              (satd - *ctx->best_satd) * 100 >
                  *ctx->best_satd * ctx->satd_exit_th)
-      return;
+      return INT64_MAX;
   }
   *coeffs_available = 1;
 
@@ -2526,7 +2527,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                              ctx->plane, ctx->is_inter, primary_tx_type, stx,
                              eob_found,
                              /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->txt_ctrls.prune_ist_stx_zero_eob)) {
-    return;
+    return INT64_MAX;
   }
   if (/*cpi->oxcf.speed*/ 0 >= 5) {
     const int is_4k_or_larger = AVMMIN(cm->width, cm->height) >= 2160;
@@ -2540,7 +2541,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                            &pre_sse);
       const int64_t pre_rd = RDCOST(x->rdmult, pre_rate, pre_dist);
       if (pre_rd - (pre_rd >> 3) > *best_rd) {
-        return;
+        return INT64_MAX;
       }
     }
   }
@@ -2571,19 +2572,19 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                              ctx->plane, ctx->is_inter, primary_tx_type, stx,
                              eob_found,
                              /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->txt_ctrls.prune_ist_stx_zero_eob)) {
-    return;
+    return INT64_MAX;
   }
 
   // If rd cost based on coeff rate alone is already more than best_rd,
   // terminate early.
-  if (RDCOST(x->rdmult, rate_cost, 0) > *best_rd) return;
+  if (RDCOST(x->rdmult, rate_cost, 0) > *best_rd) return INT64_MAX;
 
   if (prune_tx_type_rd_calc_using_tx_domain_dist(
           x, eobs_ptr, ctx->block_sse, sec_tx_sse_to_be_coded, *best_rd,
           ctx->ref_best_rd, ctx->plane, ctx->block, stx, rate_cost,
           ctx->use_transform_domain_distortion, ctx->tx_size,
           x->txt_ctrls.skip_pixel_dist_calc_using_tx_dist)) {
-    return;
+    return INT64_MAX;
   }
   RD_STATS this_rd_stats = get_tx_blk_distortion(
       cm, x, ctx->plane, ctx->block, ctx->blk_row, ctx->blk_col, ctx->tx_size,
@@ -2655,6 +2656,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
        ctx->max_eob <= /*cpi->sf.tx_sf.tx_type_search.skip_tx_search_max_eob*/ x->txt_ctrls.skip_tx_search_max_eob)) {
     *early_term = true;
   }
+
+  return rd;
 }
 
 // Search for the best transform type for a given transform block.
@@ -2817,7 +2820,10 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   const int is_border_block = get_visible_dimensions(
       xd, plane, blk_col, blk_row, txw, txh, cm->width, cm->height, NULL, NULL);
 
-  xd->enable_ist = (is_inter ? cm->seq_params.enable_inter_ist
+  // SVT: no inter IST search before MDS3; MDS2 tests the inter TX partitions
+  // with DCT_DCT only
+  xd->enable_ist = (is_inter ? cm->seq_params.enable_inter_ist &&
+                                   !x->svt_no_inter_ist
                              : cm->seq_params.enable_ist) &&
                    !is_fsc && !is_lossless;
 
@@ -2973,17 +2979,30 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     txfm_param.sec_tx_set_idx = 0;
     const uint8_t set_id_0 =
         get_ist_set_id(0, is_inter, intra_mode, txw, txh, primary_tx_type);
-    evaluate_tx_candidate(&ctx, primary_tx_type, 0, set_id_0, &txfm_param,
-                          &quant_param, skip_trellis, skip_trellis_in,
-                          skip_trellis_based_on_satd, coeffs_available,
-                          &eob_found, &best_rd, best_rd_stats, &best_tx_type,
-                          &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx,
-                          ist_buf_filled);
+    const int64_t primary_tx_rd = evaluate_tx_candidate(
+        &ctx, primary_tx_type, 0, set_id_0, &txfm_param, &quant_param,
+        skip_trellis, skip_trellis_in, skip_trellis_based_on_satd,
+        coeffs_available, &eob_found, &best_rd, best_rd_stats, &best_tx_type,
+        &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx, ist_buf_filled);
     if (skip_idx) break;
 
     // Only the DCT_DCT primary trial (stx == 0) can set eob_found, so it
     // cannot change during the IST trials below.
     if (skip_stx || eob_found) continue;
+
+    // Skip the inter IST trials for DCT_DCT if its primary trial (stx == 0)
+    // is not promising compared to the reference RD or skip RD.
+    if (x->ist_ctrls.inter_prune_by_dct_rd && is_inter &&
+        primary_tx_type == DCT_DCT) {
+      const int skip_ctx = av2_get_skip_txfm_context(xd);
+      const int64_t skip_rd = RDCOST(
+          x->rdmult, x->mode_costs->skip_txfm_cost[skip_ctx][1], block_sse);
+      const int64_t rd_limit =
+          (ref_best_rd != INT64_MAX && ref_best_rd > 0) ? ref_best_rd : skip_rd;
+      if (primary_tx_rd > rd_limit) {
+        continue;
+      }
+    }
 
     // On a cache hit, evaluate only the cached secondary transform, keeping
     // the no-IST candidate above as a baseline.

@@ -1098,10 +1098,12 @@ typedef struct macroblock {
 
     // SVT: the TXT and TCQ controls of the current MD stage
     TxtControls txt_ctrls;
+    IstCtrls    ist_ctrls;
     TcqCtrls    tcq_ctrls;
     bool        svt_cctx_enabled; // CctxControls.enabled: the CCTX type search runs only when set
     uint8_t     svt_cctx_rot_rho_th;
     bool        svt_cctx_rot_sign_only;
+    bool        svt_no_inter_ist; // SVT: no inter IST search (set per MD stage: on before MDS3)
     bool        svt_omvs_early_term_off;
     TxCache     tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
