@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.1-rc2] - 2026-12-11
+## [v0.1-rc2] - 2026-12-15
 
 Second release candidate of v0.1. The version string is `v0.1-rc2`; the
 library version stays 0.1.0. It fixes the bugs found in the v0.1-rc release
@@ -31,6 +31,15 @@ Changes in behavior
 - A q-index change on the fly is rejected on a non-key picture, as a
   resolution change is (#576).
 - FFmpeg wrapper: `-g 1` selects all intra coding (#542).
+- The single-view level is chosen with every Annex A limit: the maximum width
+  and height, the frame header rate and the tile area times the frame header
+  rate as well as the picture size, and a DPB that holds the frames of a global
+  IntraBC frame. Some streams signal a higher level, for example 4.0 at
+  1920x540, 2.1 at 720x200 and 7.0 at 3840x2160 and 120 fps, and frames under 16
+  samples wide or high signal level 31 (#566, #607). The multi-view level counts
+  the tile area in superblocks (#567).
+- All intra at presets 8 and 9 (not tuned) signals no TCQ and uses parity
+  hiding (#606).
 
 Encoder
 
@@ -41,14 +50,13 @@ Encoder
   at q-index 160, instead of jumping at q-index 136 (#538).
 - VBR uses a new rate model fitted to AV2, and a CBR frame can no longer take
   more bits than the buffer holds (#537).
-- The level chosen holds the frames that global IntraBC needs in its DPB
-  (#566); the multi-view level counts the tile area in superblocks (#567).
 
 Fixes
 
 - Non-conformant streams: VBR and capped CRF with recode loop level 2 (#524,
   #548), loop restoration at the bottom of the picture (#565), changes on the
-  fly in low-delay CBR (#576), and the Arm Neon bugs below.
+  fly in low-delay CBR (#576), all intra at presets 8 and 9 (#606), and the Arm
+  Neon bugs below.
 - Crashes, hangs and out-of-bounds accesses: all intra 1-pass VBR hang (#517),
   low `--max-qp` (#518), 2-pass with MR or MRS (#519), cctx type map (#529),
   chroma block size of blocks without chroma (#550), warp reference lists

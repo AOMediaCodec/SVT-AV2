@@ -221,6 +221,10 @@ with the default superblock size:
 | 2     | 3840x2160 | 60                | 7.0   |
 | 2     | 7680x4320 | 30                | 8.0   |
 
+Every level needs frames at least 16 samples wide and high: smaller views get
+level 31 (no level limits). Single-view encodes choose their level with the
+same function (`svt_multiview_select_level()` with one view).
+
 A level set with `--level` must allow the views: a lower one is an error that
 names the lowest level that does. `--level` accepts the levels up to 6.3 and
 9.3 (no level limits), so the levels from 7.0 on are only selected
