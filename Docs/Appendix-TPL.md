@@ -305,8 +305,9 @@ content class of each TPL picture, and at M4 and M5 on its temporal layer
 (`dispenser_search_level` 1) and level 6 a single sub-pel start point
 (`max_mv_starts` 1); the other levels use 16x16 and 3. Dispenser levels 1 and
 2 set `use_sad_in_src_search` 0 and `disable_intra_pred_nref` 0; levels 3, 5
-and 6 set both to 1. Dispenser level 4 and group levels 3 and 4 are only used
-by the presets above M5 and by the first pass of a two-pass encode.
+and 6 set both to 1. Dispenser level 4 (M7) and group level 3 (M7 and M8) are
+only used by presets above M5, which random access and low delay map to M5;
+group level 4 is used by the first pass of a two-pass encode (below).
 
 At group level 2 (M5, and screen content at MR to M4), the TPL group of a
 base layer inter picture drops the highest temporal layer of 5- and 6-layer
