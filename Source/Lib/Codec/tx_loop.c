@@ -1179,9 +1179,9 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mbmi->cfl_alpha_idx   = orig_cfl_alpha_idx;
         mbmi->cfl_alpha_signs = orig_cfl_signs;
     } else if (winner == CAND_EXPLICIT) {
-        const uint8_t joint_sign        = (uint8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
-        const uint8_t packed_alpha_idx  = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) |
-                                                    best_idx[CFL_PRED_V]);
+        const uint8_t joint_sign            = (uint8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
+        const uint8_t packed_alpha_idx      = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) |
+                                                        best_idx[CFL_PRED_V]);
         mbmi->uv_mode                       = UV_CFL_PRED;
         mbmi->cfl_idx                       = CFL_EXPLICIT;
         mbmi->cfl_alpha_signs               = joint_sign;
@@ -1429,8 +1429,8 @@ static void svt_av2_pick_uv_intra_mode(PictureControlSet* pcs, ModeDecisionConte
     uint64_t best_cost = UINT64_MAX;
     int      best_idx  = 0;
     for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
-        mbmi->uv_mode_idx                = (uint8_t)idx;
-        mbmi->uv_mode                    = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
+        mbmi->uv_mode_idx = (uint8_t)idx;
+        mbmi->uv_mode     = (UV_PREDICTION_MODE)uv_intra_mode_list[idx];
         if (reuse_cached_uv && mbmi->uv_mode != (UV_PREDICTION_MODE)cached_mode->uv_mode &&
             mbmi->uv_mode != UV_DC_PRED) {
             continue;
@@ -1770,9 +1770,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->txt_ctrls        = ctx->txt_ctrls;
-    x->tcq_ctrls        = ctx->tcq_ctrls;
-    x->svt_cctx_enabled = ctx->cctx_ctrls.enabled;
+    x->txt_ctrls              = ctx->txt_ctrls;
+    x->tcq_ctrls              = ctx->tcq_ctrls;
+    x->svt_cctx_enabled       = ctx->cctx_ctrls.enabled;
+    x->svt_cctx_rot_rho_th    = ctx->cctx_ctrls.rot_rho_th;
+    x->svt_cctx_rot_sign_only = ctx->cctx_ctrls.rot_sign_only;
 #endif
 
     {
@@ -1992,14 +1994,14 @@ static uint64_t sdp_chroma_recon_sse(PictureControlSet* pcs, ModeDecisionContext
         pcs, 1, 0, ctx->round_origin_x >> get_chroma_ssx(ctx->color_format), (uint32_t)block_size_wide[plane_bsize_uv]);
     const uint32_t uv_h = md_dist_extent(
         pcs, 1, 1, ctx->round_origin_y >> get_chroma_ssy(ctx->color_format), (uint32_t)block_size_high[plane_bsize_uv]);
-    uint64_t                  sse     = dist_fn(src->u_buffer,
-                                                input_cb_origin_in_index,
-                                                src->u_stride,
-                                                cand_bf->recon->u_buffer,
-                                                0,
-                                                cand_bf->recon->u_stride,
-                                                uv_w,
-                                                uv_h);
+    uint64_t sse = dist_fn(src->u_buffer,
+                           input_cb_origin_in_index,
+                           src->u_stride,
+                           cand_bf->recon->u_buffer,
+                           0,
+                           cand_bf->recon->u_stride,
+                           uv_w,
+                           uv_h);
     sse += dist_fn(src->v_buffer,
                    input_cb_origin_in_index,
                    src->v_stride,
@@ -2056,9 +2058,11 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->txt_ctrls        = ctx->txt_ctrls;
-    x->tcq_ctrls        = ctx->tcq_ctrls;
-    x->svt_cctx_enabled = ctx->cctx_ctrls.enabled;
+    x->txt_ctrls              = ctx->txt_ctrls;
+    x->tcq_ctrls              = ctx->tcq_ctrls;
+    x->svt_cctx_enabled       = ctx->cctx_ctrls.enabled;
+    x->svt_cctx_rot_rho_th    = ctx->cctx_ctrls.rot_rho_th;
+    x->svt_cctx_rot_sign_only = ctx->cctx_ctrls.rot_sign_only;
     {
         const uint32_t n_uv = ctx->txb_block_index_uv_count;
         memset(ctx->avm_eob.y, 0, sizeof(ctx->avm_eob.y));

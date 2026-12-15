@@ -152,6 +152,11 @@ typedef struct InterIntraCompCtrls {
 
 typedef struct CctxControls {
     uint8_t enabled;
+    // Skip the CCTX rotations of a chroma TX block when the normalized correlation |rho| of its U and V transform
+    // coefficients is below rot_rho_th / 100
+    uint8_t rot_rho_th;
+    // Search only the rotations whose angle has the sign of rho (45/30/60 for rho > 0, -45/-30/-60 for rho < 0)
+    bool rot_sign_only;
 } CctxControls;
 
 #if EN_3X3_INJECTION
