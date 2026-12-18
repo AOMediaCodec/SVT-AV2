@@ -421,6 +421,9 @@ typedef struct PartitionCtrls {
     int prune_4b_cost_th;
     // If true, skip the uneven 4-way shapes when the best H3/V3 sub-blocks they would refine do not split their way
     bool prune_part_4_with_part_3;
+    // If true, skip the uneven 4-way shapes of one direction (HORZ_4A/4B or VERT_4A/4B) when the 2-way shape of the
+    // other direction is the best so far
+    bool prune_part_4_horz_or_vert;
     // If true, frames of the top temporal layer skip the uneven 4-way shapes
     bool skip_4way_top_layer;
     // If true, skip the uneven 4-way shapes when the best shape so far has no edge where they split
