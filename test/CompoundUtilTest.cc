@@ -25,6 +25,7 @@
  *
  ******************************************************************************/
 #include "gtest/gtest.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include "av2/common/common_data.h"
@@ -746,5 +747,41 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(avm_highbd_subtract_block_neon)));
 #endif  // ARCH_AARCH64
+
+#ifdef ARCH_X86_64
+TEST(CwpSseFromResidualsTest, AVX2) {
+    if (!(svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2))
+        GTEST_SKIP() << "AVX2 not supported by the CPU";
+
+    constexpr int kMaxSamples = 128 * 128;
+    int16_t residual[kMaxSamples], diff[kMaxSamples];
+    int8_t mask[kMaxSamples];
+
+    for (int bit_depth : {8, 10}) {
+        SVTRandom pixel(0, (1 << bit_depth) - 1);
+        for (int i = 0; i < kMaxSamples; ++i) {
+            const int pred1 = pixel.random();
+            residual[i] = pixel.random() - pred1;
+            diff[i] = pred1 - pixel.random();
+        }
+
+        for (const auto &weights : cwp_weighting_factor) {
+            for (int weight : weights) {
+                // Match the signed masks built by init_cwp_masks().
+                std::fill_n(mask, kMaxSamples, weight * 4);
+                // Exercise the scalar tail as well as complete blocks.
+                for (int n : {7, 8, 9, 15, 16, 64, 256, 4096, kMaxSamples}) {
+                    ASSERT_EQ(av2_cwp_sse_from_residuals_c(
+                                  residual, diff, mask, n),
+                              av2_cwp_sse_from_residuals_avx2(
+                                  residual, diff, mask, n))
+                        << "bit_depth=" << bit_depth << " weight=" << weight
+                        << " n=" << n;
+                }
+            }
+        }
+    }
+}
+#endif  // ARCH_X86_64
 
 }  // namespace
