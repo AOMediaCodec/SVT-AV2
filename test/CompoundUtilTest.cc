@@ -771,10 +771,10 @@ TEST(CwpSseFromResidualsTest, AVX2) {
                 std::fill_n(mask, kMaxSamples, weight * 4);
                 // Exercise the scalar tail as well as complete blocks.
                 for (int n : {7, 8, 9, 15, 16, 64, 256, 4096, kMaxSamples}) {
-                    ASSERT_EQ(av2_cwp_sse_from_residuals_c(
-                                  residual, diff, mask, n),
-                              av2_cwp_sse_from_residuals_avx2(
-                                  residual, diff, mask, n))
+                    ASSERT_EQ(
+                        av2_cwp_sse_from_residuals_c(residual, diff, mask, n),
+                        av2_cwp_sse_from_residuals_avx2(
+                            residual, diff, mask, n))
                         << "bit_depth=" << bit_depth << " weight=" << weight
                         << " n=" << n;
                 }
