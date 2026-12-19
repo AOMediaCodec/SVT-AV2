@@ -153,7 +153,17 @@ static inline uint32_t intswap32(uint32_t x) {
 }
 
 static inline uint16_t clip16be(double x) {
-    return intswap16(x > 65535 ? 65535 : (uint16_t)x);
+    if (!(x > 0.0)) {
+        return 0;
+    }
+    return intswap16(x > 65535.0 ? 65535 : (uint16_t)x);
+}
+
+static inline uint32_t clip32be(double x) {
+    if (!(x > 0.0)) {
+        return 0;
+    }
+    return intswap32(x >= 4294967295.0 ? UINT32_MAX : (uint32_t)x);
 }
 
 // Parses "(d1,d2)" into two double values and returns the pointer to after the closing parenthesis.
@@ -164,19 +174,23 @@ static inline char* parse_double(const char* p, double* d1, double* d2) {
         return NULL;
     }
     *d1 = strtod(p + 1, &endptr);
-    if (*endptr != ',') {
+    if (endptr == p + 1 || *endptr != ',' || !isfinite(*d1)) {
         return NULL;
     }
-    *d2 = strtod(endptr + 1, &endptr);
-    return *endptr == ')' ? endptr + 1 : NULL;
+    const char* p2 = endptr + 1;
+    *d2            = strtod(p2, &endptr);
+    if (endptr == p2 || *endptr != ')' || !isfinite(*d2)) {
+        return NULL;
+    }
+    return endptr + 1;
 }
 
 SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
-    if (!mdi || !md_str) {
+    if (!mdi || !md_str || !*md_str) {
         return 0;
     }
     double gx = 0, gy = 0, bx = 0, by = 0, rx = 0, ry = 0, wx = 0, wy = 0, max_luma = 0, min_luma = 0;
-    while (md_str && *md_str) {
+    while (*md_str) {
         switch (*md_str) {
         case 'G':
         case 'g':
@@ -192,6 +206,9 @@ SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* m
             break;
         case 'W':
         case 'w':
+            if (md_str[1] != 'P' && md_str[1] != 'p') {
+                goto fail;
+            }
             md_str = parse_double(md_str + 2, &wx, &wy);
             break;
         case 'L':
@@ -199,7 +216,10 @@ SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* m
             md_str = parse_double(md_str + 1, &max_luma, &min_luma);
             break;
         default:
-            break;
+            goto fail;
+        }
+        if (!md_str) {
+            goto fail;
         }
     }
 #define between1(x) (x >= 0.0 && x <= 1.0)
@@ -236,9 +256,13 @@ SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* m
         .x = clip16be(wx),
         .y = clip16be(wy),
     };
-    mdi->max_luma = intswap32((uint32_t)max_luma);
-    mdi->min_luma = intswap32((uint32_t)min_luma);
+    mdi->max_luma = clip32be(max_luma);
+    mdi->min_luma = clip32be(min_luma);
     return 1;
+
+fail:
+    SVT_WARN("Invalid mastering display info provided\n");
+    return 0;
 }
 
 SVT_API int svt_av2_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str) {
