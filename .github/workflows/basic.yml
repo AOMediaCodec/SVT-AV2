@@ -493,9 +493,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           path: action-src
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
-          sparse-checkout: ./.github/actions/compile/action.yaml
+          sparse-checkout: .github/actions/compile
           persist-credentials: false
       - name: Run release build
         uses: ./action-src/.github/actions/compile # zizmor: ignore[self-repository] We deliberately want to use the action from the local checkout
