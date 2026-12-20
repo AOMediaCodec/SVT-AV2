@@ -39,6 +39,8 @@ def check(encoder, directory, depth):
             ok = result.returncode == 0 and "Failed to read" not in log
         else:
             ok = result.returncode == 1 and error in log
+        if error == "Skipped all":
+            ok = ok and "Unexpected end of Y4M input" not in log
         if not ok or recon.stat().st_size != expected * frame_size:
             raise RuntimeError(f"{name} ({depth}-bit), exit {result.returncode}: {log}")
 
@@ -52,7 +54,9 @@ def check(encoder, directory, depth):
     run("broken delimiter", clip + b"FRA", 0, 5, "delimiter")
     run("skip", clip, 0, 3, extra=("--skip", "2"))
     run("short after skip", clip, 4, 3, "Unexpected end of Y4M input", ("--skip", "2"))
-    run("short skip", clip, 0, 0, "Skipped all", ("--skip", "6"))
+    run("short skip", clip, 1, 0, "Skipped all", ("--skip", "6"))
+    run("short raw skip", bytes(3 * frame_size), 1, 0, "Skipped all",
+        ("-w", "128", "-h", "128", "--input-depth", str(depth), "--skip", "4"))
     run("regular file loops", None, 7, 7)
     stereo = ("--num-views", "2", "--multiview-interleaved-input", "1",
               "--multiview-recon-interleaved", "1")

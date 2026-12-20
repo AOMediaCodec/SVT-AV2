@@ -962,11 +962,11 @@ ConfigDescription config_entry_global_options[] = {
      "Maximum frame height value to force, only the source height is supported, default is 0 [0: source height]"},
 
     {NUMBER_OF_PICTURES_TOKEN,
-     "Number of frames to encode. If `n` is larger than the input, the encoder will loop back and "
-     "continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`]"},
+     "Number of frames to encode. Regular files loop if needed. Y4M pipes must supply all requested frames. "
+     "Default is 0 [0: until EOF, 1-`(2^63)-1`]"},
     {NUMBER_OF_PICTURES_LONG_TOKEN,
-     "Number of frames to encode. If `n` is larger than the input, the encoder will loop back and "
-     "continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`]"},
+     "Number of frames to encode. Regular files loop if needed. Y4M pipes must supply all requested frames. "
+     "Default is 0 [0: until EOF, 1-`(2^63)-1`]"},
 
     {NUMBER_OF_PICTURES_TO_SKIP, "Number of frames to skip. Default is 0 [0: don`t skip, 1-`(2^63)-1`]"},
 

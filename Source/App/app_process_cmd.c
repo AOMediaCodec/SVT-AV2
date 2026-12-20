@@ -883,7 +883,7 @@ static void normal_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_
                 if (ferror(input_file)) {
                     fprintf(app_cfg->error_log_file, "\nError: Failed to read Y4M input\n");
                     app_cfg->input_error = true;
-                } else if (app_cfg->frames_to_be_encoded > 0) {
+                } else if (!app_cfg->need_to_skip && app_cfg->frames_to_be_encoded > 0) {
                     fprintf(app_cfg->error_log_file,
                             "\nError: Unexpected end of Y4M input after %llu of %lld frames\n",
                             (unsigned long long)app_cfg->processed_frame_count,
