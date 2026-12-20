@@ -130,7 +130,7 @@ differently from the encoder, or had no effect on the output.
 | `--height`, `-h`            | `SourceHeight`             | Frame height in pixels, inferred if y4m, default is 0 [1-8704]                                                                                                                                                         |
 | `--forced-max-frame-width`  | `ForcedMaximumFrameWidth`  | Maximum frame width value to force, only the source width is supported, default is 0 [0: source width]                                                                                                                 |
 | `--forced-max-frame-height` | `ForcedMaximumFrameHeight` | Maximum frame height value to force, only the source height is supported, default is 0 [0: source height]                                                                                                              |
-| `--frames`, `-n`            | `FrameToBeEncoded`         | Number of frames to encode. If `n` is larger than the input, the encoder will loop back and continue encoding, default is 0 [0: until EOF, 1-`(2^63)-1`]                                                               |
+| `--frames`, `-n`            | `FrameToBeEncoded`         | Number of frames to encode. Regular files loop if needed. Y4M pipes must supply all requested frames. A partial Y4M frame on a pipe is an error even with `-n 0`. Default is 0 [0: until EOF, 1-`(2^63)-1`]            |
 | `--skip`                    | `FrameToBeSkipped`         | Number of frames to skip. Default is 0 [0: don`t skip, 1-`(2^63)-1`]                                                                                                                                                   |
 | `--nb`                      | `BufferedInput`            | Buffer `n` input frames into memory and use them to encode, default is -1 [-1: no frames buffered, 1-`(2^31)-1`]                                                                                                       |
 | `--color-format`            | `EncoderColorFormat`       | Color format, yuv400 is not supported at this time, default is 1 [0: yuv400, 1: yuv420, 2: yuv422, 3: yuv444]                                                                                                          |
@@ -301,7 +301,7 @@ With `--num-views N` (N > 1) the encoder application works as follows:
 - `-n` and `--skip` count time instants. Without `-n`, the encode ends with the
   shortest input (with interleaved input, at the last complete time instant).
   When `-n` asks for more time instants than the inputs hold, all the inputs
-  are rewound together.
+  are rewound together for regular files. A Y4M pipe must supply all requested time instants.
 - `-o rec.yuv` writes one recon file per view: `rec_v0.yuv`, `rec_v1.yuv`, ...
   (`_v<k>` is inserted before the extension of the file name, or appended when
   it has none). A device such as `/dev/null`, or `NUL` on Windows, gets all the

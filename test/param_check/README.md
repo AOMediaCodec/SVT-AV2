@@ -58,6 +58,12 @@ The script exits with a non-zero status if any case fails. Results go to
 - `results.json`: the same data in machine-readable form
 - `work/<case>_p<preset>/log.txt`: the full command lines and output of each failed case
 
+## Y4M pipe regression test
+
+Run `python3 test/param_check/y4m_pipe.py Bin/Release/svtav2` to check the
+encoder's exit status and reconstructed frame count for complete and truncated
+8-bit and 10-bit Y4M streams. This test runs real encodes without a decoder.
+
 ## Options
 
 | Option | Description |

@@ -296,6 +296,11 @@ static bool read_time_instant(Config* app_cfg, uint8_t is_16bit) {
             app_cfg->mmap.file_frame_it++;
         } else {
             complete = false;
+            if (app_cfg->y4m_input && app_cfg->input_file_is_fifo) {
+                // End the stream after the last complete time instant, including for interleaved views.
+                app_cfg->frames_to_be_encoded = app_cfg->processed_frame_count;
+                break;
+            }
         }
     }
     if (complete) {
@@ -739,7 +744,7 @@ void process_input_buffer(EncChannel* channel) {
                             "\nError: The encoder refused picture %lld, ending the stream\n",
                             (long long)header_ptr->pts);
                     app_cfg->stop_encoder    = true;
-                    app_cfg->picture_refused = true;
+                    app_cfg->input_error     = true;
                 }
                 // With several views the encoder may hold part of the time instant (a call that fails may have taken
                 // its picture), and then it refuses the end of stream: stop with an input error rather than wait for
@@ -871,8 +876,28 @@ static void normal_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_
     header_ptr->n_filled_len = 0;
 
     if (app_cfg->y4m_input) {
-        /* if input is a y4m file, read next line which contains "FRAME" */
-        read_y4m_frame_delimiter(input_file, app_cfg->error_log_file);
+        // A pipe can end cleanly between frames. Only try to parse a delimiter if another byte is available.
+        if (app_cfg->input_file_is_fifo) {
+            const int next = fgetc(input_file);
+            if (next == EOF) {
+                if (ferror(input_file)) {
+                    fprintf(app_cfg->error_log_file, "\nError: Failed to read Y4M input\n");
+                    app_cfg->input_error = true;
+                } else if (app_cfg->frames_to_be_encoded > 0) {
+                    fprintf(app_cfg->error_log_file,
+                            "\nError: Unexpected end of Y4M input after %llu of %lld frames\n",
+                            (unsigned long long)app_cfg->processed_frame_count,
+                            (long long)app_cfg->frames_to_be_encoded);
+                    app_cfg->input_error = true;
+                }
+                return;
+            }
+            ungetc(next, input_file);
+        }
+        if (!read_y4m_frame_delimiter(input_file, app_cfg->error_log_file) && app_cfg->input_file_is_fifo) {
+            app_cfg->input_error = true;
+            return;
+        }
     }
     uint64_t luma_read_size   = (uint64_t)input_padded_width * input_padded_height << is_16bit;
     size_t   chroma_read_size = (size_t)chroma_width * chroma_height << is_16bit;
@@ -893,6 +918,15 @@ static void normal_read_input_frames(Config* app_cfg, uint32_t view, uint8_t is_
     header_ptr->n_filled_len += (uint32_t)fread(input_ptr->cb, 1, chroma_read_size, input_file);
     header_ptr->n_filled_len += (uint32_t)fread(input_ptr->cr, 1, chroma_read_size, input_file);
 
+    if (app_cfg->y4m_input && app_cfg->input_file_is_fifo && read_size != header_ptr->n_filled_len) {
+        fprintf(app_cfg->error_log_file,
+                "\nError: Incomplete Y4M frame: read %u of %llu bytes\n",
+                header_ptr->n_filled_len,
+                (unsigned long long)read_size);
+        header_ptr->n_filled_len = 0;
+        app_cfg->input_error     = true;
+        return;
+    }
     if (read_size != header_ptr->n_filled_len && !app_cfg->input_file_is_fifo) {
         fseek(input_file, 0, SEEK_SET);
         if (app_cfg->y4m_input == true) {
