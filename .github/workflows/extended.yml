@@ -605,8 +605,8 @@ jobs:
     runs-on: [self-hosted, windows]
     timeout-minutes: 120
     env:
-      CFLAGS: /D_CRT_SECURE_NO_WARNINGS=1 /fp:strict
-      CXXFLAGS: /D_CRT_SECURE_NO_WARNINGS=1 /fp:strict
+      CFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1 /fp:strict
+      CXXFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1 /fp:strict
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
