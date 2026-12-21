@@ -2442,10 +2442,10 @@ static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
   struct macroblock_plane *const mb_plane = &x->plane[ctx->plane];
   const uint16_t *const eobs_ptr = mb_plane->eobs;
 
-  TX_TYPE tx_type = pack_tx_type(primary_tx_type, stx, stx_set);
+  TX_TYPE tx_type = pack_tx_type(primary_tx_type, stx, (SEC_TX_SET)stx_set);
   txfm_param->primary_tx_type = primary_tx_type;
   txfm_param->sec_tx_type = stx;
-  txfm_param->sec_tx_set = stx_set;
+  txfm_param->sec_tx_set = (SEC_TX_SET)stx_set;
 
   assert(av2_tx_type_in_range(tx_type.primary_tx, tx_type.sec_tx,
                               tx_type.sec_set, ctx->txw, ctx->txh));
@@ -3020,7 +3020,7 @@ static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
           (primary_tx_type == ADST_ADST) ? set_id + IST_SET_SIZE : set_id;
       for (int stx = 1; stx < STX_TYPES && !skip_idx; ++stx) {
         if (tx_cache_hit &&
-            pack_tx_type(primary_tx_type, stx, stx_set).packed_tx_type !=
+            pack_tx_type(primary_tx_type, stx, (SEC_TX_SET)stx_set).packed_tx_type !=
                 tx_cache_winner.packed_tx_type) {
           continue;
         }

@@ -177,18 +177,20 @@ static int tip_memo_clamp_free(const MACROBLOCKD *xd, int ss_x, int ss_y,
   const int64_t spel_y = (int64_t)(AVM_INTERP_EXTEND + pu_height)
                          << SUBPEL_BITS;
   const int64_t col_min =
-      (int64_t)xd->mb_to_left_edge * (1 << (1 - ss_x)) - spel_x;
-  const int64_t col_max = (int64_t)xd->mb_to_right_edge * (1 << (1 - ss_x)) +
-                          spel_x - SUBPEL_SHIFTS;
+      (int64_t)xd->mb_to_left_edge * ((int64_t)1 << (1 - ss_x)) - spel_x;
+  const int64_t col_max =
+      (int64_t)xd->mb_to_right_edge * ((int64_t)1 << (1 - ss_x)) + spel_x -
+      SUBPEL_SHIFTS;
   const int64_t row_min =
-      (int64_t)xd->mb_to_top_edge * (1 << (1 - ss_y)) - spel_y;
-  const int64_t row_max = (int64_t)xd->mb_to_bottom_edge * (1 << (1 - ss_y)) +
-                          spel_y - SUBPEL_SHIFTS;
+      (int64_t)xd->mb_to_top_edge * ((int64_t)1 << (1 - ss_y)) - spel_y;
+  const int64_t row_max =
+      (int64_t)xd->mb_to_bottom_edge * ((int64_t)1 << (1 - ss_y)) + spel_y -
+      SUBPEL_SHIFTS;
   const int64_t margin = TIPMEMO_MV_MARGIN << SUBPEL_BITS;
   for (int ref = 0; ref < 2; ++ref) {
     // 1/8 luma pel, converted as clamp_mv_to_umv_border_sb() does.
-    int64_t col = (int64_t)tip_mv[ref].col * (1 << (1 - ss_x));
-    int64_t row = (int64_t)tip_mv[ref].row * (1 << (1 - ss_y));
+    int64_t col = (int64_t)tip_mv[ref].col * ((int64_t)1 << (1 - ss_x));
+    int64_t row = (int64_t)tip_mv[ref].row * ((int64_t)1 << (1 - ss_y));
     if (col - margin < col_min || col + margin > col_max ||
         row - margin < row_min || row + margin > row_max)
       return 0;

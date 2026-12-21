@@ -1464,9 +1464,9 @@ static int compute_wienerns_filter_select_master_basic(const RestSearchCtxt* rsc
                                                        double* tmpbuf, const WienernsFilterParameters* nsfilter_params,
                                                        int do_sym_search) {
     double    cost = DBL_MAX, cost_sym = DBL_MAX;
-    int16_t*  nsfilter = nsfilter_taps(filter, c_id);
+    int16_t*  nsfilter                        = nsfilter_taps(filter, c_id);
     int16_t   nsfilter_bak[WIENERNS_TAPS_MAX] = {0};
-    const int num_feat = nsfilter_params->ncoeffs;
+    const int num_feat                        = nsfilter_params->ncoeffs;
 
     memset(nsfilter, 0, num_feat * sizeof(*nsfilter));
     int linsolve_successful = 0;
@@ -2429,11 +2429,11 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
 
     RstUnitSnapshot unit_snapshot;
     memset(&unit_snapshot, 0, sizeof(unit_snapshot));
-    unit_snapshot.limits                        = *limits;
-    unit_snapshot.rest_unit_idx                 = rest_unit_idx;
-    unit_snapshot.A                             = unit_stats->A;
-    unit_snapshot.b                             = unit_stats->b;
-    unit_snapshot.stat_sse_offset               = 0;
+    unit_snapshot.limits          = *limits;
+    unit_snapshot.rest_unit_idx   = rest_unit_idx;
+    unit_snapshot.A               = unit_stats->A;
+    unit_snapshot.b               = unit_stats->b;
+    unit_snapshot.stat_sse_offset = 0;
     if (use_stat_merge) {
         unit_snapshot.stat_sse_offset = (double)rusi->sse[RESTORE_WIENER_NONSEP] -
             predict_sse_from_stats(unit_stats->A,
@@ -3387,7 +3387,7 @@ static double get_scaled_filter_distortion(const RstUnitStats* stats, WienerNons
     const int stride_A = WIENERNS_TAPS_MAX * WIENERNS_TAPS_MAX;
     const int stride_b = WIENERNS_TAPS_MAX;
 
-    double distortion = stats->real_sse * tap_qstep * tap_qstep;
+    double distortion = (double)(stats->real_sse * tap_qstep * tap_qstep);
     for (int c_id = 0; c_id < stats->num_stats_classes; ++c_id) {
         const int16_t* filter_taps = const_nsfilter_taps(filter, c_id);
 
