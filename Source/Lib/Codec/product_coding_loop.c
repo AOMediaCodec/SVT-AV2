@@ -1028,9 +1028,12 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Mvcost params
     svt_mv_cost_param mv_cost_params;
     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
-    uint32_t          rdmult  = ctx->rdmult[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    // In a 10-bit encode, rdmult[SVT_8_BIT_MD] is computed at the 10-bit q-index (up to 16x the 8-bit-unit lambda), so
+    // the 8-bit search (on the MSB planes) uses the 10-bit lambda and sad_per_bit, which are in 8-bit units.
+    const uint8_t is_hbd = ctx->encoder_bit_depth > SVT_EIGHT_BIT;
+    uint32_t      rdmult = ctx->rdmult[is_hbd ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     svt_init_mv_cost_params(
-        &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
+        &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, is_hbd);
     uint64_t cost;
     // Search area adjustment
     if ((ctx->blk_org_x + (mvx >> 3) + search_position_start_x) < (-ref_pic->border + 1)) {
@@ -1482,10 +1485,12 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
 
                 svt_mv_cost_param mv_cost_params;
                 FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
-                // Variance is computed for 8bit, so use 8bit lambda
-                uint32_t rdmult = ctx->rdmult[SVT_8_BIT_MD];
+                // Variance is computed for 8bit, so use the lambda in 8-bit units: in a 10-bit encode, that is the
+                // 10-bit lambda (rdmult[SVT_8_BIT_MD] is computed at the 10-bit q-index there, up to 16x larger)
+                const uint8_t is_hbd = ctx->encoder_bit_depth > SVT_EIGHT_BIT;
+                uint32_t      rdmult = ctx->rdmult[is_hbd ? SVT_10_BIT_MD : SVT_8_BIT_MD];
                 svt_init_mv_cost_params(
-                    &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
+                    &mv_cost_params, pcs, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, is_hbd);
                 Mv best_mv;
                 best_mv.as_int = me_mv.as_int;
                 ctx->fp_me_dist[ref] += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);
