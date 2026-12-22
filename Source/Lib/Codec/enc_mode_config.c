@@ -1879,8 +1879,12 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     // Set palette level
     if (sc_class1 && (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || enc_mode <= ENC_M1)) {
-        if (enc_mode <= ENC_M3) {
+        if (enc_mode <= ENC_M0) {
             pcs->palette_level = 1;
+        } else if (enc_mode <= ENC_M3) {
+            pcs->palette_level = (is_islice || pcs->input_resolution > INPUT_SIZE_720p_RANGE) ? 1 : 0;
+        } else if (enc_mode <= ENC_M5) {
+            pcs->palette_level = (is_islice || pcs->input_resolution > INPUT_SIZE_720p_RANGE) ? 2 : 0;
         } else if (enc_mode <= ENC_M9) {
             pcs->palette_level = is_islice ? 2 : 0;
         } else {
