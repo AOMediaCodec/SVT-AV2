@@ -1,0 +1,9 @@
+**
+!CMakeLists.txt
+!cmake/
+!Source/
+!third_party/
+!Config/
+!LICENSE.md
+!PATENTS
+Source/Lib/Vulkan/build/

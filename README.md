@@ -16,7 +16,58 @@ neither Vulkan Video nor a vendor-specific video API.
 - **Performance** is unmeasured on physical GPUs. The current backend waits
   for each batch and can be slower than CPU encoding.
 
-## Try Vulkan encoding
+## Build and test with Docker
+
+The [Dockerfile](Dockerfile) compiles the current checkout on Debian 13
+(Trixie). Run these commands from the repository root with Docker installed.
+The test image includes FFmpeg and the shader checks. The default encoder
+image reuses the compiled binaries and omits the test tools.
+
+```sh
+docker build --target test -t svtav2:test .
+docker run --rm -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json svtav2:test
+docker build -t svtav2:encoder .
+docker run --rm svtav2:encoder --help
+```
+
+The test command selects Mesa's software Vulkan driver (Lavapipe), so it
+works without a GPU. It checks 48 searches against the C implementation,
+then compares complete IVF files from CPU, Vulkan and forced CPU fallback
+runs. A failure returns a nonzero exit code. Both builds default to three
+compile jobs. Add `--build-arg JOBS=2` to each build for a smaller machine.
+
+### Run on an AMD GPU under Linux
+
+The host needs the AMD kernel driver and a render node. Check
+`ls -l /dev/dri/renderD*` and set `render` to the node for your GPU.
+The following commands pass that device to Docker and select Mesa's RADV
+driver. Check the device name printed by the test before encoding.
+
+```sh
+render=/dev/dri/renderD128
+docker run --rm --device "$render" \
+  -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json svtav2:test
+```
+
+Put `input.y4m` in the current directory. The encoder writes `output.ivf`
+beside it using your Linux user and group IDs.
+
+```sh
+docker run --rm --device "$render" --group-add "$(stat -c %g "$render")" \
+  --user "$(id -u):$(id -g)" -v "$PWD:/data" \
+  -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json \
+  -e SVT_AV2_VULKAN=1 svtav2:encoder \
+  -i input.y4m -b output.ivf --preset 4
+```
+
+For a CPU baseline, use the same image without enabling Vulkan.
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/data" \
+  svtav2:encoder -i input.y4m -b cpu.ivf --preset 4
+```
+
+## Build and run without Docker
 
 On Linux, install the normal build dependencies plus Vulkan development
 headers, a Vulkan loader and driver, and `glslangValidator`. From this branch
