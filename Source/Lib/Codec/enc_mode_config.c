@@ -5190,23 +5190,42 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
     return nic_scaling_level;
 }
 
-void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool is_not_last_layer,
+void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool is_not_last_layer, bool sc_class1,
                                            uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
-    if (enc_mode <= ENC_M0) {
-        intra_level                = 1;
-        dist_based_ang_intra_level = 0;
-    } else if (enc_mode <= ENC_M2) {
-        intra_level                = is_not_last_layer ? 1 : 2;
-        dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
-    } else if (enc_mode <= ENC_M3) {
-        intra_level                = 2;
-        dist_based_ang_intra_level = is_base ? 0 : 1;
+    if (sc_class1) {
+        if (enc_mode <= ENC_M0) {
+            intra_level                = 1;
+            dist_based_ang_intra_level = 0;
+        } else if (enc_mode <= ENC_M2) {
+            intra_level                = 1;
+            dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
+        } else if (enc_mode <= ENC_M4) {
+            intra_level                = 1;
+            dist_based_ang_intra_level = is_base ? 0 : 1;
+        } else if (enc_mode <= ENC_M5) {
+            intra_level                = is_base ? 1 : 2;
+            dist_based_ang_intra_level = is_base ? 0 : 1;
+        } else {
+            intra_level                = is_base ? 2 : 3;
+            dist_based_ang_intra_level = is_base ? 0 : 1;
+        }
     } else {
-        intra_level                = is_base ? 2 : 3;
-        dist_based_ang_intra_level = is_base ? 0 : 1;
+        if (enc_mode <= ENC_M0) {
+            intra_level                = 1;
+            dist_based_ang_intra_level = 0;
+        } else if (enc_mode <= ENC_M2) {
+            intra_level                = is_not_last_layer ? 1 : 2;
+            dist_based_ang_intra_level = is_not_last_layer ? 0 : 1;
+        } else if (enc_mode <= ENC_M3) {
+            intra_level                = 2;
+            dist_based_ang_intra_level = is_base ? 0 : 1;
+        } else {
+            intra_level                = is_base ? 2 : 3;
+            dist_based_ang_intra_level = is_base ? 0 : 1;
+        }
     }
 
     *intra_level_ptr                = intra_level;
@@ -7484,7 +7503,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     uint32_t dist_based_ang_intra_level = 0;
 
     svt_aom_get_intra_mode_levels_default(
-        enc_mode, is_base, is_not_last_layer, &intra_level, &dist_based_ang_intra_level);
+        enc_mode, is_base, is_not_last_layer, sc_class1, &intra_level, &dist_based_ang_intra_level);
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
