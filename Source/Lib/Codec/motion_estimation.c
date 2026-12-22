@@ -21,6 +21,9 @@
 #include "avm_compat/avm_ports/bitops.h"
 
 #include "compute_sad.h"
+#ifdef SVT_AV2_VULKAN
+#include "../Vulkan/compute.h"
+#endif
 #include "reference_object.h"
 
 #include "enc_intra_prediction.h"
@@ -931,27 +934,95 @@ static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, int ref, int16
     }
 }
 
-// Perform HME Level 0 for one 64x64 block on the given picture
-static void hme_level_0(MeContext*         me_ctx, // ME context Ptr, used to get/update ME results
-                        int16_t            org_x, // Block position in the horizontal direction- sixteenth resolution
-                        int16_t            org_y, // Block position in the vertical direction- sixteenth resolution
-                        uint32_t           block_width, // Block width - sixteenth resolution
-                        uint32_t           block_height, // Block height - sixteenth resolution
-                        int16_t            sa_width, // search area width
-                        int16_t            sa_height, // search area height
-                        PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
-                        uint32_t           sr_w, // current search region index in the horizontal direction
-                        uint32_t           sr_h, // current search region index in the vertical direction
-                        uint64_t*          best_sad, // output: Level0 SAD at (sr_w, sr_h)
-                        int16_t*           hme_l0_sc_x, // output: Level0 xMV at (sr_w, sr_h)
-                        int16_t*           hme_l0_sc_y // output: Level0 yMV at (sr_w, sr_h)
+// Independent level-zero search regions for a single reference.
+typedef struct {
+    uint8_t*  ref;
+    uint32_t  stride;
+    int16_t   nx, ny, ox, oy;
+    uint64_t* sad;
+    int16_t*  x;
+    int16_t*  y;
+} HmeWindow;
+#ifdef SVT_AV2_VULKAN
+static bool dispatch_hme(MeContext* me, HmeWindow* windows, unsigned count, unsigned w, unsigned h, unsigned step) {
+    if (!count || !w || !h || w > 16 || h > 16) {
+        return false;
+    }
+    bool first = me->compute_pending;
+    if (first) {
+        me->compute_pending = false;
+        me->compute         = svt_compute_create();
+        if (!me->compute) {
+            fprintf(stderr, "SVT Vulkan unavailable, using CPU search\n");
+        }
+    }
+    if (!me->compute) {
+        return false;
+    }
+    Search*  jobs   = svt_compute_buffer(me->compute);
+    uint8_t* bytes  = (uint8_t*)jobs;
+    unsigned src    = count * sizeof(Search);
+    unsigned offset = src + w * h;
+    for (unsigned y = 0; y < h; y++) {
+        memcpy(bytes + src + y * w, me->sixteenth_b64_buffer + y * step * me->sixteenth_b64_buffer_stride, w);
+    }
+    for (unsigned i = 0; i < count; i++) {
+        HmeWindow a = windows[i];
+        if (a.nx <= 0 || a.ny <= 0) {
+            return false;
+        }
+        unsigned pitch = w + a.nx - 1, rows = (h - 1) * step + a.ny;
+        if (rows > (SVT_BATCH_BYTES - offset) / pitch) {
+            return false;
+        }
+        jobs[i] = (Search){.src = src,
+                           .ref = offset,
+                           .ss  = w,
+                           .rs  = pitch * step,
+                           .raw = pitch,
+                           .w   = w,
+                           .h   = h,
+                           .nx  = a.nx,
+                           .ny  = a.ny};
+        for (unsigned y = 0; y < rows; y++) {
+            memcpy(bytes + offset + y * pitch, a.ref + (size_t)y * a.stride, pitch);
+        }
+        offset += rows * pitch;
+    }
+    if (svt_compute_dispatch(me->compute, count)) {
+        svt_compute_destroy(me->compute);
+        me->compute = NULL;
+        fprintf(stderr, "SVT Vulkan dispatch failed, using CPU search\n");
+        return false;
+    }
+    if (first) {
+        fprintf(stderr, "SVT Vulkan HME batch completed\n");
+    }
+    for (unsigned i = 0; i < count; i++) {
+        *windows[i].sad = jobs[i].sad;
+        *windows[i].x   = (int16_t)jobs[i].x;
+        *windows[i].y   = (int16_t)jobs[i].y;
+    }
+    return true;
+}
+#endif
+static HmeWindow hme_level_0(MeContext* me_ctx, // ME context Ptr, used to get/update ME results
+                             int16_t    org_x, // Block position in the horizontal direction- sixteenth resolution
+                             int16_t    org_y, // Block position in the vertical direction- sixteenth resolution
+                             int16_t    sa_width, // search area width
+                             int16_t    sa_height, // search area height
+                             PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
+                             uint32_t           sr_w, // current search region index in the horizontal direction
+                             uint32_t           sr_h, // current search region index in the vertical direction
+                             uint64_t*          best_sad, // output: Level0 SAD at (sr_w, sr_h)
+                             int16_t*           hme_l0_sc_x, // output: Level0 xMV at (sr_w, sr_h)
+                             int16_t*           hme_l0_sc_y // output: Level0 yMV at (sr_w, sr_h)
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
-    sa_width           = (int16_t)((sa_width + 7) & ~0x07);
-    int16_t pad_width  = (int16_t)(sixteenth_ref_pic_ptr->border) - 1;
-    int16_t pad_height = (int16_t)(sixteenth_ref_pic_ptr->border) - 1;
-
+    sa_width                         = (int16_t)((sa_width + 7) & ~0x07);
+    int16_t pad_width                = (int16_t)(sixteenth_ref_pic_ptr->border) - 1;
+    int16_t pad_height               = (int16_t)(sixteenth_ref_pic_ptr->border) - 1;
     int16_t x_search_region_distance = sa_width * sr_w;
     int16_t y_search_region_distance = sa_height * sr_h;
     int16_t sa_origin_x              = -(int16_t)((sa_width * me_ctx->num_hme_sa_w) >> 1) + x_search_region_distance;
@@ -961,12 +1032,10 @@ static void hme_level_0(MeContext*         me_ctx, // ME context Ptr, used to ge
         sa_origin_x = -pad_width - org_x;
         sa_width    = sa_width - (-pad_width - (org_x + sa_origin_x));
     }
-
     // Correct the right edge of the Search Area if its not on the reference picture
     if (((org_x + sa_origin_x) > (int16_t)sixteenth_ref_pic_ptr->width - 1)) {
         sa_origin_x = sa_origin_x - ((org_x + sa_origin_x) - ((int16_t)sixteenth_ref_pic_ptr->width - 1));
     }
-
     if (((org_x + sa_origin_x + sa_width) > (int16_t)sixteenth_ref_pic_ptr->width)) {
         sa_width = MAX(1, sa_width - ((org_x + sa_origin_x + sa_width) - (int16_t)sixteenth_ref_pic_ptr->width));
     }
@@ -977,49 +1046,26 @@ static void hme_level_0(MeContext*         me_ctx, // ME context Ptr, used to ge
         sa_origin_y = -pad_height - org_y;
         sa_height   = sa_height - (-pad_height - (org_y + sa_origin_y));
     }
-
     // Correct the bottom edge of the Search Area if its not on the reference picture
     if (((org_y + sa_origin_y) > (int16_t)sixteenth_ref_pic_ptr->height - 1)) {
         sa_origin_y = sa_origin_y - ((org_y + sa_origin_y) - ((int16_t)sixteenth_ref_pic_ptr->height - 1));
     }
-
     if ((org_y + sa_origin_y + sa_height > (int16_t)sixteenth_ref_pic_ptr->height)) {
         sa_height = MAX(1, sa_height - ((org_y + sa_origin_y + sa_height) - (int16_t)sixteenth_ref_pic_ptr->height));
     }
-
     // Move to the top left of the search region
     int16_t x_top_left_search_region = (org_x) + sa_origin_x;
     int16_t y_top_left_search_region = (org_y) + sa_origin_y;
     int32_t search_region_index = x_top_left_search_region + y_top_left_search_region * sixteenth_ref_pic_ptr->y_stride;
-
-    // Put the first search location into level0 results
-    svt_sad_loop_kernel(&me_ctx->sixteenth_b64_buffer[0],
-                        (me_ctx->hme_search_method == FULL_SAD_SEARCH) ? me_ctx->sixteenth_b64_buffer_stride
-                                                                       : me_ctx->sixteenth_b64_buffer_stride * 2,
-                        &sixteenth_ref_pic_ptr->y_buffer[search_region_index],
-                        (me_ctx->hme_search_method == FULL_SAD_SEARCH) ? sixteenth_ref_pic_ptr->y_stride
-                                                                       : sixteenth_ref_pic_ptr->y_stride * 2,
-                        (me_ctx->hme_search_method == FULL_SAD_SEARCH) ? block_height : block_height >> 1,
-                        block_width,
-                        /* results */
-                        best_sad,
-                        hme_l0_sc_x,
-                        hme_l0_sc_y,
-                        /* range */
-                        sixteenth_ref_pic_ptr->y_stride,
-                        0, // skip search line
-                        sa_width,
-                        sa_height);
-
-    *best_sad = (me_ctx->hme_search_method == FULL_SAD_SEARCH)
-        ? *best_sad
-        : *best_sad * 2; // Multiply by 2 because considered only ever other line
-    *hme_l0_sc_x += sa_origin_x;
-    *hme_l0_sc_x *= 4; // Multiply by 4 because operating on 1/4 resolution
-    *hme_l0_sc_y += sa_origin_y;
-    *hme_l0_sc_y *= 4; // Multiply by 4 because operating on 1/4 resolution
-
-    return;
+    return (HmeWindow){sixteenth_ref_pic_ptr->y_buffer + search_region_index,
+                       sixteenth_ref_pic_ptr->y_stride,
+                       sa_width,
+                       sa_height,
+                       sa_origin_x,
+                       sa_origin_y,
+                       best_sad,
+                       hme_l0_sc_x,
+                       hme_l0_sc_y};
 }
 
 // Perform HME Level 1 for one 64x64 block on the given picture
@@ -1923,24 +1969,51 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
         // Get the HME L0 search dimensions for the current frame
         int16_t sa_width = 0, sa_height = 0;
         get_hme_l0_search_area(me_ctx, ref, dist, &sa_width, &sa_height);
+        HmeWindow windows[SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT * SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+        unsigned  count = 0;
         for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
             for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                hme_level_0(me_ctx,
-                            ((int16_t)org_x) >> 2,
-                            ((int16_t)org_y) >> 2,
-                            block_width >> 2,
-                            block_height >> 2,
-                            sa_width,
-                            sa_height,
-                            sixteenth_ref_pic,
-                            sr_w,
-                            sr_h,
-                            &(me_ctx->hme_level0_sad[ref][sr_w][sr_h]),
-                            &(me_ctx->x_hme_level0_search_center[ref][sr_w][sr_h]),
-                            &(me_ctx->y_hme_level0_search_center[ref][sr_w][sr_h]));
+                windows[count++] = hme_level_0(me_ctx,
+                                               ((int16_t)org_x) >> 2,
+                                               ((int16_t)org_y) >> 2,
+                                               sa_width,
+                                               sa_height,
+                                               sixteenth_ref_pic,
+                                               sr_w,
+                                               sr_h,
+                                               &(me_ctx->hme_level0_sad[ref][sr_w][sr_h]),
+                                               &(me_ctx->x_hme_level0_search_center[ref][sr_w][sr_h]),
+                                               &(me_ctx->y_hme_level0_search_center[ref][sr_w][sr_h]));
             }
         }
 
+        unsigned step = me_ctx->hme_search_method == FULL_SAD_SEARCH ? 1 : 2;
+        unsigned w = block_width >> 2, h = (block_height >> 2) / step;
+        bool     dispatched = false;
+#ifdef SVT_AV2_VULKAN
+        dispatched = dispatch_hme(me_ctx, windows, count, w, h, step);
+#endif
+        for (unsigned i = 0; i < count; i++) {
+            HmeWindow a = windows[i];
+            if (!dispatched) {
+                svt_sad_loop_kernel(me_ctx->sixteenth_b64_buffer,
+                                    me_ctx->sixteenth_b64_buffer_stride * step,
+                                    a.ref,
+                                    a.stride * step,
+                                    h,
+                                    w,
+                                    a.sad,
+                                    a.x,
+                                    a.y,
+                                    a.stride,
+                                    0,
+                                    a.nx,
+                                    a.ny);
+            }
+            *a.sad *= step;
+            *a.x = (int16_t)((*a.x + a.ox) * 4);
+            *a.y = (int16_t)((*a.y + a.oy) * 4);
+        }
         // reset base HME area
         if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
             me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {

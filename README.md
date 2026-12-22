@@ -1,4 +1,50 @@
-# Scalable Video Technology for AV2 (SVT-AV2)
+# GPU-accelerated AV2 encoding and decoding with Vulkan
+
+This fork aims to build a portable Vulkan compute implementation for **AV2
+encoding and decoding**. It targets integrated and discrete GPUs across
+vendors, including devices without dedicated AV2 hardware. Compute shaders
+run pixel operations on general-purpose GPU cores. The project requires
+neither Vulkan Video nor a vendor-specific video API.
+
+## What works today
+
+- **Encoding** uses SVT-AV2. An experimental backend batches the first
+  level of hierarchical motion estimation on Vulkan. The CPU still makes
+  coding decisions and writes the bitstream. CPU encoding remains the default.
+- **Decoding** is planned. This repository does not yet include a Vulkan
+  decoder. See the decoding instructions below for external decoders.
+- **Performance** is unmeasured on physical GPUs. The current backend waits
+  for each batch and can be slower than CPU encoding.
+
+## Try Vulkan encoding
+
+On Linux, install the normal build dependencies plus Vulkan development
+headers, a Vulkan loader and driver, and `glslangValidator`. From this branch
+run the following commands.
+
+```sh
+cmake -S . -B build-vulkan -DCMAKE_BUILD_TYPE=Release -DSVT_AV2_VULKAN=ON
+cmake --build build-vulkan --parallel
+SVT_AV2_VULKAN=1 ./Bin/Release/svtav2 -i input.y4m -b output.ivf --preset 4
+```
+
+The build option compiles the backend. The environment variable enables it
+for that run. Look for `SVT Vulkan HME batch completed` on an inter-frame
+encode. If initialization or submission fails, the worker continues on CPU.
+See [Vulkan tests and limitations](Source/Lib/Vulkan/README.md).
+
+## Development priorities
+
+1. Compare motion vectors, costs and complete bitstreams against CPU results.
+2. Batch more blocks per submission and overlap GPU work with CPU encoding.
+3. Develop shared reconstruction primitives for inverse transforms, prediction
+   and filtering. Validate decoded frames against a reference AV2 decoder.
+4. Integrate a decoder and benchmark throughput and power across GPU vendors.
+
+## Upstream SVT-AV2
+
+The following documentation describes the upstream encoder and its tools.
+The Vulkan work is specific to this fork.
 
 SVT-AV2 is an open software encoder for AV2, the video coding format of the
 Alliance for Open Media (AOMedia).

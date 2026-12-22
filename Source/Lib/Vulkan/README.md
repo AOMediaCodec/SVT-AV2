@@ -27,13 +27,22 @@ The test submits 48 searches together and checks every result against
 svt_sad_loop_kernel_c. Cases cover 16, 32 and 64 pixel blocks, full and
 alternate rows, unaligned offsets, unequal pitches, ties, maximal differences
 and windows spanning multiple candidates per lane. This measures correctness
-only. Queue idle is used once for the standalone test.
+only. The test waits for submission completion before reading the results.
 
-## Next phase — encoder integration
+## Phase 3 — experimental encoder integration
 
-Profile representative clips first. Capture actual HME windows from
-motion_estimation.c, compare batches with the active SIMD implementation,
-then schedule independent searches from me_process.c with persistent
-buffers and CPU fallback. Keep origin adjustment and subsampling compensation
-in the existing encoder. Check bitstream equality and end-to-end throughput
-on the target APU before enabling the backend by default.
+Follow the [build instructions](../../../README.md) to enable the encoder
+backend. Each motion estimation worker creates its own device, command pool,
+pipeline and 1 MiB mapped buffer on demand. A submission covers up to four
+level-zero regions for one block and reference. The CPU packs the source and
+reference windows and applies the original subsampling and origin corrections.
+The Vulkan build requires a loader even when GPU search is disabled.
+
+The current implementation uses synchronous submissions. Many workers may
+consume significant device resources. The next performance step is sharing
+a device and batching across blocks. This shader performs encoder search only.
+
+Run `Source/Lib/Vulkan/check-encode.sh` from the repository root with FFmpeg
+installed. It generates a short clip, verifies successful compute dispatch,
+forces driver failure in a separate process and compares both IVF files with
+CPU output. Pass an alternate encoder executable as the first argument.

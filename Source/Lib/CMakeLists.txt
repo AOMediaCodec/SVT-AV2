@@ -28,6 +28,21 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/third_party/fastfeat/)
 
 add_library(svtav2)
+option(SVT_AV2_VULKAN "Experimental Vulkan compute motion search" OFF)
+if(SVT_AV2_VULKAN)
+    find_package(Vulkan REQUIRED)
+    find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
+    add_compile_definitions(SVT_AV2_VULKAN=1)
+    set(SAD_HEADER ${CMAKE_CURRENT_BINARY_DIR}/sad_spv.h)
+    add_custom_command(OUTPUT ${SAD_HEADER}
+        COMMAND ${GLSLANG_VALIDATOR} -V --vn sad_spv -o ${SAD_HEADER}
+                ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan/sad.comp
+        DEPENDS Vulkan/sad.comp VERBATIM)
+    target_sources(svtav2 PRIVATE Vulkan/compute.c ${SAD_HEADER})
+    target_include_directories(svtav2 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(svtav2 PRIVATE Vulkan::Vulkan)
+    list(APPEND PC_LIBS_PRIVATE -lvulkan)
+endif()
 # Required for cmake to be able to tell Xcode how to link all of the object files
 if(CMAKE_GENERATOR STREQUAL "Xcode")
     file(WRITE ${PROJECT_BINARY_DIR}/dummy.c "")

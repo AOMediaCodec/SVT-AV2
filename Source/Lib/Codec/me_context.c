@@ -14,15 +14,27 @@
 
 #include "me_context.h"
 #include "utility.h"
+#ifdef SVT_AV2_VULKAN
+#include "../Vulkan/compute.h"
+#include <stdlib.h>
+#endif
 
 static void me_context_dctor(Ptr p) {
     MeContext* obj = (MeContext*)p;
+#ifdef SVT_AV2_VULKAN
+    svt_compute_destroy(obj->compute);
+#endif
 
     SVT_FREE_ARRAY(obj->p_eight_pos_sad16x16);
 }
 
 SvtErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
     object_ptr->dctor = me_context_dctor;
+#ifdef SVT_AV2_VULKAN
+    const char* enable          = getenv("SVT_AV2_VULKAN");
+    object_ptr->compute         = NULL;
+    object_ptr->compute_pending = enable && !strcmp(enable, "1");
+#endif
 
     SVT_MALLOC_ARRAY(object_ptr->p_eight_pos_sad16x16,
                      8 * 16); //16= 16 16x16 blocks in a SB.       8=8search points

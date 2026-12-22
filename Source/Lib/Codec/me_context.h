@@ -117,6 +117,10 @@ typedef struct MvBasedSearchAdj {
 
 typedef struct MeContext {
     Dctor dctor;
+#ifdef SVT_AV2_VULKAN
+    struct SvtCompute *compute;
+    bool compute_pending;
+#endif
     // Search region stride
     uint32_t interpolated_full_stride[INTER_REFS_PER_FRAME];
     uint32_t me_distortion[ME_BLOCK_COUNT];
