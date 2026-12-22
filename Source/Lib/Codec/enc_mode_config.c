@@ -1841,9 +1841,20 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         } else if (enc_mode <= ENC_M0) {
             intrabc_level = is_islice ? 2 : is_base ? 5 : 6;
         } else if (enc_mode <= ENC_M2) {
-            intrabc_level = is_islice ? 2 : is_base ? 5 : 0;
+            intrabc_level = is_islice                                        ? 2
+                : is_base                                                    ? 5
+                : (pcs->temporal_layer_index + 2 > pcs->hierarchical_levels) ? 0
+                                                                             : 6;
+        } else if (enc_mode <= ENC_M3) {
+            intrabc_level = is_islice                                        ? 4
+                : is_base                                                    ? 6
+                : (pcs->temporal_layer_index + 3 > pcs->hierarchical_levels) ? 0
+                                                                             : 6;
         } else if (enc_mode <= ENC_M5) {
-            intrabc_level = is_islice ? 4 : is_base ? 6 : 0;
+            intrabc_level = is_islice                                        ? 4
+                : is_base                                                    ? 6
+                : (pcs->temporal_layer_index + 4 > pcs->hierarchical_levels) ? 0
+                                                                             : 6;
         } else {
             intrabc_level = is_islice ? 4 : 0;
         }
