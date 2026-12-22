@@ -7285,10 +7285,8 @@ uint8_t get_inter_compound_level(EncMode enc_mode, uint8_t sc_class1) {
     uint8_t comp_level;
 
     if (sc_class1) {
-        if (enc_mode <= ENC_M4) {
+        if (enc_mode <= ENC_M5) {
             comp_level = 1;
-        } else if (enc_mode <= ENC_M5) {
-            comp_level = 2;
         } else {
             comp_level = 0;
         }
