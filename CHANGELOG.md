@@ -1,5 +1,28 @@
 # Changelog
 
+## [v0.1] - 2026-12-22
+
+This is the first official release of the library.
+
+Encoder
+
+- One-pass VBR widens the maximum q range according to the size of a large
+  frame overshoot (#609).
+- Optimize Cross-component transform (CCTX) using U/V coefficient correlation
+  and optimize Inter Secondary Transform (IST) (#612).
+
+Arm
+
+- Added a Neon implementation of high-bit-depth bicubic gradient interpolation
+  for optical-flow refinement (#611).
+
+Build and CI
+
+- The PATENTS file is re-imported from avm and renamed from `PATENTS.md` to
+  `PATENTS` (#610).
+- Fork pull request builds now check out the exact PR head commit (falling back
+  to the triggering SHA) and locate the compile action in cone mode (#613).
+
 ## [v0.1-rc2] - 2026-12-15
 
 Second release candidate of v0.1. The version string is `v0.1-rc2`; the
