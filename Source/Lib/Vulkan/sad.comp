@@ -1,0 +1,43 @@
+#version 450
+// One workgroup per HME search. Offsets and strides are in bytes.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) buffer Batch { uint data[]; };
+shared uvec2 winners[64];
+
+int pixel(uint offset) {
+    return int((data[offset >> 2] >> (8u * (offset & 3u))) & 255u);
+}
+
+// Break ties in raster order like svt_sad_loop_kernel_c.
+uvec2 better(uvec2 a, uvec2 b) {
+    return (a.x < b.x || (a.x == b.x && a.y < b.y)) ? a : b;
+}
+
+void main() {
+    uint base = gl_WorkGroupID.x * 12u;
+    uint src = data[base], ref = data[base+1];
+    uint ss = data[base+2], rs = data[base+3], raw = data[base+4];
+    uint w = data[base+5], h = data[base+6];
+    uint nx = data[base+7], ny = data[base+8];
+    uint lane = gl_LocalInvocationID.x;
+    uvec2 best = uvec2(0xffffffffu);
+    for (uint i = lane; i < nx * ny; i += 64u) {
+        uint start = ref + (i / nx) * raw + i % nx;
+        uint sad = 0;
+        for (uint y = 0; y < h; ++y)
+            for (uint x = 0; x < w; ++x)
+                sad += uint(abs(pixel(src + y*ss + x) - pixel(start + y*rs + x)));
+        best = better(best, uvec2(sad, i));
+    }
+    winners[lane] = best;
+    for (uint step = 32; step > 0; step >>= 1) {
+        barrier();
+        if (lane < step)
+            winners[lane] = better(winners[lane], winners[lane+step]);
+    }
+    if (lane == 0) {
+        data[base+9] = winners[0].x;
+        data[base+10] = winners[0].y % nx;
+        data[base+11] = winners[0].y / nx;
+    }
+}
