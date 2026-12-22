@@ -724,8 +724,10 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     uint8_t me_ref_prune_level = 0;
     if (enc_mode <= ENC_MRS) {
         me_ref_prune_level = 0;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M3 || (sc_class1 && enc_mode <= ENC_M4)) {
         me_ref_prune_level = is_base ? 0 : 4;
+    } else if (sc_class1 && enc_mode <= ENC_M5) {
+        me_ref_prune_level = is_base ? 1 : 5;
     } else if ((!rtc_tune && enc_mode <= ENC_M8) || (!scs->use_flat_ipp && rtc_tune && enc_mode <= ENC_M7) ||
                (scs->use_flat_ipp && rtc_tune && enc_mode <= ENC_M6)) {
         me_ref_prune_level = is_base ? 1 : 7;
