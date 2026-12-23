@@ -86,7 +86,7 @@ bool    svt_aom_global_intrabc_on_intra_only(const SequenceControlSet* scs);
 uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_rtc(EncMode enc_mode, uint8_t encoder_bit_depth);
 uint8_t svt_aom_get_bypass_encdec_allintra(EncMode enc_mode);
-uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base);
+uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1);
 uint8_t svt_aom_get_nic_level_rtc(EncMode enc_mode, bool use_flat_ipp);
 uint8_t svt_aom_get_nic_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode);

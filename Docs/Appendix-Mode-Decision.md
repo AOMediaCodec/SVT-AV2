@@ -473,16 +473,16 @@ numerator is not 0).
 
 ##### Table 9. NIC levels.
 
-| **NIC level** | **MDS1 / MDS2 / MDS3 scaling** | **Staging mode** | **Skip MDS1 with 1 candidate** | **MDS1 class prune th (%)** | **Used by (base layer / other layers)** |
-| ------------- | ------------------------------ | ---------------- | ------------------------------ | --------------------------- | --------------------------------------- |
-| 3             | 16 / 16 / 16                   | 2                | No                             | Off                         | MRS, MR; M0, M1 base                    |
-| 4             | 12 / 12 / 12                   | 2                | No                             | Off                         | M2 base                                 |
-| 5             | 10 / 10 / 10                   | 2                | No                             | 300                         | M0, M1 other layers                     |
-| 6             | 6 / 6 / 6                      | 2                | No                             | 300                         | M3, M4 base; M2 other layers            |
-| 7             | 4 / 4 / 4                      | 2                | No                             | 200                         | M5 base                                 |
-| 8             | 2 / 1 / 1                      | 2                | Yes                            | 200                         | -                                       |
-| 9             | 2 / 0 / 0                      | 2                | Yes                            | 200                         | M3, M4, M5 other layers                 |
-| 11            | 0 / 0 / 0                      | 1                | Yes                            | 75                          | PD_PASS_0                               |
+| **NIC level** | **MDS1 / MDS2 / MDS3 scaling** | **Staging mode** | **Skip MDS1 with 1 candidate** | **MDS1 class prune th (%)** | **Used by (base layer / other layers)**              |
+| ------------- | ------------------------------ | ---------------- | ------------------------------ | --------------------------- | ---------------------------------------------------- |
+| 3             | 16 / 16 / 16                   | 2                | No                             | Off                         | MRS, MR; M0, M1 base                                 |
+| 4             | 12 / 12 / 12                   | 2                | No                             | Off                         | M2 base                                              |
+| 5             | 10 / 10 / 10                   | 2                | No                             | 300                         | M0, M1 other layers                                  |
+| 6             | 6 / 6 / 6                      | 2                | No                             | 300                         | M3, M4 base, M5 base of SC pictures; M2 other layers |
+| 7             | 4 / 4 / 4                      | 2                | No                             | 200                         | M5 base (not SC)                                     |
+| 8             | 2 / 1 / 1                      | 2                | Yes                            | 200                         | -                                                    |
+| 9             | 2 / 0 / 0                      | 2                | Yes                            | 200                         | M3, M4, M5 other layers                              |
+| 11            | 0 / 0 / 0                      | 1                | Yes                            | 75                          | PD_PASS_0                                            |
 
 Levels 6 and 7 also prune more candidates than level 5 between the stages
 (`mds1_cand_th_rank_factor` = 3, `mds2_cand_base_th` = 15,
