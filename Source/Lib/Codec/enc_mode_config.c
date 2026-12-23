@@ -792,7 +792,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     } else {
         me_ctx->sc_class_me_boost = 0;
     }
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M4 || (enc_mode <= ENC_M5 && sc_class1)) {
         me_ctx->me_early_exit_th = 0;
     } else if ((!rtc_tune && enc_mode <= ENC_M10) || (rtc_tune && !scs->use_flat_ipp && enc_mode <= ENC_M9) ||
                (rtc_tune && scs->use_flat_ipp && enc_mode <= ENC_M10)) {
