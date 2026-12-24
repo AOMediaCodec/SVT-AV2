@@ -457,7 +457,7 @@ Notes on the search:
 | skip_mode_injection, near_injection, new_near_injection     | Block (MD context)                 | Skip mode is injected in all passes; NEAR and NEW_NEAR are off in PD_PASS_0; NEW_NEAR is on base pictures only at M1 to M3 and off at M4 and M5 | `svt_aom_sig_deriv_enc_dec_default()`              |
 | near_drl_cap, near_near_drl_cap                             | Block (MD context)                 | 3 and 2 in PD_PASS_1 at M5, else 0 (no cap)                                                                                                     | `svt_aom_sig_deriv_enc_dec_default()`              |
 | fast_mv_search, mv_search_method                            | Picture                            | Diamond full-pel pattern at MR to M5 outside screen content, n-step otherwise                                                                   | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MR (0 at MRS and MR): `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list                                                 | `svt_aom_sig_deriv_enc_dec_default()`              |
+| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MR (0 at MRS and MR, and on screen content pictures with 1 DRL bit): `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list  | `svt_aom_sig_deriv_enc_dec_default()`              |
 | reduce_comp_refs_near_near                                  | Block (MD context)                 | 1 above M0: the compound pair limit also applies to `NEAR_NEARMV`                                                                               | `svt_aom_sig_deriv_enc_dec_default()`              |
 
 All MD levels are forced to 0 in PD_PASS_0.
@@ -526,7 +526,7 @@ tools, and rtc is not supported.
 | `NEW_NEARMV` / `NEAR_NEWMV` injection          | all       | all       | all         | base        | base      | base                    | off                     | off                     |
 | NEAR / NEAR_NEAR DRL caps (PD_PASS_1)          | -         | -         | -           | -           | -         | -                       | -                       | 3 / 2                   |
 | Full-pel search pattern (2)                    | `NSTEP`   | `DIAMOND` | `DIAMOND`   | `DIAMOND`   | `DIAMOND` | `DIAMOND`               | `DIAMOND`               | `DIAMOND`               |
-| `reduce_max_drl_refmvs`                        | 0         | 0         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
+| `reduce_max_drl_refmvs` (3)                    | 0         | 0         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
 | `reduce_comp_refs_near_near`                   | 0         | 0         | 0           | 1           | 1         | 1                       | 1                       | 1                       |
 | MD ME refinement level (full-pel area)         | 1 (32x16) | 1 (32x16) | 1 (32x16)   | 3 (8x4)     | 3 (8x4)   | 3 (8x4)                 | 3 (8x4)                 | 3 (8x4)                 |
 | PME level                                      | 1         | 1         | 1           | 2           | 3         | 3                       | 3                       | 3                       |
@@ -536,6 +536,8 @@ level 0 at MR and M0 and 2 at M1, except on the highest temporal layer, which
 uses level 3.
 
 (2) `NSTEP` on screen content pictures at every preset.
+
+(3) 0 on screen content pictures at M3 to M5, where `max_drl_bits` is 1.
 
 The 3x3 uni-pred and bi-pred refinement candidates are compiled out
 (`EN_3X3_INJECTION` = 0 in `svt_av2_debug_macros.h`).

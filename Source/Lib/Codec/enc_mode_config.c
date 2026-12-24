@@ -6754,7 +6754,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->tip_injection = pd_pass == PD_PASS_0 && !(enc_mode <= ENC_MRS) ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M0);
-    ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
+    // avm uses this cut with 2-3 DRL bits. With 1 DRL bit (at most 2 entries per list) it keeps only the first entry
+    // although its DRL bit is still coded; screen content pictures skip it then
+    ctx->reduce_max_drl_refmvs = !(enc_mode <= ENC_MR) && (ppcs->av2_cm->features.max_drl_bits > 1 || !ppcs->sc_class1);
     if (pd_pass == PD_PASS_1 && enc_mode >= ENC_M5) {
         ctx->near_drl_cap      = 3;
         ctx->near_near_drl_cap = 2;
