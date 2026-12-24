@@ -131,8 +131,8 @@ BAWP has no command line token.
 
 | **Flag**                              | **Level** | **Values** | **Description**                                              | **Where set**                                                                             |
 | ------------------------------------- | --------- | ---------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `enable_bawp` (sequence)              | Sequence  | 0, 1       | 1 when the BAWP level is nonzero.                            | `av2_fill_sequence_header_defaults()`                                                     |
-| `features.enable_bawp` (`allow_bawp`) | Frame     | 0, 1       | Copy of the sequence flag, cleared by the GOP-level pruning. | `av2_fill_common_from_svt2()`, `md_config_process.c`                                      |
+| `enable_bawp` (sequence)              | Sequence  | 0, 1       | 1 when the SC level is nonzero (`--scm 0`: natural level).   | `av2_fill_sequence_header_defaults()`                                                     |
+| `features.enable_bawp` (`allow_bawp`) | Frame     | 0, 1       | Sequence flag, cleared at BAWP level 0 and by GOP pruning.   | `av2_fill_common_from_svt2()`, `md_config_process.c`                                      |
 | `pcs->bawp_level`                     | Picture   | 0-2        | BAWP level.                                                  | `svt_aom_sig_deriv_mode_decision_config_default()` via `svt_aom_get_bawp_level_default()` |
 | `pcs->prune_bawp_by_gop_usage`        | Picture   | 0, 1       | GOP-level pruning.                                           | `set_bawp_pic_controls()`                                                                 |
 | `bawp_ctrls.enabled`                  | MD        | 0, 1       | Inject BAWP candidates. Off in `PD_PASS_0`.                  | `set_bawp_controls()`                                                                     |
@@ -155,11 +155,12 @@ BAWP has no command line token.
 | ------------------ | -------------- | -------------------------- |
 | MRS                | 1              | 1                          |
 | MR, M0, M1, M2, M3 | 2              | 1                          |
-| M4, M5             | 0 (SC: 2)      | 0 (1 with `--scm 1`)       |
+| M4, M5             | 0 (SC: 2)      | 1 (0 with `--scm 0`)       |
 
 "SC" is the level of screen content pictures (`sc_class1`). The sequence
-flag uses the screen content level with `--scm 1`, and with the default
-`--scm 2` at MRS to M3 only (`av2_fill_sequence_header_defaults()`).
+flag uses the screen content level unless `--scm 0`
+(`av2_fill_sequence_header_defaults()`), and a picture at level 0 (natural
+content at M4 and M5) gets `allow_bawp` = 0 (`md_config_process.c`).
 
 The level does not depend on the bit depth, the resolution or the chroma
 format: 4:2:2 and 4:4:4 use the same levels as 4:2:0. 8-bit encodes
@@ -171,12 +172,13 @@ All intra uses level 0. RTC uses level 0 (`svt_aom_get_bawp_level_rtc()`).
 
 - **Sequence header** (5.4.6,
   [Sequence inter config syntax](https://av2.aomedia.org/v1.0.0/index.html#sequence_inter_config_syntax)):
-  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MRS to M3, and 0
-  at M4 and M5 (1 with `--scm 1`).
+  `enable_bawp`, written by `avm_bitstream.c`. It is 1 at MRS to M5 (0 at
+  M4 and M5 with `--scm 0`).
 - **Frame header** (5.18.2,
   [Frame header info syntax](https://av2.aomedia.org/v1.0.0/index.html#frame_header_info_syntax)):
   `allow_bawp` on inter frames when `enable_bawp` = 1. SVT-AV2 writes 0 on
-  frames pruned at the GOP level, and 1 otherwise.
+  frames at BAWP level 0 (natural content at M4 and M5) and on frames
+  pruned at the GOP level, and 1 otherwise.
 - **Block level** (5.20.7.6,
   [Inter block mode info syntax](https://av2.aomedia.org/v1.0.0/index.html#inter_block_mode_info_syntax)),
   written by `entropy_coding.c`, after the mode and `use_amvd`:

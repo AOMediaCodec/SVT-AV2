@@ -326,14 +326,14 @@ subsampling.
 
 | **Mode**                                  | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3** | **M4** | **M5** |
 | ----------------------------------------- | ------- | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| Random access / low delay (`enable_bawp`) | 1       | 1      | 1      | 1      | 1      | 1      | 0      | 0      |
+| Random access / low delay (`enable_bawp`) | 1       | 1      | 1      | 1      | 1      | 1      | 1      | 1      |
 | All intra                                 | 0       | 0      | 0      | 0      | 0      | 0      | 0      | 0      |
 
 Morph prediction is only used in intra frames with IntraBC on. `enable_bawp`
 comes from `svt_aom_get_bawp_level_default()` (random access / low delay)
-or `svt_aom_get_bawp_level_allintra()` (all intra, always 0). With `--scm 1`
-it is also 1 at M4 and M5 (the screen content levels, which allow BAWP up to
-M5).
+or `svt_aom_get_bawp_level_allintra()` (all intra, always 0). Unless
+`--scm 0`, it takes the screen content levels, which allow BAWP up to M5;
+with `--scm 0` it is 0 at M4 and M5.
 
 The levels do not depend on the bit depth. 10-bit encodes search and predict
 on the 16-bit reconstruction, 8-bit encodes on the 8-bit reconstruction.
@@ -344,7 +344,7 @@ on the 16-bit reconstruction, 8-bit encodes on the 8-bit reconstruction.
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `seq_max_bvp_drl_bits_minus_1`                                                       | Sequence                                                                                   | 2 (`def_max_bvp_drl_bits` = 3, up to 4 BV predictors)                        |
 | `allow_frame_max_bvp_drl_bits`                                                       | Sequence                                                                                   | 0                                                                            |
-| `enable_bawp`                                                                        | Sequence                                                                                   | 1 at MRS to M3 (random access / low delay; to M5 with `--scm 1`), else 0     |
+| `enable_bawp`                                                                        | Sequence                                                                                   | 1 at MRS to M5 (random access / low delay; to M3 with `--scm 0`), else 0     |
 | `seq_choose_screen_content_tools`, `seq_choose_integer_mv`                           | Sequence ([5.4.7](https://av2.aomedia.org/v1.0.0/index.html#sequence_scc_config_syntax))   | 1, 1                                                                         |
 | `allow_screen_content_tools`, `force_integer_mv`                                     | Frame ([5.18.3.3](https://av2.aomedia.org/v1.0.0/index.html#screen_content_params_syntax)) | `palette_level != 0 \|\| allow_intrabc`; 0                                   |
 | `allow_intrabc`                                                                      | Frame ([5.18.3.4](https://av2.aomedia.org/v1.0.0/index.html#intrabc_params_syntax))        | `intrabc_level != 0`, or 0 when no block of a single-tile frame uses IntraBC |

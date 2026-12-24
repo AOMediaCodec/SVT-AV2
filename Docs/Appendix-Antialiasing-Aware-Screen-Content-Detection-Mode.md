@@ -177,7 +177,8 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   (`svt_aom_get_wm_level_default()`), CWP at MRS to M3 (MRS to M4 with
   `--scm 1`) instead of MRS and MR (`svt_aom_get_cwp_level_default()`),
   inter-intra at MRS to M3 instead of
-  MRS to M1 (`svt_aom_get_inter_intra_level()`), and no SAD early
+  MRS to M1 (`svt_aom_get_inter_intra_level()`), BAWP at MRS to M5 instead
+  of MRS to M3 (`svt_aom_get_bawp_level_default()`), and no SAD early
   termination in the one-sided optical flow MV refinement at MRS to M1
   (`svt_omvs_early_term_off`).
 - **Reference pruning**: the distance-based reference pruning is off at MR

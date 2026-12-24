@@ -852,6 +852,12 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         if (pcs->prune_bawp_by_gop_usage && should_prune_bawp_by_gop_usage(pcs)) {
             pcs->ppcs->av2_cm->features.enable_bawp = 0;
         }
+        // A picture at BAWP level 0 never uses BAWP: clear its frame flag, so that its blocks neither code nor cost a
+        // BAWP flag. With --scm 2 this is natural content at M4 and M5, where the sequence enables BAWP for screen
+        // content.
+        if (!pcs->bawp_level) {
+            pcs->ppcs->av2_cm->features.enable_bawp = 0;
+        }
         // Set the frame MV precision (the block MV precisions derive from it)
         if (pcs->slice_type != I_SLICE) {
             set_frame_mv_precision(scs, pcs);
