@@ -206,7 +206,7 @@ typedef struct Config {
     uint64_t ivf_frame_records;
     bool     outputs_finished; // svt_config_finish_outputs() was done
     bool     write_error_reported; // a failed write to an output file was reported
-    bool     picture_refused; // the encoder refused a picture (the stream was ended there)
+    bool     input_error; // a read or a picture submission failed; drain complete pictures before failing
     // The stats of the first pass read from the stats file (--pass 2), which the config points to
     void* stats_in_buf;
 
