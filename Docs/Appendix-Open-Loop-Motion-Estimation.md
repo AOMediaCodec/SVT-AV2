@@ -176,9 +176,10 @@ the first two references of the list is doubled when the horizontal
 | `mv_based_sa_adj` level                                           | 2                            | 2                            | 2                            | 2                            | 2                            | 2                   | 2                   | 2                   |
 | HME/ME reference pruning level, base / other layers               | 0 / 0                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4                        | 0 / 4               | 1 / 7               | 1 / 7               |
 | `prune_me_candidates_th`, base / other layers                     | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0 / 65              | 65                  |
-| `me_early_exit_th`                                                | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0                   | 64x64x8             |
+| `me_early_exit_th`                                                | 0                            | 0                            | 0                            | 0                            | 0                            | 0                   | 0                   | 64x64x8 (SC: 0)     |
 
-A single number is a square area (width = height). HME level 1 is on at every
+A single number is a square area (width = height). "SC" is the value in
+screen content (class 1) pictures when it differs. HME level 1 is on at every
 preset; HME level 2 runs on screen content (class 1) pictures at MR to M5, and
 on every picture at MRS. Presets above M5 are mapped to M5. Low delay is
 experimental; the rtc path has its own areas.
@@ -250,7 +251,10 @@ pictures and 7 for the other pictures. Level 1 prunes on an HME SAD
 deviation above 80%. Level 4 uses an HME SAD deviation of 15% and an ME SAD
 deviation of 60%. Level 7 uses 5% and 40%, and adds the zero-MV rule
 (`zz_sad_th` = 40x64x64, `zz_sad_pct` = 5) and the pre-HME rule
-(`phme_sad_th` = 20x64x64, `phme_sad_pct` = 5).
+(`phme_sad_th` = 20x64x64, `phme_sad_pct` = 5). The zero-MV rule has no
+effect at M4, and at M5 in screen content pictures: the zero-MV SADs are only
+computed (`init_zz_sad()`) when `me_early_exit_th` (below) or the MRP safe
+limit (`safe_limit_nref`) is on, and both are off there.
 
 | **Signal**                              | **Description**                                                                                                                                |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -272,7 +276,8 @@ keeps the sentinel MV `ME_CAND_INVALID_MV`.
 If the (0,0) SAD is low, pre-HME and HME can be skipped, and the ME search area
 can be reduced. The feature is controlled by ```me_early_exit_th```, which is
 the threshold used to determine if the (0,0) SAD is low enough to apply the
-optimizations. It is 0 (off) at MRS to M4. At M5 it is 64x64x8 (a mean
+optimizations. It is 0 (off) at MRS to M4, and at M5 in screen content (class
+1) pictures. In the other pictures at M5 it is 64x64x8 (a mean
 (0,0) SAD of 8 per pixel over a 64x64 block). For each reference, the (0,0) SAD of the
 64x64 block is compared with the threshold: pre-HME is skipped below the
 threshold, HME level 0 below a quarter of it, and the ME search area is

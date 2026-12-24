@@ -792,7 +792,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     } else {
         me_ctx->sc_class_me_boost = 0;
     }
-    if (enc_mode <= ENC_M4) {
+    if (enc_mode <= ENC_M4 || (enc_mode <= ENC_M5 && sc_class1)) {
         me_ctx->me_early_exit_th = 0;
     } else if ((!rtc_tune && enc_mode <= ENC_M10) || (rtc_tune && !scs->use_flat_ipp && enc_mode <= ENC_M9) ||
                (rtc_tune && scs->use_flat_ipp && enc_mode <= ENC_M10)) {
@@ -4727,7 +4727,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
 }
 
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
-uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
+uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1) {
     uint8_t nic_level;
     if (enc_mode <= ENC_MR) {
         nic_level = 3;
@@ -4735,7 +4735,7 @@ uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
         nic_level = is_base ? 3 : 5;
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 4 : 6;
-    } else if (enc_mode <= ENC_M4) {
+    } else if (enc_mode <= ENC_M4 || (enc_mode <= ENC_M5 && sc_class1)) {
         nic_level = is_base ? 6 : 9;
     } else {
         nic_level = is_base ? 7 : 9;
@@ -7579,7 +7579,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
-    pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base);
+    pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
 
     // Set the level for MD ME refinement
     if (enc_mode <= ENC_M0) {
@@ -7603,7 +7603,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->mds0_level = 0;
     if (enc_mode <= ENC_M1) {
         pcs->mds0_level = 0;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M3 || (enc_mode <= ENC_M5 && sc_class1)) {
         pcs->mds0_level = is_base ? 0 : 2;
     } else if (enc_mode <= ENC_M6) {
         pcs->mds0_level = is_base ? 1 : 2;
