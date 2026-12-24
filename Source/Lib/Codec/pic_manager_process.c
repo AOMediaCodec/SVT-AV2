@@ -1158,8 +1158,6 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             rc_tasks->pcs_wrapper      = child_pcs->c_pcs_wrapper_ptr;
             rc_tasks->task_type        = RC_INPUT;
 
-            // Post the Full Results Object
-            svt_post_full_object(out_results_wrapper);
             // Remove the Input Entry from the Input Queue
             input_entry->input_object_ptr = NULL;
             // The dependent views of a started view-0 picture may start from now on: rescan the input list for them
@@ -1185,6 +1183,9 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 }
             }
             svt_release_mutex(enc_ctx->ref_pic_list_mutex);
+
+            // Post the picture last: once posted, it can be coded and its parent PCS reused for the next input
+            svt_post_full_object(out_results_wrapper);
         }
 
         svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
