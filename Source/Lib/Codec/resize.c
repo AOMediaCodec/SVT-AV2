@@ -25,6 +25,7 @@
 #include "svt_log.h"
 #include "random.h"
 #include "pic_operators.h"
+#include "pic_analysis_process.h"
 
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
 
@@ -894,7 +895,11 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
         SVT_MALLOC_ARRAY(dst_buffer_highbd[1], dst->chroma_size);
         SVT_MALLOC_ARRAY(dst_buffer_highbd[2], dst->chroma_size);
         if (is_2bcompress) {
-            svt_aom_pack_highbd_pic(src, src_buffer_highbd, ss_x, ss_y);
+            // The source can be a view of the source size in the picture padded to a multiple of 8 (resized frames):
+            // the 2-bit unpacking takes chroma rows by pairs, so all the (padded) rows are converted
+            PictureBufferDesc src_padded = *src;
+            src_padded.height            = (uint16_t)ALIGN_POWER_OF_TWO(src->height, 3);
+            svt_aom_pack_highbd_pic(&src_padded, src_buffer_highbd, ss_x, ss_y);
         } else {
             pack_highbd_pic_2d(src, src_buffer_highbd, ss_x, ss_y);
         }
@@ -1204,12 +1209,11 @@ uint8_t svt_aom_get_denom_idx(uint8_t scale_denom) {
  * Modify encoder parameters and structures that depend on picture resolution
  * Performed after a source picture has been scaled
  */
+// coded_width x coded_height: the size of a resized frame (spr_params has it padded to a multiple of 8)
 void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, resize_params_type spr_params,
-                      uint16_t source_width, uint16_t source_height) {
+                      uint16_t coded_width, uint16_t coded_height) {
     Av1Common* cm = pcs->av1_cm;
 
-    UNUSED(source_width);
-    UNUSED(source_height);
     // frame sizes
     cm->frm_size.frame_width   = spr_params.encoding_width;
     cm->frm_size.frame_height  = spr_params.encoding_height;
@@ -1250,6 +1254,16 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     cm->mi_stride = picture_sb_width * (frame_sb_size >> MI_SIZE_LOG2);
     cm->mi_cols   = aligned_width >> MI_SIZE_LOG2;
     cm->mi_rows   = aligned_height >> MI_SIZE_LOG2;
+
+    // AV2 frame size: the coded size of a resized frame, signalled as it differs from the sequence max size. As for a
+    // source whose size is not a multiple of 8, the pictures and the mi grids have the size padded to 8; the mi grids,
+    // the tiles and the TIP frame follow it in picture management, the allocations stay at the max size.
+    // No LCR: the render size is the frame size
+    AV2_COMMON* const av2_cm = pcs->av2_cm;
+    av2_cm->width            = pcs->frame_resize_enabled ? coded_width : (int)scs->seq_header.max_frame_width;
+    av2_cm->height           = pcs->frame_resize_enabled ? coded_height : (int)scs->seq_header.max_frame_height;
+    av2_cm->render_width     = av2_cm->width;
+    av2_cm->render_height    = av2_cm->height;
 
     svt_aom_derive_input_resolution(&pcs->input_resolution, spr_params.encoding_width * spr_params.encoding_height);
 
@@ -1654,9 +1668,12 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
  */
 void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     PictureBufferDesc* input_pic = pcs->enhanced_unscaled_pic;
+    // The source size, before its padding to a multiple of 8
+    const uint16_t source_width  = (uint16_t)(input_pic->width - scs->pad_right);
+    const uint16_t source_height = (uint16_t)(input_pic->height - scs->pad_bottom);
 
-    resize_params_type spr_params = {input_pic->width, // encoding_width
-                                     input_pic->height}; // encoding_height
+    resize_params_type spr_params = {source_width, // encoding_width
+                                     source_height}; // encoding_height
     bool               do_resize  = false;
 
     // step 1: calculate resized resolution
@@ -1669,6 +1686,12 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
         calculate_scaled_size_helper(&spr_params.encoding_width, pcs->resize_denom);
         calculate_scaled_size_helper(&spr_params.encoding_height, pcs->resize_denom);
     }
+    // The coded size is the scaled size of the source (av2_calculate_scaled_size()). The scaled picture is padded to a
+    // multiple of 8, as the input is
+    const uint16_t scaled_width  = spr_params.encoding_width;
+    const uint16_t scaled_height = spr_params.encoding_height;
+    spr_params.encoding_width    = (uint16_t)ALIGN_POWER_OF_TWO(scaled_width, 3);
+    spr_params.encoding_height   = (uint16_t)ALIGN_POWER_OF_TWO(scaled_height, 3);
     pcs->render_width  = spr_params.encoding_width;
     pcs->render_height = spr_params.encoding_height;
 
@@ -1692,21 +1715,34 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
 
         // downsample picture buffer
         assert(pcs->enhanced_downscaled_pic);
-        svt_aom_resize_frame(input_pic,
-                             pcs->enhanced_downscaled_pic,
-                             pcs->enhanced_downscaled_pic->bit_depth,
+        PictureBufferDesc* scaled_pic = pcs->enhanced_downscaled_pic;
+        scaled_pic->width             = scaled_width;
+        scaled_pic->height            = scaled_height;
+        PictureBufferDesc source_pic  = *input_pic;
+        source_pic.width              = source_width;
+        source_pic.height             = source_height;
+        svt_aom_resize_frame(&source_pic,
+                             scaled_pic,
+                             scaled_pic->bit_depth,
                              num_planes,
                              ss_x,
                              ss_y,
-                             pcs->enhanced_downscaled_pic->packed_flag,
+                             scaled_pic->packed_flag,
                              PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
                              1); // is_2bcompress
+        scaled_pic->width  = spr_params.encoding_width;
+        scaled_pic->height = spr_params.encoding_height;
+        svt_aom_pad_picture_right_bottom(scaled_pic,
+                                         spr_params.encoding_width - scaled_width,
+                                         spr_params.encoding_height - scaled_height,
+                                         scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
+        svt_aom_pad_input_picture_borders(scs, scaled_pic);
 
         // use downscaled picture instead of original res for mode decision, encoding loop etc
         // after temporal filtering and motion estimation
         pcs->enhanced_pic = pcs->enhanced_downscaled_pic;
 
-        scale_pcs_params(scs, pcs, spr_params, input_pic->width, input_pic->height);
+        scale_pcs_params(scs, pcs, spr_params, scaled_width, scaled_height);
 
         scale_input_references(pcs, spr_params);
 

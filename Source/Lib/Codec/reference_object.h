@@ -106,7 +106,7 @@ typedef struct TplReferenceObjectDescInitData {
  * Extern Function Declarations
  **************************************/
 SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
-SvtErrorType svt_reference_object_reset(ReferenceObject* obj, SequenceControlSet* scs);
+SvtErrorType svt_reference_object_reset(ReferenceObject* obj, SequenceControlSet* scs, uint16_t width, uint16_t height);
 
 SvtErrorType svt_pa_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType svt_tpl_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
