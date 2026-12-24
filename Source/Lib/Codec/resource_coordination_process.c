@@ -780,13 +780,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         ? 8
         : part_ctrls.max_pb_aspect_ratio;
     p->max_pb_aspect_ratio_log2_m1   = max_ratio == 2 ? 0 : (max_ratio == 4 ? 1 : 2);
+    // Unless --scm 0, any picture can be screen content, so the sequence takes the screen content BAWP level. A
+    // picture that cannot use BAWP clears the frame flag (md_config_process.c).
     const uint8_t seq_bawp_level     = scs->allintra ? svt_aom_get_bawp_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc
         ? svt_aom_get_bawp_level_rtc(scs->static_config.enc_mode)
-        : svt_aom_get_bawp_level_default(
-              scs->static_config.enc_mode,
-              scs->static_config.screen_content_mode == 1 ||
-                  (scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M3));
+        : svt_aom_get_bawp_level_default(scs->static_config.enc_mode, scs->static_config.screen_content_mode != 0);
     p->enable_bawp                   = seq_bawp_level ? 1 : 0;
 
     // Number of frames a decoder must buffer before the first one is displayable, so players
