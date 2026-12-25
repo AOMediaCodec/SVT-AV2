@@ -1776,7 +1776,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             }
         } else {
             // LD CBR only supports flat/1L/2L
-            assert(hierarchical_levels == 2);
+            assert(hierarchical_levels == 0 || hierarchical_levels == 2);
             switch (temporal_layer) {
             case 0:
                 ref_dpb_index[0] = base2_idx;
