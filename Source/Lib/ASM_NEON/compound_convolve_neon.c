@@ -213,9 +213,6 @@ void svt_av2_jnt_convolve_2d_neon(const uint8_t* src, int32_t src_stride, uint8_
                                   int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                   const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                   const int32_t subpel_y_qn, ConvolveParams* conv_params) {
-    assert(w % 4 == 0);
-    assert(h % 4 == 0);
-
     if (w == 2 || h == 2) {
         svt_av2_jnt_convolve_2d_c(src,
                                   src_stride,
@@ -230,6 +227,9 @@ void svt_av2_jnt_convolve_2d_neon(const uint8_t* src, int32_t src_stride, uint8_
                                   conv_params);
         return;
     }
+
+    assert(w % 4 == 0);
+    assert(h % 4 == 0);
 
     DECLARE_ALIGNED(16, int16_t, im_block[(MAX_SB_SIZE + SUBPEL_TAPS - 1) * MAX_SB_SIZE]);
 
@@ -2329,8 +2329,6 @@ void svt_av2_jnt_convolve_y_neon(const uint8_t* src, int32_t src_stride, uint8_t
                                  int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                  const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                  const int32_t subpel_y_qn, ConvolveParams* conv_params) {
-    assert(w % 4 == 0);
-    assert(h % 4 == 0);
     (void)filter_params_x;
     (void)subpel_x_qn;
 
@@ -2348,6 +2346,9 @@ void svt_av2_jnt_convolve_y_neon(const uint8_t* src, int32_t src_stride, uint8_t
                                  conv_params);
         return;
     }
+
+    assert(w % 4 == 0);
+    assert(h % 4 == 0);
 
     // Vertical filter.
     const int16_t* y_filter_ptr = av1_get_interp_filter_subpel_kernel(*filter_params_y, subpel_y_qn & SUBPEL_MASK);
