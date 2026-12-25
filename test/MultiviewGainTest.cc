@@ -101,9 +101,15 @@ bool read_line(FILE* file, std::string* line) {
 }
 
 bool read_y4m(const std::string& path, uint32_t max_frames, Clip* clip) {
+#ifdef _WIN32
+    FILE* file = nullptr;
+    if (fopen_s(&file, path.c_str(), "rb") != 0)
+        return false;
+#else
     FILE* file = fopen(path.c_str(), "rb");
     if (!file)
         return false;
+#endif
     std::string line;
     bool ok = read_line(file, &line) && line.compare(0, 9, "YUV4MPEG2") == 0;
     for (size_t pos = line.find(' '); ok && pos != std::string::npos;
@@ -390,11 +396,20 @@ double bd_rate(const std::vector<double>& rate_a,
  ******************************************************************************/
 
 TEST(MultiviewGainTest, BigBuckBunny3dStereo) {
+#ifdef _WIN32
+    char* dir = nullptr;
+    size_t dir_size = 0;
+    const errno_t result =
+        _dupenv_s(&dir, &dir_size, "SVT_AV2_TEST_VECTOR_PATH");
+    const std::string dir_path = result == 0 && dir ? dir : ".";
+    free(dir);
+#else
     const char* const dir = std::getenv("SVT_AV2_TEST_VECTOR_PATH");
+    const std::string dir_path = dir ? dir : ".";
+#endif
     Clip clips[2];
     for (uint32_t v = 0; v < 2; ++v) {
-        const std::string path =
-            std::string(dir ? dir : ".") + "/" + kViewFiles[v];
+        const std::string path = dir_path + "/" + kViewFiles[v];
         if (!read_y4m(path, kFrames, &clips[v]))
             GTEST_SKIP() << "test vector not available: " << path;
     }

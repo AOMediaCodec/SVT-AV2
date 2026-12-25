@@ -2413,7 +2413,7 @@ class ViewZeroStream {
         for (uint32_t i = 0; i < pictures; i++) {
             const uint64_t t = next_t_ + i;
             const uint32_t position =
-                static_cast<uint32_t>((t - key_t_ - 1) % (1u << hl)) + 1;
+                static_cast<uint32_t>((t - key_t_ - 1) % (1ULL << hl)) + 1;
             add(t, hl, position, true, true);
         }
         next_t_ += pictures;
