@@ -9,7 +9,7 @@
 # source code in the PATENTS file, you can obtain it at
 # https://www.aomedia.org/license/patent-license.
 
-git clone https://gitlab.com/AOMediaCodec/SVT-AV2.git src
+git clone https://github.com/AOMediaCodec/SVT-AV2.git src
 
 cd src || exit
 

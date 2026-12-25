@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y \
 
 ENV LDFLAGS "-static -static-libgcc"
 
-RUN git clone --branch thread_prio/warning --depth 1 https://gitlab.com/1480c1/SVT-AV2.git && \
+RUN git clone --depth 1 https://github.com/AOMediaCodec/SVT-AV2.git && \
     cd ./SVT-AV2/Build/linux && \
     ./build.sh release static
 
