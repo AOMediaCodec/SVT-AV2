@@ -4254,6 +4254,15 @@ static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COM
         prune_ext_part[PARTITION_HORZ_4A] = prune_ext_part[PARTITION_HORZ_4B] = part3[0];
         prune_ext_part[PARTITION_VERT_4A] = prune_ext_part[PARTITION_VERT_4B] = part3[1];
     }
+    // a 4-way direction is skipped when the 2-way shape of the other direction is the best so far
+    if (partition == PARTITION_HORZ_4A && ctx->part_ctrls.prune_part_4_horz_or_vert) {
+        if (best_partition == PARTITION_VERT && partition_allowed[PARTITION_HORZ]) {
+            prune_ext_part[PARTITION_HORZ_4A] = prune_ext_part[PARTITION_HORZ_4B] = true;
+        }
+        if (best_partition == PARTITION_HORZ && partition_allowed[PARTITION_VERT]) {
+            prune_ext_part[PARTITION_VERT_4A] = prune_ext_part[PARTITION_VERT_4B] = true;
+        }
+    }
     // keep a 4-way shape only if the best shape has an edge where it splits
     if (partition == PARTITION_HORZ_4A && ctx->part_ctrls.prune_4way_with_boundary &&
         best_partition != PARTITION_INVALID) {

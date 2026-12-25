@@ -6400,6 +6400,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 0;
         ctrls->prune_4b_cost_th                = 0;
         ctrls->prune_part_4_with_part_3        = 0;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 0;
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
@@ -6437,6 +6438,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 0;
         ctrls->prune_4b_cost_th                = 0;
         ctrls->prune_part_4_with_part_3        = 0;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 0;
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
@@ -6474,6 +6476,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 0;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6511,6 +6514,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 60;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6548,6 +6552,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 60;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6585,6 +6590,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6622,6 +6628,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6659,6 +6666,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6696,6 +6704,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->prune_part_4_horz_or_vert       = 0;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
@@ -6783,6 +6792,8 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     if (ppcs->sc_class1 && enc_mode <= ENC_M0 && pd_pass != PD_PASS_0) {
         ctx->part_ctrls.ext_recur_depth_level = 0;
     }
+    // uneven 4-way shapes are searched at partition levels up to 3 only (MRS, and MR-M0 up to 240p)
+    ctx->part_ctrls.prune_part_4_horz_or_vert = enc_mode >= ENC_M0;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
