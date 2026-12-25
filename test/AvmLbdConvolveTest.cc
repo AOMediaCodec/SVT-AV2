@@ -2149,6 +2149,16 @@ class AvmLbdInvTxfmTest : public ::testing::TestWithParam<AvmLbdInvTxfmParam> {
           ref_(TEST_GET_PARAM(3)) {
     }
 
+    void *operator new(size_t size) {
+        if (void *ptr = svt_aom_memalign(alignof(AvmLbdInvTxfmTest), size))
+            return ptr;
+        throw std::bad_alloc();
+    }
+
+    void operator delete(void *ptr) {
+        svt_aom_free(ptr);
+    }
+
     void SetUp() override {
         if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
             GTEST_SKIP() << "instruction set not supported by the CPU";
@@ -2261,7 +2271,7 @@ class AvmLbdInvTxfmTest : public ::testing::TestWithParam<AvmLbdInvTxfmParam> {
     const InvTxfmLbdFunc inv_;
     const InvTxfmLbdFunc idtx_;
     const InvTxfmHbdFunc ref_;
-    DECLARE_ALIGNED(32, int32_t, coeff_[MAX_TX_SQUARE]);
+    alignas(32) int32_t coeff_[MAX_TX_SQUARE];
     uint8_t dst8_[kStride * 64];
     uint16_t dst16_[kStride * 64];
 };

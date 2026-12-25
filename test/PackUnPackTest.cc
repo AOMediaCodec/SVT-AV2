@@ -729,7 +729,7 @@ class Convert16BitTo8BitTest
 
     uint32_t area_width_, area_height_;
     Convert16BitTo8BitFunc test_func_;
-    size_t test_size_;
+    uint32_t test_size_;
 };
 
 TEST_P(Convert16BitTo8BitTest, Convert16BitTo8BitTest) {
