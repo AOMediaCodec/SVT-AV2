@@ -1052,3 +1052,100 @@ jobs:
           path: akiyo_cif.y4m.zst
           key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
           enableCrossOsArchive: true
+
+  windows-ucrt64-static:
+    name: Windows (mingw-w64 ucrt, SVT-AV1 + SVT-AV2, Static)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -l {0}
+    env:
+      CC: gcc
+      CXX: g++
+      CFLAGS: -pipe
+      CXXFLAGS: -pipe
+      CHERE_INVOKING: 1
+      MSYS2_PATH_TYPE: inherit
+      SVT_AV1_TAG: v4.2.0
+    steps:
+      - name: Checkout SVT-AV2
+        uses: actions/checkout@v7.0.1
+        with:
+          path: svt-av2
+          persist-credentials: false
+      - name: Checkout SVT-AV1
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: AOMediaCodec/SVT-AV1
+          ref: ${{ env.SVT_AV1_TAG }}
+          path: svt-av1
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build SVT-AV1 and SVT-AV2
+        run: |
+          set -eo pipefail
+          # Default options: SVT_AV2_LOCALIZE_SYMBOLS is on for static MinGW builds.
+          cmake -S svt-av1 -B svt-av1-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build svt-av1-build --target install
+          cmake -S svt-av2 -B svt-av2-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build svt-av2-build --target install
+      - name: Check for symbol conflicts
+        run: |
+          set -eo pipefail
+          # COFF cannot make the internal symbols of libsvtav2.a local, so they
+          # are renamed to svtav2_<name>. No global symbol may be defined in both
+          # libraries, and libsvtav2.a must only define svt_av2_ and svtav2_ names.
+          globals() {
+            gcc-nm -g --defined-only --format=posix "$1" |
+              awk 'NF >= 2 && $2 ~ /^[A-Za-z]$/ && $2 !~ /^[VvWw]$/ { print $1 }' |
+              sort -u
+          }
+          globals prefix/lib/libSvtAv1Enc.a > svtav1-globals.txt
+          globals prefix/lib/libsvtav2.a > svtav2-globals.txt
+          grep -qx svt_av1_enc_init_handle svtav1-globals.txt
+          grep -qx svt_av2_enc_init_handle svtav2-globals.txt
+          conflicts=$(comm -12 svtav1-globals.txt svtav2-globals.txt)
+          if [ -n "$conflicts" ]; then
+            printf 'Conflicts found!\n%s\n' "$conflicts"
+            exit 1
+          fi
+          exported=$(grep -Ev '^(svt_av2_|svtav2_)' svtav2-globals.txt || true)
+          if [ -n "$exported" ]; then
+            printf 'libsvtav2.a exports non svt_av2_ symbols:\n%s\n' "$exported"
+            exit 1
+          fi
+      - name: Link and run both encoders in one program
+        run: |
+          set -eo pipefail
+          # The two API headers cannot be included together, so use one file each.
+          cat > link-svtav1.c << 'EOF'
+          #include <stdio.h>
+          #include <svt-av1/EbSvtAv1Enc.h>
+          int test_svtav2(void);
+          int main(void) {
+              EbComponentType         *handle = NULL;
+              EbSvtAv1EncConfiguration cfg;
+              printf("SVT-AV1 %s\n", svt_av1_get_version());
+              if (svt_av1_enc_init_handle(&handle, &cfg) != EB_ErrorNone ||
+                  svt_av1_enc_deinit_handle(handle) != EB_ErrorNone)
+                  return 1;
+              return test_svtav2();
+          }
+          EOF
+          cat > link-svtav2.c << 'EOF'
+          #include <stdio.h>
+          #include <svt-av2/svt_av2_enc.h>
+          int test_svtav2(void) {
+              SvtComponentType      *handle = NULL;
+              SvtAv2EncConfiguration cfg;
+              printf("SVT-AV2 %s\n", svt_av2_get_version());
+              return svt_av2_enc_init_handle(&handle, &cfg) != SVT_ErrorNone ||
+                     svt_av2_enc_deinit_handle(handle) != SVT_ErrorNone;
+          }
+          EOF
+          gcc -O2 -Wall -Wextra -Iprefix/include link-svtav1.c link-svtav2.c -o link-test.exe \
+            -static -Lprefix/lib -lSvtAv1Enc -lsvtav2
+          ./link-test.exe
