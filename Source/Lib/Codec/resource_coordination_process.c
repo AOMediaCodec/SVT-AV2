@@ -589,8 +589,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : scs->static_config.rtc        ? svt_aom_get_max_drl_bits_rtc(scs->static_config.enc_mode)
                                         : svt_aom_get_max_drl_bits_default(scs->static_config.enc_mode);
     p->def_max_bvp_drl_bits                    = 3;
-    // num_same_ref_compound kept at 0 because enabling did not improve BD-rate. To re-test later
-    p->num_same_ref_compound      = 0; //p->single_picture_header_flag ? 0 : SAME_REF_COMPOUND_PRUNE;
     const uint8_t seq_amvd_level  = scs->allintra ? svt_aom_get_amvd_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                  ? svt_aom_get_amvd_level_rtc(scs->static_config.enc_mode)
                                                   : svt_aom_get_amvd_level_default(scs->static_config.enc_mode);
@@ -756,10 +754,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                   (scs->static_config.screen_content_mode != 0 && scs->static_config.enc_mode <= ENC_M3));
     p->enable_cwp                           = seq_cwp_level ? 1 : 0;
     p->enable_imp_msk_bld                   = svt_aom_get_imp_msk_bld_level((EncMode)scs->static_config.enc_mode);
-    p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode,
-                                                                       scs->static_config.screen_content_mode != 0)
-        ? 1
-        : 0;
+    const uint8_t seq_compound_level        = get_inter_compound_level(scs->static_config.enc_mode,
+                                                                       scs->static_config.screen_content_mode != 0);
+    p->enable_masked_compound               = seq_compound_level ? 1 : 0;
+    p->num_same_ref_compound                = p->single_picture_header_flag || scs->allintra || scs->static_config.rtc
+        ? 0
+        : svt_aom_get_num_same_ref_compound(seq_compound_level);
     // TODO: Set enable_ccso from get_ccso_level function
     const uint8_t seq_ccso_level = scs->allintra ? svt_aom_get_ccso_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_ccso_level_rtc(scs->static_config.enc_mode)

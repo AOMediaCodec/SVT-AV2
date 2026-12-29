@@ -52,6 +52,7 @@ static INLINE void init_ms_buffers(MSBuffers *ms_buffers, const MACROBLOCK *x) {
 
   av2_set_ms_compound_refs(ms_buffers, NULL, NULL, 0, 0);
   ms_buffers->second_pred8 = NULL;
+  ms_buffers->warp_cost_memo = x->svt_warp_cost_memo;
 }
 
 static AVM_INLINE SEARCH_METHODS
@@ -7165,6 +7166,61 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to);
 
+static INLINE void set_warp_cost_key_model(WarpCostKey *key, int i,
+                                           const MB_MODE_INFO *mi) {
+  // Field by field: the padding of the key stays 0 for the memcmp()
+  const WarpedMotionParams *const wm = &mi->wm_params[i];
+  memcpy(key->wm[i].wmmat, wm->wmmat, sizeof(wm->wmmat));
+  key->wm[i].alpha = wm->alpha;
+  key->wm[i].beta = wm->beta;
+  key->wm[i].gamma = wm->gamma;
+  key->wm[i].delta = wm->delta;
+  key->wm[i].wmtype = wm->wmtype;
+  key->wm[i].invalid = wm->invalid;
+  key->wm[i].use_affine_filter = wm->use_affine_filter;
+  key->mv[i] = mi->mv[i];
+  key->ref[i] = mi->ref_frame[i];
+}
+
+// The entry of the current model of the block. *hit: it holds the variance of
+// this model
+static WarpCostMemo *find_warp_cost(WarpCostMemo *memo, const MACROBLOCKD *xd,
+                                    const AV2_COMMON *cm, const void *src,
+                                    BLOCK_SIZE bsize, WarpCostKey *key,
+                                    bool *hit) {
+  const MB_MODE_INFO *const mi = xd->mi[0];
+  memset(key, 0, sizeof(*key));
+  set_warp_cost_key_model(key, 0, mi);
+  if (has_second_ref(mi)) {
+    set_warp_cost_key_model(key, 1, mi);
+  } else {
+    key->ref[1] = mi->ref_frame[1];
+  }
+  key->mi_row = xd->mi_row;
+  key->mi_col = xd->mi_col;
+  key->bsize = bsize;
+  key->motion_mode = mi->motion_mode;
+  key->mode = mi->mode;
+  key->precision = mi->pb_mv_precision;
+  key->order_hint = (int)cm->current_frame.display_order_hint;
+  key->bawp = mi->bawp_flag[0] | mi->bawp_flag[1] << 8 | mi->morph_pred << 16;
+  key->refinemv = mi->refinemv_flag;
+  key->filter = mi->interp_fltr;
+  key->warp_inter_intra = mi->warp_inter_intra;
+  key->tree_type = xd->tree_type;
+  key->cm = cm;
+  key->src = src;
+  uint32_t h = (uint32_t)key->mv[0].as_int * 2654435761u;
+  for (int i = 0; i < 6; i++) {
+    h = (h ^ (uint32_t)key->wm[0].wmmat[i] ^
+         (uint32_t)key->wm[1].wmmat[i] * 40503u) *
+        2654435761u;
+  }
+  WarpCostMemo *const e = &memo[(h >> 20) & (WARP_COST_MEMO_SIZE - 1)];
+  *hit = e->valid && !memcmp(&e->key, key, sizeof(*key));
+  return e;
+}
+
 static INLINE unsigned int compute_motion_cost(
    MACROBLOCKD *xd, const AV2_COMMON *const cm,
    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
@@ -7174,12 +7230,24 @@ static INLINE unsigned int compute_motion_cost(
   const int mi_row = xd->mi_row;
   const int mi_col = xd->mi_col;
 
-  set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
-  av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, NULL, bsize,
-                                AVM_PLANE_Y, AVM_PLANE_Y);
-
   const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
   const MSBuffers *ms_buffers = &var_params->ms_buffers;
+
+  set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
+  WarpCostKey key;
+  WarpCostMemo *entry = NULL;
+  if (ms_buffers->warp_cost_memo) {
+    bool hit;
+    entry = find_warp_cost(ms_buffers->warp_cost_memo, xd, cm,
+                           ms_buffers->src->buf, bsize, &key, &hit);
+    if (hit) {
+      return entry->var +
+             (compute_mvcost ? mv_err_cost(*this_mv, &ms_params->mv_cost_params)
+                             : 0);
+    }
+  }
+  av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, NULL, bsize,
+                                AVM_PLANE_Y, AVM_PLANE_Y);
 
   const uint16_t *const src = ms_buffers->src->buf;
   const int src_stride = ms_buffers->src->stride;
@@ -7188,6 +7256,11 @@ static INLINE unsigned int compute_motion_cost(
   const avm_variance_fn_ptr_t *vfp = ms_params->var_params.vfp;
 
   mse = vfp->vf(dst, dst_stride, src, src_stride, &sse);
+  if (entry) {
+    entry->key = key;
+    entry->var = mse;
+    entry->valid = true;
+  }
   if (compute_mvcost) {
     mse += mv_err_cost(*this_mv, &ms_params->mv_cost_params);
   }
@@ -7204,11 +7277,20 @@ static INLINE unsigned int compute_motion_cost_lbd(MACROBLOCKD *xd, const AV2_CO
     const int    mi_row = xd->mi_row;
     const int    mi_col = xd->mi_col;
 
-    set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
-    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, NULL, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
-
     const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
     const MSBuffers                *ms_buffers = &var_params->ms_buffers;
+
+    set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
+    WarpCostKey   key;
+    WarpCostMemo *entry = NULL;
+    if (ms_buffers->warp_cost_memo) {
+        bool hit;
+        entry = find_warp_cost(ms_buffers->warp_cost_memo, xd, cm, ms_buffers->src->buf8, bsize, &key, &hit);
+        if (hit) {
+            return entry->var + (compute_mvcost ? mv_err_cost(*this_mv, &ms_params->mv_cost_params) : 0);
+        }
+    }
+    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, NULL, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
 
     const uint8_t *const             src        = ms_buffers->src->buf8;
     const int                        src_stride = ms_buffers->src->stride8;
@@ -7217,6 +7299,11 @@ static INLINE unsigned int compute_motion_cost_lbd(MACROBLOCKD *xd, const AV2_CO
     const avm_variance_fn_ptr_lbd_t *vfp        = ms_params->var_params.vfp_lbd;
 
     mse = vfp->vf(dst, dst_stride, src, src_stride, &sse);
+    if (entry) {
+        entry->key   = key;
+        entry->var   = mse;
+        entry->valid = true;
+    }
     if (compute_mvcost) {
         mse += mv_err_cost(*this_mv, &ms_params->mv_cost_params);
     }

@@ -648,6 +648,11 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             if (is_warp_mode(blk_ptr->mbmi.motion_mode)) {
                 ctx->tot_warp_coded_area += blk_geom->bwidth * blk_geom->bheight;
             }
+            const MV_REFERENCE_FRAME* const rf = blk_ptr->mbmi.ref_frame;
+            if ((!is_tip_ref_frame(rf[0]) && rf[0] >= 2) ||
+                (has_second_ref(&blk_ptr->mbmi) && !is_tip_ref_frame(rf[1]) && rf[1] >= 2)) {
+                ctx->tot_far_coded_area += blk_geom->bwidth * blk_geom->bheight;
+            }
             if (cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
                 bool hp = (blk_ptr->mbmi.mv[0].as_mv.col % 2 != 0 || blk_ptr->mbmi.mv[0].as_mv.row % 2 != 0);
                 if (!hp && has_second_ref(&blk_ptr->mbmi)) {

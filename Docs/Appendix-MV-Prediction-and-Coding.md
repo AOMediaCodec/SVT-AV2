@@ -404,6 +404,18 @@ Notes on the search:
   `is_valid_comp_ref_priority()` limits the compound pairs of the NEW-type
   modes (and of `NEAR_NEARMV` above M0) to the first `reduce_comp_refs` = 2
   pairs of `comp_ref_priority`, i.e. (0, 1) and (0, 2).
+- **Far reference probe** (pruning levels 2 and 3, MRS). In a block that the two
+  closest references predict badly, `probe_far_refs()` keeps all references, and
+  the compound pairs of the far ones, if a far reference (past the two closest)
+  predicts the block better. All errors are full-pel variances. Badly: the ME
+  error of the better closest reference, per 16x16 area, is at least
+  `far_ref_near_err_th` = 400% of the picture median of the same error
+  (`init_far_ref_probe()`). Better: the error of the far reference, alone or
+  averaged with the better closest one, is more than `far_ref_margin` = 10%
+  below the best of the two closest ones, alone and averaged. From the third
+  mini-GOP after a key frame, a picture runs the probe only if its references
+  coded at least `far_ref_min_usage` = 9.5% of their area with far references
+  (`ref_far_usage`; the pictures of the first mini-GOP are not counted).
 
 ### 2.4 Frame-level MV settings
 

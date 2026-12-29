@@ -158,7 +158,7 @@ Speed features of the nested search, all added by SVT-AV2:
       not improve the best cost found before the current combination by more
       than 0.1%.
 - **`ccso_max_band_candidates`** ends the plane search after this many
-  band-count candidates (32 at levels 2 and 3, 8 at level 4).
+  band-count candidates (32 at levels 3 and 4, 8 at levels 5 and 6).
 - **`ccso_reuse_bo_class_stats`** gathers the band-only statistics once, at 64
   bands, and sums them for the coarser band counts. The result is bit-exact.
 
@@ -185,7 +185,7 @@ CCSO has no command line token.
 | `ccso_terminate_search_luma_pass_count`   | Picture                      | Ranked search, luma: stop after this many entries without gain (0: search the whole table).                  |
 | `ccso_terminate_search_chroma_pass_count` | Picture                      | Same for the chroma planes.                                                                                  |
 | `ccso_eo_band_mask`                       | Picture                      | Ranked search: bit n set tests `ccso_max_band_log2` = n in edge mode (15: all).                              |
-| `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 4, 3 at level 5).                                       |
+| `skip_top_layers`                         | Picture                      | No CCSO on this many top temporal layers (2 at level 5, 3 at level 6).                                       |
 | `ccso_dist_from_stats`                    | Picture                      | Training distortion from the class statistics instead of a filtered plane (1 at every level).                |
 | `SHUT_CCSO`                               | Build                        | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the CCSO level to 0.                            |
 
@@ -202,11 +202,12 @@ M5 are mapped to M5.
 | **Level** | **enabled** | **ranked_search (luma / chroma pass count, eo_band_mask)** | **early_termination** | **luma_bypass** | **param_reuse** | **reuse_bo_class_stats** | **max_band_candidates** | **skip_top_layers** |
 | --------- | ----------- | ---------------------------------------------------------- | --------------------- | --------------- | --------------- | ------------------------ | ----------------------- | ------------------- |
 | 0         | 0           | -                                                          | -                     | -               | -               | -                        | -                       | -                   |
-| 1         | 1           | 1 (8 / 16, 9: `ccso_max_band_log2` 0 and 3)                | 0                     | 0               | 1               | 1                        | 0                       | 0                   |
-| 2         | 1           | 0                                                          | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
-| 3         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
-| 4         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 2                   |
-| 5         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 3                   |
+| 1         | 1           | 1 (16 / 32, 15: all)                                       | 0                     | 0               | 1               | 1                        | 0                       | 0                   |
+| 2         | 1           | 1 (8 / 16, 9: `ccso_max_band_log2` 0 and 3)                | 0                     | 0               | 1               | 1                        | 0                       | 0                   |
+| 3         | 1           | 0                                                          | 1                     | 1               | 1               | 1                        | 32                      | 0                   |
+| 4         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 32                      | 0                   |
+| 5         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 2                   |
+| 6         | 1           | 0                                                          | 2                     | 1               | 1               | 1                        | 8                       | 3                   |
 
 `skip_top_layers` N > 0 turns CCSO off on the top N temporal layers
 (`svt_aom_set_ccso_ctrls()` clears the controls when
@@ -214,16 +215,16 @@ M5 are mapped to M5.
 
 ##### Table 3. CCSO level per preset.
 
-| **Configuration**         | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
-| ------------------------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
-| Random access / low delay | 1       | 1      | 1      | 3      | 3      | 3 (base layer), 4 (other layers) | 3 (base layer), 4 (other layers) | 5       |
-| All intra                 | 2       | 2      | 2      | 3      | 3      | 3                                | 0 (off)                          | 0 (off) |
+| **Configuration**         | **MRVS** | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
+| ------------------------- | -------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
+| Random access / low delay | 1        | 1       | 2      | 2      | 4      | 4      | 4 (base layer), 5 (other layers) | 4 (base layer), 5 (other layers) | 6       |
+| All intra                 | 3        | 3       | 3      | 3      | 4      | 4      | 4                                | 0 (off)                          | 0 (off) |
 
 Other rules:
 
-- In all intra, MRS and MR are mapped to M0.
-- At M3 and M4, level 4 turns CCSO off on the two highest temporal layers.
-  At M5, level 5 turns it off on the three highest temporal layers.
+- In all intra, MRVS, MRS and MR are mapped to M0.
+- At M3 and M4, level 5 turns CCSO off on the two highest temporal layers.
+  At M5, level 6 turns it off on the three highest temporal layers.
 - In all intra, CCSO is off at M4 and M5, and `enable_ccso` is 0 in the
   sequence header.
 - With `--tune 5` (VMAF), CCSO is off on the highest temporal layer.

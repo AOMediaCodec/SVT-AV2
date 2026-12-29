@@ -57,6 +57,7 @@ typedef struct EncDecContext {
     uint64_t tot_inter_coded_area;
     uint64_t tot_warp_coded_area;
     uint64_t tot_skip_coded_area;
+    uint64_t tot_far_coded_area; // coded with a reference past the two closest
     uint64_t tot_hp_coded_area;
     uint64_t tot_cnt_zero_mv;
     uint64_t tot_total_rate;

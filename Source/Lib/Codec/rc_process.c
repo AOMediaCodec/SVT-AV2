@@ -81,6 +81,24 @@ static void get_ref_intra_percentage(PictureControlSet* pcs, uint8_t* intra_perc
     }
 }
 
+// far_usage will be set to the mean share (per mille) of the area that the references coded with a far reference. The
+// pictures of the first mini-GOP after a key frame are not used: their references are all close to each other.
+static void get_ref_far_usage(PictureControlSet* pcs, uint16_t* far_usage) {
+    uint32_t sum = 0;
+    uint32_t cnt = 0;
+    if (pcs->slice_type != I_SLICE) {
+        const uint64_t first = pcs->ppcs->last_idr_picture + ((uint64_t)1 << pcs->ppcs->hierarchical_levels);
+        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            const ReferenceObject* ref_obj = get_ref_obj(pcs, ref);
+            if (ref_obj->slice_type != I_SLICE && ref_obj->far_usage != (uint16_t)~0 && ref_obj->ref_poc > first) {
+                sum += ref_obj->far_usage;
+                cnt++;
+            }
+        }
+    }
+    *far_usage = cnt ? (uint16_t)(sum / cnt) : 0;
+}
+
 // skip_area will be set to the % of skipped area in two nearest ref frames
 static void get_ref_skip_percentage(PictureControlSet* pcs, uint8_t* skip_area) {
     assert(skip_area != NULL);
@@ -509,6 +527,7 @@ static void rc_init_frame_stats(PictureControlSet* pcs, SequenceControlSet* scs)
     // Get reference frame statistics
     get_ref_intra_percentage(pcs, &pcs->ref_intra_percentage);
     get_ref_skip_percentage(pcs, &pcs->ref_skip_percentage);
+    get_ref_far_usage(pcs, &pcs->ref_far_usage);
     get_ref_hp_percentage(pcs, &pcs->ref_hp_percentage);
 
     // Set rate averaging period
@@ -548,6 +567,7 @@ static void rc_init_dependent_view(PictureControlSet* pcs, SequenceControlSet* s
     // Get reference frame statistics
     get_ref_intra_percentage(pcs, &pcs->ref_intra_percentage);
     get_ref_skip_percentage(pcs, &pcs->ref_skip_percentage);
+    get_ref_far_usage(pcs, &pcs->ref_far_usage);
     get_ref_hp_percentage(pcs, &pcs->ref_hp_percentage);
 
     // The q-index and chroma deltas of view 0; the other quantization fields are set per picture

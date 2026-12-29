@@ -1645,6 +1645,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         ed_ctx->tot_inter_coded_area    = 0;
         ed_ctx->tot_warp_coded_area     = 0;
         ed_ctx->tot_skip_coded_area     = 0;
+        ed_ctx->tot_far_coded_area      = 0;
         ed_ctx->tot_hp_coded_area       = 0;
         ed_ctx->tot_cnt_zero_mv         = 0;
         ed_ctx->tot_total_rate          = 0;
@@ -2016,6 +2017,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
             pcs->intra_coded_area += (uint32_t)ed_ctx->tot_intra_coded_area;
             pcs->inter_coded_area += ed_ctx->tot_inter_coded_area;
             pcs->warp_coded_area += ed_ctx->tot_warp_coded_area;
+            pcs->far_coded_area += ed_ctx->tot_far_coded_area;
             pcs->skip_coded_area += (uint32_t)ed_ctx->tot_skip_coded_area;
             pcs->hp_coded_area += (uint32_t)ed_ctx->tot_hp_coded_area;
             pcs->avg_cnt_zeromv += (uint32_t)ed_ctx->tot_cnt_zero_mv;
