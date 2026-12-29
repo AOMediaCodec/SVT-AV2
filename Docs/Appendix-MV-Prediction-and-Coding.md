@@ -404,7 +404,7 @@ Notes on the search:
   `is_valid_comp_ref_priority()` limits the compound pairs of the NEW-type
   modes (and of `NEAR_NEARMV` above M0) to the first `reduce_comp_refs` = 2
   pairs of `comp_ref_priority`, i.e. (0, 1) and (0, 2).
-- **Far reference probe** (pruning levels 2 and 3, MRS). In a block that the two
+- **Far reference probe** (pruning levels 2 and 3, MRS and MR). In a block that the two
   closest references predict badly, `probe_far_refs()` keeps all references, and
   the compound pairs of the far ones, if a far reference (past the two closest)
   predicts the block better. All errors are full-pel variances. Badly: the ME
@@ -469,7 +469,7 @@ Notes on the search:
 | skip_mode_injection, near_injection, new_near_injection     | Block (MD context)                 | Skip mode is injected in all passes; NEAR and NEW_NEAR are off in PD_PASS_0; NEW_NEAR is on base pictures only at M1 to M3 and off at M4 and M5 | `svt_aom_sig_deriv_enc_dec_default()`              |
 | near_drl_cap, near_near_drl_cap                             | Block (MD context)                 | 3 and 2 in PD_PASS_1 at M5, else 0 (no cap)                                                                                                     | `svt_aom_sig_deriv_enc_dec_default()`              |
 | fast_mv_search, mv_search_method                            | Picture                            | Diamond full-pel pattern at MR to M5 outside screen content, n-step otherwise                                                                   | `svt_aom_sig_deriv_mode_decision_config_default()` |
-| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MR (0 at MRS and MR): `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list                                                 | `svt_aom_sig_deriv_enc_dec_default()`              |
+| reduce_max_drl_refmvs                                       | Block (MD context)                 | 1 above MRS (0 at MRVS and MRS): `NEAR_NEARMV` and `NEAR_NEWMV` search one DRL index less per list                                              | `svt_aom_sig_deriv_enc_dec_default()`              |
 | reduce_comp_refs_near_near                                  | Block (MD context)                 | 1 above M0: the compound pair limit also applies to `NEAR_NEARMV`                                                                               | `svt_aom_sig_deriv_enc_dec_default()`              |
 
 All MD levels are forced to 0 in PD_PASS_0.
@@ -522,30 +522,30 @@ tools, and rtc is not supported.
 
 ##### Table 9. MV prediction and coding settings per preset.
 
-| **Setting**                                    | **MRS**   | **MR**    | **M0**      | **M1**      | **M2**    | **M3**                  | **M4**                  | **M5**                  |
-| ---------------------------------------------- | --------- | --------- | ----------- | ----------- | --------- | ----------------------- | ----------------------- | ----------------------- |
-| MRP level (Table 1)                            | 1         | 2         | 2           | 2           | 2         | 2                       | 2                       | 2                       |
-| Implicit reference level                       | 1         | 1         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
-| Reference pruning level (base / non-base)      | 0         | 2 / 3 (1) | 2 / 3 (1)   | 2 / 3 (1)   | 2 / 3     | 2 / 3                   | 2 / 3                   | 2 / 3                   |
-| MFMV level                                     | 1         | 1         | 1           | 1           | 1         | 1 (<= 360p), 4 (> 360p) | 1 (<= 360p), 4 (> 360p) | 1 (<= 360p), 4 (> 360p) |
-| Reference MV bank (`enable_refmvbank`)         | 1         | 1         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
-| AMVD level                                     | 1         | 1         | 3           | 3           | 0         | 0                       | 0                       | 0                       |
-| JMVD level                                     | 1         | 2         | 2 (base), 0 | 2 (base), 0 | 0         | 0                       | 0                       | 0                       |
-| Compound NEW MV search level                   | 1         | 2         | 2           | 2           | 2         | 0                       | 0                       | 0                       |
-| Flexible MV resolution level                   | 2         | 2         | 2           | 2           | 2         | 2                       | 2                       | 2                       |
-| MVD sign derivation (`enable_mvd_sign_derive`) | 1         | 1         | 1           | 1           | 0         | 0                       | 0                       | 0                       |
-| `def_max_drl_bits`                             | 3         | 3         | 3           | 3           | 3         | 1                       | 1                       | 1                       |
-| `NEW_NEARMV` / `NEAR_NEWMV` injection          | all       | all       | all         | base        | base      | base                    | off                     | off                     |
-| NEAR / NEAR_NEAR DRL caps (PD_PASS_1)          | -         | -         | -           | -           | -         | -                       | -                       | 3 / 2                   |
-| Full-pel search pattern (2)                    | `NSTEP`   | `DIAMOND` | `DIAMOND`   | `DIAMOND`   | `DIAMOND` | `DIAMOND`               | `DIAMOND`               | `DIAMOND`               |
-| `reduce_max_drl_refmvs`                        | 0         | 0         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
-| `reduce_comp_refs_near_near`                   | 0         | 0         | 0           | 1           | 1         | 1                       | 1                       | 1                       |
-| MD ME refinement level (full-pel area)         | 1 (32x16) | 1 (32x16) | 1 (32x16)   | 3 (8x4)     | 3 (8x4)   | 3 (8x4)                 | 3 (8x4)                 | 3 (8x4)                 |
-| PME level                                      | 1         | 1         | 1           | 2           | 3         | 3                       | 3                       | 3                       |
+| **Setting**                                    | **MRVS**  | **MRS**   | **MR**    | **M0**      | **M1**      | **M2**    | **M3**                  | **M4**                  | **M5**                  |
+| ---------------------------------------------- | --------- | --------- | --------- | ----------- | ----------- | --------- | ----------------------- | ----------------------- | ----------------------- |
+| MRP level (Table 1)                            | 1         | 2         | 2         | 2           | 2           | 2         | 2                       | 2                       | 2                       |
+| Implicit reference level                       | 1         | 1         | 1         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
+| Reference pruning level (base / non-base)      | 0         | 2 / 3 (1) | 2 / 3 (1) | 4 / 5 (1)   | 4 / 5 (1)   | 4 / 5     | 4 / 5                   | 4 / 5                   | 4 / 5                   |
+| MFMV level                                     | 1         | 1         | 1         | 1           | 1           | 1         | 1 (<= 360p), 4 (> 360p) | 1 (<= 360p), 4 (> 360p) | 1 (<= 360p), 4 (> 360p) |
+| Reference MV bank (`enable_refmvbank`)         | 1         | 1         | 1         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
+| AMVD level                                     | 1         | 1         | 3         | 3           | 3           | 0         | 0                       | 0                       | 0                       |
+| JMVD level                                     | 1         | 2         | 2         | 2 (base), 0 | 2 (base), 0 | 0         | 0                       | 0                       | 0                       |
+| Compound NEW MV search level                   | 1         | 2         | 2         | 2           | 2           | 2         | 0                       | 0                       | 0                       |
+| Flexible MV resolution level                   | 2         | 2         | 2         | 2           | 2           | 2         | 2                       | 2                       | 2                       |
+| MVD sign derivation (`enable_mvd_sign_derive`) | 1         | 1         | 1         | 1           | 1           | 0         | 0                       | 0                       | 0                       |
+| `def_max_drl_bits`                             | 3         | 3         | 3         | 3           | 3           | 3         | 1                       | 1                       | 1                       |
+| `NEW_NEARMV` / `NEAR_NEWMV` injection          | all       | all       | all       | all         | base        | base      | base                    | off                     | off                     |
+| NEAR / NEAR_NEAR DRL caps (PD_PASS_1)          | -         | -         | -         | -           | -           | -         | -                       | -                       | 3 / 2                   |
+| Full-pel search pattern (2)                    | `NSTEP`   | `NSTEP`   | `DIAMOND` | `DIAMOND`   | `DIAMOND`   | `DIAMOND` | `DIAMOND`               | `DIAMOND`               | `DIAMOND`               |
+| `reduce_max_drl_refmvs`                        | 0         | 0         | 1         | 1           | 1           | 1         | 1                       | 1                       | 1                       |
+| `reduce_comp_refs_near_near`                   | 0         | 0         | 0         | 0           | 1           | 1         | 1                       | 1                       | 1                       |
+| MD ME refinement level (full-pel area)         | 1 (32x16) | 1 (32x16) | 1 (32x16) | 1 (32x16)   | 3 (8x4)     | 3 (8x4)   | 3 (8x4)                 | 3 (8x4)                 | 3 (8x4)                 |
+| PME level                                      | 1         | 1         | 1         | 1           | 2           | 3         | 3                       | 3                       | 3                       |
 
-(1) Screen content pictures (`sc_class1` = 1) prune less at MR, M0 and M1:
-level 0 at MR and M0 and 2 at M1, except on the highest temporal layer, which
-uses level 3.
+(1) Screen content pictures (`sc_class1` = 1) prune less at MRS to M1: level 0 at
+MRS to M0 and 4 at M1, except on the highest temporal layer, which uses level 3
+at MRS and MR and level 5 at M0 and M1.
 
 (2) `NSTEP` on screen content pictures at every preset.
 

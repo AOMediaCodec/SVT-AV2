@@ -338,8 +338,8 @@ Screen content pictures (`sc_class1`) use their own levels.
 
 | **Preset** | **Base layer** | **Middle layers** | **Top layer** | **Screen content: base / middle / top** |
 | ---------- | -------------- | ----------------- | ------------- | --------------------------------------- |
-| MRS        | 1              | 1                 | 1             | 1 / 1 / 1                               |
-| MR         | 2              | 2                 | 2             | 2 / 2 / 2                               |
+| MRVS, MRS  | 1              | 1                 | 1             | 1 / 1 / 1                               |
+| MR         | 3              | 3                 | 7             | 2 / 2 / 2                               |
 | M0         | 3              | 3                 | 7             | 4 / 4 / 0                               |
 | M1         | 4              | 5                 | 7             | 4 / 5 / 0                               |
 | M2         | 4              | 5                 | 7             | 5 / 7 / 0                               |

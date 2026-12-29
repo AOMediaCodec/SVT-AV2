@@ -41,9 +41,9 @@ its parameter table in a few seconds.
 ## Scope
 
 - **Presets:** MRVS (-3), MRS (-2), MR (-1), M0, M1, M2, M3, M4, M5. Presets
-  above 5 are mapped to 5 with a warning. The default is 5. What the other
-  documents say about MRS applies to MRVS; MRS uses the settings of MR, with the
-  HME, Wiener filter, MRLS and warp levels and the MV search of MRVS.
+  above 5 are mapped to 5 with a warning. The default is 5. Where a
+  document does not name MRVS, what it says about MRS applies to MRVS, and MRS
+  uses the settings of MR, with the MRLS level of MRVS.
 - **Prediction structures:** random access (default) is supported. Low delay
   (`--pred-struct 1`) and all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`)
   are experimental and print a warning. Real-time mode (`--rtc 1`) is rejected.

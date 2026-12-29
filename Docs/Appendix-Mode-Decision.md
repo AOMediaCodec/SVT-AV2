@@ -145,7 +145,7 @@ rate-distortion search over the AV2 partition types. For each node:
    extended-partition prunes (`svt_av2_prune_ext_part_rect()`,
    `svt_av2_prune_part_4_with_part_3()`,
    `svt_av2_prune_part_4_with_partition_boundary()`, 4B after a losing 4A).
-   With `prune_part_3_with_rect` = 2 (levels 2 to 10), HORZ_3 (VERT_3) is
+   With `prune_part_3_with_rect` = 2 (levels 2 to 12), HORZ_3 (VERT_3) is
    skipped when HORZ (VERT) was allowed but not searched, was cut short, or
    was fully searched and lost (`prune_part_3_rect_loss_margin` = 0). With
    `keep_part_3_with_sub_split` (levels 2 to 4), these HORZ_3 (VERT_3) prunes
@@ -156,7 +156,7 @@ rate-distortion search over the AV2 partition types. For each node:
    HORZ (VERT), the other shape is searched first, and HORZ (VERT) is still
    searched if a sub-block of that other shape splits in the HORZ (VERT)
    direction. With
-   `pd0_leaf_zero_res` (levels 7 to 10, PD_PASS_1 of Multi-Pass PD only), a
+   `pd0_leaf_zero_res` (levels 9 to 12, PD_PASS_1 of Multi-Pass PD only), a
    square block of 8x8 to 64x64 that lies inside one PD_PASS_0 leaf and whose
    NONE winner is inter without luma coefficients searches only NONE in the
    sub-blocks of HORZ and VERT (`hv_sub_none_only`).
@@ -165,7 +165,7 @@ rate-distortion search over the AV2 partition types. For each node:
    their sub-blocks; the recursion depth below a 3-way or uneven 4-way node is
    capped by `svt_av2_get_ext_partitions_recur_depth()`. A shape is abandoned as
    soon as its accumulated cost exceeds a fraction of the best cost of the node
-   or of the parent (`current_depth_*_th`, `parent_depth_*_th`). At levels 2 to 4,
+   or of the parent (`current_depth_*_th`, `parent_depth_*_th`). At levels 2 to 6,
    two rules use the earlier searches of the SB (PD_PASS_1):
    - **Known costs** (`known_cost_exit_shift` = 7, inter frames): the lowest cost
      found for each block size and position is kept (`known_cost`). A shape stops
@@ -203,7 +203,7 @@ subtree.
 
 When `multi_pass_pd_level` is `MULTI_PASS_PD_ON`, each SB is searched twice.
 
-- **PD_PASS_0** uses partition level 10, NIC level 11, no TX type or TX size
+- **PD_PASS_0** uses partition level 12, NIC level 11, no TX type or TX size
   search, no RDOQ/TCQ, no chroma, no interpolation filter search and only the
   basic candidates (no warp, CWP, BAWP, MRLS, DIP, FSC, IntraBC, palette, global
   or NEAR injection, no TIP; the two closest references only; half-pel
@@ -364,8 +364,8 @@ experimental. rtc is not supported.
 ### Partition levels
 
 `get_partition_level_default()` selects the level and `set_partition_ctrls()`
-sets the controls. PD_PASS_0 (M1 to M5) uses level 10
-(`MAX(part_level, 10)`). The level also sets the sequence header flags
+sets the controls. PD_PASS_0 (M1 to M5) uses level 12
+(`MAX(part_level, 12)`). The level also sets the sequence header flags
 (`av2_fill_sequence_header_defaults()`).
 
 ##### Table 5. Partition levels (levels used by MRVS to M5 and PD_PASS_0).
@@ -374,22 +374,24 @@ sets the controls. PD_PASS_0 (M1 to M5) uses level 10
 | --------- | ------------------------------------------- | --------- | ---------------- | ----------------------- | ---------------------- | ---------------------------------------------- | ------------------------ | ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0         | -                                           | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 0                        | 2 / 2500                | 200 / 15                                        | Square blocks only (`use_sq_only`): NONE, SPLIT, or HORZ then VERT to reach four squares; no 4x4, 4x8 or 8x4 blocks; skip breakout (TIP NONE only); no reuse of the previous partition |
 | 2         | MRVS                                        | 1         | 1                | 8                       | 0                      | 0 (off) / 110                                  | 16                       | 150 / 2500              | 200 / off                                       | 4B after 4A, 4-way boundary prune, reuse, adaptive order, ext recursion cap, skip breakout (TIP NONE only); less pruning of the 2-way and extended shapes (below)                      |
-| 3         | MRS, up to 240p                             | 1         | 1                | 8                       | 1 (0 from q-index 200) | 0 (off) / 110                                  | 16                       | 150 / 2500              | 200 / off                                       | Level 5 with less pruning of the 2-way and extended shapes (below)                                                                                                                     |
-| 4         | MRS, above 240p                             | 1         | 0                | 8                       | 1 (0 from q-index 200) | 0 (off) / 110                                  | 16                       | 150 / 2500              | 200 / off                                       | Level 6 with less pruning of the 2-way and extended shapes (below)                                                                                                                     |
-| 5         | MR and M0, up to 240p                       | 1         | 1                | 8                       | 1                      | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 without the less pruning, plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer                                                          |
-| 6         | MR and M0, above 240p                       | 1         | 0                | 8                       | 1                      | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 5 plus: skip revisit by RD bound                                                                                                                                                 |
-| 7         | M1 to M4, except the highest temporal layer | 0         | 0                | 4                       | 1                      | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 6 plus: skip breakout also skips SPLIT                                                                                                                                           |
-| 8         | M1 to M4 highest temporal layer, M5         | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 7                                                                                                                                                                             |
-| 9         | -                                           | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 8 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames                                                                                |
-| 10        | PD_PASS_0                                   | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 8; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra                                                                                       |
+| 3         | MRS, up to 240p                             | 1         | 1                | 8                       | 1 (0 from q-index 200) | 0 (off) / 110                                  | 16                       | 150 / 2500              | 200 / off                                       | Level 7 with less pruning of the 2-way and extended shapes (below)                                                                                                                     |
+| 4         | MRS, above 240p                             | 1         | 0                | 8                       | 1 (0 from q-index 200) | 0 (off) / 110                                  | 16                       | 150 / 2500              | 200 / off                                       | Level 8 with less pruning of the 2-way and extended shapes (below)                                                                                                                     |
+| 5         | MR, up to 240p                              | 1         | 1                | 8                       | 1 (0 from q-index 200) | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | As level 7                                                                                                                                                                             |
+| 6         | MR, above 240p                              | 1         | 0                | 8                       | 1 (0 from q-index 200) | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | As level 8                                                                                                                                                                             |
+| 7         | M0, up to 240p                              | 1         | 1                | 8                       | 1                      | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 2 without the less pruning, plus: ext prune when NONE wins, H3/V3 prune, 4-way after 3-way prune, no 4-way in top layer                                                          |
+| 8         | M0, above 240p                              | 1         | 0                | 8                       | 1                      | 60 / 110                                       | 16                       | 150 / 2500              | 200 / off                                       | Level 7 plus: skip revisit by RD bound                                                                                                                                                 |
+| 9         | M1 to M4, except the highest temporal layer | 0         | 0                | 4                       | 1                      | 50 / 100                                       | 30                       | 150 / 2500              | 200 / 15                                        | Level 8 plus: skip breakout also skips SPLIT                                                                                                                                           |
+| 10        | M1 to M4 highest temporal layer, M5         | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 60                       | 300 / 3000              | 200 / 15                                        | As level 9                                                                                                                                                                             |
+| 11        | -                                           | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 60                       | 450 / 4250              | 400 / 15                                        | Level 10 plus: skip breakout on every NONE (not only TIP); no 4x4, 4x8 or 8x4 sub-blocks in inter frames                                                                               |
+| 12        | PD_PASS_0                                   | 0         | 0                | 4                       | 1                      | 50 / 50                                        | 90                       | 300 / 3000              | 200 / 15                                        | As level 10; 4x4, 4x8 and 8x4 sub-blocks in inter frames only when the NONE of the block is intra                                                                                      |
 
-`enable_4xN_blocks` is 1 at levels 2 to 10 and 0 at level 0. `reuse_mode_cache`
-is on at all these levels. At levels 2 to 4, `skip_uncached_modes` also skips the
+`enable_4xN_blocks` is 1 at levels 2 to 12 and 0 at level 0. `reuse_mode_cache`
+is on at all these levels. At levels 2 to 6, `skip_uncached_modes` also skips the
 search of the variants of the modes that the cache drops, and
 `known_cost_exit_shift` and `reuse_searched_blks` are on (step 7 of the partition
 search). `bslice_4xN_level` restricts the
 partitions whose sub-blocks are 4x4, 4x8 or 8x4 in inter frames: 1 (levels 2
-to 8) allows them, 0 (level 9) does not test them, and 2 (level 10) tests them
+to 10) allows them, 0 (level 11) does not test them, and 2 (level 12) tests them
 only when the NONE of the block is not inter. The partition / NONE rate
 threshold skips a partition when the rate of the NONE block is below that
 percentage of the partition signaling rate (`part_rate_vs_none_rate_th`; the
@@ -407,34 +409,34 @@ to 300. At levels 2 to 4, the less pruning is `keep_part_3_with_sub_split`,
 `H_vs_V_keep_with_sub_split` (step 6 of the partition search) and
 `ext_part_rate_qp_only`: the extended-partition rate threshold (10) counts as 0
 before the offset is added, except in inter frames whose references are at least
-50% intra. Without the offset (MRVS), 0 turns the limit off. At levels 3 and 4,
+50% intra. Without the offset (MRVS), 0 turns the limit off. At levels 3 to 6,
 `use_split_only_off_qp` turns `use_split_only` off from q-index 200 on (8-bit
 scale). For screen content pictures
 (`sc_class1`) at MRVS to M0, the extended-partition recursion cap is off
-in PD_PASS_1 (`ext_recur_depth_level` = 0). For all intra, the levels are 5
-(M0; MRVS to MR are mapped to M0 in all intra) and 7 (M1 to M5).
+in PD_PASS_1 (`ext_recur_depth_level` = 0). For all intra, the levels are 7
+(M0; MRVS to MR are mapped to M0 in all intra) and 9 (M1 to M5).
 
 ### Superblock size, SDP and intra block size
 
 ##### Table 6. Per-preset settings.
 
-| **Setting**                                    | **MRVS**         | **MRS**           | **MR**            | **M0**            | **M1**                     | **M2**                     | **M3**                                                              | **M4**                     | **M5**                                                          |
-| ---------------------------------------------- | ---------------- | ----------------- | ----------------- | ----------------- | -------------------------- | -------------------------- | ------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------- |
-| SB size, below 720p class                      | 128              | 128               | 128               | 128               | 128                        | 128                        | 128                                                                 | 128                        | 128                                                             |
-| SB size, 720p class to below 4K                | 256              | 256               | 256               | 256               | 256                        | 256                        | 128                                                                 | 128                        | 128                                                             |
-| SB size, 4K class and above                    | 256              | 256               | 256               | 256               | 256                        | 256                        | 256                                                                 | 256                        | 256                                                             |
-| SDP level (Table 7)                            | 2 (intra + ext.) | 2 (intra + ext.)  | 3 (intra + ext.)  | 5 (intra + ext.)  | 5 (intra + ext.)           | 5 (intra + ext.)           | 5 (intra + ext.)                                                    | 1 (intra)                  | 1 (intra)                                                       |
-| Max intra block in I-slices, < 720p            | 64               | 64                | 64                | 64                | 64                         | 64                         | 64                                                                  | 64                         | 64                                                              |
-| Max intra block in I-slices, ≥ 720p            | 256              | 128               | 128               | 128               | 128                        | 128                        | 128                                                                 | 64                         | 64                                                              |
-| Multi-Pass PD                                  | Off              | Off               | Off               | Off               | On (SC class 1: Off)       | On (SC class 1: Off)       | On                                                                  | On                         | On                                                              |
-| Partition level (Table 5)                      | 2                | 3 (up to 240p), 4 | 5 (up to 240p), 6 | 5 (up to 240p), 6 | 7 (8 on the highest layer) | 7 (8 on the highest layer) | 7 (8 on the highest layer)                                          | 7 (8 on the highest layer) | 8                                                               |
-| Depth refinement level                         | -                | -                 | -                 | -                 | 3                          | 3                          | 4 (highest layer: 6, at 4K 12, or 7 for the low coefficient levels) | As M3                      | High coefficient level: 13; others: 7 (12 on the highest layer) |
-| Depth refinement level, screen content class 1 | -                | -                 | -                 | -                 | -                          | -                          | 2                                                                   | 2                          | 2                                                               |
-| Depth refinement level, QP banding (not SC)    | -                | -                 | -                 | -                 | At least 5 (q-index ≤ 125) | At least 5 (q-index ≤ 170) | At least 10 / 9 / 8 / 6 / 5 (q-index ≤ 125 / 150 / 160 / 170 / 180) | As M3                      | At least 11 / 8 (q-index ≤ 150 / 170)                           |
-| Depth removal (Table 11)                       | Off              | Off               | Off               | Off               | Off                        | Off                        | Off                                                                 | On                         | On                                                              |
-| Deblock-aware NONE cost                        | On               | On                | On                | On                | On                         | On                         | Off                                                                 | Off                        | Off                                                             |
-| MDS0 level (base layer / other layers)         | 0                | 0                 | 0                 | 0                 | 0                          | 0 / 2                      | 0 / 2                                                               | 1 / 2 (SC: 0 / 2)          | 1 / 2 (SC: 0 / 2)                                               |
-| Interpolation filter search stage              | MDS1             | MDS3              | MDS3              | MDS3              | MDS3                       | MDS3                       | MDS3                                                                | MDS3                       | MDS3                                                            |
+| **Setting**                                    | **MRVS**         | **MRS**           | **MR**            | **M0**            | **M1**                      | **M2**                      | **M3**                                                              | **M4**                      | **M5**                                                          |
+| ---------------------------------------------- | ---------------- | ----------------- | ----------------- | ----------------- | --------------------------- | --------------------------- | ------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------- |
+| SB size, below 720p class                      | 128              | 128               | 128               | 128               | 128                         | 128                         | 128                                                                 | 128                         | 128                                                             |
+| SB size, 720p class to below 4K                | 256              | 256               | 256               | 256               | 256                         | 256                         | 128                                                                 | 128                         | 128                                                             |
+| SB size, 4K class and above                    | 256              | 256               | 256               | 256               | 256                         | 256                         | 256                                                                 | 256                         | 256                                                             |
+| SDP level (Table 7)                            | 2 (intra + ext.) | 2 (intra + ext.)  | 3 (intra + ext.)  | 5 (intra + ext.)  | 5 (intra + ext.)            | 5 (intra + ext.)            | 5 (intra + ext.)                                                    | 1 (intra)                   | 1 (intra)                                                       |
+| Max intra block in I-slices, < 720p            | 64               | 64                | 64                | 64                | 64                          | 64                          | 64                                                                  | 64                          | 64                                                              |
+| Max intra block in I-slices, ≥ 720p            | 256              | 128               | 128               | 128               | 128                         | 128                         | 128                                                                 | 64                          | 64                                                              |
+| Multi-Pass PD                                  | Off              | Off               | Off               | Off               | On (SC class 1: Off)        | On (SC class 1: Off)        | On                                                                  | On                          | On                                                              |
+| Partition level (Table 5)                      | 2                | 3 (up to 240p), 4 | 5 (up to 240p), 6 | 7 (up to 240p), 8 | 9 (10 on the highest layer) | 9 (10 on the highest layer) | 9 (10 on the highest layer)                                         | 9 (10 on the highest layer) | 10                                                              |
+| Depth refinement level                         | -                | -                 | -                 | -                 | 3                           | 3                           | 4 (highest layer: 6, at 4K 12, or 7 for the low coefficient levels) | As M3                       | High coefficient level: 13; others: 7 (12 on the highest layer) |
+| Depth refinement level, screen content class 1 | -                | -                 | -                 | -                 | -                           | -                           | 2                                                                   | 2                           | 2                                                               |
+| Depth refinement level, QP banding (not SC)    | -                | -                 | -                 | -                 | At least 5 (q-index ≤ 125)  | At least 5 (q-index ≤ 170)  | At least 10 / 9 / 8 / 6 / 5 (q-index ≤ 125 / 150 / 160 / 170 / 180) | As M3                       | At least 11 / 8 (q-index ≤ 150 / 170)                           |
+| Depth removal (Table 11)                       | Off              | Off               | Off               | Off               | Off                         | Off                         | Off                                                                 | On                          | On                                                              |
+| Deblock-aware NONE cost                        | On               | On                | On                | On                | On                          | On                          | Off                                                                 | Off                         | Off                                                             |
+| MDS0 level (base layer / other layers)         | 0                | 0                 | 0                 | 0                 | 0                           | 0 / 2                       | 0 / 2                                                               | 1 / 2 (SC: 0 / 2)           | 1 / 2 (SC: 0 / 2)                                               |
+| Interpolation filter search stage              | MDS1             | MDS3              | MDS3              | MDS3              | MDS3                        | MDS3                        | MDS3                                                                | MDS3                        | MDS3                                                            |
 
 The QP banding row applies when QP banding is on (`seq_qp_mod`):
 `svt_aom_sig_deriv_enc_dec_common()` raises the level to at least the given
@@ -501,7 +503,7 @@ The QP weight only lowers the thresholds, most at low q-index.
 32/32/32/32/4/32 for reference frames and 16/16/16/16/4/16 for the highest
 temporal layer (classes 0 to 5); MDS2 uses half and MDS3 a quarter of it. The
 scaling numerators below (out of 16) are applied, then a q-index based weight
-(`nic_max_qp_based_th_scaling`, at MRS to M5). At MRS, the weight rises in equal
+(`nic_max_qp_based_th_scaling`, at MRS to M5). At MRS and MR, the weight rises in equal
 steps from 135/255 at q-index 135 to 1 at q-index 160 and stays 1 above (8-bit
 scale, `nic_max_fade_start_qp`, `nic_max_fade_end_qp`);
 the minimum is 1 candidate (2 for I-slices and reference frames when the
