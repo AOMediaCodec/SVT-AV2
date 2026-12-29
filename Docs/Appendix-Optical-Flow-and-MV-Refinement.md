@@ -252,8 +252,8 @@ above 360p.
 
 | **Preset** | **OPFL level**                                       | **RefineMV level**                      | **AMVD OPFL injection**                                |
 | ---------- | ---------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| MRS, MR    | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
-| M0, M1     | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 0 (AMVD level 3) |
+| MRVS, MRS  | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 1 (AMVD level 1) |
+| MR, M0, M1 | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | `inj_opfl` = 1, `inj_near_new_opfl` = 0 (AMVD level 3) |
 | M2, M3     | 1 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | AMVD off                                               |
 | M4         | 3 (0 with `--fast-decode` 1/2 above 360p)            | 1 (2 with `--fast-decode 2` above 360p) | AMVD off (no OPFL candidates under `REFINE_ALL`)       |
 | M5         | 3, 4 from 4K (0 with `--fast-decode` 1/2 above 360p) | 1 (2 with `--fast-decode 2` above 360p) | AMVD off (no OPFL candidates under `REFINE_ALL`)       |

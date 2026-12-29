@@ -249,26 +249,26 @@ delay without `--rtc` uses the same functions). All intra (experimental) maps
 MRVS, MRS and MR to M0 and uses `svt_aom_get_txs_level_allintra()` (TXS level 5
 at M0 and M1, 8 at M2, 0 at M3 to M5; level 0 when the sequence q-index is 120 or
 lower and at least level 7 when it is 135 or lower, also for screen content),
-TX type search level 1 at M0 and 4 above, and CCTX level 1 at M0 to M3 and 0
+TX type search level 1 at M0 and 5 above, and CCTX level 1 at M0 to M3 and 0
 at M4 and M5 (`svt_aom_get_cctx_level_allintra()`).
 
 ##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
 
-| **Signal**                            | **1** | **2**   | **3** | **4** | **6** | **Description**                                                                            |
-| ------------------------------------- | ----- | ------- | ----- | ----- | ----- | ------------------------------------------------------------------------------------------ |
-| enabled                               | 1     | 1       | 1     | 1     | 1     | TX type search in MDS3.                                                                    |
-| prune_ist_stx_zero_eob                | 0     | 0       | 1     | 1     | 1     | Skip IST candidates of intra luma once the primary coding has `eob` = 0.                   |
-| skip_tx_search_prev_no_coeff          | 0     | 0       | 1     | 1     | 1     | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.                   |
-| prune_tx_rd_eval_sec_tx_sse           | 0     | 0       | 1     | 1     | 1     | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost.     |
-| skip_pixel_dist_calc_using_tx_dist    | 1     | 1       | 1     | 1     | 1     | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
-| use_tx_result_cache_qidx_th           | 210   | 210     | 210   | 210   | 210   | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).                    |
-| intra_idtx_off                        | 1     | 1       | 1     | 1     | 1     | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                      |
-| satd_early_exit_th_intra / _inter (%) | 0 / 0 | 0 / 0   | 5 / 3 | 5 / 2 | 4 / 1 | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                       |
-| inter_axis_search                     | 0     | 0       | 0     | 0     | 0     | Inter luma axis search (step 6 above), off at every level.                                 |
-| pre_trellis_exit_th_best / _empty (%) | 0 / 0 | 25 / 40 | 0 / 0 | 0 / 0 | 0 / 0 | Exit before the trellis (step 4 above); 0 is off, lower values exit earlier.               |
-| skip_tx_search                        | 0     | 0       | 0     | 0     | 0     | Level 7 only, not used by the supported presets.                                           |
+| **Signal**                            | **1** | **2**   | **3**  | **4** | **5** | **7** | **Description**                                                                            |
+| ------------------------------------- | ----- | ------- | ------ | ----- | ----- | ----- | ------------------------------------------------------------------------------------------ |
+| enabled                               | 1     | 1       | 1      | 1     | 1     | 1     | TX type search in MDS3.                                                                    |
+| prune_ist_stx_zero_eob                | 0     | 0       | 1      | 1     | 1     | 1     | Skip IST candidates of intra luma once the primary coding has `eob` = 0.                   |
+| skip_tx_search_prev_no_coeff          | 0     | 0       | 1      | 1     | 1     | 1     | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.                   |
+| prune_tx_rd_eval_sec_tx_sse           | 0     | 0       | 1      | 1     | 1     | 1     | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost.     |
+| skip_pixel_dist_calc_using_tx_dist    | 1     | 1       | 1      | 1     | 1     | 1     | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
+| use_tx_result_cache_qidx_th           | 210   | 210     | 210    | 210   | 210   | 210   | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).                    |
+| intra_idtx_off                        | 1     | 1       | 1      | 1     | 1     | 1     | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                      |
+| satd_early_exit_th_intra / _inter (%) | 0 / 0 | 0 / 0   | 5 / 3  | 5 / 3 | 5 / 2 | 4 / 1 | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                       |
+| inter_axis_search                     | 0     | 0       | 0      | 0     | 0     | 0     | Inter luma axis search (step 6 above), off at every level.                                 |
+| pre_trellis_exit_th_best / _empty (%) | 0 / 0 | 25 / 40 | 25 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | Exit before the trellis (step 4 above); 0 is off, lower values exit earlier.               |
+| skip_tx_search                        | 0     | 0       | 0      | 0     | 0     | 0     | Level 8 only, not used by the supported presets.                                           |
 
-Level 5 is level 6 with an intra SATD threshold of 5 and level 7 adds
+Level 6 is level 7 with an intra SATD threshold of 5 and level 8 adds
 `skip_tx_search`; no supported preset uses them.
 
 ##### Table 5. TX partition search levels (`set_txs_controls()`).
@@ -277,7 +277,7 @@ Level 5 is level 6 with an intra SATD threshold of 5 and level 7 adds
 | ----------------------------------------------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ----- | ---------- |
 | Intra TX partition search                       | All frames | All frames | All frames | All frames | Base layer | Base layer | Base layer | Base layer | Off   | Base layer |
 | intra_restrict_tx_partition_type_search         | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0     | 3          |
-| intra_prune_tx_part_rd_eval                     | 0          | 0          | 0          | 4          | 4          | 2          | 1          | 1          | 0     | 1          |
+| intra_prune_tx_part_rd_eval                     | 0          | 0          | 0          | 0          | 4          | 2          | 1          | 1          | 0     | 1          |
 | restrict_tx_partition_type_search               | 0          | 0          | 0          | 0          | 0          | 0          | 1          | 2          | 2     | 3          |
 | txb_split_cap                                   | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 1     | 0          |
 | prune_inter_tx_part_rd_eval                     | 0          | 0          | 0          | 0          | 0          | 1          | 1          | 1          | 1     | 1          |
@@ -330,7 +330,7 @@ Level 5 is level 6 with an intra SATD threshold of 5 and level 7 adds
 
 | **Level**       | **MRVS** | **MRS** | **MR** | **M0**                     | **M1**                     | **M2**                   | **M3**                           | **M4**                           | **M5**                           |
 | --------------- | -------- | ------- | ------ | -------------------------- | -------------------------- | ------------------------ | -------------------------------- | -------------------------------- | -------------------------------- |
-| txt_level       | 2        | 2       | 1      | 3                          | 3                          | 3                        | 4                                | 4                                | 6                                |
+| txt_level       | 2        | 2       | 3      | 4                          | 4                          | 4                        | 5                                | 5                                | 7                                |
 | txs_level       | 2        | 3       | 4      | 5 (6 on the highest layer) | 5 (base), 6 (other layers) | 0 (8 for screen content) | 0 (8 for screen content)         | 0 (8 for screen content)         | 0 (10 for screen content)        |
 | cctx_level      | 1        | 1       | 1      | 1                          | 1                          | 1                        | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) |
 | IST in sequence | On       | On      | On     | On                         | On                         | On                       | On                               | On                               | On                               |

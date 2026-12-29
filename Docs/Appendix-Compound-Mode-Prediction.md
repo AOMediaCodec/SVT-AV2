@@ -93,13 +93,13 @@ tools is evaluated in `PD_PASS_0` (all levels are forced to 0 there).
 ### Inter-inter masked compound (wedge, difference weighted)
 
 `inter_comp_ctrls.search_stage` sets where the masked compound search runs.
-At inter compound levels 1 and 2 it is MD stage 0: `inj_comp_modes()` searches
-each compound-average candidate right after it is injected. At level 1
+At inter compound levels 1 to 3 it is MD stage 0: `inj_comp_modes()` searches
+each compound-average candidate right after it is injected. At levels 1 and 2
 (`inj_separate`), the best masked type is a new candidate next to the average
 one, also at the lower MV precisions of the flexible MV resolution. When wedge
 wins, `wedge_mv_search` adds a second wedge candidate whose NEW MVs are searched
-again under the wedge mask (`svt2_compound_new_mv_search()`). At level 2, the
-best masked type replaces the average candidate. At levels 3 and above
+again under the wedge mask (`svt2_compound_new_mv_search()`). At level 3, the
+best masked type replaces the average candidate. At levels 4 and above
 it is MD stage 1: MD stage 0 only sees the average candidates, and the
 search runs on the survivors (deferred search, below). The search covers the
 candidate types enabled in `inter_comp_ctrls`:
@@ -276,7 +276,7 @@ The compound tools have no command line token.
 | `enable_cwp`                           | Sequence  | 0, 1       | 1 when the CWP level is nonzero. Uses the screen content level when `screen_content_mode` is not 0.                                     | `av2_fill_sequence_header_defaults()`        |
 | `enable_imp_msk_bld`                   | Sequence  | 0, 1       | `svt_aom_get_imp_msk_bld_level()`.                                                                                                      | `av2_fill_sequence_header_defaults()`        |
 | `num_same_ref_compound`                | Sequence  | 0, 1       | 1 at inter compound level 1 (`svt_aom_get_num_same_ref_compound()`).                                                                    | `av2_fill_sequence_header_defaults()`        |
-| `pcs->inter_compound_mode`             | Picture   | 0-5        | `inter_comp_ctrls` level.                                                                                                               | `get_inter_compound_level()`                 |
+| `pcs->inter_compound_mode`             | Picture   | 0-6        | `inter_comp_ctrls` level.                                                                                                               | `get_inter_compound_level()`                 |
 | `pcs->inter_intra_level`               | Picture   | 0-3        | `inter_intra_comp_ctrls` level, 0 on I slices.                                                                                          | `svt_aom_get_inter_intra_level()`            |
 | `pcs->cwp_level`                       | Picture   | 0-2        | `cwp_ctrls` level.                                                                                                                      | `svt_aom_get_cwp_level_default()`            |
 | `pcs->comp_mv_search_level`            | Picture   | 0-2        | `comp_mv_search_ctrls` level.                                                                                                           | `svt_aom_get_comp_mv_search_level_default()` |
@@ -289,24 +289,24 @@ The MD controls are set per partitioning pass in
 
 ##### Table 2. Inter-inter compound levels (`set_inter_comp_controls()`).
 
-| **Signal**                     | **0**    | **1**            | **2**            | **3**            | **4**            | **5**            |
-| ------------------------------ | -------- | ---------------- | ---------------- | ---------------- | ---------------- | ---------------- |
-| num_same_ref_compound          | 0        | 1                | 0                | 0                | 0                | 0                |
-| tot_comp_types                 | AVG only | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE |
-| search_stage                   | -        | MD stage 0       | MD stage 0       | MD stage 1       | MD stage 1       | MD stage 1       |
-| inj_separate                   | -        | 1                | 0                | -                | -                | -                |
-| wedge_mv_search                | -        | 1                | 0                | -                | -                | -                |
-| do_near_near, do_me, do_global | 0        | 1                | 1                | 1                | 1                | 1                |
-| do_pme                         | 0        | 1                | 1                | 1                | 0                | 0                |
-| do_nearest_near_new, do_3x3_bi | 0        | 1                | 1                | 1                | 0                | 0                |
-| skip_on_ref_info               | -        | 0                | 0                | 0                | 1                | 1                |
-| pred0_to_pred1_mult            | -        | 0                | 0                | 0                | 1                | 4                |
-| max_mv_length                  | -        | 0 (off)          | 0 (off)          | 0                | 0                | 32               |
-| fast_wedge_sign                | -        | 1                | 1                | 1                | 1                | 1                |
-| use_8bit_search                | -        | 1                | 1                | 1                | 1                | 1                |
+| **Signal**                     | **0**    | **1**            | **2**            | **3**            | **4**            | **5**            | **6**            |
+| ------------------------------ | -------- | ---------------- | ---------------- | ---------------- | ---------------- | ---------------- | ---------------- |
+| num_same_ref_compound          | 0        | 1                | 0                | 0                | 0                | 0                | 0                |
+| tot_comp_types                 | AVG only | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE | AVG, DIFF, WEDGE |
+| search_stage                   | -        | MD stage 0       | MD stage 0       | MD stage 0       | MD stage 1       | MD stage 1       | MD stage 1       |
+| inj_separate                   | -        | 1                | 1                | 0                | -                | -                | -                |
+| wedge_mv_search                | -        | 1                | 1                | 0                | -                | -                | -                |
+| do_near_near, do_me, do_global | 0        | 1                | 1                | 1                | 1                | 1                | 1                |
+| do_pme                         | 0        | 1                | 1                | 1                | 1                | 0                | 0                |
+| do_nearest_near_new, do_3x3_bi | 0        | 1                | 1                | 1                | 1                | 0                | 0                |
+| skip_on_ref_info               | -        | 0                | 0                | 0                | 0                | 1                | 1                |
+| pred0_to_pred1_mult            | -        | 0                | 0                | 0                | 0                | 1                | 4                |
+| max_mv_length                  | -        | 0 (off)          | 0 (off)          | 0 (off)          | 0                | 0                | 32               |
+| fast_wedge_sign                | -        | 1                | 1                | 1                | 1                | 1                | 1                |
+| use_8bit_search                | -        | 1                | 1                | 1                | 1                | 1                | 1                |
 
-Level 2 is level 1 without same-reference compound, and with the masked type in
-place of the average one. Level 3 is level 2 with the
+Level 2 is level 1 without same-reference compound. Level 3 is level 2 with the
+masked type in place of the average one. Level 4 is level 3 with the
 search moved to MD stage 1. With the deferred
 search, `do_me`, `do_pme` and `do_3x3_bi` all enable the search of every
 `NEW_NEWMV` candidate.
@@ -339,18 +339,18 @@ search, `do_me`, `do_pme` and `do_3x3_bi` all enable the search of every
 | ---------- | ------------------ | ---------------------- | --------- | ---------------------- | ------------------------ |
 | MRVS       | 1                  | 1                      | 2         | 1                      | 1                        |
 | MRS        | 1                  | 1 (SC: 2)              | 2         | 2                      | 1                        |
-| MR         | 2                  | 1 (SC: 2)              | 2         | 2                      | 1                        |
-| M0         | 2                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
-| M1         | 2                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
-| M2         | 2                  | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 2                      | 1                        |
-| M3         | 3 (SC: 2)          | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 0                      | 1                        |
-| M4         | 3 (SC: 2)          | 0                      | 0 (SC: 2) | 0                      | 1                        |
-| M5         | 0 (SC: 2)          | 0                      | 0         | 0                      | 1                        |
+| MR         | 2                  | 2                      | 2         | 2                      | 1                        |
+| M0         | 3                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
+| M1         | 3                  | 2                      | 0 (SC: 2) | 2                      | 1                        |
+| M2         | 3                  | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 2                      | 1                        |
+| M3         | 4 (SC: 3)          | 0 (SC: 2, top layer 3) | 0 (SC: 2) | 0                      | 1                        |
+| M4         | 4 (SC: 3)          | 0                      | 0 (SC: 2) | 0                      | 1                        |
+| M5         | 0 (SC: 3)          | 0                      | 0         | 0                      | 1                        |
 
 "SC" is the level of screen content pictures (`sc_class1`) when it differs.
 Presets above M5 are mapped to M5.
 
-At M3 and M4, inter compound level 3 searches the masked types in MD stage 1.
+At M3 and M4, inter compound level 4 searches the masked types in MD stage 1.
 At M5, inter compound level 0 keeps
 only the average compound candidates: no difference-weighted or wedge
 candidate is built. Inter-intra level 0
@@ -376,16 +376,16 @@ The candidate reference pairs are also pruned by the distance-based
 reference pruning (`svt_aom_set_dist_based_ref_pruning_controls()`):
 
 - MRVS: off.
-- MR to M5, frames with more than two references: level 4 on the base layer,
+- M0 to M5, frames with more than two references: level 4 on the base layer,
   where `INTER_COMP_GROUP` and `INTER_INTRA_GROUP` keep the references within
   30% of the best distortion. Level 5 on the other layers, where they keep
   only the best reference.
-- MRS: levels 2 and 3, which are levels 4 and 5 with the far reference probe
+- MRS and MR: levels 2 and 3, which are levels 4 and 5 with the far reference probe
   (see [Reference pruning](Appendix-MV-Prediction-and-Coding.md#23-mode-decision-search)).
 - At these levels, the two closest references are always kept.
 - Screen content pictures (`sc_class1` = 1) use level 0 at MRVS to M0 and
-  level 4 at M1, except on the highest temporal layer (level 3 at MRS, level 5
-  at MR to M1, level 0 at MRVS). At M2 to M5 they use the levels of the other
+  level 4 at M1, except on the highest temporal layer (level 3 at MRS and MR,
+  level 5 at M0 and M1, level 0 at MRVS). At M2 to M5 they use the levels of the other
   pictures.
 
 Low delay uses the same levels. All intra uses no inter tools.
@@ -442,10 +442,10 @@ Block level, written by `entropy_coding.c`:
 
 ## Notes
 
-- At inter compound levels 2 and above, masked compound replaces the average
+- At inter compound levels 3 and above, masked compound replaces the average
   candidate based on an SSE estimate: the average and masked versions of the
-  same MVs are never both fully evaluated in the later MD stages. At level 1,
-  both are candidates.
+  same MVs are never both fully evaluated in the later MD stages. At levels 1
+  and 2, both are candidates.
 - CWP is searched at MRS and MR, and up to M4 on screen content pictures,
   for `NEAR_NEARMV` and `JOINT_NEWMV` (AMVD included).
 - Inter-intra is off in the sequence header at M4 and M5 (M2 to M5 with

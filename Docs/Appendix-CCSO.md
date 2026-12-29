@@ -217,7 +217,7 @@ M5 are mapped to M5.
 
 | **Configuration**         | **MRVS** | **MRS** | **MR** | **M0** | **M1** | **M2** | **M3**                           | **M4**                           | **M5**  |
 | ------------------------- | -------- | ------- | ------ | ------ | ------ | ------ | -------------------------------- | -------------------------------- | ------- |
-| Random access / low delay | 1        | 1       | 2      | 2      | 4      | 4      | 4 (base layer), 5 (other layers) | 4 (base layer), 5 (other layers) | 6       |
+| Random access / low delay | 1        | 1       | 1      | 2      | 4      | 4      | 4 (base layer), 5 (other layers) | 4 (base layer), 5 (other layers) | 6       |
 | All intra                 | 3        | 3       | 3      | 3      | 4      | 4      | 4                                | 0 (off)                          | 0 (off) |
 
 Other rules:
