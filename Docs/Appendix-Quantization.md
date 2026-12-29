@@ -230,8 +230,8 @@ otherwise; `--use-fixed-qindex-offsets` with `--qindex-offsets` and
 
 ## 3. Optimization of the algorithm
 
-Only presets MRS (-2), MR (-1) and M0 to M5 are supported; higher presets are
-mapped to M5.
+Only presets MRVS (-3), MRS (-2), MR (-1) and M0 to M5 are supported; higher
+presets are mapped to M5.
 
 ##### Table 2. RDOQ and TCQ levels.
 

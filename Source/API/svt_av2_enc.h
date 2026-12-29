@@ -43,6 +43,7 @@ extern "C" {
 #endif
 #endif /* ATTRIBUTE_PACKED */
 typedef enum ATTRIBUTE_PACKED {
+    ENC_MRVS       = -3, //Research mode with higher quality than MRS
     ENC_MRS        = -2, //Research mode with higher quality than MR
     ENC_MR         = -1, //Research mode with higher quality than M0
     ENC_M0         = 0,
@@ -205,12 +206,12 @@ typedef struct SvtAv2SFramePositions {
 typedef struct SvtAv2EncConfiguration {
     /**
      * @brief Encoder preset used.
-     * -2 (MRS) and -1 (MR) are research modes with higher quality than 0.
+     * -3 (MRVS), -2 (MRS) and -1 (MR) are research modes with higher quality than 0.
      * 0 is the highest quality regular mode but is the slowest,
      * SVT_AV2_MAX_SUPPORTED_PRESET is the fastest supported mode. Faster presets
      * are mapped to SVT_AV2_MAX_SUPPORTED_PRESET with a warning.
      *
-     * Min value is -2.
+     * Min value is -3.
      * Max value is SVT_AV2_MAX_SUPPORTED_PRESET (5).
      * Default is 5.
      */

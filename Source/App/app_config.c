@@ -941,7 +941,7 @@ ConfigDescription config_entry_options[] = {
 
     {PRESET_TOKEN,
      "Encoder preset, presets < 0 are for debugging. Higher presets means faster encodes, but with "
-     "a quality tradeoff, default is 5 [-2-5], presets > 5 are mapped to 5"},
+     "a quality tradeoff, default is 5 [-3-5], presets > 5 are mapped to 5"},
 
     {SVTAV2_PARAMS, "colon separated list of key=value pairs of parameters with keys based on config file options"},
 

@@ -329,7 +329,7 @@ index 0000000..9805cb2
 +    const AVDictionaryEntry *en = NULL;
 +
 +    // Update param from options
-+    if (svt_enc->enc_mode >= ENC_MRS)
++    if (svt_enc->enc_mode >= ENC_MRVS)
 +        param->enc_mode             = svt_enc->enc_mode;
 +
 +    if (avctx->bit_rate) {
@@ -832,8 +832,8 @@ index 0000000..9805cb2
 +#define OFFSET(x) offsetof(SvtContext, x)
 +#define VE AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_ENCODING_PARAM
 +static const AVOption options[] = {
-+    { "preset", "Encoding preset, -2 (MRS) to 5; faster presets are mapped to 5 (-3: the library default)",
-+      OFFSET(enc_mode), AV_OPT_TYPE_INT, { .i64 = ENC_MRS - 1 }, ENC_MRS - 1, MAX_ENC_PRESET, VE },
++    { "preset", "Encoding preset, -3 (MRVS) to 5; faster presets are mapped to 5 (-4: the library default)",
++      OFFSET(enc_mode), AV_OPT_TYPE_INT, { .i64 = ENC_MRVS - 1 }, ENC_MRVS - 1, MAX_ENC_PRESET, VE },
 +
 +#define PROFILE(name, value) name, NULL, 0, AV_OPT_TYPE_CONST, \
 +      { .i64 = value }, 0, 0, VE, .unit = "avctx.profile"

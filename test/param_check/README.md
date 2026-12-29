@@ -64,7 +64,7 @@ The script exits with a non-zero status if any case fails. Results go to
 |--------|-------------|
 | `--mode check` | Validate the parameters of every case at every supported preset without encoding (default). About 2 seconds. |
 | `--mode quick` | Encode and decode every case at preset 5, the default. A few minutes. |
-| `--mode full` | Encode and decode every case at every supported preset (MRS, MR, M0-M5). Several hours: MRS, MR and M0 are slow. |
+| `--mode full` | Encode and decode every case at every supported preset (MRVS, MRS, MR, M0-M5). Several hours: MRVS, MRS, MR and M0 are slow. |
 | `--presets -1,0,3` | Sweep an explicit list of presets. |
 | `--filter REGEX` | Run only the cases whose id matches, for example `--filter 'qindex\|qm'`. |
 | `--list` | Print the cases and their command lines without running them. |

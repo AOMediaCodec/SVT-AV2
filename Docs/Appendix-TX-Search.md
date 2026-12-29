@@ -236,8 +236,8 @@ no code reads them.
 
 ## 3. Optimization of the algorithm
 
-Only presets MRS (-2), MR (-1) and M0 to M5 are supported; higher presets are
-mapped to M5. The values below are for the default random access path (low
+Only presets MRVS (-3), MRS (-2), MR (-1) and M0 to M5 are supported; higher
+presets are mapped to M5. The values below are for the default random access path (low
 delay without `--rtc` uses the same functions). All intra (experimental) maps
 MRS and MR to M0 and uses `svt_aom_get_txs_level_allintra()` (TXS level 3 at
 M0 and M1, 6 at M2, 0 at M3 to M5; level 0 when the sequence q-index is 120 or

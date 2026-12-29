@@ -873,8 +873,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     }
 
     // Presets above SVT_AV2_MAX_SUPPORTED_PRESET are already mapped down in copy_api_from_app()
-    if (config->enc_mode < ENC_MRS) {
-        SVT_ERROR("Preset must be [%d - %d]\n", ENC_MRS, SVT_AV2_MAX_SUPPORTED_PRESET);
+    if (config->enc_mode < ENC_MRVS) {
+        SVT_ERROR("Preset must be [%d - %d]\n", ENC_MRVS, SVT_AV2_MAX_SUPPORTED_PRESET);
         return_error = SVT_ErrorBadParameter;
     }
 
