@@ -143,7 +143,7 @@ The following encoder-only speedups apply to TIP blocks:
 - **Partition breakouts** (`product_coding_loop.c`). With
   `part_ctrls.skip_breakout` = 2, all partitions but SPLIT are skipped when the
   NONE block uses TIP, has no coefficients, and has a low rate and distortion.
-  With `skip_breakout` = 1 (partition level 7, not used by the supported
+  With `skip_breakout` = 1 (partition level 9, not used by the supported
   presets), the same test applies to every NONE block, TIP or not. With
   `skip_breakout_split` = 1, SPLIT is skipped too. With
   `part_rate_vs_none_rate_th_tip` > 0, a partition is skipped when the rate of
@@ -347,7 +347,7 @@ TIP has no command line token. The TIP level depends only on the preset.
 | M4         | 5             | No                   | 5 (6 on the highest temporal layer): same as level 5                                                                      |
 | M5         | 5             | No                   | 6: same as level 5                                                                                                        |
 
-In PD_PASS_0 the partition level is at least 8 (`skip_breakout` = 2,
+In PD_PASS_0 the partition level is at least 10 (`skip_breakout` = 2,
 `skip_breakout_split` = 1, `part_rate_vs_none_rate_th_tip` = 15); no TIP
 candidates are injected there.
 

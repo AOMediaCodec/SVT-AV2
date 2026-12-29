@@ -1699,7 +1699,60 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
     const int (*base_cost_uv)[8]                      = coeff_costs->base_cost_uv;
 
     int hr_level_avg = hr_level >> 1;
-    for (c = eob - 2; c >= 1; --c) {
+    const int rate_limit = x->svt_coeff_rate_limit > 0 ? x->svt_coeff_rate_limit : INT_MAX;
+    c = eob - 2;
+    // Fast path of the loop below for the 2D classes (same sums): no DC sign for c >= 1, and the only branches left
+    // are the high levels and the limit, both rare. The sign bit is added without a branch.
+    if (tx_class == TX_CLASS_2D) {
+        const int   lf_lim    = plane == 0 ? LF_2D_LIM : LF_2D_LIM_UV;
+        const int*  def_tbl   = plane > 0 ? &base_cost_uv[0][0] : &base_cost[0][0][0];
+        const int*  lf_tbl    = plane > 0 ? &base_lf_cost_uv[0][0] : &base_lf_cost[0][0][0];
+        const int   def_step  = plane > 0 ? 8 : TCQ_CTXS * 8;
+        const int   lf_step   = plane > 0 ? LF_BASE_SYMBOLS * 2 : TCQ_CTXS * LF_BASE_SYMBOLS * 2;
+        const int   sign_cost = av2_cost_literal(1);
+        const int   mask      = (1 << bwl) - 1;
+        for (; c >= 1; --c) {
+            if (cost > rate_limit) {
+                return cost;
+            }
+            const int pos       = scan[c];
+            const int coeff_ctx = coeff_contexts[pos];
+            const int level     = abs(qcoeff[pos]);
+            const int limits    = (pos >> bwl) + (pos & mask) < lf_lim;
+            if (limits) {
+                cost += lf_tbl[coeff_ctx * lf_step + AVMMIN(level, LF_BASE_SYMBOLS - 1)];
+            } else {
+                cost += def_tbl[coeff_ctx * def_step + AVMMIN(level, 3)];
+            }
+            cost += sign_cost & -(level != 0);
+            if (level > NUM_BASE_LEVELS) {
+                if (limits) {
+                    if (level > LF_NUM_BASE_LEVELS) {
+                        if (plane > 0) {
+                            cost += get_br_lf_cost_uv(level, hr_level_avg, &hr_level);
+                        } else {
+                            const int ctx = get_br_lf_ctx(levels, pos, bwl, TX_CLASS_2D);
+                            cost += get_br_lf_cost(level, lps_lf_cost[ctx], hr_level_avg, &hr_level);
+                        }
+                        hr_level_avg = (hr_level_avg + hr_level) >> 1;
+                    }
+                } else {
+                    if (plane > 0) {
+                        const int ctx = get_br_ctx_chroma(levels, pos, bwl, TX_CLASS_2D);
+                        cost += get_br_cost(level, lps_cost_uv[ctx], hr_level_avg, &hr_level);
+                    } else {
+                        const int ctx = get_br_ctx(levels, pos, bwl, TX_CLASS_2D);
+                        cost += get_br_cost(level, lps_cost[ctx], hr_level_avg, &hr_level);
+                    }
+                    hr_level_avg = (hr_level_avg + hr_level) >> 1;
+                }
+            }
+        }
+    }
+    for (; c >= 1; --c) {
+        if (cost > rate_limit) {
+            return cost;
+        }
         const int        pos       = scan[c];
         const int        coeff_ctx = coeff_contexts[pos];
         const tran_low_t v         = qcoeff[pos];

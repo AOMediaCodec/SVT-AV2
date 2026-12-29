@@ -201,6 +201,7 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->intra_coded_area   = 0;
     pcs->inter_coded_area   = 0;
     pcs->warp_coded_area    = 0;
+    pcs->far_coded_area     = 0;
     pcs->skip_coded_area    = 0;
     pcs->hp_coded_area      = 0;
     pcs->avg_cnt_zeromv     = 0;
@@ -728,6 +729,84 @@ static void set_primary_ref_frame(AV2_COMMON* const cm) {
 
 /* Mode Decision Configuration Kernel */
 
+static int compare_uint32(const void* a, const void* b) {
+    const uint32_t x = *(const uint32_t*)a;
+    const uint32_t y = *(const uint32_t*)b;
+    return x < y ? -1 : x > y;
+}
+
+// Far reference probe (see RefPruningControls): decide whether the picture runs it, and set near_ref_err_med, the median
+// over the 16x16 blocks of the full-pel error (variance) of the better of the two closest references at its ME MV
+static void init_far_ref_probe(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs  = pcs->ppcs;
+    RefPruningControls       ctrls = {0};
+    pcs->near_ref_err_med          = 0;
+    svt_aom_set_dist_based_ref_pruning_controls(&ctrls, pcs->dist_based_ref_pruning);
+    if (!ctrls.far_ref_near_err_th || pcs->slice_type == I_SLICE || ppcs->av2_cm->ref_frames_info.num_total_refs < 3 ||
+        !ppcs->pa_me_data) {
+        return;
+    }
+    // Always on in the first two mini-GOPs after a key frame, where the references cannot tell yet
+    const bool is_learning = pcs->picture_number - ppcs->last_idr_picture <= ((uint64_t)2 << ppcs->hierarchical_levels);
+    if (!is_learning && pcs->ref_far_usage < ctrls.far_ref_min_usage) {
+        return;
+    }
+    const PictureBufferDesc* const input_pic = ppcs->enhanced_pic;
+    const PictureBufferDesc*       ref_pic[2];
+    for (int ref = 0; ref < 2; ref++) {
+        ref_pic[ref] = svt_aom_get_ref_pic_buffer(pcs, ref);
+        if (!ref_pic[ref] || ref_pic[ref]->max_width != input_pic->max_width ||
+            ref_pic[ref]->max_height != input_pic->max_height) {
+            return;
+        }
+    }
+    const int cols = ppcs->aligned_width / 16;
+    const int rows = ppcs->aligned_height / 16;
+    uint32_t* errs;
+    SVT_MALLOC_ARRAY_NO_CHECK(errs, cols * rows);
+    if (!errs) {
+        return;
+    }
+    const uint32_t b64_size     = pcs->scs->b64_size;
+    const uint32_t pic_w_in_b64 = (ppcs->aligned_width + b64_size - 1) / b64_size;
+    uint32_t       cnt          = 0;
+    for (int row = 0; row < rows; row++) {
+        for (int col = 0; col < cols; col++) {
+            const int          x          = col * 16;
+            const int          y          = row * 16;
+            const MeCandidate* me_results = ppcs->pa_me_data->me_results[x / b64_size + y / b64_size * pic_w_in_b64];
+            const uint32_t     me_cand_offset = ppcs->pa_me_data->max_cand *
+                svt_aom_get_me_block_offset(x, y, BLOCK_16X16, ppcs->enable_me_8x8, ppcs->enable_me_16x16);
+            uint32_t err = (uint32_t)~0;
+            for (int ref = 0; ref < 2; ref++) {
+                if (!svt_aom_is_me_data_present(me_cand_offset, me_results, ref)) {
+                    continue;
+                }
+                const PictureBufferDesc* const pic    = ref_pic[ref];
+                const Mv                       mv     = me_results[me_cand_offset + ref].mv;
+                const int                      border = pic->border;
+                const int                      ref_x  = CLIP3(-border, (int)pic->max_width + border - 16, x + mv.x);
+                const int                      ref_y  = CLIP3(-border, (int)pic->max_height + border - 16, y + mv.y);
+                unsigned int                   sse;
+                const uint32_t var = svt_aom_mefn_ptr[BLOCK_16X16].vf(pic->y_buffer + ref_x + ref_y * pic->y_stride,
+                                                                      pic->y_stride,
+                                                                      input_pic->y_buffer + x + y * input_pic->y_stride,
+                                                                      input_pic->y_stride,
+                                                                      &sse);
+                err                = MIN(err, var);
+            }
+            if (err != (uint32_t)~0) {
+                errs[cnt++] = err;
+            }
+        }
+    }
+    if (cnt) {
+        qsort(errs, cnt, sizeof(*errs), compare_uint32);
+        pcs->near_ref_err_med = MAX(errs[cnt / 2], 1);
+    }
+    SVT_FREE_ARRAY(errs);
+}
+
 /*********************************************************************************
  *
  * @brief
@@ -894,11 +973,13 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         pcs->intra_coded_area   = 0;
         pcs->inter_coded_area   = 0;
         pcs->warp_coded_area    = 0;
+        pcs->far_coded_area     = 0;
         pcs->skip_coded_area    = 0;
         pcs->hp_coded_area      = 0;
         pcs->avg_cnt_zeromv     = 0;
         pcs->bawp_eligible_area = 0;
         pcs->bawp_used_area     = 0;
+        init_far_ref_probe(pcs);
         // Init block selection
         svt_av2_qm_init(pcs->ppcs);
         // Initialize the rate estimation tables for the frame

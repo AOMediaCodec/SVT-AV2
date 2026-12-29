@@ -91,6 +91,8 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE_ARRAY(obj->fast_cand_array);
     SVT_FREE_ARRAY(obj->mode_cache);
+    SVT_FREE_ARRAY(obj->known_cost);
+    SVT_FREE_ARRAY(obj->known_cost_tag);
     SVT_FREE_2D(obj->injected_mvs);
     SVT_FREE_ARRAY(obj->injected_ref_types);
     SVT_FREE_ARRAY(obj->fast_cost_array);
@@ -100,6 +102,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->palette_cand_pmi);
     if (obj->av2x) {
         SVT_FREE(obj->av2x->tmp_conv_dst);
+        SVT_FREE_ARRAY(obj->av2x->svt_warp_cost_memo);
         SVT_FREE_ALIGNED(obj->av2x->opfl_vxy_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_gxy_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_dst_bufs);
@@ -128,6 +131,9 @@ static void mode_decision_context_dctor(Ptr p) {
     // but free defensively here too in case the context is destroyed mid-SB).
     svt_aom_free_pc_tree(obj);
     drain_pc_tree_pool(obj);
+    svt_aom_reset_searched_blks(obj);
+    SVT_FREE_ARRAY(obj->searched_blks);
+    SVT_FREE_ARRAY(obj->searched_blks_used);
     svt_aom_drain_blk_pool(&obj->blk_pool);
     while (obj->bank_saves.all) {
         BankSave* save      = obj->bank_saves.all;
@@ -215,6 +221,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
             blk_ptr->pool_next  = NULL;
             blk_ptr->segment_id = 0;
             blk_ptr->recon_id   = 0;
+            blk_ptr->owners     = 1;
             *blk_ptr_out        = blk_ptr;
             return SVT_ErrorNone;
         }
@@ -227,6 +234,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     blk_ptr->initial_bank    = NULL;
     blk_ptr->initial_bank_id = 0;
     blk_ptr->pool_key  = key;
+    blk_ptr->owners          = 1;
 
     blk_ptr->segment_id = 0;
     blk_ptr->recon_id   = 0;
@@ -388,6 +396,9 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
         return;
     }
     *blk_ptr_ptr = NULL;
+    if (--blk_ptr->owners) {
+        return;
+    }
     svt_aom_bank_release(&blk_ptr->initial_bank);
     if (blk_ptr->pool) {
         BlkStruct** head   = &blk_ptr->pool->head[blk_pool_bucket(&blk_ptr->pool_key)];
@@ -396,6 +407,13 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
         return;
     }
     free_blk_struct(blk_ptr);
+}
+
+void svt_aom_reset_searched_blks(ModeDecisionContext* ctx) {
+    for (uint32_t i = 0; i < ctx->searched_blks_cnt; i++) {
+        svt_aom_free_blk_struct(&ctx->searched_blks[ctx->searched_blks_used[i]].blk);
+    }
+    ctx->searched_blks_cnt = 0;
 }
 
 void svt_aom_drain_blk_pool(BlkStructPool* pool) {
@@ -777,6 +795,23 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     ctx->mode_cache_size = mode_cache_size;
     SVT_CALLOC_ARRAY(ctx->mode_cache, mode_cache_size);
+    // Memory of the partition search shortcuts, only for the presets that use them
+    {
+        const int      part_level = allintra ? get_partition_level_allintra(enc_mode)
+            : rtc_tune                       ? get_partition_level_rtc(enc_mode)
+                                             : get_partition_level_default(enc_mode, scs->input_resolution, 1);
+        PartitionCtrls part_ctrls = {0};
+        set_partition_ctrls(NULL, &part_ctrls, (uint8_t)part_level, NULL);
+        if (part_ctrls.known_cost_exit_shift) {
+            SVT_CALLOC_ARRAY(ctx->known_cost, BLOCK_SIZES_ALL * MAX_MIB_SQUARE);
+            SVT_CALLOC_ARRAY(ctx->known_cost_tag, BLOCK_SIZES_ALL * MAX_MIB_SQUARE);
+        }
+        if (part_ctrls.reuse_searched_blks) {
+            SVT_CALLOC_ARRAY(ctx->searched_blks, SEARCHED_BLKS_CNT);
+            SVT_MALLOC_ARRAY(ctx->searched_blks_used, SEARCHED_BLKS_CNT);
+        }
+    }
+    ctx->intra_luma_limit = INT64_MAX;
     // Per-context IBC hash-search scratch (each MD thread hashes independently).
     ctx->intrabc_hash_info.g_crc_initialized = 0;
     av2_hash_table_init(&ctx->intrabc_hash_info);
@@ -822,6 +857,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
+    SVT_CALLOC_ARRAY(ctx->av2x->svt_warp_cost_memo, WARP_COST_MEMO_SIZE);
     // Optical-flow refinement scratch, allocated as in the avm encoder (encoder.c)
     SVT_CALLOC_ALIGNED_ARRAY(ctx->av2x->opfl_vxy_bufs, N_OF_OFFSETS * 4);
     ctx->av2x->e_mbd.opfl_vxy_bufs = ctx->av2x->opfl_vxy_bufs;

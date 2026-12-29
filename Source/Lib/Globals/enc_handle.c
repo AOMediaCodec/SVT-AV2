@@ -3491,16 +3491,30 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
     QpBasedThScaling* qp_ctrls = &scs->qp_based_th_scaling_ctrls;
     const EncMode     enc_mode = scs->static_config.enc_mode;
 
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MRVS) {
         qp_ctrls->tf_me_qp_based_th_scaling        = 0;
         qp_ctrls->tf_ref_qp_based_th_scaling       = 0;
         qp_ctrls->depths_qp_based_th_scaling       = 0;
         qp_ctrls->hme_qp_based_th_scaling          = 0;
         qp_ctrls->me_qp_based_th_scaling           = 0;
         qp_ctrls->nic_max_qp_based_th_scaling      = 0;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 0;
         qp_ctrls->pme_qp_based_th_scaling          = 0;
         qp_ctrls->partition_qp_based_th_scaling    = 0;
+    } else if (enc_mode <= ENC_MRS) {
+        qp_ctrls->tf_me_qp_based_th_scaling       = 0;
+        qp_ctrls->tf_ref_qp_based_th_scaling      = 0;
+        qp_ctrls->depths_qp_based_th_scaling      = 1;
+        qp_ctrls->hme_qp_based_th_scaling         = 0;
+        qp_ctrls->me_qp_based_th_scaling          = 0;
+        qp_ctrls->nic_max_qp_based_th_scaling     = 1;
+        qp_ctrls->nic_max_fade_start_qp           = 135;
+        qp_ctrls->nic_max_fade_end_qp             = 160;
+        qp_ctrls->nic_pruning_qp_based_th_scaling = 0;
+        qp_ctrls->pme_qp_based_th_scaling         = 1;
+        qp_ctrls->partition_qp_based_th_scaling   = 1;
     } else if (enc_mode <= ENC_M0) {
         qp_ctrls->tf_me_qp_based_th_scaling       = 0;
         qp_ctrls->tf_ref_qp_based_th_scaling      = 0;
@@ -3508,6 +3522,8 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling         = 0;
         qp_ctrls->me_qp_based_th_scaling          = 0;
         qp_ctrls->nic_max_qp_based_th_scaling     = 1;
+        qp_ctrls->nic_max_fade_start_qp           = 0;
+        qp_ctrls->nic_max_fade_end_qp             = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling = 0;
         qp_ctrls->pme_qp_based_th_scaling         = 1;
         qp_ctrls->partition_qp_based_th_scaling   = 1;
@@ -3518,6 +3534,8 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 1;
         qp_ctrls->me_qp_based_th_scaling           = 1;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 0;
         qp_ctrls->pme_qp_based_th_scaling          = 1;
         qp_ctrls->partition_qp_based_th_scaling    = 1;
@@ -3528,6 +3546,8 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 1;
         qp_ctrls->me_qp_based_th_scaling           = 1;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 1;
         qp_ctrls->pme_qp_based_th_scaling          = 1;
         qp_ctrls->partition_qp_based_th_scaling    = 1;
@@ -3538,13 +3558,15 @@ void set_qp_based_th_scaling_ctrls_rtc(SequenceControlSet* scs) {
     QpBasedThScaling* qp_ctrls = &scs->qp_based_th_scaling_ctrls;
     const EncMode     enc_mode = scs->static_config.enc_mode;
 
-    if (enc_mode <= ENC_MRS) {
+    if (enc_mode <= ENC_MRVS) {
         qp_ctrls->tf_me_qp_based_th_scaling        = 0;
         qp_ctrls->tf_ref_qp_based_th_scaling       = 0;
         qp_ctrls->depths_qp_based_th_scaling       = 0;
         qp_ctrls->hme_qp_based_th_scaling          = 0;
         qp_ctrls->me_qp_based_th_scaling           = 0;
         qp_ctrls->nic_max_qp_based_th_scaling      = 0;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 0;
         qp_ctrls->pme_qp_based_th_scaling          = 0;
         qp_ctrls->partition_qp_based_th_scaling    = 0;
@@ -3555,6 +3577,8 @@ void set_qp_based_th_scaling_ctrls_rtc(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 1;
         qp_ctrls->me_qp_based_th_scaling           = 1;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 1;
         qp_ctrls->pme_qp_based_th_scaling          = 1;
         qp_ctrls->partition_qp_based_th_scaling    = 1;
@@ -3572,6 +3596,8 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 0;
         qp_ctrls->me_qp_based_th_scaling           = 0;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 1;
         qp_ctrls->pme_qp_based_th_scaling          = 0;
         qp_ctrls->partition_qp_based_th_scaling    = 0;
@@ -3582,6 +3608,8 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 0;
         qp_ctrls->me_qp_based_th_scaling           = 0;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 1;
         qp_ctrls->pme_qp_based_th_scaling          = 0;
         qp_ctrls->partition_qp_based_th_scaling    = 1;
@@ -3592,6 +3620,8 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
         qp_ctrls->hme_qp_based_th_scaling          = 1;
         qp_ctrls->me_qp_based_th_scaling           = 1;
         qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_max_fade_start_qp            = 0;
+        qp_ctrls->nic_max_fade_end_qp              = 0;
         qp_ctrls->nic_pruning_qp_based_th_scaling  = 1;
         qp_ctrls->pme_qp_based_th_scaling          = 1;
         qp_ctrls->partition_qp_based_th_scaling    = 1;
@@ -3886,7 +3916,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             mrp_level = 0;
         }
     } else {
-        if (scs->static_config.enc_mode <= ENC_MRS) {
+        if (scs->static_config.enc_mode <= ENC_MRVS) {
             mrp_level = 1;
         } else if (scs->static_config.enc_mode <= ENC_M5) {
             mrp_level = 2;

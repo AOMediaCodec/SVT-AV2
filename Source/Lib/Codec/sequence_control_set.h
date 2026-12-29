@@ -42,6 +42,10 @@ typedef struct QpBasedThScaling {
     bool hme_qp_based_th_scaling;
     bool me_qp_based_th_scaling;
     bool nic_max_qp_based_th_scaling;
+    // With nic_max_qp_based_th_scaling: the cut of the candidate counts fades out in equal steps from the first to the
+    // second QP (8-bit q-index scale); no cut from there on. Both 0: the cut follows the scaling curve at every QP
+    uint8_t nic_max_fade_start_qp;
+    uint8_t nic_max_fade_end_qp;
     bool nic_pruning_qp_based_th_scaling;
     bool pme_qp_based_th_scaling;
     bool partition_qp_based_th_scaling;

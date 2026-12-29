@@ -148,6 +148,13 @@ one transform block:
    (no forced type), not to DC-only, FSC, lossless or cache-hit blocks. With
    `satd_early_exit_keep_idtx_1d` (screen content pictures at MRS to M0),
    IDTX, V_DCT and H_DCT of inter blocks are always evaluated.
+   **Exit before the trellis.** With `pre_trellis_exit_th_best` not 0, a luma
+   type is dropped before RDOQ or TCQ when its transform-domain cost, with the
+   coefficients before the trellis, stays above the best cost so far even if the
+   trellis saves that percentage of it. The rate is counted only up to the value
+   that decides (`svt_coeff_rate_limit`). `pre_trellis_exit_th_empty` is the same
+   against the cost of an empty block; when no type is coded yet, the block is
+   then coded empty. Not for FSC blocks.
 5. **Result cache.** Below `use_tx_result_cache_qidx_th`, the winner is stored in
    a per-thread hash table (`tx_cache.c`) keyed on the residual, the contexts and
    the search state. On a hit only the cached winner and DCT_DCT are evaluated.
@@ -239,49 +246,54 @@ no code reads them.
 Only presets MRVS (-3), MRS (-2), MR (-1) and M0 to M5 are supported; higher
 presets are mapped to M5. The values below are for the default random access path (low
 delay without `--rtc` uses the same functions). All intra (experimental) maps
-MRS and MR to M0 and uses `svt_aom_get_txs_level_allintra()` (TXS level 3 at
-M0 and M1, 6 at M2, 0 at M3 to M5; level 0 when the sequence q-index is 120 or
-lower and at least level 5 when it is 135 or lower, also for screen content),
-TX type search level 1 at M0 and 3 above, and CCTX level 1 at M0 to M3 and 0
+MRVS, MRS and MR to M0 and uses `svt_aom_get_txs_level_allintra()` (TXS level 5
+at M0 and M1, 8 at M2, 0 at M3 to M5; level 0 when the sequence q-index is 120 or
+lower and at least level 7 when it is 135 or lower, also for screen content),
+TX type search level 1 at M0 and 4 above, and CCTX level 1 at M0 to M3 and 0
 at M4 and M5 (`svt_aom_get_cctx_level_allintra()`).
 
 ##### Table 4. TX type search levels (`svt_aom_set_txt_controls()`).
 
-| **Signal**                            | **Level 1** | **Level 2** | **Level 3** | **Level 5** | **Description**                                                                            |
-| ------------------------------------- | ----------- | ----------- | ----------- | ----------- | ------------------------------------------------------------------------------------------ |
-| enabled                               | 1           | 1           | 1           | 1           | TX type search in MDS3.                                                                    |
-| prune_ist_stx_zero_eob                | 0           | 1           | 1           | 1           | Skip IST candidates of intra luma once the primary coding has `eob` = 0.                   |
-| skip_tx_search_prev_no_coeff          | 0           | 1           | 1           | 1           | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.                   |
-| prune_tx_rd_eval_sec_tx_sse           | 0           | 1           | 1           | 1           | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost.     |
-| skip_pixel_dist_calc_using_tx_dist    | 1           | 1           | 1           | 1           | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
-| use_tx_result_cache_qidx_th           | 210         | 210         | 210         | 210         | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).                    |
-| intra_idtx_off                        | 1           | 1           | 1           | 1           | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                      |
-| satd_early_exit_th_intra / _inter (%) | 0 / 0       | 5 / 3       | 5 / 2       | 4 / 1       | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                       |
-| inter_axis_search                     | 0           | 0           | 0           | 0           | Inter luma axis search (step 6 above), off at every level.                                 |
-| skip_tx_search                        | 0           | 0           | 0           | 0           | Level 6 only, not used by the supported presets.                                           |
+| **Signal**                            | **1** | **2**   | **3** | **4** | **6** | **Description**                                                                            |
+| ------------------------------------- | ----- | ------- | ----- | ----- | ----- | ------------------------------------------------------------------------------------------ |
+| enabled                               | 1     | 1       | 1     | 1     | 1     | TX type search in MDS3.                                                                    |
+| prune_ist_stx_zero_eob                | 0     | 0       | 1     | 1     | 1     | Skip IST candidates of intra luma once the primary coding has `eob` = 0.                   |
+| skip_tx_search_prev_no_coeff          | 0     | 0       | 1     | 1     | 1     | Skip the MDS3 type search when the MDS1 luma coding had no coefficients.                   |
+| prune_tx_rd_eval_sec_tx_sse           | 0     | 0       | 1     | 1     | 1     | Skip an IST candidate when the energy it leaves uncoded already exceeds the best cost.     |
+| skip_pixel_dist_calc_using_tx_dist    | 1     | 1       | 1     | 1     | 1     | Skip the pixel-domain distortion when the transform-domain estimate exceeds the best cost. |
+| use_tx_result_cache_qidx_th           | 210   | 210     | 210   | 210   | 210   | Transform result cache below this q-index (8-bit scale, +48 at 10-bit).                    |
+| intra_idtx_off                        | 1     | 1       | 1     | 1     | 1     | Remove IDTX from the intra mask (IDTX is only reachable through FSC).                      |
+| satd_early_exit_th_intra / _inter (%) | 0 / 0 | 0 / 0   | 5 / 3 | 5 / 2 | 4 / 1 | SATD early exit (step 4 above); 0 is off, lower values exit earlier.                       |
+| inter_axis_search                     | 0     | 0       | 0     | 0     | 0     | Inter luma axis search (step 6 above), off at every level.                                 |
+| pre_trellis_exit_th_best / _empty (%) | 0 / 0 | 25 / 40 | 0 / 0 | 0 / 0 | 0 / 0 | Exit before the trellis (step 4 above); 0 is off, lower values exit earlier.               |
+| skip_tx_search                        | 0     | 0       | 0     | 0     | 0     | Level 7 only, not used by the supported presets.                                           |
 
-Level 4 is level 5 with an intra SATD threshold of 5 and level 6 adds
+Level 5 is level 6 with an intra SATD threshold of 5 and level 7 adds
 `skip_tx_search`; no supported preset uses them.
 
 ##### Table 5. TX partition search levels (`set_txs_controls()`).
 
-| **Signal**                              | **1**      | **2**      | **3**      | **4**      | **5**      | **6**      | **7** | **8**      |
-| --------------------------------------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ----- | ---------- |
-| Intra TX partition search               | All frames | All frames | Base layer | Base layer | Base layer | Base layer | Off   | Base layer |
-| intra_restrict_tx_partition_type_search | 0          | 0          | 0          | 0          | 0          | 0          | 0     | 3          |
-| intra_prune_tx_part_rd_eval             | 0          | 4          | 4          | 2          | 1          | 1          | 0     | 1          |
-| restrict_tx_partition_type_search       | 0          | 0          | 0          | 0          | 1          | 2          | 2     | 3          |
-| txb_split_cap                           | 0          | 0          | 0          | 0          | 0          | 0          | 1     | 0          |
-| prune_inter_tx_part_rd_eval             | 0          | 0          | 0          | 1          | 1          | 1          | 1     | 1          |
-| prune_tx_part_stationarity              | 0          | 0          | 0          | 2          | 2          | 2          | 2     | 2          |
-| adaptive_tx_partition_type_search_idx   | 0          | 5          | 5          | 5          | 5          | 5          | 5     | 5          |
-| aspect_ratio_th                         | 0          | 4          | 4          | 4          | 4          | 4          | 4     | 4          |
-| disable_multiway_tx_part_in_rough_mode  | 0          | 1          | 1          | 1          | 1          | 1          | 1     | 1          |
-| tx_part_reuse_level                     | 0          | 0          | 0          | 1          | 1          | 1          | 2     | 1          |
-| early_mds_inter_level                   | -1         | 3          | 3          | 3          | 3          | 3          | 3     | 3          |
+| **Signal**                                      | **1**      | **2**      | **3**      | **4**      | **5**      | **6**      | **7**      | **8**      | **9** | **10**     |
+| ----------------------------------------------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ---------- | ----- | ---------- |
+| Intra TX partition search                       | All frames | All frames | All frames | All frames | Base layer | Base layer | Base layer | Base layer | Off   | Base layer |
+| intra_restrict_tx_partition_type_search         | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0     | 3          |
+| intra_prune_tx_part_rd_eval                     | 0          | 0          | 0          | 4          | 4          | 2          | 1          | 1          | 0     | 1          |
+| restrict_tx_partition_type_search               | 0          | 0          | 0          | 0          | 0          | 0          | 1          | 2          | 2     | 3          |
+| txb_split_cap                                   | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 0          | 1     | 0          |
+| prune_inter_tx_part_rd_eval                     | 0          | 0          | 0          | 0          | 0          | 1          | 1          | 1          | 1     | 1          |
+| prune_tx_part_stationarity                      | 0          | 0          | 0          | 0          | 0          | 2          | 2          | 2          | 2     | 2          |
+| adaptive_tx_partition_type_search_idx           | 0          | 0          | 5          | 5          | 5          | 5          | 5          | 5          | 5     | 5          |
+| aspect_ratio_th                                 | 0          | 0          | 4          | 4          | 4          | 4          | 4          | 4          | 4     | 4          |
+| disable_multiway_tx_part_in_rough_mode          | 0          | 0          | 1          | 1          | 1          | 1          | 1          | 1          | 1     | 1          |
+| tx_part_reuse_level                             | 0          | 0          | 0          | 0          | 0          | 1          | 1          | 1          | 2     | 1          |
+| early_mds_inter_level                           | -1         | -1         | 3          | 3          | 3          | 3          | 3          | 3          | 3     | 3          |
+| mds3_inter_first                                | 0          | 1          | 1          | 0          | 0          | 0          | 0          | 0          | 0     | 0          |
+| mds3_drop_on_luma_cost                          | 0          | 1          | 1          | 0          | 0          | 0          | 0          | 0          | 0     | 0          |
+| limit_intra_tx_part, limit_inter_tx_part        | 0          | 1          | 1          | 0          | 0          | 0          | 0          | 0          | 0     | 0          |
+| intra_tx_part_exit_th / fsc_tx_part_exit_th (%) | 0 / 0      | 20 / 12    | 20 / 12    | 0 / 0      | 0 / 0      | 0 / 0      | 0 / 0      | 0 / 0      | 0 / 0 | 0 / 0      |
 
 - `restrict_tx_partition_type_search`: skip the 4-way and 5-way types unless the
-  matching HORZ/VERT type is the best so far. Level 3 (TXS level 8, inter and
+  matching HORZ/VERT type is the best so far. Level 3 (TXS level 10, inter and
   intra) tests only NONE and SPLIT: a square transform partition search.
 - `txb_split_cap`: skip the other types when NONE has no coefficients.
 - `aspect_ratio_th`: no inter TX partition search for blocks whose long side is
@@ -299,30 +311,44 @@ Level 4 is level 5 with an intra SATD threshold of 5 and level 6 adds
   values), and turns `txb_split_cap` off. `early_mds_intra_level` is also set
   to 3 but has no effect, since MDS2 never runs the intra search.
 - The inter RD prune is turned off when screen content tools are on.
+- Cost limits (levels 2 and 3, MRVS and MRS): the cost of the best mode of MDS3 so
+  far stops the search of a candidate that can no longer win. With
+  `mds3_inter_first`, the inter candidates are searched first, by increasing cost
+  (`construct_best_sorted_arrays_md_stage_3()`). With `mds3_drop_on_luma_cost`, a
+  candidate whose luma alone costs more than the best mode is dropped before its
+  final luma pass, or before its chroma (`luma_exceeds_best()`). With
+  `limit_intra_tx_part`, an intra TX partition stops once it costs more than the
+  best partition so far or than the best mode; with `limit_inter_tx_part`, an
+  inter one stops at the first TX block that puts it above its limit. With
+  `intra_tx_part_exit_th` (inter frames) and `fsc_tx_part_exit_th` (FSC pass), the
+  other partitions are not searched when the NONE cost stays above the best mode
+  even if a partition saves that percentage of it.
+- Level 1 is level 2 without the cost limits. Only lossless pictures use it
+  (`mimic_only_tx_4x4`).
 
 ##### Table 6. Levels per preset.
 
-| **Level**       | **MRS** | **MR** | **M0**                     | **M1**                     | **M2**                   | **M3**                           | **M4**                           | **M5**                           |
-| --------------- | ------- | ------ | -------------------------- | -------------------------- | ------------------------ | -------------------------------- | -------------------------------- | -------------------------------- |
-| txt_level       | 1       | 1      | 2                          | 2                          | 2                        | 3                                | 3                                | 5                                |
-| txs_level       | 1       | 2      | 3 (4 on the highest layer) | 3 (base), 4 (other layers) | 0 (6 for screen content) | 0 (6 for screen content)         | 0 (6 for screen content)         | 0 (8 for screen content)         |
-| cctx_level      | 1       | 1      | 1                          | 1                          | 1                        | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) |
-| IST in sequence | On      | On     | On                         | On                         | On                       | On                               | On                               | On                               |
+| **Level**       | **MRVS** | **MRS** | **MR** | **M0**                     | **M1**                     | **M2**                   | **M3**                           | **M4**                           | **M5**                           |
+| --------------- | -------- | ------- | ------ | -------------------------- | -------------------------- | ------------------------ | -------------------------------- | -------------------------------- | -------------------------------- |
+| txt_level       | 2        | 2       | 1      | 3                          | 3                          | 3                        | 4                                | 4                                | 6                                |
+| txs_level       | 2        | 3       | 4      | 5 (6 on the highest layer) | 5 (base), 6 (other layers) | 0 (8 for screen content) | 0 (8 for screen content)         | 0 (8 for screen content)         | 0 (10 for screen content)        |
+| cctx_level      | 1        | 1       | 1      | 1                          | 1                          | 1                        | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) | 1 (base layer), 0 (other layers) |
+| IST in sequence | On       | On      | On     | On                         | On                         | On                       | On                               | On                               | On                               |
 
 At M2 to M5 `txs_level` is 0 for every frame of natural content: there is no TX
 partition search, `tx_mode` is `TX_MODE_LARGEST` (every block uses its largest
 transform size), and `reduced_tx_part_set` is 1 in the sequence header. At M2
 to M5, screen content pictures (`sc_class1` = 1) search TX partitions with
-`TX_MODE_SELECT`: TXS level 6 at M2 to M4, and at M5 TXS level 8, a square
+`TX_MODE_SELECT`: TXS level 8 at M2 to M4, and at M5 TXS level 10, a square
 (NONE or SPLIT) TX partition search; the sequence TXS level, derived without
 the screen content class, stays 0, so `reduced_tx_part_set` is still 1. TXS
-level 7 is not used by the supported presets; level 5 is only reached through
+level 9 is not used by the supported presets; level 7 is only reached through
 the QP banding below.
 
-QP banding in `svt_aom_get_txs_level_default()` (not at MRS and MR, and not
+QP banding in `svt_aom_get_txs_level_default()` (not at MRVS to MR, and not
 for screen content pictures, `sc_class1` = 1): at M0 and M1, frames with base
-q-index of 113 or lower use at least level 5, and frames with base q-index of
-135 or lower use at least level 4. At M2 to M5, `txs_level` is 0 when the
+q-index of 113 or lower use at least level 7, and frames with base q-index of
+135 or lower use at least level 6. At M2 to M5, `txs_level` is 0 when the
 sequence q-index is 120 or lower, as it already is for natural content. The
 thresholds are on the 8-bit scale (+48 at 10-bit). 8-bit encodes run the
 transform and quantization path at 8 bits (the 8-bit views `buf_2d::buf8`,

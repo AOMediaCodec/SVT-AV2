@@ -128,7 +128,8 @@ uint8_t svt_aom_get_gdf_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_gdf_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_gdf_level_from_config(uint8_t gdf_level, int8_t config_enable_gdf, uint8_t fast_decode,
                                           ResolutionRange input_resolution);
-void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
+void    svt_aom_set_dist_based_ref_pruning_controls(RefPruningControls* ref_pruning_ctrls,
+                                                    uint8_t             dist_based_ref_pruning_level);
 
 int     get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution, uint8_t is_not_last_layer);
 int     get_partition_level_rtc(EncMode enc_mode);
@@ -143,6 +144,8 @@ void    set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level);
 void    set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_level);
 void    set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level);
 uint8_t get_inter_compound_level(EncMode enc_mode, uint8_t sc_class1);
+uint8_t get_inter_compound_level_rtc(EncMode enc_mode);
+uint8_t svt_aom_get_num_same_ref_compound(uint8_t inter_comp_mode);
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t sc_class1, bool is_not_last_layer);
 void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_base, bool is_not_last_layer, bool sc_class1,
                                               uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr);

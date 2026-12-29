@@ -1469,6 +1469,20 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
 
         // perform the txs search
         av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
+        // The luma cost is known: no final luma pass for a candidate that can no longer win
+        if (md_ctx->txs_ctrls.mds3_drop_on_luma_cost && md_ctx->md_stage == MD_STAGE_3 && md_ctx->mds_do_chroma &&
+            md_ctx->tune_ssim_level == SSIM_LVL_0 && md_ctx->txs_ref_best_rd != INT64_MAX &&
+            !xd->lossless[mbmi->segment_id] && rd_stats_txs.rate != INT_MAX) {
+            const int*    skip_cost = x->mode_costs->skip_txfm_cost[av2_get_skip_txfm_context(xd)];
+            const int64_t coded_rd  = RDCOST(x->rdmult, rd_stats_txs.rate + skip_cost[0], rd_stats_txs.dist);
+            const int64_t skip_rd   = RDCOST(x->rdmult, skip_cost[1], rd_stats_txs.sse);
+            const int64_t luma_rd   = AVMMIN(coded_rd, skip_rd);
+            if (luma_rd > md_ctx->txs_ref_best_rd) {
+                md_ctx->luma_lost      = true;
+                md_ctx->luma_lost_cost = (uint64_t)(luma_rd - md_ctx->txs_ref_best_rd) + md_ctx->txs_best_full_cost;
+                return;
+            }
+        }
     }
 
     const int lossless = xd->lossless[mbmi->segment_id];
@@ -1927,7 +1941,22 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             x->prune_tx_partition = md_ctx->mds_txs_ctrls.intra_prune_tx_part_rd_eval;
 
             RD_STATS rd_stats_txs;
+            txfm_params->svt_intra_luma_limit = md_ctx->intra_luma_limit;
             svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, INT64_MAX);
+            // The luma cost is known: no final luma pass for a candidate that can no longer win
+            if (md_ctx->txs_ctrls.mds3_drop_on_luma_cost && md_ctx->intra_luma_limit != INT64_MAX &&
+                rd_stats_txs.rate != INT_MAX) {
+                // The FSC decision does not count the TX partition rate
+                const int tx_part_rate = mbmi->fsc_mode[PLANE_TYPE_Y] ? tx_size_cost(x, plane_bsize, mbmi->tx_size) : 0;
+                const int64_t luma_rd  = RDCOST(x->rdmult, rd_stats_txs.rate - tx_part_rate, rd_stats_txs.dist);
+                if (luma_rd > md_ctx->intra_luma_limit + 8) {
+                    md_ctx->luma_lost      = true;
+                    md_ctx->luma_lost_cost = md_ctx->txs_best_full_cost == UINT64_MAX
+                        ? 0
+                        : (uint64_t)(luma_rd - md_ctx->intra_luma_limit) + md_ctx->txs_best_full_cost;
+                    return;
+                }
+            }
             // Every sub-TX's transform type is now in xd->tx_type_map; stop the per-TX callback re-searching it.
             arg.txs_searched = 1;
         } else {

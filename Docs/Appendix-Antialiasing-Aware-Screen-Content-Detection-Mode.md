@@ -166,7 +166,7 @@ doubled. It is set at M3 to M5 (`set_param_based_on_input()`: `enc_mode >= ENC_M
   `svt_aom_sig_deriv_enc_dec_default()`). The deblocking-aware partition
   search is not used (`dlk_rd_allowed()`, `product_coding_loop.c`).
 - **Transform partition search**: the QP banding of the TXS level is not
-  applied, M2 to M4 use TXS level 6 and M5 TXS level 8 (square transform
+  applied, M2 to M4 use TXS level 7 and M5 TXS level 9 (square transform
   partitions only) instead of no TXS search
   (`svt_aom_get_txs_level_default()`), and blocks with a 4:1 or larger aspect
   ratio keep the inter TX partition search

@@ -2425,6 +2425,33 @@ typedef struct {
   int64_t *best_satd;
 } TxSearchCtx;
 
+// Margin added to the IST input energy bound to cover the rounding of the
+// secondary transform kernels, as a right shift of the energy.
+#define IST_INPUT_ENERGY_MARGIN_SHIFT 5
+
+// Upper bound of the energy any secondary transform (IST) kernel can keep, from
+// the primary coefficients that the primary trial left in temp_coeff (avm)
+static AVM_INLINE int64_t get_ist_input_energy_bound(const MACROBLOCK *x, TX_SIZE tx_size, int bd) {
+  const int32_t *const coeff = x->plane[AVM_PLANE_Y].temp_coeff;
+  const int width = AVMMIN(tx_size_wide[tx_size], 32);
+  const int height = AVMMIN(tx_size_high[tx_size], 32);
+  const int sb_size = (width >= 8 && height >= 8) ? 8 : 4;
+  uint64_t energy = 0;
+  for (int r = 0; r < sb_size; ++r) {
+    for (int c = 0; c < sb_size; ++c) {
+      const int64_t v = coeff[r * width + c];
+      energy += (uint64_t)(v * v);
+    }
+  }
+  const int bd_shift = 2 * (bd - 8);
+  const int rounding = bd_shift > 0 ? 1 << (bd_shift - 1) : 0;
+  energy = (energy + rounding) >> bd_shift;
+  const int tx_shift = (MAX_TX_SCALE - av2_get_tx_scale(tx_size)) * 2;
+  energy = RIGHT_SIGNED_SHIFT(energy, tx_shift);
+  energy += energy >> IST_INPUT_ENERGY_MARGIN_SHIFT;
+  return (int64_t)energy;
+}
+
 // Evaluates one transform type candidate and updates the best candidate.
 // Returns the RD cost of the trial, or INT64_MAX when the trial was pruned before its RD cost.
 static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
@@ -2543,6 +2570,53 @@ static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
       if (pre_rd - (pre_rd >> 3) > *best_rd) {
         return INT64_MAX;
       }
+    }
+  }
+  // Exit before the trellis: the cost with the coefficients before the trellis
+  // stays above the best type so far, or above an empty TX block, even if the
+  // trellis saves the given percentage of it
+  const int exit_th_best =
+      *best_rd != INT64_MAX ? x->txt_ctrls.pre_trellis_exit_th_best : 0;
+  const int exit_th_empty = x->txt_ctrls.pre_trellis_exit_th_empty;
+  if ((exit_th_best || exit_th_empty) && ctx->plane == AVM_PLANE_Y &&
+      quant_param->use_optimize_b && !fsc_mode_in && *eob != 0) {
+    int64_t pre_dist, pre_sse;
+    dist_block_tx_domain(x, ctx->plane, ctx->block, ctx->tx_size, &pre_dist,
+                         &pre_sse);
+    // The energy that the TX type does not code (zeroed-out area) stays in the
+    // distortion
+    pre_dist += AVMMAX(ctx->block_sse - pre_sse, 0);
+    int64_t exit_rd = INT64_MAX;
+    if (exit_th_empty) {
+      exit_rd = (RDCOST(x->rdmult, 0, ctx->block_sse) / (100 - exit_th_empty) +
+                 2) * 100;
+    }
+    if (exit_th_best) {
+      exit_rd = AVMMIN(exit_rd, (*best_rd / (100 - exit_th_best) + 2) * 100);
+    }
+    int64_t pre_rd = RDCOST(x->rdmult, 0, pre_dist);
+    if (pre_rd < exit_rd) {
+      // The rate count stops at the rate that decides the exit
+      const int64_t exit_rate = (((exit_rd - pre_rd) << AV2_PROB_COST_SHIFT) /
+                                 AVMMAX(x->rdmult, 1)) +
+                                2;
+      x->svt_coeff_rate_limit = (int)AVMMIN(exit_rate, INT_MAX);
+      const int pre_rate = cost_coeffs(
+          cm, x, ctx->plane, ctx->block, ctx->tx_size, tx_type, CCTX_NONE,
+          ctx->txb_ctx, cm->features.reduced_tx_set_used);
+      x->svt_coeff_rate_limit = 0;
+      pre_rd = RDCOST(x->rdmult, pre_rate, pre_dist);
+    }
+    if (pre_rd >= exit_rd) {
+      if (*best_rd != INT64_MAX) return INT64_MAX;
+      // No type is coded yet: code the TX block empty
+      const int num_coeffs = av2_get_max_eob(ctx->tx_size);
+      memset(mb_plane->qcoeff + BLOCK_OFFSET(ctx->block), 0,
+             num_coeffs * sizeof(tran_low_t));
+      memset(mb_plane->dqcoeff + BLOCK_OFFSET(ctx->block), 0,
+             num_coeffs * sizeof(tran_low_t));
+      *eob = 0;
+      mb_plane->txb_entropy_ctx[ctx->block] = 0;
     }
   }
   int rate_cost = 0;
@@ -3009,6 +3083,16 @@ static AVM_FORCE_INLINE int64_t evaluate_tx_candidate(
     if (tx_cache_hit && (tx_cache_winner.primary_tx != primary_tx_type ||
                          tx_cache_winner.sec_tx == 0)) {
       continue;
+    }
+
+    // Skip all IST trials of this primary type with one check. Any IST kernel
+    // keeps at most the energy of the low-frequency region of the primary
+    // coefficients, and everything else becomes distortion (avm).
+    if (!is_fsc && !is_lossless && best_rd != INT64_MAX) {
+      const int64_t ist_energy = get_ist_input_energy_bound(x, tx_size, xd->bd);
+      if (RDCOST(x->rdmult, 0, AVMMAX(block_sse - ist_energy, 0)) > best_rd) {
+        continue;
+      }
     }
 
     // Secondary transform (IST) search (stx > 0).
@@ -3881,8 +3965,13 @@ static void select_tx_partition_type(
           RDCOST(x->rdmult, partition_rd_stats.rate, partition_rd_stats.dist);
 
       // Terminate early if the rd cost is higher than the best so far
-      if (tmp_rd > best_rd) {
+      const bool limit_txs = x->txfm_search_params.mds_txs_ctrls.limit_inter_tx_part;
+      if (tmp_rd > best_rd ||
+          (limit_txs && type != TX_PARTITION_NONE &&
+           tmp_rd > x->txfm_search_params.svt_tx_part_ref_rd)) {
         tmp_rd = INT64_MAX;
+        // The other TX blocks only add cost
+        if (limit_txs) break;
         continue;
       }
 
@@ -4106,6 +4195,17 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
   x->rd_model = FULL_TXFM_RD;
   int64_t cur_rd = INT64_MAX;
   const bool is_rect = is_rect_tx(max_tx_size);
+  // Cost limit of the block on the scale of cur_rd (with the skip_txfm flag),
+  // and a few units of slack for the rounding of the costs
+  const TxsControls *const txs_ctrls = &txfm_params->mds_txs_ctrls;
+  const int64_t block_limit =
+      txfm_params->svt_intra_luma_limit == INT64_MAX
+          ? INT64_MAX
+          : txfm_params->svt_intra_luma_limit + 8 +
+                RDCOST(x->rdmult,
+                       x->mode_costs
+                           ->skip_txfm_cost[av2_get_skip_txfm_context(xd)][0],
+                       0);
 
   uint16_t *const svt_cand_luma_buf = xd->plane[AVM_PLANE_Y].dst.buf;
   const int svt_cand_luma_stride = xd->plane[AVM_PLANE_Y].dst.stride;
@@ -4189,7 +4289,14 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     }
 
     RD_STATS this_rd_stats;
-    cur_rd = av2_uniform_txfm_yrd(cm, x, &this_rd_stats, ref_best_rd, bs,
+    // A partition stops once it costs more than the best one so far or than the
+    // limit of the block. NONE is always costed in full: the ranking below
+    // needs it
+    const int64_t type_limit =
+        !txs_ctrls->limit_intra_tx_part || type == TX_PARTITION_NONE
+            ? ref_best_rd
+            : AVMMIN(best_rd, block_limit);
+    cur_rd = av2_uniform_txfm_yrd(cm, x, &this_rd_stats, type_limit, bs,
                                   cur_tx_size, FTXS_NONE,
                                   txfm_params->svt_skip_trellis);
 
@@ -4222,6 +4329,21 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
       if (x->top_tx_part_rd[rank] != INT64_MAX &&
           cur_rd > x->top_tx_part_rd[rank])
         break;
+    }
+    // NONE costs so much more than the limit that no partition can bring the
+    // block back: the FSC pass against the regular one, and an intra candidate
+    // against the best inter mode. Not where intra modes compete with each
+    // other (intra picture, intra region): there a partition often turns the
+    // decision
+    if (type == TX_PARTITION_NONE && block_limit != INT64_MAX &&
+        cur_rd != INT64_MAX) {
+      const int exit_th =
+          mbmi->fsc_mode[xd->tree_type == CHROMA_PART]
+              ? txs_ctrls->fsc_tx_part_exit_th
+          : !frame_is_intra_only(cm) && xd->tree_type == SHARED_PART
+              ? txs_ctrls->intra_tx_part_exit_th
+              : 0;
+      if (exit_th && cur_rd / 100 * (100 - exit_th) > block_limit) break;
     }
   }
 
@@ -4296,9 +4418,16 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
               xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
                   cm->seq_params.enable_fsc);
   int dummy = 0;
+  // With limit_intra_tx_part the search of an intra luma TX block is always complete
+  // (its result goes to the TX cache): the limit acts between the TX blocks
+  const int64_t txb_ref_rd =
+      !is_inter && plane == AVM_PLANE_Y &&
+              x->txfm_search_params.mds_txs_ctrls.limit_intra_tx_part
+          ? INT64_MAX
+          : args->best_rd - args->current_rd;
   search_tx_type(cm, x, plane, block, blk_row, blk_col, plane_bsize, tx_size,
                  &dummy, &txb_ctx, args->ftxs_mode, args->skip_trellis,
-                 args->best_rd - args->current_rd, &this_rd_stats);
+                 txb_ref_rd, &this_rd_stats);
 
   if (this_rd_stats.dist == INT64_MAX || this_rd_stats.rate == INT_MAX) {
     args->exit_early = 1;
@@ -4374,8 +4503,17 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
   const int skip_txfm_rate = mode_costs->skip_txfm_cost[skip_ctx][1];
   const int64_t skip_txfm_rd =
       is_inter ? RDCOST(x->rdmult, skip_txfm_rate, 0) : INT64_MAX;
-  const int64_t no_this_rd =
+  int64_t no_this_rd =
       is_inter ? RDCOST(x->rdmult, no_skip_txfm_rate + tx_size_rate, 0) : 0;
+  // The limit of an intra block counts the side rate as well (the FSC decision
+  // does not count the TX partition rate)
+  if (!is_inter && x->txfm_search_params.mds_txs_ctrls.limit_intra_tx_part &&
+      ref_best_rd != INT64_MAX) {
+    const int side_rate =
+        no_skip_txfm_rate +
+        (mbmi->fsc_mode[xd->tree_type == CHROMA_PART] ? 0 : tx_size_rate);
+    no_this_rd = AVMMAX(RDCOST(x->rdmult, side_rate, 0) - 8, 0);
+  }
   if (xd->lossless[mbmi->segment_id]) {
     get_tx_partition_sizes(mbmi->tx_partition_type[0], TX_4X4, &mbmi->txb_pos,
                            mbmi->sub_txs /*, xd->error_info*/);

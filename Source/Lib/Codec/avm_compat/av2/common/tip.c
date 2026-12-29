@@ -2724,6 +2724,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     pcs->ppcs->avg_qp = (cm->quant_params.base_qindex + 2) >> 2;
     pcs->intra_coded_area = 0;
     pcs->hp_coded_area = 0;
+    pcs->far_coded_area = UINT64_MAX;
     pcs->skip_coded_area = (uint32_t)(pcs->ppcs->aligned_width * pcs->ppcs->aligned_height);
     //SVT_LOG("TIP OUTPUT poc=%llu tip_sse=%lld tip_rate=%lld tip_first=%d\n", (unsigned long long)pcs->picture_number,
     //    (long long)tip->sse, (long long)tip->rate, pcs->tip_first_skip);

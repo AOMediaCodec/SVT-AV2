@@ -1336,7 +1336,11 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
 
     const int        fsc_ctx      = get_fsc_mode_ctx(xd, mbmi->region_type == INTRA_REGION);
     const int* const flag_cost    = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
-    const uint64_t   regular_cost = fsc_luma_rd_cost(pcs, ctx, flag_cost[0]);
+    // The regular luma is not coded if it already costs more than the best mode
+    const bool     regular_lost      = ctx->luma_lost;
+    const uint64_t regular_lost_cost = ctx->luma_lost_cost;
+    const uint64_t regular_cost      = regular_lost ? UINT64_MAX : fsc_luma_rd_cost(pcs, ctx, flag_cost[0]);
+    ctx->luma_lost                   = false;
 
     // Save the regular luma coding (only the entries of this block)
     const MB_MODE_INFO save_mbmi = *mbmi;
@@ -1370,10 +1374,25 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     mbmi->fsc_mode[PLANE_TYPE_Y] = 1;
     x->svt_rdoq_rate[0]          = 0;
     copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_Y, AVM_PLANE_Y);
+    // FSC has to beat both the regular luma and the best mode
+    if (ctx->txs_ctrls.limit_intra_tx_part && ctx->md_stage == MD_STAGE_3) {
+        const uint32_t rdmult  = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+        const int64_t  flag_rd = RDCOST(rdmult, flag_cost[1], 0);
+        int64_t        limit   = ctx->intra_luma_limit;
+        if (limit != INT64_MAX) {
+            limit += (int64_t)RDCOST(rdmult, flag_cost[0], 0) - flag_rd + 2;
+        }
+        if (!regular_lost) {
+            limit = MIN(limit, (int64_t)regular_cost - flag_rd + 2);
+        }
+        ctx->intra_luma_limit = limit;
+    }
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, AVM_PLANE_Y, OUTPUT_ENABLED, y_optimize_b);
-    const uint64_t fsc_cost = fsc_luma_rd_cost(pcs, ctx, flag_cost[1]);
+    const bool     fsc_lost = ctx->luma_lost;
+    const uint64_t fsc_cost = fsc_lost ? UINT64_MAX : fsc_luma_rd_cost(pcs, ctx, flag_cost[1]);
+    ctx->luma_lost          = false;
 
-    if (fsc_cost < regular_cost) {
+    if (!fsc_lost && fsc_cost < regular_cost) {
         cand_bf->cand->mbmi.fsc_mode[PLANE_TYPE_Y] = 1;
         cand_bf->fast_luma_rate += flag_cost[1] - flag_cost[0];
         return;
@@ -1399,6 +1418,10 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         }
     }
     svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
+    ctx->luma_lost = regular_lost;
+    if (regular_lost) {
+        ctx->luma_lost_cost = MIN(ctx->luma_lost_cost, regular_lost_cost);
+    }
 }
 
 /*
@@ -1487,6 +1510,56 @@ static void av2_search_uv_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
     ctx->uv_intra_comp_only               = saved_comp_only;
 }
 
+// MDS3: true when the luma of the candidate alone costs more than the best mode so far. The chroma only adds
+// cost, so the candidate cannot win (avm av2_txfm_search()).
+static bool luma_exceeds_best(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                              const BlockLocation* loc, bool is_inter) {
+    MACROBLOCK* const   x    = ctx->av2x;
+    MACROBLOCKD* const  xd   = &x->e_mbd;
+    const MB_MODE_INFO* mbmi = xd->mi[0];
+    if (ctx->md_stage != MD_STAGE_3 || !ctx->txs_ctrls.mds3_drop_on_luma_cost || !ctx->mds_do_chroma ||
+        ctx->txs_best_full_cost == UINT64_MAX || ctx->tune_ssim_level != SSIM_LVL_0 || xd->tree_type != SHARED_PART ||
+        xd->lossless[mbmi->segment_id]) {
+        return false;
+    }
+    const SpatialFullDistType dist_fn = ctx->hbd_md ? md_full_dist_16bit : md_full_dist_8bit;
+    PictureBufferDesc* const  src     = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    const uint32_t            y_w     = md_dist_extent(pcs, 0, 0, ctx->blk_org_x, ctx->blk_geom->bwidth);
+    const uint32_t            y_h     = md_dist_extent(pcs, 0, 1, ctx->blk_org_y, ctx->blk_geom->bheight);
+    const uint32_t            rdmult  = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts* const    costs   = &ctx->md_rate_est_ctx->mode_costs;
+    int64_t                   dist    = (int64_t)dist_fn(src->y_buffer,
+                                                         loc->input_origin_index,
+                                                         src->y_stride,
+                                                         cand_bf->recon->y_buffer,
+                                                         0,
+                                                         cand_bf->recon->y_stride,
+                                                         y_w,
+                                                         y_h);
+    dist                              = (int64_t)svt_aom_sse_to_8bit((uint64_t)dist << 4, ctx->hbd_md);
+    int      rate = (int)cand_bf->fast_luma_rate + x->svt_rdoq_rate[0] + av2_tx_partition_rate(pcs->ppcs->av2_cm, x);
+    uint64_t cost;
+    if (is_inter) {
+        const int skip_ctx  = av2_get_skip_txfm_context(xd);
+        int64_t   sse       = (int64_t)dist_fn(src->y_buffer,
+                                               loc->input_origin_index,
+                                               src->y_stride,
+                                               cand_bf->pred->y_buffer,
+                                               0,
+                                               cand_bf->pred->y_stride,
+                                               y_w,
+                                               y_h);
+        sse                 = (int64_t)svt_aom_sse_to_8bit((uint64_t)sse << 4, ctx->hbd_md);
+        const uint64_t code = RDCOST(rdmult, rate + costs->skip_txfm_cost[skip_ctx][0], dist);
+        const uint64_t skip = RDCOST(rdmult, (int)cand_bf->fast_luma_rate + costs->skip_txfm_cost[skip_ctx][1], sse);
+        cost                = svt_refinemv_biased_cost(cand_bf, MIN(code, skip));
+    } else {
+        cost = RDCOST(rdmult, rate, dist);
+    }
+    ctx->luma_lost_cost = cost;
+    return cost > ctx->txs_best_full_cost;
+}
+
 // The luma and the chroma are coded at the MD bit depth, in place in cand_bf->recon
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
@@ -1513,9 +1586,22 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     }
     copy_cand_pred_to_cand_recon(ctx, xd, cand_bf, AVM_PLANE_Y, AVM_PLANE_Y);
     aim_xd_dst_to(ctx, xd, cand_bf->recon, AVM_PLANE_Y, AVM_PLANE_Y);
+    // Limit of the luma: the best full cost of the stage minus the luma mode rate (the chroma only adds cost)
+    ctx->intra_luma_limit = INT64_MAX;
+    if ((ctx->txs_ctrls.limit_intra_tx_part || ctx->txs_ctrls.mds3_drop_on_luma_cost) && ctx->md_stage == MD_STAGE_3 &&
+        ctx->txs_best_full_cost < MAX_MODE_COST && ctx->tune_ssim_level == SSIM_LVL_0) {
+        const uint32_t rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+        ctx->intra_luma_limit = (int64_t)ctx->txs_best_full_cost - (int64_t)RDCOST(rdmult, cand_bf->fast_luma_rate, 0);
+    }
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
     if (fsc_search_allowed(pcs, ctx, xd->mi[0])) {
         fsc_search(pcs, ctx, cand_bf, y_optimize_b);
+    }
+    ctx->intra_luma_limit = INT64_MAX;
+    if (ctx->luma_lost || luma_exceeds_best(pcs, ctx, cand_bf, loc, false)) {
+        ctx->cfl_win_valid = false;
+        ctx->luma_lost     = true;
+        return;
     }
 
     // Chroma intra mode search: every chroma mode, then CfL / MHCCP below
@@ -1803,6 +1889,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
         xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
 
+        ctx->luma_lost = false;
         // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
         ctx->txs_ref_best_rd = INT64_MAX;
         if (ctx->mds_txs_ctrls.inter_enabled &&
@@ -1833,6 +1920,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             ctx->cand_tx_part_reuse = 0;
             if (skip_txs_search) {
                 ctx->mds_txs_ctrls.inter_enabled = 1;
+            }
+            if (ctx->luma_lost || luma_exceeds_best(pcs, ctx, cand_bf, loc, true)) {
+                ctx->luma_lost        = true;
+                *(cand_bf->full_cost) = MAX(ctx->luma_lost_cost, ctx->txs_best_full_cost + 1);
+                return;
             }
             if (ctx->mds_do_chroma) {
                 bool bawp_uv_rd_done = false;
@@ -1866,6 +1958,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
+            if (ctx->luma_lost) {
+                *(cand_bf->full_cost) = MAX(ctx->luma_lost_cost, ctx->txs_best_full_cost + 1);
+                return;
+            }
         }
 
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
