@@ -118,7 +118,6 @@ differently from the encoder, or had no effect on the output.
 | `--enable-qm 1`                                                                                                                | Not applied to the bitstream.                                                                                       |
 | `--max-tx-size 32`                                                                                                             | Not applied.                                                                                                        |
 | `--scd 1`                                                                                                                      | Scene changes are handled in mode decision; no key frame is inserted.                                               |
-| `--color-primaries`, `--transfer-characteristics`, `--matrix-coefficients`, `--color-range`, `--chroma-sample-position`        | Accepted, but ignored with a warning: the AV2 content interpretation OBU is not implemented.                        |
 
 ## Options
 
@@ -254,10 +253,10 @@ differently from the encoder, or had no effect on the output.
 | Option                       | Config file key           | Description                                                                                                          |
 | ---------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `--color-help`               | -                         | Metadata help from user guide Appendix A.2                                                                           |
-| `--color-primaries`          | `ColorPrimaries`          | Color primaries, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-12, 22]                   |
-| `--transfer-characteristics` | `TransferCharacteristics` | Transfer characteristics, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-22]              |
-| `--matrix-coefficients`      | `MatrixCoefficients`      | Matrix coefficients, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-14]                   |
-| `--color-range`              | `ColorRange`              | Color range, not signaled in the bitstream yet, default is 0 [0: Studio, 1: Full]                                    |
+| `--color-primaries`          | `ColorPrimaries`          | Color primaries, refer to --color-help. Default is 2 [0-12, 22]                                                      |
+| `--transfer-characteristics` | `TransferCharacteristics` | Transfer characteristics, refer to --color-help. Default is 2 [0-22]                                                 |
+| `--matrix-coefficients`      | `MatrixCoefficients`      | Matrix coefficients, refer to --color-help. Default is 2 [0-14]                                                      |
+| `--color-range`              | `ColorRange`              | Color range, default is 0 [0: Studio, 1: Full]                                                                       |
 | `--chroma-sample-position`   | `ChromaSamplePosition`    | Chroma sample position, default is 'unknown' ['unknown', 'vertical'/'left', 'colocated'/'topleft']                   |
 | `--mastering-display`        | `MasteringDisplay`        | Mastering display metadata in the format of "G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min)", HDR metadata is not supported yet |
 | `--content-light`            | `ContentLightLevel`       | Set content light level in the format of "max_cll,max_fall", HDR metadata is not supported yet                       |

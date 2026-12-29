@@ -103,12 +103,12 @@ ffmpeg -i input.y4m -pix_fmt yuv420p10le -f yuv4mpegpipe -strict -1 - | svtav2 -
 
 ## Can I encode HDR video?
 
-SVT-AV2 can encode 10-bit PQ or HLG content, but it does not signal the color
-description (primaries, transfer characteristics, matrix coefficients, range)
-or the HDR metadata (mastering display, content light level) in the bitstream
-yet. The color options are ignored with a warning and `--mastering-display` and
-`--content-light` are rejected. A player must get this information elsewhere to
-display the video correctly.
+SVT-AV2 can encode 10-bit PQ or HLG content and signals the color description
+(primaries, transfer characteristics, matrix coefficients, range) given with the
+color options, for example `--color-primaries bt2020 --transfer-characteristics
+hlg --matrix-coefficients bt2020-ncl`. It does not write the HDR metadata
+(mastering display, content light level) yet: `--mastering-display` and
+`--content-light` are rejected.
 
 ## Is film grain synthesis supported?
 

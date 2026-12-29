@@ -57,9 +57,9 @@ options and the library API can change between commits.
   (`--num-views`), in random access with CRF or CQP; see
   [Multi-View Coding](Docs/Appendix-Multi-View.md).
 - **Output:** IVF (default) or raw OBUs.
-- **Not supported yet:** film grain synthesis, HDR metadata, color description
-  signaling, resize and reference scaling, switch frames, lossless coding and
-  segmentation (`--aq-mode 1`, ROI maps). The encoder rejects these options;
+- **Not supported yet:** film grain synthesis, HDR metadata, resize and
+  reference scaling, switch frames, lossless coding and segmentation
+  (`--aq-mode 1`, ROI maps). The encoder rejects these options;
   see [Parameters](Docs/Parameters.md#not-supported-yet).
 
 [AV2 Feature Support](Docs/AV2-Feature-Support.md) lists which AV2 coding tools

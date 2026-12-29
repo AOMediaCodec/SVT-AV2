@@ -1005,14 +1005,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     if (config->pred_structure == ALL_INTRA) {
         SVT_WARN("All intra coding is experimental in SVT-AV2, random access is the supported mode\n");
     }
-    if (config->color_primaries != SVT_CICP_CP_UNSPECIFIED ||
-        config->transfer_characteristics != SVT_CICP_TC_UNSPECIFIED ||
-        config->matrix_coefficients != SVT_CICP_MC_UNSPECIFIED || config->color_range != SVT_CR_STUDIO_RANGE ||
-        config->chroma_sample_position != SVT_CSP_UNKNOWN) {
-        SVT_WARN(
-            "Color description is not signaled in the bitstream yet (the AV2 content interpretation OBU is not "
-            "implemented); the values are ignored\n");
-    }
 
     for (uint32_t i = 0; i < config->frame_scale_evts.evt_num; i++) {
         const uint32_t denom    = config->frame_scale_evts.resize_denoms ? config->frame_scale_evts.resize_denoms[i]

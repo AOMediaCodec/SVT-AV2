@@ -926,6 +926,112 @@ SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* sc
 }
 
 /* =========================================================================
+ * AV2 content interpretation OBU writer (color description and chroma sample position)
+ * Ported from AVM v1.0.0 av2/encoder/bitstream_ci.c and av2/encoder/encoder.c
+ * ========================================================================= */
+
+/* Code of a common color description, 0 when the three values are coded explicitly */
+static int get_color_description_idc(const SvtAv2EncConfiguration* cfg) {
+    static const struct {
+        uint8_t cp, tc, mc, idc;
+    } color_descriptions[] = {
+        {SVT_CICP_CP_BT_709, SVT_CICP_TC_BT_709, SVT_CICP_MC_BT_709, 1}, /* BT.709 SDR */
+        {SVT_CICP_CP_BT_2020, SVT_CICP_TC_SMPTE_2084, SVT_CICP_MC_BT_2020_NCL, 2}, /* BT.2100 PQ */
+        {SVT_CICP_CP_BT_2020, SVT_CICP_TC_HLG, SVT_CICP_MC_BT_2020_NCL, 3}, /* BT.2100 HLG */
+        {SVT_CICP_CP_BT_709, SVT_CICP_TC_SRGB, SVT_CICP_MC_IDENTITY, 4}, /* sRGB */
+        {SVT_CICP_CP_BT_709, SVT_CICP_TC_SRGB, SVT_CICP_MC_BT_470_B_G, 5}, /* sYCC */
+    };
+
+    for (size_t i = 0; i < sizeof(color_descriptions) / sizeof(color_descriptions[0]); i++) {
+        if ((int)cfg->color_primaries == color_descriptions[i].cp &&
+            (int)cfg->transfer_characteristics == color_descriptions[i].tc &&
+            (int)cfg->matrix_coefficients == color_descriptions[i].mc) {
+            return color_descriptions[i].idc;
+        }
+    }
+    return 0;
+}
+
+/*
+ * AV2 value of the chroma sample position, -1 when it is not signaled. The API uses the AV1 values. In AV2, 0 is left
+ * and 2 is top left, which does not exist for 4:2:2.
+ */
+static int get_ci_chroma_sample_position(const SvtAv2EncConfiguration* cfg) {
+    const bool is_420 = cfg->encoder_color_format == SVT_YUV420;
+    if (!is_420 && cfg->encoder_color_format != SVT_YUV422) {
+        return -1;
+    }
+    switch (cfg->chroma_sample_position) {
+    case SVT_CSP_VERTICAL:
+        return 0;
+    case SVT_CSP_COLOCATED:
+        return is_420 ? 2 : 0;
+    default:
+        return -1;
+    }
+}
+
+/* Returns the number of bytes written, 0 when every value is the default and no OBU is needed */
+static uint32_t write_content_interpretation_obu(const SvtAv2EncConfiguration* cfg, uint8_t* const dst) {
+    const bool color_description_present = cfg->color_primaries != SVT_CICP_CP_UNSPECIFIED ||
+        cfg->transfer_characteristics != SVT_CICP_TC_UNSPECIFIED ||
+        cfg->matrix_coefficients != SVT_CICP_MC_UNSPECIFIED || cfg->color_range != SVT_CR_STUDIO_RANGE;
+    const int chroma_sample_position = get_ci_chroma_sample_position(cfg);
+    if (!color_description_present && chroma_sample_position < 0) {
+        return 0;
+    }
+
+    struct avm_write_bit_buffer wb = {dst, 0};
+    avm_wb_write_literal(&wb, 0, 2); /* ci_scan_type_idc: unspecified */
+    avm_wb_write_bit(&wb, color_description_present);
+    avm_wb_write_bit(&wb, chroma_sample_position >= 0);
+    avm_wb_write_bit(&wb, 0); /* ci_aspect_ratio_info_present_flag */
+    avm_wb_write_bit(&wb, 0); /* ci_timing_info_present_flag */
+    avm_wb_write_literal(&wb, 0, 2); /* ci_reserved_2bit */
+
+    if (color_description_present) {
+        const int color_description_idc = get_color_description_idc(cfg);
+        avm_wb_write_rice_golomb(&wb, (uint32_t)color_description_idc, 2);
+        if (color_description_idc == 0) {
+            avm_wb_write_literal(&wb, cfg->color_primaries, 8);
+            avm_wb_write_literal(&wb, cfg->transfer_characteristics, 8);
+            avm_wb_write_literal(&wb, cfg->matrix_coefficients, 8);
+        }
+        avm_wb_write_bit(&wb, cfg->color_range == SVT_CR_FULL_RANGE);
+    }
+    if (chroma_sample_position >= 0) {
+        /* One value per field, as the scan type is not progressive (1) */
+        avm_wb_write_uvlc(&wb, (uint32_t)chroma_sample_position);
+        avm_wb_write_uvlc(&wb, (uint32_t)chroma_sample_position);
+    }
+
+    avm_wb_write_bit(&wb, 0); /* ci_extension_present_flag */
+    av2_add_trailing_bits(&wb);
+    return avm_wb_bytes_written(&wb);
+}
+
+SvtErrorType svt_avm_encode_ci(Bitstream* bitstream_ptr, SequenceControlSet* scs) {
+    OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
+    uint8_t*             data                 = output_bitstream_ptr->buffer_av1;
+
+    const uint32_t obu_header_size  = write_obu_header_avm(OBU_CONTENT_INTERPRETATION, 0, 0, data);
+    const uint32_t obu_payload_size = write_content_interpretation_obu(&scs->static_config, data + obu_header_size);
+    if (obu_payload_size == 0) {
+        return SVT_ErrorNone;
+    }
+
+    const size_t length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
+    if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
+        assert(0);
+        return SVT_ErrorBadParameter;
+    }
+
+    data += obu_header_size + obu_payload_size + length_field_size;
+    output_bitstream_ptr->buffer_av1 = data;
+    return SVT_ErrorNone;
+}
+
+/* =========================================================================
  * AV2 layer configuration record OBU writer (local LCR)
  * Ported from the local LCR path of AVM v1.0.0 av2/encoder/bitstream_lcr.c
  * ========================================================================= */
