@@ -26,8 +26,8 @@ import platform
 import re
 from dataclasses import dataclass, field
 
-# Presets that are supported and therefore swept. MRS (-2) and MR (-1) are the research presets.
-SUPPORTED_PRESETS = [-2, -1, 0, 1, 2, 3, 4, 5]
+# Presets that are supported and therefore swept. MRVS (-3), MRS (-2) and MR (-1) are the research presets.
+SUPPORTED_PRESETS = [-3, -2, -1, 0, 1, 2, 3, 4, 5]
 PRESETS = {"check": SUPPORTED_PRESETS, "quick": [5], "full": SUPPORTED_PRESETS}
 
 # Extra synthetic inputs: name -> (width, height, bit depth[, chroma format, 420 by default]).
@@ -118,7 +118,7 @@ for p in SUPPORTED_PRESETS:
 for p in (6, 8, 11, 13, 20):
     case("preset=%d_clamped" % p, ["--preset", str(p)], "conform", preset_arg=False,
          warn=r"preset .*M5")
-for p in (-3, -128, 128):
+for p in (-4, -128, 128):
     case("preset=%d" % p, ["--preset", str(p)], "reject", preset_arg=False)
 
 # ---------------------------------------------------------------------------

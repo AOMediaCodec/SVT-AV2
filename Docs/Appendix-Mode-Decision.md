@@ -335,8 +335,8 @@ preset (`--preset`).
 
 ## 3. Optimization of the algorithm
 
-Only presets MRS (-2), MR (-1) and M0 to M5 are supported; higher presets are
-mapped to M5. The
+Only presets MRVS (-3), MRS (-2), MR (-1) and M0 to M5 are supported; higher
+presets are mapped to M5. The
 default prediction structure is random access. Low delay (without `--rtc`)
 uses the same settings; all intra uses the `*_allintra` functions and is
 experimental. rtc is not supported.

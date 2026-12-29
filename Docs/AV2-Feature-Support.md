@@ -12,9 +12,9 @@ need to know what the encoder produces, and what is still missing.
   (<https://github.com/AOMediaCodec/avm>), the AV2 reference decoder and the
   first AV2 release. The decoder must reproduce the encoder reconstruction
   bit-exactly. See [test/param_check](../test/param_check/README.md).
-- Supported presets are **MRS (-2), MR (-1), M0, M1, M2, M3, M4 and M5**. The
-  default is M5, and faster presets are mapped to M5. Random access is the
-  supported prediction structure; low delay and all intra are experimental.
+- Supported presets are **MRVS (-3), MRS (-2), MR (-1), M0, M1, M2, M3, M4 and
+  M5**. The default is M5, and faster presets are mapped to M5. Random access is
+  the supported prediction structure; low delay and all intra are experimental.
 - 8-bit and 10-bit input, in 4:2:0, 4:2:2 or 4:4:4. 4:2:2 and 4:4:4 use the
   same tools as 4:2:0, with intra blocks limited to 64x64 (see
   [2.4](#24-formats-profiles-and-levels)).

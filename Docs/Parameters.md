@@ -40,8 +40,10 @@ its parameter table in a few seconds.
 
 ## Scope
 
-- **Presets:** MRS (-2), MR (-1), M0, M1, M2, M3, M4, M5. Presets above 5 are
-  mapped to 5 with a warning. The default is 5.
+- **Presets:** MRVS (-3), MRS (-2), MR (-1), M0, M1, M2, M3, M4, M5. Presets
+  above 5 are mapped to 5 with a warning. The default is 5. MRVS currently uses
+  the same settings as MRS: what the documentation says about MRS also applies
+  to MRVS.
 - **Prediction structures:** random access (default) is supported. Low delay
   (`--pred-struct 1`) and all intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`)
   are experimental and print a warning. Real-time mode (`--rtc 1`) is rejected.
@@ -83,7 +85,7 @@ prints a warning.
 | Situation                                                                          | What happens                                                                                                                                          |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--preset` above 5                                                                 | Mapped to 5.                                                                                                                                          |
-| All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -2` or `-1` | Mapped to preset 0. Presets 6 to 9 are kept in all intra, and presets above 9 are mapped to 9.                                                        |
+| All intra (`--pred-struct 0`, `--keyint 1`, `--avif 1`) with `--preset -3` to `-1` | Mapped to preset 0. Presets 6 to 9 are kept in all intra, and presets above 9 are mapped to 9.                                                        |
 | `--tune 3` (IQ) or `--tune 4` (MS-SSIM)                                            | Sharpness, variance boost strength and curve, quantization matrix levels (and for IQ the transform size and screen content mode) are set by the tune. |
 | Low delay with `--tune 0`                                                          | Tune is set to 1.                                                                                                                                     |
 | Sources smaller than 64x64                                                         | `--aq-mode` is set to 0 and loop restoration is turned off.                                                                                           |
