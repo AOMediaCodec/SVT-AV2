@@ -81,8 +81,6 @@ static void get_ref_intra_percentage(PictureControlSet* pcs, uint8_t* intra_perc
     }
 }
 
-// far_usage will be set to the mean share (per mille) of the area that the references coded with a far reference. The
-// pictures of the first mini-GOP after a key frame are not used: their references are all close to each other.
 static void get_ref_far_usage(PictureControlSet* pcs, uint16_t* far_usage) {
     uint32_t sum = 0;
     uint32_t cnt = 0;

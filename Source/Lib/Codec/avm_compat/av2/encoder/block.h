@@ -128,7 +128,7 @@ typedef struct TxfmSearchParams {
     uint8_t*    svt_intra_win_buf8; // the 8-bit window (8-bit encodes)
     int         svt_tx_part_partial; // re-cost the inherited partition, then the multiway types only
     int64_t     svt_txs_ref_best_rd; // ref_best_rd of the block (INT64_MAX: none)
-    int64_t     svt_intra_luma_limit; // intra luma: cost limit of the block (INT64_MAX: none)
+    int64_t     svt_intra_luma_limit;
     int64_t     svt_tx_part_ref_rd; // ref_best_rd left for the current TX block
 } TxfmSearchParams;
 
@@ -1106,8 +1106,8 @@ typedef struct macroblock {
     bool        svt_cctx_rot_sign_only;
     bool        svt_no_inter_ist; // SVT: no inter IST search (set per MD stage: on before MDS3)
     bool        svt_omvs_early_term_off;
-    int                  svt_coeff_rate_limit; // av2_cost_coeffs_txb() may stop above this rate (0: no limit)
-    struct WarpCostMemo* svt_warp_cost_memo; // costs of the warp models already tested, see mcomp2.c
+    int                  svt_coeff_rate_limit;
+    struct WarpCostMemo* svt_warp_cost_memo;
     TxCache     tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff

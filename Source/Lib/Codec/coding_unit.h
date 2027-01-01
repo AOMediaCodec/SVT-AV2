@@ -214,7 +214,6 @@ typedef struct BlkStruct {
 
     // id of the recon_tmp content, 0 when not known
     uint64_t recon_id;
-    // number of owners: the partition tree node(s), and the list of the searched blocks of the SB (reuse_searched_blks)
     uint32_t owners;
 
     BlkStructPool*    pool;

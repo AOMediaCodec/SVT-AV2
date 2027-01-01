@@ -735,8 +735,6 @@ static int compare_uint32(const void* a, const void* b) {
     return x < y ? -1 : x > y;
 }
 
-// Far reference probe (see RefPruningControls): decide whether the picture runs it, and set near_ref_err_med, the median
-// over the 16x16 blocks of the full-pel error (variance) of the better of the two closest references at its ME MV
 static void init_far_ref_probe(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     RefPruningControls       ctrls = {0};
@@ -746,7 +744,6 @@ static void init_far_ref_probe(PictureControlSet* pcs) {
         !ppcs->pa_me_data) {
         return;
     }
-    // Always on in the first two mini-GOPs after a key frame, where the references cannot tell yet
     const bool is_learning = pcs->picture_number - ppcs->last_idr_picture <= ((uint64_t)2 << ppcs->hierarchical_levels);
     if (!is_learning && pcs->ref_far_usage < ctrls.far_ref_min_usage) {
         return;

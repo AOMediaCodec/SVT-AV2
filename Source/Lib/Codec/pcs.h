@@ -195,8 +195,8 @@ typedef struct PictureControlSet {
     uint64_t          inter_coded_area;
     uint64_t          warp_coded_area;
     uint16_t          warp_usage;
-    uint64_t far_coded_area; // coded with a reference past the two closest; UINT64_MAX: no coded block (TIP output)
-    uint16_t far_usage; // far_coded_area per mille of the picture; (uint16_t)~0: not known (I-slice, TIP output)
+    uint64_t          far_coded_area;
+    uint16_t          far_usage;
     uint64_t          skip_coded_area;
     uint64_t          hp_coded_area;
     uint64_t          avg_cnt_zeromv;
@@ -258,9 +258,7 @@ typedef struct PictureControlSet {
     uint8_t*     sb_intra;
     uint16_t*    sb_min_sq_size;
     uint16_t*    sb_max_sq_size;
-    // Far reference probe: median over the picture of the open-loop ME error of the two closest references per 16x16
-    // block. 0: no probe in this picture
-    uint32_t near_ref_err_med;
+    uint32_t     near_ref_err_med;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
@@ -397,7 +395,7 @@ typedef struct PictureControlSet {
     int32_t  rst_end_stripe[MAX_TILE_ROWS];
     uint8_t  ref_intra_percentage;
     uint8_t  ref_skip_percentage;
-    uint16_t ref_far_usage; // mean far_usage of the references of the picture; 0 when none is known
+    uint16_t ref_far_usage;
     int16_t  ref_hp_percentage;
     uint64_t avg_me_clpx;
     uint64_t min_me_clpx;

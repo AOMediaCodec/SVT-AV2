@@ -795,7 +795,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     ctx->mode_cache_size = mode_cache_size;
     SVT_CALLOC_ARRAY(ctx->mode_cache, mode_cache_size);
-    // Memory of the partition search shortcuts, only for the presets that use them
     {
         const int      part_level = allintra ? get_partition_level_allintra(enc_mode)
             : rtc_tune                       ? get_partition_level_rtc(enc_mode)
