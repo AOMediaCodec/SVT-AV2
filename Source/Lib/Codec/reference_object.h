@@ -25,39 +25,39 @@ typedef struct ReferenceObject {
 
     uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
 
-    Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
-    uint64_t ref_poc;
-    uint8_t            view_id; // the reference picture is (ref_poc, view_id)
-    uint16_t base_q_idx;
-    SliceType          slice_type;
-    uint8_t            intra_coded_area; //percentage of intra coded area 0-100%
-    uint16_t           warp_usage;
-    uint16_t           far_usage; // see PictureControlSet
-    uint8_t            skip_coded_area;
-    uint8_t            hp_coded_area;
-    uint8_t            is_mfmv_used;
-    uint8_t            tmp_layer_idx;
-    uint64_t           bawp_gop_id;
-    double             bawp_gop_usage[2];
-    bool               is_scene_change;
-    uint16_t           pic_avg_variance;
-    AomFilmGrain       film_grain_params; //Film grain parameters for a reference frame
-    RefCntBuffer       avm_ref_buf;
-    FRAME_CONTEXT      frame_context;
-    MV_REF*            mvs;
-    FrameType          frame_type;
-    uint32_t           order_hint;
-    int                ref_order_hint[INTER_REFS_PER_FRAME];
-    double             r0;
-    uint32_t           ref_cdef_strengths_num;
-    uint8_t            ref_cdef_strengths[2][TOTAL_STRENGTHS];
-    uint8_t*           sb_intra;
-    uint32_t*          sb_me_64x64_dist;
-    uint32_t*          sb_me_8x8_cost_var;
-    uint16_t*          sb_min_sq_size;
-    uint16_t*          sb_max_sq_size;
-    int32_t            mi_cols;
-    int32_t            mi_rows;
+    Handle        resize_mutex[NUM_RESIZE_SCALES + 1];
+    uint64_t      ref_poc;
+    uint8_t       view_id; // the reference picture is (ref_poc, view_id)
+    uint16_t      base_q_idx;
+    SliceType     slice_type;
+    uint8_t       intra_coded_area; //percentage of intra coded area 0-100%
+    uint16_t      warp_usage;
+    uint16_t      far_usage;
+    uint8_t       skip_coded_area;
+    uint8_t       hp_coded_area;
+    uint8_t       is_mfmv_used;
+    uint8_t       tmp_layer_idx;
+    uint64_t      bawp_gop_id;
+    double        bawp_gop_usage[2];
+    bool          is_scene_change;
+    uint16_t      pic_avg_variance;
+    AomFilmGrain  film_grain_params; //Film grain parameters for a reference frame
+    RefCntBuffer  avm_ref_buf;
+    FRAME_CONTEXT frame_context;
+    MV_REF*       mvs;
+    FrameType     frame_type;
+    uint32_t      order_hint;
+    int           ref_order_hint[INTER_REFS_PER_FRAME];
+    double        r0;
+    uint32_t      ref_cdef_strengths_num;
+    uint8_t       ref_cdef_strengths[2][TOTAL_STRENGTHS];
+    uint8_t*      sb_intra;
+    uint32_t*     sb_me_64x64_dist;
+    uint32_t*     sb_me_8x8_cost_var;
+    uint16_t*     sb_min_sq_size;
+    uint16_t*     sb_max_sq_size;
+    int32_t       mi_cols;
+    int32_t       mi_rows;
 } ReferenceObject;
 
 typedef struct ReferenceObjectDescInitData {

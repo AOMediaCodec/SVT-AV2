@@ -36,14 +36,12 @@ typedef struct BitstreamLevel {
 } BitstreamLevel;
 
 typedef struct QpBasedThScaling {
-    bool tf_me_qp_based_th_scaling;
-    bool tf_ref_qp_based_th_scaling;
-    bool depths_qp_based_th_scaling;
-    bool hme_qp_based_th_scaling;
-    bool me_qp_based_th_scaling;
-    bool nic_max_qp_based_th_scaling;
-    // With nic_max_qp_based_th_scaling: the cut of the candidate counts fades out in equal steps from the first to the
-    // second QP (8-bit q-index scale); no cut from there on. Both 0: the cut follows the scaling curve at every QP
+    bool    tf_me_qp_based_th_scaling;
+    bool    tf_ref_qp_based_th_scaling;
+    bool    depths_qp_based_th_scaling;
+    bool    hme_qp_based_th_scaling;
+    bool    me_qp_based_th_scaling;
+    bool    nic_max_qp_based_th_scaling;
     uint8_t nic_max_fade_start_qp;
     uint8_t nic_max_fade_end_qp;
     bool nic_pruning_qp_based_th_scaling;

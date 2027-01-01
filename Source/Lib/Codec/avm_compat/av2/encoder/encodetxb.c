@@ -1701,8 +1701,6 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
     int hr_level_avg = hr_level >> 1;
     const int rate_limit = x->svt_coeff_rate_limit > 0 ? x->svt_coeff_rate_limit : INT_MAX;
     c = eob - 2;
-    // Fast path of the loop below for the 2D classes (same sums): no DC sign for c >= 1, and the only branches left
-    // are the high levels and the limit, both rare. The sign bit is added without a branch.
     if (tx_class == TX_CLASS_2D) {
         const int   lf_lim    = plane == 0 ? LF_2D_LIM : LF_2D_LIM_UV;
         const int*  def_tbl   = plane > 0 ? &base_cost_uv[0][0] : &base_cost[0][0][0];

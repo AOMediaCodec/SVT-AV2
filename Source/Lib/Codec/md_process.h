@@ -94,7 +94,6 @@ typedef enum InterCandGroup {
 } InterCandGroup;
 
 typedef struct InterCompCtrls {
-    // Number of references that a compound block can use twice (sequence header): 0 is off
     uint8_t num_same_ref_compound;
     // total compound types to test; 0: OFF, 1: AVG, 2: AVG/DIST, 3: AVG/DIST/DIFF/WEDGE, 4:
     // AVG/DIST/DIFF/WEDGE
@@ -129,10 +128,8 @@ typedef struct InterCompCtrls {
     bool use_8bit_search;
     // MDS0: DIFF/WEDGE searched at injection. MDS1-3: MDS0 sees AVG, survivors searched; skipped stages fall forward.
     MdStage search_stage;
-    // With search_stage MDS0: the best DIFF/WEDGE is injected next to the AVG candidate (false: it replaces AVG)
-    bool inj_separate;
-    // With inj_separate: when WEDGE wins, it is also injected with its NEW MVs searched under the wedge mask
-    bool wedge_mv_search;
+    bool    inj_separate;
+    bool    wedge_mv_search;
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {
@@ -189,17 +186,9 @@ typedef struct RefPruningControls {
     // 0: OFF; 1: limit the injection to the closest references based on distance (LAST/BWD)
     uint8_t closest_refs[TOT_INTER_GROUP];
     // 0: OFF; N>0: restrict compound ref pairs (including NEAR_NEARMV) to the top N of comp_ref_priority
-    uint8_t reduce_comp_refs;
-    // Far reference probe: where the two closest references predict a block badly, no reference is pruned if a far one
-    // (past the two closest) predicts the block better.
-    // Badly: the full-pel error of the better closest reference at its ME MV, per 16x16 area, is at least this percentage
-    // of the picture median of the same error. 0: probe off
+    uint8_t  reduce_comp_refs;
     uint16_t far_ref_near_err_th;
-    // Better: the full-pel error of the far reference, alone or averaged with the better closest one, is lower than the
-    // best of the two closest ones, alone and averaged, by more than this percentage
-    uint8_t far_ref_margin;
-    // From the third mini-GOP after a key frame, the probe runs only in pictures whose references coded at least this
-    // share of their area (per mille) with far references
+    uint8_t  far_ref_margin;
     uint16_t far_ref_min_usage;
 } RefPruningControls;
 
@@ -372,6 +361,8 @@ typedef struct NicPruningCtrls {
 
     // Post mds2
     uint64_t mds3_cand_base_th;
+    bool     mds3_inter_first;
+    bool     mds3_drop_on_luma_cost;
 
     // enable skipping MDS1 in PD1 when there is only 1 cand post-mds0
     bool enable_skipping_mds1;
@@ -414,10 +405,7 @@ typedef struct PartitionCtrls {
     int parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
-    // Inter frames: when H_vs_V_split_rate_th skips one direction, search the other one first, and still search the
-    // skipped one if a sub-block of the other one splits in the skipped direction. Off when the references are mostly
-    // intra: the better shape is then rarely copied by the next frames
-    bool H_vs_V_keep_with_sub_split;
+    bool     H_vs_V_keep_with_sub_split;
     // PD_PASS_1 zero-residual PD0 leaf (square block, 8x8 to 64x64, covered by one PD_PASS_0 leaf, NONE searched first,
     // inter NONE winner without luma coefficients): its HORZ / VERT sub-blocks search NONE only
     bool pd0_leaf_zero_res;
@@ -425,9 +413,7 @@ typedef struct PartitionCtrls {
     // than the rate of the best partition so far. Never applied to NONE/H/V. Specified as a percentage TH.
     // 0 is off, higher is more aggressive.
     uint16_t ext_part_rate_th;
-    // If true, ext_part_rate_th is only its QP offset (0, i.e. off, without QP scaling), except in inter frames whose
-    // references are mostly intra
-    bool ext_part_rate_qp_only;
+    bool     ext_part_rate_qp_only;
     // If true, skip testing extended partitions when NONE is the best partition so far (inter frames only)
     bool prune_ext_part_none;
     // Skip H3/V3 when the best of NONE/H/V is H/V (inter frame only). 0: off, 1: neither sub-block splits at all,
@@ -438,9 +424,7 @@ typedef struct PartitionCtrls {
     uint8_t prune_part_3_with_rect;
     // Skip HORZ_3 (VERT_3) when HORZ (VERT) was fully searched and lost to the best shape by at least this
     // (per mille); -1: off
-    int prune_part_3_rect_loss_margin;
-    // Do not apply the two prunes above to HORZ_3 (VERT_3) in intra-only frames, or when the best of NONE/H/V is H/V and
-    // one of its sub-blocks splits in the H3 (V3) direction (avm prune_ext_part_with_part_rect 1)
+    int  prune_part_3_rect_loss_margin;
     bool keep_part_3_with_sub_split;
     // If true, skip HORZ_4B (VERT_4B) when HORZ_4A (VERT_4A) was searched and is not the best shape so far
     bool prune_part_4b_with_part_4a;
@@ -460,19 +444,12 @@ typedef struct PartitionCtrls {
     // a block searched again in the same pass limits its NONE search to the modes that won its earlier searches
     // (avm reuse_erp_mode_flag)
     bool reuse_mode_cache;
-    // With reuse_mode_cache: do not build and search the variants (inter-intra, masked compound, warp, BAWP, CWP, lower
-    // MV precision, AMVD) of the modes that the cache drops afterwards
     bool skip_uncached_modes;
     // Skip searching a block again in the same pass when its earlier search shows it cannot fit in the rd budget
     // left by its parent partition (avm skip_revisit_by_rd_bound)
-    bool skip_revisit_by_rd_bound;
-    // Inter frames, PD_PASS_1: stop a shape when its cost so far plus the known costs of its remaining sub-blocks (the
-    // lowest ones of their earlier searches in the SB, 0 if not searched) reaches the best cost of the block plus
-    // (best cost >> known_cost_exit_shift). 0: off, higher is more aggressive (avm quadrant-pair RD estimate)
+    bool    skip_revisit_by_rd_bound;
     uint8_t known_cost_exit_shift;
-    // PD_PASS_1: a NONE search with the same block, the same coded area around it and the same MV / warp banks as an
-    // earlier one of the SB takes over its result (avm av2_look_for_counterpart_block)
-    bool reuse_searched_blks;
+    bool    reuse_searched_blks;
     // Next to much smaller neighbours, search NONE after HORZ/VERT and skip it if a sub-block of the best one splits
     bool adaptive_partition_search_order;
     // Recursion left below an H3/V3. 0: unrestricted, 1: 2 levels when the block area > 1024, 2: 1 level
@@ -484,8 +461,7 @@ typedef struct PartitionCtrls {
     uint32_t dist_exit_th;
     uint32_t rate_exit_th;
     // When PARTITION_SPLIT is available, skip testing other recursive partitions.
-    bool use_split_only;
-    // From this QP on (8-bit q-index scale), use_split_only is off. 0: never
+    bool    use_split_only;
     uint8_t use_split_only_off_qp;
     // Level for 4xN blocks in inter frames (only applicable when enable_4xN_blocks is true)
     // 0: No 4xN blocks for inter frames
@@ -841,7 +817,6 @@ static INLINE int md_mode_cache_step(int side_mi) {
     return side_mi <= 2 ? 1 : side_mi <= 8 ? side_mi / 4 : side_mi / 2;
 }
 
-// reuse_searched_blks: a NONE search of the current SB, and a key of all that its result depends on
 #define SEARCHED_BLKS_LOG2 12
 #define SEARCHED_BLKS_CNT (1 << SEARCHED_BLKS_LOG2)
 
@@ -892,8 +867,7 @@ typedef struct ModeDecisionContext {
     BankSavePool bank_saves;
     // freed pc_tree nodes, reused across blocks and SBs (svt_aom_alloc_pc_tree_node / svt_aom_free_pc_tree)
     PC_TREE* pc_tree_pool;
-    // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched.
-    // [1]: extended-SDP intra regions with their own partition search; their partitions are not those of the normal tree
+    // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t prev_partition[2][BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // offsets of the prev_partition entries set since the last reset, so that the reset touches only those;
     // a count above PREV_PARTITION_SET_MAX means the list is not complete and the whole array is reset
@@ -914,21 +888,14 @@ typedef struct ModeDecisionContext {
     uint16_t                mode_cache_tag;
     const MdModeCacheEntry* inter_mode_cache[MD_NUM_CACHED_MODES];
     uint8_t                 mode_cache_intra_only;
-    // skip_uncached_modes: candidates were not built because the mode cache would drop them; if it then drops all the
-    // others, the injection runs again with every candidate (mode_cache_build_all)
-    bool mode_cache_skipped;
-    bool mode_cache_build_all;
-    // known_cost_exit_shift: lowest cost of the finished searches of a block in the current SB, per bsize and 4x4
-    // position (MAX_MIB_SQUARE entries per bsize), valid when its tag equals known_cost_sb_tag. NULL when the preset
-    // does not use it
-    int64_t*  known_cost;
-    uint32_t* known_cost_tag;
-    uint32_t  known_cost_sb_tag;
-    // reuse_searched_blks: hash table of the NONE searches of the current SB (SEARCHED_BLKS_CNT entries), and the
-    // list of the entries in use. NULL when the preset does not use it
-    SearchedBlk* searched_blks;
-    uint16_t*    searched_blks_used;
-    uint32_t     searched_blks_cnt;
+    bool                    mode_cache_skipped;
+    bool                    mode_cache_build_all;
+    int64_t*                known_cost;
+    uint32_t*               known_cost_tag;
+    uint32_t                known_cost_sb_tag;
+    SearchedBlk*            searched_blks;
+    uint16_t*               searched_blks_used;
+    uint32_t                searched_blks_cnt;
     // offsets of the prev_rd_bound_state entries set since the last reset (same rule as prev_partition_set)
     uint32_t prev_rd_bound_set[PREV_PARTITION_SET_MAX];
     uint32_t prev_rd_bound_set_cnt;
@@ -1154,10 +1121,7 @@ typedef struct ModeDecisionContext {
     // Best full cost of the current MD stage, and the TXS budget of the current candidate
     uint64_t txs_best_full_cost;
     int64_t  txs_ref_best_rd;
-    // TXS cost limits: cost that the intra luma of the current candidate must stay below (INT64_MAX: none)
-    int64_t intra_luma_limit;
-    // TXS cost limits: the luma of the current candidate alone costs more than the best mode, and a lower bound of
-    // the full cost of the candidate
+    int64_t  intra_luma_limit;
     bool     luma_lost;
     uint64_t luma_lost_cost;
     // Disable multiway TX partitions in the current MD stage
@@ -1240,8 +1204,7 @@ typedef struct ModeDecisionContext {
     uint8_t   inject_new_me;
     uint8_t   inject_new_pme;
     uint8_t   reduce_comp_refs_near_near;
-    // The far reference probe keeps every reference of the block, and the compound pairs of the far ones
-    bool keep_far_refs;
+    bool      keep_far_refs;
     // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
     uint8_t reduce_max_drl_refmvs;
     // Max DRL candidates for NEARMV, and per list for NEAR_NEARMV before reduce_max_drl_refmvs (0: no cap)
@@ -1313,8 +1276,7 @@ static inline void svt_aom_new_bank_id(ModeDecisionContext* ctx) {
 BankSave* svt_aom_bank_snapshot(ModeDecisionContext* ctx);
 void      svt_aom_bank_release(BankSave** save);
 void      svt_aom_bank_before_change(ModeDecisionContext* ctx);
-// Forget the searched blocks of the SB (reuse_searched_blks)
-void svt_aom_reset_searched_blks(ModeDecisionContext* ctx);
+void      svt_aom_reset_searched_blks(ModeDecisionContext* ctx);
 // Set the two banks of the MD xd to the content of the snapshot save of id bank_id
 void svt_aom_bank_restore(ModeDecisionContext* ctx, BankSave* save, uint64_t bank_id);
 

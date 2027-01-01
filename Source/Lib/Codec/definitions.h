@@ -610,11 +610,7 @@ typedef struct TxtControls {
     uint8_t satd_early_exit_th_intra;
     uint8_t satd_early_exit_th_inter;
     bool    satd_early_exit_keep_idtx_1d;
-    // Luma: skip the trellis and the RD of a TX type if its cost with the coefficients before the trellis stays above
-    // the cost of the best type so far, even if the trellis saves this percentage of it. 0: off, lower is more
-    // aggressive (avm prune_tx_search_by_pre_rd, with a fixed margin)
     uint8_t pre_trellis_exit_th_best;
-    // The same against the cost of an empty TX block; when no type is coded yet, the TX block is coded empty. 0: off
     uint8_t pre_trellis_exit_th_empty;
 } TxtControls;
 
@@ -681,22 +677,10 @@ typedef struct TxsControls {
     uint8_t tx_part_reuse_level;
     // Fast TXS settings of the early MD stages
     // -1: no shortcuts, 0: no TXS search, 1..3: higher is more aggressive
-    int8_t early_mds_inter_level;
-    int8_t early_mds_intra_level;
-    // Cost limits: use the cost of the best mode of MDS3 so far to stop the search of a candidate that can no longer
-    // win.
-    // Search the inter candidates first, by increasing cost, so that the intra ones have a cost to beat (avm order)
-    bool mds3_inter_first;
-    // Drop a candidate as soon as its luma costs more than the best mode: no final luma pass and no chroma, which can
-    // only add cost (avm av2_txfm_search())
-    bool mds3_drop_on_luma_cost;
-    // Intra luma: stop a TX partition once it costs more than the best partition so far, or than the best mode
-    bool limit_intra_tx_part;
-    // Inter luma: stop a TX partition at the first TX block that puts it above its cost limit
-    bool limit_inter_tx_part;
-    // Intra luma: skip testing the other TX partitions if the NONE cost stays above the best mode, even if a partition
-    // saves this percentage of it. For the intra candidates of inter frames, and for the FSC pass. 0 is off, lower is
-    // more aggressive
+    int8_t  early_mds_inter_level;
+    int8_t  early_mds_intra_level;
+    bool    limit_intra_tx_part;
+    bool    limit_inter_tx_part;
     uint8_t intra_tx_part_exit_th;
     uint8_t fsc_tx_part_exit_th;
 } TxsControls;

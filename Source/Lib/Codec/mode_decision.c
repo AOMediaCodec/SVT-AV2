@@ -1217,15 +1217,12 @@ static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, const MV_REFERE
 static INLINE int skip_inter_mode_with_cached_mode(const ModeDecisionContext* ctx, PREDICTION_MODE mode,
                                                    const MV_REFERENCE_FRAME* ref_frame);
 
-// skip_uncached_modes: true if filter_by_mode_cache() will drop this inter candidate, and with it all its variants of
-// the same mode and references
 static bool dropped_by_mode_cache(ModeDecisionContext* ctx, PREDICTION_MODE mode, const MV_REFERENCE_FRAME* rf,
                                   bool skip_mode) {
     if (!ctx->part_ctrls.skip_uncached_modes || !ctx->inter_mode_cache[0] || ctx->mode_cache_build_all || skip_mode ||
         is_tip_ref_frame(rf[0]) || mode == WARPMV || !skip_inter_mode_with_cached_mode(ctx, mode, rf)) {
         return false;
     }
-    // av2_inject_optflow_candidates() copies the candidate into its optical-flow mode, which may be kept
     if (is_inter_ref_frame(rf[1]) && mode > NEAR_NEARMV && mode < NEAR_NEARMV_OPTFLOW && mode != GLOBAL_GLOBALMV &&
         mode != NEAR_NEWMV &&
         !skip_inter_mode_with_cached_mode(ctx, comp_idx_to_opfl_mode[opfl_get_comp_idx(mode)], rf)) {
@@ -1286,7 +1283,6 @@ static bool pick_comp_type(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
 static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                         int new_idx, const uint8_t* mask, int mask_stride);
 
-// The side(s) with a NEW MV of a compound mode, as new_idx of svt2_compound_new_mv_search(); -1: none, or a joint MVD
 static INLINE int svt2_get_compound_new_idx(PREDICTION_MODE mode) {
     switch (mode) {
     case NEW_NEWMV:
@@ -1315,7 +1311,6 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
         pick_comp_type(pcs, ctx, avg_cand);
         return;
     }
-    // Keep the AVG candidate and inject the best DIFF/WEDGE after it (avm compares both by their rd)
     uint32_t cand_idx = *total_cand_count;
     if (cand_idx + 2 >= pcs->ppcs->max_can_count) {
         return;
@@ -1327,7 +1322,6 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     }
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
-    // avm interinter_compound_motion_search(): the NEW MVs searched again under the mask of the best wedge
     const int new_idx = svt2_get_compound_new_idx(masked_cand->mbmi.mode);
     if (ctrls->wedge_mv_search && new_idx >= 0 && masked_cand->mbmi.interinter_comp.type == COMPOUND_WEDGE) {
         const BLOCK_SIZE             bsize      = ctx->blk_geom->bsize;
@@ -1571,8 +1565,6 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
     // The frame MV precision is the last one of the set (the base candidate)
     const PRECISION_SET* precision_def = &av2_mv_precision_sets[base_mbmi->mb_precision_set];
     assert(precision_def->precision[precision_def->num_precisions - 1] == base_mbmi->max_mv_precision);
-    // With inj_separate, the DIFF/WEDGE of the base candidate is right after it: it is repeated at the lower precisions
-    // too, as the base candidate is when DIFF/WEDGE replaces AVG
     const ModeDecisionCandidate* masked_cand = NULL;
     if (ctx->inter_comp_ctrls.inj_separate && num_refs == 2 && base_cand >= cand_array &&
         base_cand + 1 < cand_array + cand_idx) {
@@ -1647,7 +1639,6 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
         }
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
         if (masked_cand && cand_idx + 1 < pcs->ppcs->max_can_count) {
-            // The same MVs with the mask found at the frame MV precision
             ModeDecisionCandidate* const low_masked_cand = &cand_array[cand_idx];
             *low_masked_cand                             = *cand;
             low_masked_cand->mbmi.interinter_comp        = masked_cand->mbmi.interinter_comp;
@@ -2298,7 +2289,6 @@ static INLINE void set_ref_at_block(struct buf_2d* pre, bool lbd, int blk_org_y,
 
 // Refine the NEW MV(s) of a compound candidate against the other reference's prediction: new_idx 0 / 1 searches
 // that side only, 2 searches both jointly. The candidate keeps its MVs if the result can not be signalled.
-// mask: the compound mask of the candidate (NULL: average)
 static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                         int new_idx, const uint8_t* mask, int mask_stride) {
     if (new_idx != 2 && ctx->comp_mv_search_ctrls.reuse_single_newmv) {
@@ -2670,7 +2660,6 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
     const int              mi_col     = xd->mi_col;
     const BLOCK_SIZE       bsize      = mi0org->sb_type[xd->tree_type == CHROMA_PART];
 
-    // The simple translation candidate, before its DIFF/WEDGE candidates if they are injected separately
     const ModeDecisionCandidate* const simple_trans_cand = &cand_array[simple_idx];
     uint32_t                           cand_count        = *cand_total_cnt;
 
@@ -6655,7 +6644,6 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         if (kept) {
             cand_total_cnt = kept;
         } else if (ctx->mode_cache_skipped) {
-            // No candidate matches the cached modes: all are kept, so build all their variants as well
             ctx->mode_cache_build_all = true;
             generate_md_stage_0_cand(pcs, ctx, pc_tree, candidate_total_count_ptr);
             ctx->mode_cache_build_all = false;

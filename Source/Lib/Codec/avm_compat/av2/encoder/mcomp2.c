@@ -7168,7 +7168,6 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 
 static INLINE void set_warp_cost_key_model(WarpCostKey *key, int i,
                                            const MB_MODE_INFO *mi) {
-  // Field by field: the padding of the key stays 0 for the memcmp()
   const WarpedMotionParams *const wm = &mi->wm_params[i];
   memcpy(key->wm[i].wmmat, wm->wmmat, sizeof(wm->wmmat));
   key->wm[i].alpha = wm->alpha;
@@ -7182,8 +7181,6 @@ static INLINE void set_warp_cost_key_model(WarpCostKey *key, int i,
   key->ref[i] = mi->ref_frame[i];
 }
 
-// The entry of the current model of the block. *hit: it holds the variance of
-// this model
 static WarpCostMemo *find_warp_cost(WarpCostMemo *memo, const MACROBLOCKD *xd,
                                     const AV2_COMMON *cm, const void *src,
                                     BLOCK_SIZE bsize, WarpCostKey *key,

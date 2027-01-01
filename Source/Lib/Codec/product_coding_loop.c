@@ -713,7 +713,6 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
     uint32_t                      q_weight, q_weight_denom;
     svt_aom_get_qp_based_th_scaling_factors(
         qp_ctrls->nic_max_qp_based_th_scaling, &q_weight, &q_weight_denom, qp, scs->static_config.encoder_bit_depth);
-    // Fade the cut out from start_qp / 255 to no cut in equal steps, so that no QP gets much less work than the next one
     const uint32_t qp_8bit  = normalize_qindex_to_8bit(qp, scs->static_config.encoder_bit_depth);
     const uint32_t start_qp = qp_ctrls->nic_max_fade_start_qp;
     const uint32_t end_qp   = qp_ctrls->nic_max_fade_end_qp;
@@ -800,9 +799,9 @@ static void construct_best_sorted_arrays_md_stage_3(
     }
 
     assert(best_candi == ctx->md_stage_3_total_count);
-    // The inter candidates go first, by increasing cost; the order of the others does not change
     uint32_t order[512];
-    if (ctx->txs_ctrls.mds3_inter_first && best_candi > 1 && best_candi <= sizeof(order) / sizeof(order[0])) {
+    if (ctx->nic_ctrls.pruning_ctrls.mds3_inter_first && best_candi > 1 &&
+        best_candi <= sizeof(order) / sizeof(order[0])) {
         uint32_t n = 0;
         for (uint32_t i = 0; i < best_candi; i++) {
             const ModeDecisionCandidateBuffer* const cand_bf = ctx->cand_bf_ptr_array[best_candidate_index_array[i]];
@@ -1595,7 +1594,6 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
     return 0;
 }
 
-// Average of two full-pel predictions (bw x bh, stride bw)
 static void avg_full_pel_preds(const uint8_t* pred0, int stride0, const uint8_t* pred1, int stride1, uint8_t* dst,
                                int bw, int bh) {
     for (int y = 0; y < bh; y++) {
@@ -1605,8 +1603,6 @@ static void avg_full_pel_preds(const uint8_t* pred0, int stride0, const uint8_t*
     }
 }
 
-// Far reference probe (see RefPruningControls): in a block that the two closest references predict badly, keep every
-// reference in every group if a far one predicts the block better, alone or averaged with the better closest one
 static void probe_far_refs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const RefPruningControls* const ctrls    = &ctx->ref_pruning_ctrls;
     const int                       num_refs = ctx->num_total_refs_md;
@@ -1622,7 +1618,6 @@ static void probe_far_refs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const AomVarianceFn      variance   = svt_aom_mefn_ptr[ctx->blk_geom->bsize].vf;
     unsigned int             sse;
 
-    // The full-pel prediction of each reference (at the better of its ME MV and its best MVP) and its error
     const uint8_t* pred[INTER_REFS_PER_FRAME]   = {NULL};
     int            stride[INTER_REFS_PER_FRAME] = {0};
     uint32_t       err[INTER_REFS_PER_FRAME];
@@ -1654,7 +1649,6 @@ static void probe_far_refs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
                 stride[ref] = ref_pic->y_stride;
             }
         }
-        // Do the two closest references predict the block badly?
         if (ref == 1 &&
             (near_me_err == (uint32_t)~0 ||
              (uint64_t)near_me_err * 256 * 100 <
@@ -4367,7 +4361,6 @@ static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COM
                                    const bool    part_complete[ALL_PARTITION_TYPES],
                                    const int64_t part_cost[ALL_PARTITION_TYPES],
                                    bool prune_ext_part[ALL_PARTITION_TYPES], bool keep_part_3[2]) {
-    // the 3-way shapes that the sub-blocks of the best HORZ/VERT ask for, also decided before HORZ_3 is searched
     if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.keep_part_3_with_sub_split) {
         if (frame_is_intra_only(cm)) {
             keep_part_3[0] = keep_part_3[1] = true;
@@ -4463,14 +4456,12 @@ static bool skip_breakout(const PictureControlSet* pcs, const ModeDecisionContex
         blk->total_rate + none_partition_rate < rate_th * num_pels_log2_lookup[bsize];
 }
 
-// True if H_vs_V_split_rate_th skips HORZ (VERT): its rate is much higher than the rate of VERT (HORZ)
 static bool skip_rect_on_rate(const ModeDecisionContext* ctx, const int partition_rates[ALL_PARTITION_TYPES],
                               PARTITION_TYPE partition) {
     const PARTITION_TYPE other = partition == PARTITION_HORZ ? PARTITION_VERT : PARTITION_HORZ;
     return partition_rates[partition] * ctx->part_ctrls.H_vs_V_split_rate_th > partition_rates[other] * 100;
 }
 
-// True if a searched sub-block of HORZ (VERT) splits in the VERT (HORZ) direction
 static bool sub_block_splits_other_dir(const PC_TREE* pc_tree, PARTITION_TYPE partition) {
     for (int i = 0; i < 2; i++) {
         const PC_TREE* const sub_block = pc_tree->split[partition][i];
@@ -4718,8 +4709,6 @@ static uint64_t mix_key_buf(uint64_t key, const void* buf, size_t size) {
     return mix_key(key, v);
 }
 
-// reuse_searched_blks: key of a block search, from the block, the blocks coded before it in the SB and the MV / warp
-// banks. Two searches with the same key see the same data. 0: the key is not known
 static uint64_t searched_blk_key(ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
     const MACROBLOCKD* const xd  = &ctx->av2x->e_mbd;
     const int                n   = ctx->is_mi_coded_stride;
@@ -4799,7 +4788,6 @@ static void add_mode_to_cache(ModeDecisionContext* ctx, MdModeCacheEntry* entry,
     }
 }
 
-// known_cost_exit_shift: sum of the known costs of the sub-blocks of a shape, from the sub-block first on
 static int64_t known_shape_cost(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                 PARTITION_TYPE partition, int first) {
     const AV2_COMMON* const cm        = pcs->ppcs->av2_cm;
@@ -5078,8 +5066,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         pc_tree->region_type == MIXED_INTER_INTRA_REGION && !pc_tree->is_region_root;
     // the partition this block chose if it was already searched in this pass.
     // PD_PASS_1 only: forcing in PD_PASS_0 would drop the no-split costs its refinement windows are derived from.
-    // An extended-SDP intra region needs its own partition search (its entries are separate). Not its root: it cannot be
-    // NONE.
     const bool reuse_prev = ctx->part_ctrls.reuse_prev_partition && ctx->pd_pass == PD_PASS_1 &&
         (!in_intra_region || (!pcs->scs->sdp_ctrls.region_follow_tree && !chroma_tree && !pc_tree->is_region_root));
     PARTITION_TYPE prev_partition = reuse_prev ? (PARTITION_TYPE)*prev_partition_entry(ctx, pc_tree, in_intra_region)
@@ -5159,7 +5145,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     bool prune_ext_part[ALL_PARTITION_TYPES] = {false};
     bool part_searched[ALL_PARTITION_TYPES]  = {false};
-    bool keep_part_3[2]                      = {false, false}; // HORZ_3, VERT_3
+    bool keep_part_3[2]                      = {false, false};
     // cost of each searched shape, and whether its search ran to the end
     int64_t part_cost[ALL_PARTITION_TYPES]     = {0};
     bool    part_complete[ALL_PARTITION_TYPES] = {false};
@@ -5183,11 +5169,9 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         : BLOCK_INVALID;
     const bool       is_pd0_leaf = pd0_bsize != BLOCK_INVALID && block_size_wide[pd0_bsize] >= blk_size &&
         block_size_high[pd0_bsize] >= blk_size;
-    // H_vs_V_keep_with_sub_split: VERT goes first when the rate limit skips HORZ
     const bool vert_first = ctx->part_ctrls.H_vs_V_keep_with_sub_split && !forced_partition &&
         partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT] &&
         skip_rect_on_rate(ctx, partition_rates, PARTITION_HORZ);
-    // a sub-block of the HORZ / VERT searched last splits in the other direction
     bool keep_rect = false;
     for (int part_idx = 0; part_idx < ALL_PARTITION_TYPES; part_idx++) {
         PARTITION_TYPE partition = !search_none_after_rect ? (PARTITION_TYPE)part_idx
@@ -5247,7 +5231,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         bool      valid_partition = true;
         const int sub_blocks      = svt_aom_num_av2_partition_subblocks(partition);
         for (int i = 0; i < sub_blocks; ++i) {
-            // known_cost_exit_shift: with the known costs of the remaining sub-blocks the shape can no longer win
             if (use_known_cost && partition != PARTITION_NONE && pc_tree->rdc.valid) {
                 const int64_t best_cost = (int64_t)pc_tree->rdc.rd_cost;
                 if (best_cost + (best_cost >> ctx->part_ctrls.known_cost_exit_shift) <=
@@ -5325,7 +5308,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, pc_tree->bsize);
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
-                // reuse_searched_blks: a repeat of an earlier search of the SB takes over its BlkStruct
                 SearchedBlk* searched     = NULL;
                 uint64_t     searched_key = 0;
                 bool         is_repeat    = false;

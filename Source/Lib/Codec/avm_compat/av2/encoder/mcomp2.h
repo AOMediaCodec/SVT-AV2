@@ -107,10 +107,6 @@ int av2_get_mvpred_sse(const MV_COST_PARAMS *mv_cost_params,
 //// =============================================================================
 ////  Motion Search
 //// =============================================================================
-// The warp searches come back to models that they already tested in the block (a
-// step back, or the same start model at another warp or MV precision). The same
-// model gives the same prediction and the same variance: keep the last ones.
-// One table of WARP_COST_MEMO_SIZE entries per encoding thread.
 #define WARP_COST_MEMO_SIZE 256
 
 typedef struct WarpCostKey {
@@ -139,7 +135,6 @@ typedef struct {
  const uint8_t *mask;
  int mask_stride;
  int inv_mask;
- // The costs of the warp models already tested (NULL: none are kept)
  WarpCostMemo *warp_cost_memo;
 } MSBuffers;
 
