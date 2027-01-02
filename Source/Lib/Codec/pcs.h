@@ -192,6 +192,7 @@ typedef struct PictureControlSet {
     uint8_t           tile_size_bytes_minus_1;
     Handle            intra_mutex;
     // Serializes load/publish of the per-tile mode-decision neighbour arrays.
+    // The recon bottom-left halo can overlap a below-left superblock that is still coding.
     Handle md_na_mutex;
     uint32_t          intra_coded_area;
     uint64_t          inter_coded_area;

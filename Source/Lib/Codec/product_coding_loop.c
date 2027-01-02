@@ -3593,44 +3593,69 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
 /*
  * Initialize context neighbour array pointers from picture control set [0].
  */
-static void copy_neighbor_array_unit(NeighborArrayUnit* dst, const NeighborArrayUnit* src) {
-    if (src->left_array) {
-        svt_memcpy(dst->left_array, src->left_array, src->unit_size * src->left_array_size);
+static void copy_neighbor_array_span(uint8_t* dst, const uint8_t* src, uint32_t unit_size, uint32_t offset,
+                                    uint32_t count, uint32_t limit) {
+    if (!dst || !src || !count || offset >= limit) {
+        return;
     }
-    if (src->top_array) {
-        svt_memcpy(dst->top_array, src->top_array, src->unit_size * src->top_array_size);
+    if (count > limit - offset) {
+        count = limit - offset;
     }
-    if (src->top_left_array) {
-        svt_memcpy(dst->top_left_array, src->top_left_array, src->unit_size * src->top_left_array_size);
-    }
+    svt_memcpy(dst + offset * unit_size, src + offset * unit_size, (size_t)unit_size * count);
 }
 
 static void copy_neighbor_array_sb_edges(NeighborArrayUnit* dst, const NeighborArrayUnit* src, uint32_t org_x,
                                          uint32_t org_y, uint32_t width, uint32_t height) {
-    if (!width || !height) {
+    if (!dst || !src || !width || !height) {
         return;
     }
     if (src->top_array) {
         const uint32_t offset = get_neighbor_array_unit_top_index(src, org_x);
         const uint32_t count  = width >> src->granularity_log2;
-        svt_memcpy(dst->top_array + offset * src->unit_size,
-                   src->top_array + offset * src->unit_size,
-                   src->unit_size * count);
+        copy_neighbor_array_span(
+            dst->top_array, src->top_array, src->unit_size, offset, count, src->top_array_size);
     }
     if (src->left_array) {
         const uint32_t offset = get_neighbor_array_unit_left_index(src, org_y);
         const uint32_t count  = height >> src->granularity_log2;
-        svt_memcpy(dst->left_array + offset * src->unit_size,
-                   src->left_array + offset * src->unit_size,
-                   src->unit_size * count);
+        copy_neighbor_array_span(
+            dst->left_array, src->left_array, src->unit_size, offset, count, src->left_array_size);
     }
     if (src->top_left_array) {
         const int32_t  y_last = (int32_t)(org_y + height - 1);
         const uint32_t offset = svt_aom_get_neighbor_array_unit_top_left_index(src, (int32_t)org_x, y_last);
         const uint32_t count  = ((width + height) >> src->granularity_log2) - 1;
-        svt_memcpy(dst->top_left_array + offset * src->unit_size,
-                   src->top_left_array + offset * src->unit_size,
-                   src->unit_size * count);
+        copy_neighbor_array_span(
+            dst->top_left_array, src->top_left_array, src->unit_size, offset, count, src->top_left_array_size);
+    }
+}
+
+// Load the edges this superblock reads. Recon intra prediction also reads a top-right
+// and bottom-left halo of one superblock, so those recon spans are twice the superblock size.
+static void load_neighbor_array_sb_edges(NeighborArrayUnit* dst, const NeighborArrayUnit* src, uint32_t org_x,
+                                         uint32_t org_y, uint32_t width, uint32_t height, uint32_t top_span,
+                                         uint32_t left_span) {
+    if (!dst || !src || !width || !height) {
+        return;
+    }
+    if (src->top_array) {
+        const uint32_t offset = get_neighbor_array_unit_top_index(src, org_x);
+        const uint32_t count  = top_span >> src->granularity_log2;
+        copy_neighbor_array_span(
+            dst->top_array, src->top_array, src->unit_size, offset, count, src->top_array_size);
+    }
+    if (src->left_array) {
+        const uint32_t offset = get_neighbor_array_unit_left_index(src, org_y);
+        const uint32_t count  = left_span >> src->granularity_log2;
+        copy_neighbor_array_span(
+            dst->left_array, src->left_array, src->unit_size, offset, count, src->left_array_size);
+    }
+    if (src->top_left_array) {
+        const int32_t  y_last = (int32_t)(org_y + height - 1);
+        const uint32_t offset = svt_aom_get_neighbor_array_unit_top_left_index(src, (int32_t)org_x, y_last);
+        const uint32_t count  = ((width + height) >> src->granularity_log2) - 1;
+        copy_neighbor_array_span(
+            dst->top_left_array, src->top_left_array, src->unit_size, offset, count, src->top_left_array_size);
     }
 }
 
@@ -3664,25 +3689,110 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
 
 void svt_aom_md_load_sb_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint16_t tile_idx = ctx->tile_index;
+    const uint32_t pic_w    = pcs->ppcs->aligned_width;
+    const uint32_t pic_h    = pcs->ppcs->aligned_height;
+    const uint32_t sb_w     = MIN(ctx->sb_size, pic_w - ctx->sb_origin_x);
+    const uint32_t sb_h     = MIN(ctx->sb_size, pic_h - ctx->sb_origin_y);
+    const uint32_t ss_x     = get_chroma_ssx(ctx->color_format);
+    const uint32_t ss_y     = get_chroma_ssy(ctx->color_format);
+    const uint8_t  depth    = MD_NEIGHBOR_ARRAY_INDEX;
+
+    // The wavefront orders this superblock after its left, above, and above-right neighbours,
+    // which publish the left edge, the above edge, and the recon top-right halo. The recon
+    // bottom-left halo is published by a below-left superblock that can still be in flight, so
+    // the picture lock stays. Scratch depths are filled from this live depth inside the thread.
     svt_block_on_mutex(pcs->md_na_mutex);
-    for (uint8_t depth = 0; depth < NA_TOT_CNT; depth++) {
-        copy_neighbor_array_unit(ctx->mdleaf_partition_na[depth], pcs->mdleaf_partition_na[depth][tile_idx]);
-        copy_neighbor_array_unit(ctx->mdleaf_partition_na_chroma[depth], pcs->mdleaf_partition_na_chroma[depth][tile_idx]);
-        copy_neighbor_array_unit(ctx->md_y_dcs_na[depth], pcs->md_y_dcs_na[depth][tile_idx]);
-        copy_neighbor_array_unit(ctx->md_cb_dc_sign_level_coeff_na[depth],
-                                 pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
-        copy_neighbor_array_unit(ctx->md_cr_dc_sign_level_coeff_na[depth],
-                                 pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
-        if (ctx->md_luma_recon_na[depth]) {
-            copy_neighbor_array_unit(ctx->md_luma_recon_na[depth], pcs->md_luma_recon_na[depth][tile_idx]);
-            copy_neighbor_array_unit(ctx->md_cb_recon_na[depth], pcs->md_cb_recon_na[depth][tile_idx]);
-            copy_neighbor_array_unit(ctx->md_cr_recon_na[depth], pcs->md_cr_recon_na[depth][tile_idx]);
-        }
-        if (ctx->md_luma_recon_na_16bit[depth]) {
-            copy_neighbor_array_unit(ctx->md_luma_recon_na_16bit[depth], pcs->md_luma_recon_na_16bit[depth][tile_idx]);
-            copy_neighbor_array_unit(ctx->md_cb_recon_na_16bit[depth], pcs->md_cb_recon_na_16bit[depth][tile_idx]);
-            copy_neighbor_array_unit(ctx->md_cr_recon_na_16bit[depth], pcs->md_cr_recon_na_16bit[depth][tile_idx]);
-        }
+    load_neighbor_array_sb_edges(ctx->mdleaf_partition_na[depth],
+                                 pcs->mdleaf_partition_na[depth][tile_idx],
+                                 ctx->sb_origin_x,
+                                 ctx->sb_origin_y,
+                                 sb_w,
+                                 sb_h,
+                                 sb_w,
+                                 sb_h);
+    load_neighbor_array_sb_edges(ctx->mdleaf_partition_na_chroma[depth],
+                                 pcs->mdleaf_partition_na_chroma[depth][tile_idx],
+                                 ctx->sb_origin_x,
+                                 ctx->sb_origin_y,
+                                 sb_w,
+                                 sb_h,
+                                 sb_w,
+                                 sb_h);
+    load_neighbor_array_sb_edges(ctx->md_y_dcs_na[depth],
+                                 pcs->md_y_dcs_na[depth][tile_idx],
+                                 ctx->sb_origin_x,
+                                 ctx->sb_origin_y,
+                                 sb_w,
+                                 sb_h,
+                                 sb_w,
+                                 sb_h);
+    load_neighbor_array_sb_edges(ctx->md_cb_dc_sign_level_coeff_na[depth],
+                                 pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx],
+                                 ctx->sb_origin_x >> ss_x,
+                                 ctx->sb_origin_y >> ss_y,
+                                 sb_w >> ss_x,
+                                 sb_h >> ss_y,
+                                 sb_w >> ss_x,
+                                 sb_h >> ss_y);
+    load_neighbor_array_sb_edges(ctx->md_cr_dc_sign_level_coeff_na[depth],
+                                 pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx],
+                                 ctx->sb_origin_x >> ss_x,
+                                 ctx->sb_origin_y >> ss_y,
+                                 sb_w >> ss_x,
+                                 sb_h >> ss_y,
+                                 sb_w >> ss_x,
+                                 sb_h >> ss_y);
+    if (ctx->md_luma_recon_na[depth]) {
+        load_neighbor_array_sb_edges(ctx->md_luma_recon_na[depth],
+                                     pcs->md_luma_recon_na[depth][tile_idx],
+                                     ctx->sb_origin_x,
+                                     ctx->sb_origin_y,
+                                     sb_w,
+                                     sb_h,
+                                     sb_w * 2,
+                                     sb_h * 2);
+        load_neighbor_array_sb_edges(ctx->md_cb_recon_na[depth],
+                                     pcs->md_cb_recon_na[depth][tile_idx],
+                                     ctx->sb_origin_x >> ss_x,
+                                     ctx->sb_origin_y >> ss_y,
+                                     sb_w >> ss_x,
+                                     sb_h >> ss_y,
+                                     (sb_w >> ss_x) * 2,
+                                     (sb_h >> ss_y) * 2);
+        load_neighbor_array_sb_edges(ctx->md_cr_recon_na[depth],
+                                     pcs->md_cr_recon_na[depth][tile_idx],
+                                     ctx->sb_origin_x >> ss_x,
+                                     ctx->sb_origin_y >> ss_y,
+                                     sb_w >> ss_x,
+                                     sb_h >> ss_y,
+                                     (sb_w >> ss_x) * 2,
+                                     (sb_h >> ss_y) * 2);
+    }
+    if (ctx->md_luma_recon_na_16bit[depth]) {
+        load_neighbor_array_sb_edges(ctx->md_luma_recon_na_16bit[depth],
+                                     pcs->md_luma_recon_na_16bit[depth][tile_idx],
+                                     ctx->sb_origin_x,
+                                     ctx->sb_origin_y,
+                                     sb_w,
+                                     sb_h,
+                                     sb_w * 2,
+                                     sb_h * 2);
+        load_neighbor_array_sb_edges(ctx->md_cb_recon_na_16bit[depth],
+                                     pcs->md_cb_recon_na_16bit[depth][tile_idx],
+                                     ctx->sb_origin_x >> ss_x,
+                                     ctx->sb_origin_y >> ss_y,
+                                     sb_w >> ss_x,
+                                     sb_h >> ss_y,
+                                     (sb_w >> ss_x) * 2,
+                                     (sb_h >> ss_y) * 2);
+        load_neighbor_array_sb_edges(ctx->md_cr_recon_na_16bit[depth],
+                                     pcs->md_cr_recon_na_16bit[depth][tile_idx],
+                                     ctx->sb_origin_x >> ss_x,
+                                     ctx->sb_origin_y >> ss_y,
+                                     sb_w >> ss_x,
+                                     sb_h >> ss_y,
+                                     (sb_w >> ss_x) * 2,
+                                     (sb_h >> ss_y) * 2);
     }
     svt_release_mutex(pcs->md_na_mutex);
 }
