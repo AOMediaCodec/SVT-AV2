@@ -358,12 +358,12 @@ static void enc_channel_step(EncChannel* c, EncApp* enc_app, EncContext* enc_con
     Config* app_cfg = c->app_cfg;
 
     if (app_cfg->need_to_skip) {
-        bool skip = !process_skip(app_cfg);
-        // only input_files[0] can be a pipe, whose end is not known in advance
-        int next_c = fgetc(app_cfg->input_files[0]);
-        if (!skip && next_c == EOF) {
+        // A pipe can end during the skip or immediately after the last skipped frame.
+        int next_c = process_skip(app_cfg) ? fgetc(app_cfg->input_files[0]) : EOF;
+        if (next_c == EOF) {
             fputs("\n[SVT-Error]: Skipped all available frames!\n", stderr);
-            c->exit_cond_input = APP_ExitConditionFinished;
+            c->exit_cond_input = APP_ExitConditionError;
+            c->exit_cond       = APP_ExitConditionError;
             c->active          = false;
             return;
         }
@@ -434,10 +434,9 @@ static SvtErrorType encode(EncApp* enc_app, EncContext* enc_context) {
     while (is_active(&enc_context->channel)) {
         enc_channel_step(&enc_context->channel, enc_app, enc_context);
     }
-    // Buffered output may only fail to be written when it is flushed. A refused picture fails the app as well: the
-    // stream is complete, but it ends before the input does
+    // Check buffered output and any input error after draining the complete pictures.
     EncChannel* c = &enc_context->channel;
-    if (!svt_config_finish_outputs(c->app_cfg) || c->app_cfg->picture_refused) {
+    if (!svt_config_finish_outputs(c->app_cfg) || c->app_cfg->input_error) {
         c->exit_cond = APP_ExitConditionError;
     }
     print_summary(enc_context);
