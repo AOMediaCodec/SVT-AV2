@@ -303,8 +303,8 @@ jobs:
     env:
       CC: gcc
       CXX: g++
-      CFLAGS: -pipe
-      CXXFLAGS: -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
       DEBIAN_FRONTEND: noninteractive
       SVT_AV1_TAG: v4.2.0
       FFMPEG_TAG: n9.0
@@ -590,9 +590,9 @@ jobs:
     env:
       CC: clang
       CXX: clang++
-      CFLAGS: -Wshadow -pipe
-      CXXFLAGS: -Wshadow -pipe
-      LDFLAGS: -Wshadow -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -650,6 +650,9 @@ jobs:
     env:
       CC: clang
       CXX: clang++
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -904,9 +907,9 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-          CFLAGS: -Wshadow -pipe
-          CXXFLAGS: -Wshadow -pipe
-          LDFLAGS: -static -static-libgcc -static-libstdc++ -Wshadow -pipe
+          CFLAGS: -Werror -Wshadow -pipe
+          CXXFLAGS: -Werror -Wshadow -pipe
+          LDFLAGS: -static -static-libgcc -static-libstdc++ -Werror -Wshadow -pipe
         run: |
           cmake -S "${GITHUB_WORKSPACE}" -B "${GITHUB_WORKSPACE}/Build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \

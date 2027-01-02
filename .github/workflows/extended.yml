@@ -43,6 +43,10 @@ jobs:
   prep-test-vectors:
     name: Prepare test vectors
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     outputs:
       test-vectors-cache-key: ${{ steps.cache.outputs.cache-primary-key }}
       test-vectors-cache-hit: ${{ steps.cache.outputs.cache-hit }}
@@ -148,9 +152,9 @@ jobs:
     env:
       CC: clang
       CXX: clang++
-      CFLAGS: -Wshadow -pipe
-      CXXFLAGS: -Wshadow -pipe
-      LDFLAGS: -Wshadow -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -289,6 +293,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: alpine:3.22
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -319,6 +327,10 @@ jobs:
   linux-aarch64-build:
     name: Linux (AArch64)
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -335,6 +347,10 @@ jobs:
   linux-android-aarch64-build:
     name: Linux (Android, AArch64)
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -360,6 +376,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2604-bsd:20260926152139
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     strategy:
       matrix:
         target: [freebsd, openbsd]
@@ -383,6 +403,12 @@ jobs:
   macos-xcode-build:
     name: macOS (Xcode)
     runs-on: macos-latest
+    env:
+      CC: clang
+      CXX: clang++
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -396,6 +422,10 @@ jobs:
   linux-rtc-minimal-build:
     name: Linux (RTC, Minimal)
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -409,6 +439,10 @@ jobs:
   linux-mobile-minimal-build:
     name: Linux (Mobile, Minimal)
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -422,6 +456,10 @@ jobs:
   linux-mobile-minimal-aarch64-build:
     name: Linux (Mobile, Minimal, AArch64)
     runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -562,8 +600,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_C_FLAGS="-pipe" \
-            -DCMAKE_CXX_FLAGS="-pipe" \
+            -DCMAKE_C_FLAGS="-Werror -Wshadow -pipe" \
+            -DCMAKE_CXX_FLAGS="-Werror -Wshadow -pipe" \
             -DCMAKE_OUTPUT_DIRECTORY="$OUTPUT_DIR" \
             -DBUILD_SHARED_LIBS=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
@@ -628,8 +666,8 @@ jobs:
         run: |
           cmake -B Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_FLAGS="-Wno-error -pipe" \
-            -DCMAKE_CXX_FLAGS="-Wno-error -pipe" \
+            -DCMAKE_C_FLAGS="-Werror -Wshadow -pipe" \
+            -DCMAKE_CXX_FLAGS="-Werror -Wshadow -pipe" \
             -DCMAKE_OUTPUT_DIRECTORY=valgrind \
             -DBUILD_SHARED_LIBS=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
