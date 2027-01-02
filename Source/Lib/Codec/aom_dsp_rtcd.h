@@ -94,7 +94,6 @@ int av2_find_best_path_avx2(const struct tcq_node_t* trellis, const int16_t* sca
 RTCD_EXTERN int (*av2_find_best_path)(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 uint32_t svt_aom_mse16x16_c(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
 RTCD_EXTERN uint32_t(*svt_aom_mse16x16)(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                               tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
@@ -106,7 +105,6 @@ RTCD_EXTERN void (*av2_highbd_quantize_fp)(const tran_low_t* coeff_ptr, intptr_t
                                            tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                                            const int16_t* scan, const int16_t* iscan, int16_t log_scale,
                                            int use_tcq_deadzone_boost);
-#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 uint32_t svt_aom_highbd_mse16x16_c(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 RTCD_EXTERN uint32_t(*svt_aom_highbd_mse16x16)(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
@@ -1213,9 +1211,6 @@ int8_t svt_av2_wedge_sign_from_residuals_avx2(const int16_t *ds, const uint8_t *
 uint32_t svt_aom_mse16x16_sse2(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
 uint32_t svt_aom_mse16x16_avx2(const uint8_t *src_ptr, int32_t  source_stride, const uint8_t *ref_ptr, int32_t  recon_stride);
 
-
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                    const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                    tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
@@ -1226,7 +1221,6 @@ void av2_highbd_quantize_fp_avx2(const tran_low_t* coeff_ptr, intptr_t n_coeffs,
                                  tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale,
                                  int use_tcq_deadzone_boost);
-#endif
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 uint32_t svt_aom_highbd_mse16x16_sse2(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);

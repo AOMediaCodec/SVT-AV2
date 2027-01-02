@@ -19,7 +19,8 @@
 # match KEEP_REGEX are made local, and the archive is rebuilt from that object.
 #
 # Required variables: LIB, C_COMPILER, NM, OBJCOPY, AR, KEEP_REGEX
-# Optional variables: LTO (GNU only), C_FLAGS (used for LTO code generation)
+# Optional variables: LTO (GNU only), C_FLAGS (used for LTO code generation),
+#                     C_TARGET_FLAG (compiler target when cross compiling)
 
 foreach(var LIB C_COMPILER NM OBJCOPY AR KEEP_REGEX)
     if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -38,7 +39,7 @@ if(LTO)
 endif()
 
 execute_process(
-    COMMAND "${C_COMPILER}" ${partial_link_flags} -o "${work_dir}/prelinked.o"
+    COMMAND "${C_COMPILER}" ${C_TARGET_FLAG} ${partial_link_flags} -o "${work_dir}/prelinked.o"
             -Wl,--whole-archive "${LIB}" -Wl,--no-whole-archive
     RESULT_VARIABLE result
     ERROR_VARIABLE error)

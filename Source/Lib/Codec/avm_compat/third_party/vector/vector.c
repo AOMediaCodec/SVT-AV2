@@ -154,7 +154,7 @@ static void _vector_swap(size_t* first, size_t* second) {
     *second     = temp;
 }
 
-int avm_vector_setup(Vector* vector, size_t capacity, size_t element_size) {
+int svt_aom_vector_setup(Vector* vector, size_t capacity, size_t element_size) {
     assert(vector != NULL);
 
     if (vector == NULL) {
@@ -169,7 +169,7 @@ int avm_vector_setup(Vector* vector, size_t capacity, size_t element_size) {
     return vector->data == NULL ? VECTOR_ERROR : VECTOR_SUCCESS;
 }
 
-int avm_vector_copy(Vector* destination, Vector* source) {
+int svt_aom_vector_copy(Vector* destination, Vector* source) {
     assert(destination != NULL);
     assert(source != NULL);
     assert(avm_vector_is_initialized(source));
@@ -204,7 +204,7 @@ int avm_vector_copy(Vector* destination, Vector* source) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_copy_assign(Vector* destination, Vector* source) {
+int svt_aom_vector_copy_assign(Vector* destination, Vector* source) {
     assert(destination != NULL);
     assert(source != NULL);
     assert(avm_vector_is_initialized(source));
@@ -225,10 +225,10 @@ int avm_vector_copy_assign(Vector* destination, Vector* source) {
 
     avm_vector_destroy(destination);
 
-    return avm_vector_copy(destination, source);
+    return svt_aom_vector_copy(destination, source);
 }
 
-int avm_vector_move(Vector* destination, Vector* source) {
+int svt_aom_vector_move(Vector* destination, Vector* source) {
     assert(destination != NULL);
     assert(source != NULL);
 
@@ -245,12 +245,12 @@ int avm_vector_move(Vector* destination, Vector* source) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_move_assign(Vector* destination, Vector* source) {
-    avm_vector_swap(destination, source);
-    return avm_vector_destroy(source);
+int svt_aom_vector_move_assign(Vector* destination, Vector* source) {
+    svt_aom_vector_swap(destination, source);
+    return svt_aom_vector_destroy(source);
 }
 
-int avm_vector_swap(Vector* destination, Vector* source) {
+int svt_aom_vector_swap(Vector* destination, Vector* source) {
     void* temp;
 
     assert(destination != NULL);
@@ -282,7 +282,7 @@ int avm_vector_swap(Vector* destination, Vector* source) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_destroy(Vector* vector) {
+int svt_aom_vector_destroy(Vector* vector) {
     assert(vector != NULL);
 
     if (vector == NULL) {
@@ -296,7 +296,7 @@ int avm_vector_destroy(Vector* vector) {
 }
 
 /* Insertion */
-int avm_vector_push_back(Vector* vector, void* element) {
+int svt_aom_vector_push_back(Vector* vector, void* element) {
     assert(vector != NULL);
     assert(element != NULL);
 
@@ -313,11 +313,11 @@ int avm_vector_push_back(Vector* vector, void* element) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_push_front(Vector* vector, void* element) {
-    return avm_vector_insert(vector, 0, element);
+int svt_aom_vector_push_front(Vector* vector, void* element) {
+    return svt_aom_vector_insert(vector, 0, element);
 }
 
-int avm_vector_insert(Vector* vector, size_t index, void* element) {
+int svt_aom_vector_insert(Vector* vector, size_t index, void* element) {
     void* offset;
 
     assert(vector != NULL);
@@ -356,7 +356,7 @@ int avm_vector_insert(Vector* vector, size_t index, void* element) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_assign(Vector* vector, size_t index, void* element) {
+int svt_aom_vector_assign(Vector* vector, size_t index, void* element) {
     assert(vector != NULL);
     assert(element != NULL);
     assert(index < vector->size);
@@ -380,7 +380,7 @@ int avm_vector_assign(Vector* vector, size_t index, void* element) {
 }
 
 /* Deletion */
-int avm_vector_pop_back(Vector* vector) {
+int svt_aom_vector_pop_back(Vector* vector) {
     assert(vector != NULL);
     assert(vector->size > 0);
 
@@ -402,11 +402,11 @@ int avm_vector_pop_back(Vector* vector) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_pop_front(Vector* vector) {
-    return avm_vector_erase(vector, 0);
+int svt_aom_vector_pop_front(Vector* vector) {
+    return svt_aom_vector_erase(vector, 0);
 }
 
-int avm_vector_erase(Vector* vector, size_t index) {
+int svt_aom_vector_erase(Vector* vector, size_t index) {
     assert(vector != NULL);
     assert(index < vector->size);
 
@@ -432,12 +432,12 @@ int avm_vector_erase(Vector* vector, size_t index) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_clear(Vector* vector) {
-    return avm_vector_resize(vector, 0);
+int svt_aom_vector_clear(Vector* vector) {
+    return svt_aom_vector_resize(vector, 0);
 }
 
 /* Lookup */
-void* avm_vector_get(Vector* vector, size_t index) {
+void* svt_aom_vector_get(Vector* vector, size_t index) {
     assert(vector != NULL);
     assert(index < vector->size);
 
@@ -454,7 +454,7 @@ void* avm_vector_get(Vector* vector, size_t index) {
     return _vector_offset(vector, index);
 }
 
-const void* avm_vector_const_get(const Vector* vector, size_t index) {
+const void* svt_aom_vector_const_get(const Vector* vector, size_t index) {
     assert(vector != NULL);
     assert(index < vector->size);
 
@@ -471,34 +471,34 @@ const void* avm_vector_const_get(const Vector* vector, size_t index) {
     return _vector_const_offset(vector, index);
 }
 
-void* avm_vector_front(Vector* vector) {
-    return avm_vector_get(vector, 0);
+void* svt_aom_vector_front(Vector* vector) {
+    return svt_aom_vector_get(vector, 0);
 }
 
-void* avm_vector_back(Vector* vector) {
-    return avm_vector_get(vector, vector->size - 1);
+void* svt_aom_vector_back(Vector* vector) {
+    return svt_aom_vector_get(vector, vector->size - 1);
 }
 
 /* Information */
 
-bool avm_vector_is_initialized(const Vector* vector) {
+bool svt_aom_vector_is_initialized(const Vector* vector) {
     return vector->data != NULL;
 }
 
-size_t avm_vector_byte_size(const Vector* vector) {
+size_t svt_aom_vector_byte_size(const Vector* vector) {
     return vector->size * vector->element_size;
 }
 
-size_t avm_vector_free_space(const Vector* vector) {
+size_t svt_aom_vector_free_space(const Vector* vector) {
     return vector->capacity - vector->size;
 }
 
-bool avm_vector_is_empty(const Vector* vector) {
+bool svt_aom_vector_is_empty(const Vector* vector) {
     return vector->size == 0;
 }
 
 /* Memory management */
-int avm_vector_resize(Vector* vector, size_t new_size) {
+int svt_aom_vector_resize(Vector* vector, size_t new_size) {
     if (new_size <= vector->capacity * VECTOR_SHRINK_THRESHOLD) {
         vector->size = new_size;
         if (_vector_reallocate(vector, new_size * VECTOR_GROWTH_FACTOR) == -1) {
@@ -515,7 +515,7 @@ int avm_vector_resize(Vector* vector, size_t new_size) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_reserve(Vector* vector, size_t minimum_capacity) {
+int svt_aom_vector_reserve(Vector* vector, size_t minimum_capacity) {
     if (minimum_capacity > vector->capacity) {
         if (_vector_reallocate(vector, minimum_capacity) == VECTOR_ERROR) {
             return VECTOR_ERROR;
@@ -525,20 +525,20 @@ int avm_vector_reserve(Vector* vector, size_t minimum_capacity) {
     return VECTOR_SUCCESS;
 }
 
-int avm_vector_shrink_to_fit(Vector* vector) {
+int svt_aom_vector_shrink_to_fit(Vector* vector) {
     return _vector_reallocate(vector, vector->size);
 }
 
 /* Iterators */
-Iterator avm_vector_begin(Vector* vector) {
-    return avm_vector_iterator(vector, 0);
+Iterator svt_aom_vector_begin(Vector* vector) {
+    return svt_aom_vector_iterator(vector, 0);
 }
 
-Iterator avm_vector_end(Vector* vector) {
-    return avm_vector_iterator(vector, vector->size);
+Iterator svt_aom_vector_end(Vector* vector) {
+    return svt_aom_vector_iterator(vector, vector->size);
 }
 
-Iterator avm_vector_iterator(Vector* vector, size_t index) {
+Iterator svt_aom_vector_iterator(Vector* vector, size_t index) {
     Iterator iterator = {NULL, 0};
 
     assert(vector != NULL);
@@ -560,64 +560,64 @@ Iterator avm_vector_iterator(Vector* vector, size_t index) {
     return iterator;
 }
 
-void* avm_iterator_get(Iterator* iterator) {
+void* svt_aom_iterator_get(Iterator* iterator) {
     return iterator->pointer;
 }
 
-int avm_iterator_erase(Vector* vector, Iterator* iterator) {
-    size_t index = avm_iterator_index(vector, iterator);
+int svt_aom_iterator_erase(Vector* vector, Iterator* iterator) {
+    size_t index = svt_aom_iterator_index(vector, iterator);
 
-    if (avm_vector_erase(vector, index) == VECTOR_ERROR) {
+    if (svt_aom_vector_erase(vector, index) == VECTOR_ERROR) {
         return VECTOR_ERROR;
     }
 
-    *iterator = avm_vector_iterator(vector, index);
+    *iterator = svt_aom_vector_iterator(vector, index);
 
     return VECTOR_SUCCESS;
 }
 
-void avm_iterator_increment(Iterator* iterator) {
+void svt_aom_iterator_increment(Iterator* iterator) {
     assert(iterator != NULL);
     // iterator->pointer += iterator->element_size;
     iterator->pointer = (unsigned char*)iterator->pointer + iterator->element_size;
 }
 
-void avm_iterator_decrement(Iterator* iterator) {
+void svt_aom_iterator_decrement(Iterator* iterator) {
     assert(iterator != NULL);
     // iterator->pointer -= iterator->element_size;
     iterator->pointer = (unsigned char*)iterator->pointer - iterator->element_size;
 }
 
-void* avm_iterator_next(Iterator* iterator) {
+void* svt_aom_iterator_next(Iterator* iterator) {
     void* current = iterator->pointer;
-    avm_iterator_increment(iterator);
+    svt_aom_iterator_increment(iterator);
 
     return current;
 }
 
-void* avm_iterator_previous(Iterator* iterator) {
+void* svt_aom_iterator_previous(Iterator* iterator) {
     void* current = iterator->pointer;
-    avm_iterator_decrement(iterator);
+    svt_aom_iterator_decrement(iterator);
 
     return current;
 }
 
-bool avm_iterator_equals(Iterator* first, Iterator* second) {
+bool svt_aom_iterator_equals(Iterator* first, Iterator* second) {
     assert(first->element_size == second->element_size);
     return first->pointer == second->pointer;
 }
 
-bool avm_iterator_is_before(Iterator* first, Iterator* second) {
+bool svt_aom_iterator_is_before(Iterator* first, Iterator* second) {
     assert(first->element_size == second->element_size);
     return first->pointer < second->pointer;
 }
 
-bool avm_iterator_is_after(Iterator* first, Iterator* second) {
+bool svt_aom_iterator_is_after(Iterator* first, Iterator* second) {
     assert(first->element_size == second->element_size);
     return first->pointer > second->pointer;
 }
 
-size_t avm_iterator_index(Vector* vector, Iterator* iterator) {
+size_t svt_aom_iterator_index(Vector* vector, Iterator* iterator) {
     assert(vector != NULL);
     assert(iterator != NULL);
     // return (iterator->pointer - vector->data) / vector->element_size;

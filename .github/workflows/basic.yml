@@ -39,15 +39,13 @@ on:
 jobs:
   version-check:
     name: Check version consistency
-    runs-on: [self-hosted, linux]
-    container:
-      image: node:alpine
+    runs-on: ubuntu-slim
     if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     steps:
       - name: Install dependencies
         run: |
-          apk update
-          apk add cmake gcc g++ git nasm ninja pkgconf tar
+          sudo apt-get update
+          sudo apt-get install -yq cmake gcc g++ git nasm ninja-build pkgconf
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -80,14 +78,12 @@ jobs:
 
   style-check:
     name: Style check
-    runs-on: [self-hosted, linux]
-    container:
-      image: node:alpine
+    runs-on: ubuntu-latest
     steps:
       - name: Install dependencies
         run: |
-          apk update
-          apk add python3 clang-extra-tools curl git
+          sudo apt-get update
+          sudo apt-get install -yq python3 clang-format curl git
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
@@ -102,16 +98,14 @@ jobs:
 
   cppcheck:
     name: Static analysis (cppcheck)
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2004:20260303202728
+    runs-on: ubuntu-latest
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
       - name: Install dependencies
         run: |
-          apt-get update
-          apt-get install -yq cmake jq cppcheck gcc g++ git nasm ninja-build nodejs
+          sudo apt-get update
+          sudo apt-get install -yq cmake jq cppcheck gcc g++ git nasm ninja-build nodejs pkgconf python3
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
@@ -153,9 +147,7 @@ jobs:
 
   linux-gcc-release:
     name: Linux (GCC, Release)
-    runs-on: [self-hosted, linux]
-    container:
-      image: ubuntu:25.04
+    runs-on: ubuntu-latest
     env:
       CC: gcc
       CXX: g++
@@ -166,8 +158,8 @@ jobs:
     steps:
       - name: install dependencies
         run: |
-          apt-get update
-          apt-get install -yq ccache cmake gcc g++ git nasm ninja-build nodejs pkgconf
+          sudo apt-get update
+          sudo apt-get install -yq ccache cmake gcc g++ git nasm ninja-build nodejs pkgconf
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -189,9 +181,7 @@ jobs:
 
   linux-enc-test:
     name: Linux Enc Test
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     needs:
       - linux-gcc-release
     outputs:
@@ -200,15 +190,17 @@ jobs:
       akiyo_m2_tune5: ${{ steps.hashes.outputs.akiyo_m2_tune5 }}
       akiyo_m8_tune5: ${{ steps.hashes.outputs.akiyo_m8_tune5 }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-linux-release
           path: Bin/Release
-      - name: Extract input vectors
-        run: |
-          cp /akiyo_cif.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst
+      - name: Extract Y4M input vectors
+        uses: $/.github/actions/download-y4m
       - name: Run encoding tests
         run: |
           chmod +x Bin/Release/svtav2
@@ -235,8 +227,8 @@ jobs:
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
-          apt-get update
-          apt-get install -yq git cmake ninja-build build-essential nasm
+          sudo apt-get update
+          sudo apt-get install -yq git cmake ninja-build build-essential nasm
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCONFIG_AV2_ENCODER=0 \
@@ -269,9 +261,7 @@ jobs:
 
   linux-enc-cbrvbr-test:
     name: Linux Enc CBRVBR Test (${{ matrix.bitness }}-bit)
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     needs:
       - linux-gcc-release
     strategy:
@@ -284,15 +274,19 @@ jobs:
           # - filename: Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m
           #   bitness: 10
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-linux-release
           path: Bin/Release
-      - name: Extract input vectors
-        run: |
-          cp /${{ matrix.filename }}.zst .
-          zstd -df ${{ matrix.filename }}.zst
+      - name: Extract Y4M input vectors
+        uses: $/.github/actions/download-y4m
+        with:
+          clips: ${{ matrix.filename }}.zst
       - name: Run CBRVBR encoding tests
         run: |
           chmod +x Bin/Release/svtav2
@@ -305,22 +299,20 @@ jobs:
 
   linux-ffmpeg-static:
     name: Linux FFmpeg (SVT-AV1 + SVT-AV2, Static)
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     env:
       CC: gcc
       CXX: g++
-      CFLAGS: -pipe
-      CXXFLAGS: -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
       DEBIAN_FRONTEND: noninteractive
       SVT_AV1_TAG: v4.2.0
       FFMPEG_TAG: n9.0
     steps:
       - name: Install dependencies
         run: |
-          apt-get update
-          apt-get install -yq git cmake ninja-build build-essential nasm pkgconf
+          sudo apt-get update
+          sudo apt-get install -yq git cmake ninja-build build-essential nasm pkgconf
       - name: Checkout SVT-AV2
         uses: actions/checkout@v7.0.1
         with:
@@ -471,16 +463,14 @@ jobs:
   # Skipped when pushing directly to the default branch (nothing to compare against).
   linux-gcc-default-release:
     name: Linux (GCC, Release, Default Branch)
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     env:
       CC: gcc
       CXX: g++
-      CFLAGS: -Werror -Wshadow -pipe
-      CXXFLAGS: -Werror -Wshadow -pipe
-      LDFLAGS: -static -static-libgcc -static-libstdc++ -Werror -Wshadow -pipe
+      CFLAGS: -pipe
+      CXXFLAGS: -pipe
+      LDFLAGS: -static -static-libgcc -static-libstdc++ -pipe
       DEBIAN_FRONTEND: noninteractive
     steps:
       - name: Checkout target/default branch
@@ -519,9 +509,7 @@ jobs:
 
   linux-default-enc-test:
     name: Linux Default Enc Test
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     needs:
       - linux-gcc-default-release
     outputs:
@@ -530,15 +518,17 @@ jobs:
       akiyo_m2_tune5: ${{ steps.hashes.outputs.akiyo_m2_tune5 }}
       akiyo_m8_tune5: ${{ steps.hashes.outputs.akiyo_m8_tune5 }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download default-branch release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-linux-default-release
           path: Bin/Release
-      - name: Extract input vectors
-        run: |
-          cp /akiyo_cif.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst
+      - name: Extract Y4M input vectors
+        uses: $/.github/actions/download-y4m
       - name: Run encoding tests
         run: |
           chmod +x Bin/Release/svtav2
@@ -557,9 +547,7 @@ jobs:
 
   enc-default-diff-test:
     name: Enc Default Diff Test
-    runs-on: [self-hosted, linux]
-    container:
-      image: ubuntu:25.04
+    runs-on: ubuntu-slim
     needs:
       - linux-enc-test
       - linux-default-enc-test
@@ -598,13 +586,13 @@ jobs:
 
   macos-universal-release:
     name: macOS (Universal, Release)
-    runs-on: [self-hosted, macos]
+    runs-on: macos-latest
     env:
       CC: clang
       CXX: clang++
-      CFLAGS: -Wshadow -pipe
-      CXXFLAGS: -Wshadow -pipe
-      LDFLAGS: -Wshadow -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -658,10 +646,13 @@ jobs:
   # of the Neon / SVE paths.
   macos-arm64-debug:
     name: macOS (Arm64, Debug)
-    runs-on: [self-hosted, macos, ARM64]
+    runs-on: macos-latest
     env:
       CC: clang
       CXX: clang++
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -681,15 +672,8 @@ jobs:
           cxx: clang++
           extra_cmake_flags: -DCMAKE_OSX_ARCHITECTURES=arm64 -DBUILD_TESTING=ON
           save_cache: false
-      - name: Extract input vectors
-        run: |
-          if [ ! -f ~/akiyo_cif.y4m.zst ]; then
-            curl -L -o akiyo_cif.y4m https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m
-            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o ~/akiyo_cif.y4m.zst
-          fi
-          if [ ! -f akiyo_cif.y4m ]; then
-            zstd -df ~/akiyo_cif.y4m.zst -o akiyo_cif.y4m
-          fi
+      - name: Extract Y4M input vectors
+        uses: $/.github/actions/download-y4m
       # The Debug build keeps the asserts: encode with it so that they run
       - name: Run debug encoding tests
         run: |
@@ -699,27 +683,24 @@ jobs:
 
   macos-enc-test:
     name: macOS Enc Test
-    runs-on: [self-hosted, macos, ARM64]
+    runs-on: macos-latest
     needs:
       - macos-universal-release
     outputs:
       akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
       akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-macos-release
           path: Bin/Release
-      - name: Extract input vectors
-        run: |
-          if [ ! -f ~/akiyo_cif.y4m.zst ]; then
-            curl -L -o akiyo_cif.y4m https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m
-            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o ~/akiyo_cif.y4m.zst
-          fi
-          if [ ! -f akiyo_cif.y4m ]; then
-            zstd -df ~/akiyo_cif.y4m.zst -o akiyo_cif.y4m
-          fi
+      - name: Download and extract input clips
+        uses: $/.github/actions/download-y4m
       - name: Run encoding tests
         run: |
           chmod +x Bin/Release/svtav2
@@ -777,7 +758,7 @@ jobs:
 
   windows-msvc-release:
     name: Windows (MSVC, Release)
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     timeout-minutes: 120
     env:
       CFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1
@@ -793,7 +774,7 @@ jobs:
       - name: Configure CMake
         run: |
           $env:PATH = "C:\Program Files\NASM;$env:PATH"
-          cmake -S ${env:GITHUB_WORKSPACE} -B ${env:GITHUB_WORKSPACE}/Build -G "Visual Studio 16 2019" -A x64 `
+          cmake -S ${env:GITHUB_WORKSPACE} -B ${env:GITHUB_WORKSPACE}/Build `
             -DREPRODUCIBLE_BUILDS=ON `
             -DBUILD_SHARED_LIBS=ON `
             -DBUILD_TESTING=OFF
@@ -813,7 +794,7 @@ jobs:
 
   windows-msvc-enc-test:
     name: Windows Enc Test (MSVC)
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     timeout-minutes: 120
     needs:
       - windows-msvc-release
@@ -821,62 +802,23 @@ jobs:
       akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
       akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-windows-msvc-release
           path: Bin/Release/
-      - name: Check home directory for akiyo
-        id: home-akiyo
-        run: |
-          $homeZst = "$HOME/akiyo_cif.y4m.zst"
-          if (Test-Path $homeZst) {
-            Write-Host "Found akiyo input in home directory."
-            Copy-Item $homeZst akiyo_cif.y4m.zst
-            "found=true" >> $env:GITHUB_OUTPUT
-          } else {
-            "found=false" >> $env:GITHUB_OUTPUT
-          }
-      - name: Restore akiyo test input from cache
-        if: steps.home-akiyo.outputs.found != 'true'
-        id: cache-akiyo
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: akiyo_cif.y4m.zst
-          key: akiyo-cif-y4m
-          enableCrossOsArchive: true
-      - name: Decompress cached akiyo input
-        if: steps.home-akiyo.outputs.found == 'true' || steps.cache-akiyo.outputs.cache-hit == 'true'
-        run: zstd -df akiyo_cif.y4m.zst
-      - name: Download akiyo input from derf
-        run: |
-          if (-not (Test-Path akiyo_cif.y4m)) {
-            Write-Host "Downloading akiyo_cif.y4m from derf ..."
-            Invoke-WebRequest -Uri https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m -OutFile akiyo_cif.y4m
-          }
+      - name: Download and extract input clips
+        uses: $/.github/actions/download-y4m
       - name: Run encoding tests
         run: |
           .\Bin\Release\svtav2.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2.ivf
           .\Bin\Release\svtav2.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8.ivf
           .\Bin\Release\svtav2.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2-tune5.ivf
           .\Bin\Release\svtav2.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8-tune5.ivf
-      - name: Save akiyo input to home and cache
-        if: always()
-        run: |
-          if (-not (Test-Path akiyo_cif.y4m.zst)) {
-            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o akiyo_cif.y4m.zst
-          }
-          $homeZst = "$HOME/akiyo_cif.y4m.zst"
-          if (-not (Test-Path $homeZst)) {
-            Copy-Item akiyo_cif.y4m.zst $homeZst
-          }
-      - name: Cache akiyo input
-        if: steps.cache-akiyo.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: akiyo_cif.y4m.zst
-          key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
-          enableCrossOsArchive: true
       - name: Restore AVM decoder cache
         id: avm-cache
         uses: actions/cache/restore@v6.1.0
@@ -895,7 +837,8 @@ jobs:
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
-          cmake -S avm/src -B avm/build -G "Visual Studio 16 2019" -A x64 `
+          $env:PATH = "C:\Program Files\NASM;$env:PATH"
+          cmake -S avm/src -B avm/build `
             -DCMAKE_BUILD_TYPE=Release `
             -DCONFIG_AV2_ENCODER=0 `
             -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TESTDATA=0 `
@@ -928,11 +871,11 @@ jobs:
 
   windows-ucrt64-release:
     name: Windows (mingw-w64 ucrt, Release)
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     timeout-minutes: 120
     defaults:
       run:
-        shell: bash -l {0}
+        shell: msys2 {0}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPRESS: 1
@@ -946,6 +889,13 @@ jobs:
           persist-credentials: false
       - name: Set up GCC problem matcher
         uses: ammaraskar/gcc-problem-matcher@cb2e3f949c41b7818628f35f8484a9b0acf90cf9
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: >-
+            ccache cmake gcc nasm ninja pkgconf
       - name: Restore ccache
         id: cache
         uses: actions/cache/restore@v6.1.0
@@ -957,9 +907,9 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-          CFLAGS: -Wshadow -pipe
-          CXXFLAGS: -Wshadow -pipe
-          LDFLAGS: -static -static-libgcc -static-libstdc++ -Wshadow -pipe
+          CFLAGS: -Werror -Wshadow -pipe
+          CXXFLAGS: -Werror -Wshadow -pipe
+          LDFLAGS: -static -static-libgcc -static-libstdc++ -Werror -Wshadow -pipe
         run: |
           cmake -S "${GITHUB_WORKSPACE}" -B "${GITHUB_WORKSPACE}/Build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -991,64 +941,25 @@ jobs:
 
   windows-ucrt64-enc-test:
     name: Windows Enc Test (mingw-w64 ucrt)
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     timeout-minutes: 60
     needs:
       - windows-ucrt64-release
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@v8.0.1
         with:
           name: svtav2-bin-windows-ucrt64-release
           path: Bin/Release/
-      - name: Check home directory for akiyo
-        id: home-akiyo
-        run: |
-          $homeZst = "$HOME/akiyo_cif.y4m.zst"
-          if (Test-Path $homeZst) {
-            Write-Host "Found akiyo input in home directory."
-            Copy-Item $homeZst akiyo_cif.y4m.zst
-            "found=true" >> $env:GITHUB_OUTPUT
-          } else {
-            "found=false" >> $env:GITHUB_OUTPUT
-          }
-      - name: Restore akiyo test input from cache
-        if: steps.home-akiyo.outputs.found != 'true'
-        id: cache-akiyo
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: akiyo_cif.y4m.zst
-          key: akiyo-cif-y4m
-          enableCrossOsArchive: true
-      - name: Decompress cached akiyo input
-        if: steps.home-akiyo.outputs.found == 'true' || steps.cache-akiyo.outputs.cache-hit == 'true'
-        run: zstd -df akiyo_cif.y4m.zst
-      - name: Download akiyo input from derf
-        run: |
-          if (-not (Test-Path akiyo_cif.y4m)) {
-            Write-Host "Downloading akiyo_cif.y4m from derf ..."
-            Invoke-WebRequest -Uri https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m -OutFile akiyo_cif.y4m
-          }
+      - name: Download and extract input clips
+        uses: $/.github/actions/download-y4m
       - name: Run encoding tests
         run: |
           .\Bin\Release\svtav2.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2.ivf
           .\Bin\Release\svtav2.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8.ivf
           .\Bin\Release\svtav2.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2-tune5.ivf
           .\Bin\Release\svtav2.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8-tune5.ivf
-      - name: Save akiyo input to home and cache
-        if: always()
-        run: |
-          if (-not (Test-Path akiyo_cif.y4m.zst)) {
-            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o akiyo_cif.y4m.zst
-          }
-          $homeZst = "$HOME/akiyo_cif.y4m.zst"
-          if (-not (Test-Path $homeZst)) {
-            Copy-Item akiyo_cif.y4m.zst $homeZst
-          }
-      - name: Cache akiyo input
-        if: steps.cache-akiyo.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: akiyo_cif.y4m.zst
-          key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
-          enableCrossOsArchive: true

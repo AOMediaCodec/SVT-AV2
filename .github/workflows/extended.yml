@@ -42,17 +42,20 @@ env:
 jobs:
   prep-test-vectors:
     name: Prepare test vectors
-    runs-on: [self-hosted, linux]
-    container:
-      image: ubuntu:25.04
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     outputs:
       test-vectors-cache-key: ${{ steps.cache.outputs.cache-primary-key }}
+      test-vectors-cache-hit: ${{ steps.cache.outputs.cache-hit }}
       test-vectors-sha256sum: ${{ steps.test-vectors-sha256sum.outputs.test-vectors-sha256sum }}
     steps:
       - name: Install dependencies
         run: |
-          apt-get update
-          apt-get install -yq nodejs python3 zstd
+          sudo apt-get update
+          sudo apt-get install -yq nodejs python3 zstd
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -66,8 +69,8 @@ jobs:
       - name: Prepare test vectors cache
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          apt-get update
-          apt-get install -yq cmake ninja-build
+          sudo apt-get update
+          sudo apt-get install -yq cmake ninja-build
           mkdir -p "${SVT_AV2_TEST_VECTOR_PATH}"
           cp -f ./test/vectors/longtime_comformance_test.cfg "${SVT_AV2_TEST_VECTOR_PATH}"
           cmake -B vec -G Ninja -DSVT_AV2_TEST_VECTORS_ONLY=ON
@@ -96,12 +99,19 @@ jobs:
               cut -d ' ' -f1
           )
           echo "test-vectors-sha256sum=$test_vectors_sha256sum" >> "$GITHUB_OUTPUT"
+      - name: Upload generated test vectors
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: test-vectors
+          path: vectors/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
 
   linux-gcc-static-debug-unittests:
     name: Linux (GCC, Static, Debug, Unit Tests)
-    runs-on: [self-hosted, linux]
-    container:
-      image: ubuntu:25.04
+    runs-on: ubuntu-latest
     env:
       CC: gcc
       CXX: g++
@@ -112,8 +122,8 @@ jobs:
     steps:
       - name: install dependencies
         run: |
-          apt-get update
-          apt-get install -yq ccache cmake gcc g++ git nasm ninja-build nodejs pkgconf
+          sudo apt-get update
+          sudo apt-get install -yq ccache cmake gcc g++ git nasm ninja-build nodejs pkgconf
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -138,13 +148,13 @@ jobs:
 
   macos-universal-RelWithDebInfo:
     name: macOS (Universal, RelWithDebInfo)
-    runs-on: [self-hosted, macos]
+    runs-on: macos-latest
     env:
       CC: clang
       CXX: clang++
-      CFLAGS: -Wshadow -pipe
-      CXXFLAGS: -Wshadow -pipe
-      LDFLAGS: -Wshadow -pipe
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -199,21 +209,18 @@ jobs:
     needs:
       - linux-gcc-static-debug-unittests
       - prep-test-vectors
-    runs-on: [self-hosted, linux]
-    container:
-      image: ubuntu:25.04
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
       fail-fast: true
     env:
       TOTAL_SHARDS: 16
-      DEBIAN_FRONTEND: noninteractive
     steps:
       - name: Install dependencies
         run: |
-          apt-get update
-          apt-get install -yq nodejs python3 zstd
+          sudo apt-get update
+          sudo apt-get install -yq nodejs python3 zstd
       - name: Checkout gtest-parallel
         uses: actions/checkout@v7.0.1
         with:
@@ -231,11 +238,20 @@ jobs:
         with:
           path: ~/.cache/gtest-parallel
           key: test-times-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ matrix.shard }}
-      - name: Prepare test vectors
+      - name: Restore test vectors cache
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit == 'true'
         uses: actions/cache/restore@v6.1.0
         with:
           path: vectors
           key: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Download generated test vectors
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit != 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: test-vectors
+          path: vectors
       - name: Run tests shard
         shell: bash
         run: |
@@ -272,12 +288,198 @@ jobs:
       #     compression-level: 9
       #     overwrite: true
 
+  linux-musl-build:
+    name: Linux (Alpine/musl, Build and Encode)
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.22
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build musl encoder
+        uses: $/.github/actions/compile
+        with:
+          cmake_build_type: Release
+          extra_cmake_flags: -DCMAKE_OUTPUT_DIRECTORY=musl
+          extra_ldflags: -static -static-libgcc
+          shell: sh
+      - name: Encode smoke sample
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          width = height = 64
+          with Path("smoke.y4m").open("wb") as stream:
+              stream.write(f"YUV4MPEG2 W{width} H{height} F30:1 Ip A1:1\n".encode())
+              stream.write(b"FRAME\n")
+              stream.write(bytes([16]) * (width * height))
+              stream.write(bytes([128]) * (width * height // 2))
+          PY
+          "$GITHUB_WORKSPACE/musl/svtav2" --preset 12 -i smoke.y4m -n 1 -b smoke.ivf
+          test -s smoke.ivf
+
+  linux-aarch64-build:
+    name: Linux (AArch64)
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cross-compile for AArch64
+        uses: $/.github/actions/compile
+        with:
+          cc: aarch64-linux-gnu-gcc
+          cxx: aarch64-linux-gnu-g++
+          packages: gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+          extra_cmake_flags: --toolchain cmake/toolchains/aarch64_toolchain.cmake
+
+  linux-android-aarch64-build:
+    name: Linux (Android, AArch64)
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.4
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "ndk;27.2.12479018"
+      - name: Cross-compile for Android AArch64
+        uses: $/.github/actions/compile
+        with:
+          # CMakeLists.txt invokes llvm-ar and llvm-ranlib by name with Clang
+          packages: llvm
+          extra_cmake_flags: >-
+            --toolchain cmake/toolchains/android_aarch64_toolchain.cmake
+            -DCMAKE_ANDROID_NDK=${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+
+  bsd-cross-builds:
+    name: ${{ matrix.target }} (${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    container:
+      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2604-bsd:20260926152139
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    strategy:
+      matrix:
+        target: [freebsd, openbsd]
+        build_type: [Debug, Release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Patch up kitware gpg key
+        run: |
+          python3 -c 'import sys, urllib.request; sys.stdout.buffer.write(urllib.request.urlopen("https://apt.kitware.com/keys/kitware-archive-latest.asc").read())' > kitware-archive-latest.asc
+          gpg --batch --yes --dearmour -o /etc/apt/keyrings/kitware-archive-latest.key kitware-archive-latest.asc
+          rm kitware-archive-latest.asc
+      - name: Cross-compile for ${{ matrix.target }}
+        uses: $/.github/actions/compile
+        with:
+          cmake_build_type: ${{ matrix.build_type }}
+          extra_cmake_flags: --toolchain=/opt/cross-${{ matrix.target }}/toolchain.cmake
+
+  macos-xcode-build:
+    name: macOS (Xcode)
+    runs-on: macos-latest
+    env:
+      CC: clang
+      CXX: clang++
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure with Xcode
+        run: cmake -S . -B Build -G Xcode -DREPRODUCIBLE_BUILDS=ON
+      - name: Build Release configuration
+        run: cmake --build Build --config Release --parallel
+
+  linux-rtc-minimal-build:
+    name: Linux (RTC, Minimal)
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build RTC minimal configuration
+        uses: $/.github/actions/compile
+        with:
+          extra_cmake_flags: -DRTC_BUILD=ON -DMINIMAL_BUILD=ON -DBUILD_TESTING=ON
+
+  linux-mobile-minimal-build:
+    name: Linux (Mobile, Minimal)
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build mobile minimal configuration
+        uses: $/.github/actions/compile
+        with:
+          extra_cmake_flags: -DMOBILE_BUILD=ON -DMINIMAL_BUILD=ON -DBUILD_TESTING=ON
+
+  linux-mobile-minimal-aarch64-build:
+    name: Linux (Mobile, Minimal, AArch64)
+    runs-on: ubuntu-latest
+    env:
+      CFLAGS: -Werror -Wshadow -pipe
+      CXXFLAGS: -Werror -Wshadow -pipe
+      LDFLAGS: -Werror -Wshadow -pipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cross-compile mobile minimal configuration for AArch64
+        uses: $/.github/actions/compile
+        with:
+          cc: aarch64-linux-gnu-gcc
+          cxx: aarch64-linux-gnu-g++
+          packages: gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+          extra_cmake_flags: >-
+            -DMOBILE_BUILD=ON -DMINIMAL_BUILD=ON --toolchain cmake/toolchains/aarch64_toolchain.cmake
+
   macos-unit-tests:
     name: macOS Unit Tests (Arm64, shard ${{ matrix.shard }})
     needs:
       - macos-universal-RelWithDebInfo
       - prep-test-vectors
-    runs-on: [self-hosted, macos, ARM64]
+    runs-on: macos-latest
     strategy:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
@@ -302,58 +504,20 @@ jobs:
         with:
           path: ~/.cache/gtest-parallel
           key: test-times-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ matrix.shard }}
-      - name: Prepare test vectors
-        id: home-vectors
-        shell: bash
-        env:
-          CACHE_KEY: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
-          EXPECTED_SHA256: ${{ needs.prep-test-vectors.outputs.test-vectors-sha256sum }}
-          RUNNER_NAME: ${{ runner.name }}
-        run: |
-          home_vectors="$HOME/.cache/svtav2-test-vectors/$RUNNER_NAME/$CACHE_KEY-$EXPECTED_SHA256"
-          if ! [ -d "$home_vectors" ]; then
-            echo "Home directory test vectors not found."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          actual_sha256=$(
-            cd "$home_vectors"
-            find . -type f -print0 |
-              LC_ALL=C sort -z |
-              xargs -0 shasum -a 256 |
-              shasum -a 256 |
-              cut -d ' ' -f1
-          )
-          if [ "$actual_sha256" = "$EXPECTED_SHA256" ]; then
-            echo "Found matching test vectors in home directory."
-            mkdir -p vectors
-            cp -a "$home_vectors/." vectors/
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Home directory test vectors do not match the expected checksum."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Restore test vectors cache
-        if: steps.home-vectors.outputs.found != 'true'
-        id: vectors-cache
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit == 'true'
         uses: actions/cache/restore@v6.1.0
         with:
           path: vectors
           key: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
-      - name: Save test vectors to home directory
-        if: steps.home-vectors.outputs.found != 'true'
-        shell: bash
-        env:
-          CACHE_KEY: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
-          EXPECTED_SHA256: ${{ needs.prep-test-vectors.outputs.test-vectors-sha256sum }}
-          RUNNER_NAME: ${{ runner.name }}
-        run: |
-          home_vectors="$HOME/.cache/svtav2-test-vectors/$RUNNER_NAME/$CACHE_KEY-$EXPECTED_SHA256"
-          rm -rf "$home_vectors"
-          mkdir -p "$home_vectors"
-          cp -a vectors/. "$home_vectors/"
+      - name: Download generated test vectors
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit != 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: test-vectors
+          path: vectors
       - name: Run tests shard
         shell: bash
         run: |
@@ -389,83 +553,9 @@ jobs:
       #     compression-level: 9
       #     overwrite: true
 
-  linux-sanitizer-compile:
-    name: Linux Sanitizer Compile (${{ matrix.artifact_suffix }})
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - sanitizer: address
-            artifact_suffix: address
-          # Thread sanitizer disabled: the test matrix below does not run it.
-          # - sanitizer: thread
-          #   artifact_suffix: thread
-          - sanitizer: "signed-integer-overflow,unsigned-integer-overflow"
-            artifact_suffix: integer-overflow
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - name: Restore ccache
-        id: cache
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: .ccache
-          key: ${{ runner.os }}-svtav2-clang-19-${{ matrix.artifact_suffix }}-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','**/*.patch') }}
-          restore-keys: ${{ runner.os }}-svtav2-clang-19-${{ matrix.artifact_suffix }}-
-      - name: Build with ${{ matrix.artifact_suffix }} sanitizer
-        env:
-          SANITIZER: ${{ matrix.sanitizer }}
-          OUTPUT_DIR: ${{ matrix.artifact_suffix }}
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_COMPRESS: 1
-        run: |
-          cmake -B Build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER=clang-19 \
-            -DCMAKE_CXX_COMPILER=clang++-19 \
-            -DCMAKE_C_FLAGS="-pipe" \
-            -DCMAKE_CXX_FLAGS="-pipe" \
-            -DCMAKE_OUTPUT_DIRECTORY="$OUTPUT_DIR" \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DSANITIZER="$SANITIZER"
-          cmake --build Build
-          ccache -s || true
-      - name: Save ccache
-        uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        with:
-          path: .ccache
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Stage binary for upload
-        env:
-          OUTPUT_DIR: ${{ matrix.artifact_suffix }}
-        run: |
-          mkdir -p sanitizer-bin
-          cp "$OUTPUT_DIR/svtav2" sanitizer-bin/svtav2
-      - name: Upload sanitizer binary
-        uses: actions/upload-artifact@v7.0.0
-        with:
-          name: sanitizer-bin-${{ matrix.artifact_suffix }}
-          path: sanitizer-bin/svtav2
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 9
-          overwrite: true
-
   linux-sanitizer-test:
     name: Linux Sanitizer Test (${{ matrix.artifact_suffix }})
-    needs: linux-sanitizer-compile
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
-      options: --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
+    runs-on: ubuntu-latest
     env:
       LSAN_OPTIONS: verbosity=2:color=always:log_pointers=1:log_threads=1:report_objects=1
       ASAN_OPTIONS: verbosity=2:color=always:print_cmdline=1:strict_string_checks=1:symbolize=1:detect_leaks=1:fast_unwind_on_malloc=0:strict_memcmp=0
@@ -483,31 +573,85 @@ jobs:
           - sanitizer: "signed-integer-overflow,unsigned-integer-overflow"
             artifact_suffix: integer-overflow
     steps:
-      - name: Extract input vectors
-        run: |
-          cp /akiyo_cif.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst
-      - name: Download sanitizer binary
-        uses: actions/download-artifact@v8.0.1
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
         with:
-          name: sanitizer-bin-${{ matrix.artifact_suffix }}
-          path: sanitizer-bin
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang libclang-rt-dev ccache cmake nasm ninja-build pkgconf zstd llvm
+      - name: Restore ccache
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-svtav2-clang-${{ matrix.artifact_suffix }}-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','**/*.patch') }}
+          restore-keys: ${{ runner.os }}-svtav2-clang-${{ matrix.artifact_suffix }}-
+      - name: Build with ${{ matrix.artifact_suffix }} sanitizer
+        env:
+          SANITIZER: ${{ matrix.sanitizer }}
+          OUTPUT_DIR: ${{ matrix.artifact_suffix }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_COMPRESS: 1
+        run: |
+          cmake -B Build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_FLAGS="-Werror -Wshadow -pipe" \
+            -DCMAKE_CXX_FLAGS="-Werror -Wshadow -pipe" \
+            -DCMAKE_OUTPUT_DIRECTORY="$OUTPUT_DIR" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DSANITIZER="$SANITIZER"
+          cmake --build Build
+          ccache -s || true
+      - name: Save ccache
+        uses: actions/cache/save@v6.1.0
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Stage sanitizer binary
+        env:
+          OUTPUT_DIR: ${{ matrix.artifact_suffix }}
+        run: |
+          mkdir -p sanitizer-bin
+          cp "$OUTPUT_DIR/svtav2" sanitizer-bin/svtav2
+      - name: Extract input vectors
+        uses: $/.github/actions/download-y4m
       - name: Run sanitizer test
         run: |
           chmod +x sanitizer-bin/svtav2
           # Use 8-bit input: 10-bit not yet supported with AV2 macros
           ./sanitizer-bin/svtav2 -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
+      - name: Upload sanitizer binary on failure
+        if: failure() && hashFiles('sanitizer-bin/svtav2') != ''
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: sanitizer-bin-${{ matrix.artifact_suffix }}
+          path: sanitizer-bin/svtav2
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 9
+          overwrite: true
 
   linux-valgrind-compile:
     name: Linux Valgrind Compile
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ccache cmake nasm ninja-build pkgconf python3
       - name: Restore ccache
         id: cache
         uses: actions/cache/restore@v6.1.0
@@ -522,8 +666,8 @@ jobs:
         run: |
           cmake -B Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_FLAGS="-Wno-error -pipe" \
-            -DCMAKE_CXX_FLAGS="-Wno-error -pipe" \
+            -DCMAKE_C_FLAGS="-Werror -Wshadow -pipe" \
+            -DCMAKE_CXX_FLAGS="-Werror -Wshadow -pipe" \
             -DCMAKE_OUTPUT_DIRECTORY=valgrind \
             -DBUILD_SHARED_LIBS=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
@@ -549,9 +693,7 @@ jobs:
   linux-valgrind-test:
     name: Linux Valgrind Test
     needs: linux-valgrind-compile
-    runs-on: [self-hosted, linux]
-    container:
-      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -575,10 +717,16 @@ jobs:
             rc: "-q 140"
             ref_scale: "--resize-mode 0"
     steps:
-      - name: Extract input vectors
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
         run: |
-          cp /akiyo_cif.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind zstd
+      - name: Extract input vectors
+        uses: $/.github/actions/download-y4m
       - name: Download valgrind binary
         uses: actions/download-artifact@v8.0.1
         with:
@@ -592,7 +740,7 @@ jobs:
         run: |
           chmod +x valgrind-bin/svtav2
           # shellcheck disable=SC2086
-          valgrind --error-exitcode=1 --track-origins=yes \
+          valgrind --vex-guest-max-insns=25 --error-exitcode=1 --track-origins=yes \
             --suppressions=/usr/lib/valgrind/debian.supp -- \
             valgrind-bin/svtav2 --preset 6 \
             ${PASSES:+--passes $PASSES} \
@@ -602,7 +750,7 @@ jobs:
 
   windows-msvc-debug-unittests:
     name: Windows (MSVC, RelWithDebInfo, Unit Tests)
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     timeout-minutes: 120
     env:
       CFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1 /fp:strict
@@ -619,7 +767,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "C:\Program Files\NASM;$env:PATH"
-          cmake -S ${env:GITHUB_WORKSPACE} -B ${env:GITHUB_WORKSPACE}/Build -G "Visual Studio 16 2019" -A x64 `
+          cmake -S ${env:GITHUB_WORKSPACE} -B ${env:GITHUB_WORKSPACE}/Build `
             -DREPRODUCIBLE_BUILDS=ON `
             -DBUILD_SHARED_LIBS=ON `
             -DBUILD_TESTING=ON `
@@ -645,7 +793,7 @@ jobs:
     needs:
       - windows-msvc-debug-unittests
       - prep-test-vectors
-    runs-on: [self-hosted, windows]
+    runs-on: windows-latest
     strategy:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
@@ -672,65 +820,20 @@ jobs:
         with:
           path: ~/.cache/gtest-parallel
           key: test-times-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ matrix.shard }}
-      - name: Prepare test vectors
-        id: home-vectors
-        shell: bash -l {0}
-        env:
-          CACHE_KEY: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
-          EXPECTED_SHA256: ${{ needs.prep-test-vectors.outputs.test-vectors-sha256sum }}
-          RUNNER_NAME: ${{ runner.name }}
-          CHERE_INVOKING: 1
-          MSYS2_PATH_TYPE: inherit
-        run: |
-          # Can't use $HOME here since it's unbound in CI.
-          home_vectors="/c/tools/msys64/.cache/svtav2-test-vectors/$RUNNER_NAME/$CACHE_KEY-$EXPECTED_SHA256"
-          echo "Looking for home directory test vectors at $home_vectors"
-          if ! [ -d "$home_vectors" ]; then
-            echo "Home directory test vectors not found."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # We have to specify --text for sha256sum because otherwise the output shows an * before the filename.
-          actual_sha256=$(
-            cd "$home_vectors"
-            find . -type f -print0 |
-              LC_ALL=C sort -z |
-              xargs -0 sha256sum --text |
-              sha256sum --text |
-              cut -d ' ' -f1
-          )
-          if [ "$actual_sha256" = "$EXPECTED_SHA256" ]; then
-            echo "Found matching test vectors in home directory."
-            mkdir -p vectors
-            cp -a "$home_vectors/." vectors/
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Home directory test vectors do not match the expected checksum."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Restore test vectors cache
-        if: steps.home-vectors.outputs.found != 'true'
-        id: vectors-cache
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit == 'true'
         uses: actions/cache/restore@v6.1.0
         with:
           path: vectors
           key: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
-      - name: Save test vectors to home directory
-        if: steps.home-vectors.outputs.found != 'true'
-        shell: bash -l {0}
-        env:
-          CACHE_KEY: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
-          EXPECTED_SHA256: ${{ needs.prep-test-vectors.outputs.test-vectors-sha256sum }}
-          RUNNER_NAME: ${{ runner.name }}
-          CHERE_INVOKING: 1
-          MSYS2_PATH_TYPE: inherit
-        run: |
-          home_vectors="/c/tools/msys64/.cache/svtav2-test-vectors/$RUNNER_NAME/$CACHE_KEY-$EXPECTED_SHA256"
-          rm -rf "$home_vectors"
-          mkdir -p "$home_vectors"
-          cp -a vectors/. "$home_vectors/"
+      - name: Download generated test vectors
+        if: needs.prep-test-vectors.outputs.test-vectors-cache-hit != 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: test-vectors
+          path: vectors
       - name: Run unit tests shard
         shell: pwsh
         run: |

@@ -307,8 +307,6 @@ set(all_files
         tx_loop.h
         utility.c
         utility.h
-        vector.c
-        vector.h
         warped_motion.c
     warped_motion.h)
 
@@ -373,7 +371,7 @@ set(avm_compat_files
          avm_compat/avm_dsp/sad_av2.c
          avm_compat/avm_dsp/sum_squares.c
         avm_compat/avm_dsp/blend.h
-        avm_compat/avm_dsp/blend_a64_mask.c
+        avm_compat/avm_dsp/avm_blend_a64_mask.c
         avm_compat/avm_dsp/subtract.c
         avm_compat/avm_dsp/quantize.h
         avm_compat/avm_dsp/quantize.c
