@@ -48,7 +48,6 @@ MAX_FRAMES = 40  # longest clip any case needs
 # conform but are flagged as experimental.
 RA = ["--pred-struct", "2"]
 EXPERIMENTAL = r"experimental"
-NOT_SIGNALED = r"color description is not signaled"
 VBR = ["--rc", "1", "--tbr", "400"]
 CRF = ["--rc", "0"]
 
@@ -367,17 +366,17 @@ bad("--sframe-mode", [0, 5], ["--sframe-dist", "8"])
 # ---------------------------------------------------------------------------
 # Color description and HDR metadata
 # ---------------------------------------------------------------------------
-# Color description is accepted but not signaled yet; HDR metadata is not supported yet
-ok("--color-primaries", [1, 9, "bt709"], warn=NOT_SIGNALED)
-ok("--transfer-characteristics", [1, 16, "smpte2084"], warn=NOT_SIGNALED)
-ok("--matrix-coefficients", [1, 9, "bt709"], warn=NOT_SIGNALED)
-ok("--color-range", [1, "full"], warn=NOT_SIGNALED)
+# HDR metadata is not supported yet
+ok("--color-primaries", [1, 9, "bt709"])
+ok("--transfer-characteristics", [1, 16, "smpte2084"])
+ok("--matrix-coefficients", [1, 9, "bt709"])
+ok("--color-range", [1, "full"])
 ok("--color-range", [0])
 bad("--color-range", [2])
-ok("--chroma-sample-position", [1, 2, "left"], warn=NOT_SIGNALED)
+ok("--chroma-sample-position", [1, 2, "left"])
 ok("--chroma-sample-position", [0])
 case("hdr10_colors", ["--color-primaries", "bt2020", "--transfer-characteristics", "smpte2084",
-                      "--matrix-coefficients", "bt2020-ncl"], "conform", input="10bit", warn=NOT_SIGNALED)
+                      "--matrix-coefficients", "bt2020-ncl"], "conform", input="10bit")
 bad("--mastering-display", ["G(0.2650,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)"],
     input="10bit")
 bad("--content-light", ["1000,400"], input="10bit")

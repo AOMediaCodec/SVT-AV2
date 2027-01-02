@@ -20,6 +20,7 @@
  *   OBU_CLOSED_LOOP_KEY     (4) — keyframe tile-group OBU (contains frame header)
  *   OBU_REGULAR_TILE_GROUP  (7) — inter-frame tile-group OBU
  *   OBU_LAYER_CONFIGURATION_RECORD (16) — local LCR of a multi-view stream
+ *   OBU_CONTENT_INTERPRETATION (24) — color description and chroma sample position
  */
 
 #ifndef AvmBitstream_h
@@ -51,6 +52,12 @@ SvtErrorType svt_avm_encode_td(uint8_t* bitstream_ptr);
  * TODO: full av2_write_sequence_header_obu port — currently a structural stub.
  */
 SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs);
+
+/*
+ * Write the AVM Content Interpretation OBU (OBU_CONTENT_INTERPRETATION = 24) of a key frame into bitstream_ptr, after
+ * the sequence header. Nothing is written when all the values are the defaults.
+ */
+SvtErrorType svt_avm_encode_ci(Bitstream* bitstream_ptr, SequenceControlSet* scs);
 
 /*
  * Write the AVM Layer Configuration Record OBU (OBU_LAYER_CONFIGURATION_RECORD = 16) of a

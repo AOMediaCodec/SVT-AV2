@@ -380,6 +380,7 @@ their output does not depend on the number of threads.
 
 `svtav2 --color-help` lists the values of `--color-primaries`,
 `--transfer-characteristics`, `--matrix-coefficients`, `--color-range` and
-`--chroma-sample-position`. These options are accepted but not signaled in the
-bitstream yet: the encoder ignores them with a warning. `--mastering-display`
-and `--content-light` (HDR metadata) are rejected.
+`--chroma-sample-position`. The values are written in the content interpretation
+OBU of every key frame; they are not read from the input file, so set them to
+match the source. `--mastering-display` and `--content-light` (HDR metadata) are
+rejected.

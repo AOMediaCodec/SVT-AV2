@@ -109,8 +109,9 @@ Notes:
 - No show-existing frame (SEF) OBU is emitted: frames coded ahead of their
   display position are marked `implicit_output_frame` = 1. The SEF path of
   `svt_avm_write_frame_obu()` is compiled out with `USE_IMPLICIT_OUTPUT`.
-- No content interpretation OBU is emitted: the color description options are
-  accepted with a warning and ignored (`svt_av2_verify_settings()`).
+- A content interpretation OBU follows the sequence header of every key frame
+  when a color description or a chroma sample position is configured
+  (`svt_avm_encode_ci()`). Scan type, aspect ratio and timing are not signaled.
 - HDR metadata options are rejected (`--mastering-display`,
   `--content-light`).
   Metadata attached to input pictures through the API (for example ITU-T T.35)

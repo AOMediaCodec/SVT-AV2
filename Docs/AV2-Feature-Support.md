@@ -171,7 +171,7 @@ searched but were not selected on the test clips. No other OBU type is emitted.
 | Switch frame, RAS frame, bridge frame                                                       | No      | Switch frames (`--sframe-*`) are rejected.                                                                                                                                                                         |
 | Multi-frame header                                                                          | No      |                                                                                                                                                                                                                    |
 | Metadata (short and group)                                                                  | No      | HDR metadata (`--mastering-display`, `--content-light`) is rejected, and metadata attached to pictures through the API is dropped with a warning: the old AV1 metadata OBU writer produced non-conformant streams. |
-| Content interpretation (color description, timing)                                          | No      | Color options are accepted with a warning and ignored.                                                                                                                                                             |
+| Content interpretation (color description, timing)                                          | Partial | Color description and chroma sample position; timing, aspect ratio and scan type are not signaled.                                                                                                                 |
 | Quantization matrix, film grain                                                             | No      | Film grain synthesis is rejected.                                                                                                                                                                                  |
 | Operating point set, layer configuration record, atlas segment, MSDO, buffer removal timing | No      |                                                                                                                                                                                                                    |
 | Padding                                                                                     | No      |                                                                                                                                                                                                                    |
@@ -262,6 +262,6 @@ High-level features:
 - Show existing frames, multi-frame headers, cropping window, long-term references
 - Frame size changes and RPR
 - Temporal and extended layer signaling, multistream, embedded layers other than the views of multi-view coding, alpha, depth, atlas, operating point sets
-- Metadata OBUs (HDR, ITU-T T.35), content interpretation OBU (color description and timing), quantization matrix OBU, film grain
+- Metadata OBUs (HDR, ITU-T T.35), timing, aspect ratio and scan type of the content interpretation OBU, quantization matrix OBU, film grain
 - Monochrome (4:0:0)
 - Single picture header for still images; decoder model and buffer removal timing

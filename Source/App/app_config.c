@@ -1205,13 +1205,10 @@ ConfigDescription config_entry_color_description[] = {
     // Color description help
     {COLORH_TOKEN, "Metadata help from user guide Appendix A.2"},
     // Color description
-    {COLOR_PRIMARIES_NEW_TOKEN,
-     "Color primaries, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-12, 22]"},
-    {TRANSFER_CHARACTERISTICS_NEW_TOKEN,
-     "Transfer characteristics, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-22]"},
-    {MATRIX_COEFFICIENTS_NEW_TOKEN,
-     "Matrix coefficients, not signaled in the bitstream yet, refer to --color-help. Default is 2 [0-14]"},
-    {COLOR_RANGE_NEW_TOKEN, "Color range, not signaled in the bitstream yet, default is 0 [0: Studio, 1: Full]"},
+    {COLOR_PRIMARIES_NEW_TOKEN, "Color primaries, refer to --color-help. Default is 2 [0-12, 22]"},
+    {TRANSFER_CHARACTERISTICS_NEW_TOKEN, "Transfer characteristics, refer to --color-help. Default is 2 [0-22]"},
+    {MATRIX_COEFFICIENTS_NEW_TOKEN, "Matrix coefficients, refer to --color-help. Default is 2 [0-14]"},
+    {COLOR_RANGE_NEW_TOKEN, "Color range, default is 0 [0: Studio, 1: Full]"},
     {CHROMA_SAMPLE_POSITION_TOKEN,
      "Chroma sample position, default is 'unknown' ['unknown', 'vertical'/'left', 'colocated'/'topleft']"},
 

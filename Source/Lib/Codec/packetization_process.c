@@ -803,6 +803,9 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         }
         CHECK_REPORT_ERROR(
             svt_avm_encode_sps(pcs->bitstream_ptr, scs) == SVT_ErrorNone, enc_ctx->app_callback_ptr, SVT_ENC_EC_ERROR2);
+        // The decoder resets the color description at every key frame, so it is repeated with each SPS
+        CHECK_REPORT_ERROR(
+            svt_avm_encode_ci(pcs->bitstream_ptr, scs) == SVT_ErrorNone, enc_ctx->app_callback_ptr, SVT_ENC_EC_ERROR2);
         // Add CLL and MDCV meta when frame is keyframe and SPS is written
         if (pcs->ppcs->input_ptr->metadata) {
             CHECK_REPORT_ERROR(
