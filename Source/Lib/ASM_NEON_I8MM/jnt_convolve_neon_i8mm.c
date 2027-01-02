@@ -549,9 +549,6 @@ void svt_av2_jnt_convolve_x_neon_i8mm(const uint8_t* src, int src_stride, uint8_
                                       const SV1_InterpFilterParams* filter_params_x,
                                       const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                       const int subpel_y_qn, ConvolveParams* conv_params) {
-    assert(w % 4 == 0);
-    assert(h % 4 == 0);
-
     if (w == 2 || h == 2) {
         svt_av2_jnt_convolve_x_c(src,
                                  src_stride,
@@ -566,6 +563,9 @@ void svt_av2_jnt_convolve_x_neon_i8mm(const uint8_t* src, int src_stride, uint8_
                                  conv_params);
         return;
     }
+
+    assert(w % 4 == 0);
+    assert(h % 4 == 0);
 
     const int16_t* x_filter_ptr = av1_get_interp_filter_subpel_kernel(*filter_params_x, subpel_x_qn & SUBPEL_MASK);
     const int      filter_taps  = get_filter_tap(filter_params_x, subpel_x_qn & SUBPEL_MASK);
@@ -1848,8 +1848,6 @@ void svt_av2_jnt_convolve_y_neon_i8mm(const uint8_t* src, int32_t src_stride, ui
                                       int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                       const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                       const int32_t subpel_y_qn, ConvolveParams* conv_params) {
-    assert(w % 4 == 0);
-    assert(h % 4 == 0);
     (void)filter_params_x;
     (void)subpel_x_qn;
 
@@ -1867,6 +1865,9 @@ void svt_av2_jnt_convolve_y_neon_i8mm(const uint8_t* src, int32_t src_stride, ui
                                  conv_params);
         return;
     }
+
+    assert(w % 4 == 0);
+    assert(h % 4 == 0);
 
     const int16_t* y_filter_ptr = av1_get_interp_filter_subpel_kernel(*filter_params_y, subpel_y_qn & SUBPEL_MASK);
 
