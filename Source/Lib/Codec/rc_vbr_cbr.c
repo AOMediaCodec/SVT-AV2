@@ -1329,8 +1329,9 @@ void svt_av2_rc_calc_qindex_rate_control(PictureControlSet* pcs, SequenceControl
 
 static int av1_estimate_bits_at_q(FrameType frame_type, int q, int mbs, double correction_factor, SvtBitDepth bit_depth,
                                   uint8_t is_screen_content_type) {
-    int bpm = svt_av2_rc_bits_per_mb(frame_type, q, correction_factor, bit_depth, is_screen_content_type);
-    return AOMMAX(FRAME_OVERHEAD_BITS, (int)((uint64_t)bpm * mbs) >> BPER_MB_NORMBITS);
+    const int      bpm = svt_av2_rc_bits_per_mb(frame_type, q, correction_factor, bit_depth, is_screen_content_type);
+    const uint64_t est = ((uint64_t)bpm * mbs) >> BPER_MB_NORMBITS;
+    return AOMMAX(FRAME_OVERHEAD_BITS, (int)AOMMIN(est, (uint64_t)INT_MAX));
 }
 
 static void av1_rc_update_rate_correction_factors(PictureParentControlSet* ppcs, int width, int height) {
