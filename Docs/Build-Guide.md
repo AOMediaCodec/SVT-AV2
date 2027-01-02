@@ -56,7 +56,10 @@ Pass options to the configure step as `-D<option>=<value>`.
 | `COMPILE_C_ONLY`           | `OFF`                                                                                | Build only the C code, without SIMD.                                                                              |
 | `ENABLE_AVX512`            | `ON` if the compiler supports AVX-512                                                | Build the AVX-512 code (x86-64).                                                                                  |
 | `LOG_QUIET`                | `OFF`                                                                                | Disable all logging from the encoder library.                                                                     |
-| `SVT_AV2_LOCALIZE_SYMBOLS` | `ON` for static GCC/Clang builds on ELF platforms                                    | Keep only the public `svt_av2_` API global in the static library, so that it can be linked together with SVT-AV1. |
+| `SVT_AV2_LOCALIZE_SYMBOLS` | `ON` for static GCC/Clang builds, except on macOS                                    | Keep only the public `svt_av2_` API global in the static library, so that it can be linked together with SVT-AV1. |
+
+On Windows (MinGW), `SVT_AV2_LOCALIZE_SYMBOLS` renames the internal symbols to `svtav2_<name>` instead of making them
+local, and turns LTO off.
 
 The AArch64 options are listed in the [Arm Build Guide](ARM-Build-Guide.md#build-options).
 

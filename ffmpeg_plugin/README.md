@@ -26,9 +26,10 @@ make
 ```
 
 `libsvtav2` and `libsvtav1` can be linked into the same FFmpeg binary. For
-static builds this relies on `SVT_AV2_LOCALIZE_SYMBOLS` (enabled by default on
-ELF platforms), which keeps only the public `svt_av2_` API global in
-`libsvtav2.a`, since SVT-AV2 shares many internal symbol names with SVT-AV1.
+static builds this relies on `SVT_AV2_LOCALIZE_SYMBOLS` (enabled by default for
+GCC and Clang, except on macOS), which keeps only the public `svt_av2_` API
+global in `libsvtav2.a`, since SVT-AV2 shares many internal symbol names with
+SVT-AV1.
 
 ## Usage notes
 
