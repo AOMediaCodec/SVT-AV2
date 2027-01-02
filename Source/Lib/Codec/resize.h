@@ -49,7 +49,7 @@ void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, Pict
                                               PictureBufferDesc** sixteenth_ref_pic_ptr);
 
 void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, resize_params_type spr_params,
-                      uint16_t source_width, uint16_t source_height);
+                      uint16_t coded_width, uint16_t coded_height);
 
 // resize picture for reference scaling (scaling-ref)
 void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);

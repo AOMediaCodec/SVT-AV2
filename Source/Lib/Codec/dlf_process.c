@@ -125,8 +125,14 @@ SvtErrorType svt_aom_dlf_kernel_iter(void* context) {
         // this frame (see rest_process.c) - it still needs this same stripe-boundary context, so
         // the save must fire for either tool, not just LR.
         if (ppcs->enable_restoration || pcs->ppcs->gdf_ctrls.enabled) {
-            svt_aom_link_eb_to_aom_buffer_desc(
-                recon_pic, cm->frame_to_show, scs->max_input_pad_right, scs->max_input_pad_bottom, is_16bit);
+            // The crop size is the frame size: the recon is padded to a multiple of 8 (from the source size when the
+            // frame is not resized)
+            const bool     resized    = ppcs->frame_resize_enabled;
+            const uint16_t pad_right  = resized ? (uint16_t)(recon_pic->width - ppcs->av2_cm->width)
+                                                : scs->max_input_pad_right;
+            const uint16_t pad_bottom = resized ? (uint16_t)(recon_pic->height - ppcs->av2_cm->height)
+                                                : scs->max_input_pad_bottom;
+            svt_aom_link_eb_to_aom_buffer_desc(recon_pic, cm->frame_to_show, pad_right, pad_bottom, is_16bit);
             svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 0);
         }
 

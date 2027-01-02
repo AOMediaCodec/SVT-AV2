@@ -739,9 +739,9 @@ static void pad_2b_compressed_input_picture(uint8_t* src_pic, uint32_t src_strid
  * Pad Picture at the right and bottom sides
  ** To match a multiple of min CU size in width and height
  ************************************************/
-void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet* scs, PictureBufferDesc* input_pic) {
-    bool is16_bit_input = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
-
+// Pads the right pad_right columns and the bottom pad_bottom rows of a picture with its last column and row
+void svt_aom_pad_picture_right_bottom(PictureBufferDesc* input_pic, uint32_t pad_right, uint32_t pad_bottom,
+                                      bool is16_bit_input) {
     uint32_t       color_format  = input_pic->color_format;
     const uint16_t subsampling_x = get_chroma_ssx(color_format);
     const uint16_t subsampling_y = get_chroma_ssy(color_format);
@@ -749,27 +749,27 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlS
     // Input Picture Padding
     pad_input_picture(input_pic->y_buffer,
                       input_pic->y_stride,
-                      (input_pic->width - scs->pad_right),
-                      (input_pic->height - scs->pad_bottom),
-                      scs->pad_right,
-                      scs->pad_bottom);
+                      (input_pic->width - pad_right),
+                      (input_pic->height - pad_bottom),
+                      pad_right,
+                      pad_bottom);
 
     if (input_pic->u_buffer) {
         pad_input_picture(input_pic->u_buffer,
                           input_pic->u_stride,
-                          (input_pic->width + subsampling_x - scs->pad_right) >> subsampling_x,
-                          (input_pic->height + subsampling_y - scs->pad_bottom) >> subsampling_y,
-                          scs->pad_right >> subsampling_x,
-                          scs->pad_bottom >> subsampling_y);
+                          (input_pic->width + subsampling_x - pad_right) >> subsampling_x,
+                          (input_pic->height + subsampling_y - pad_bottom) >> subsampling_y,
+                          pad_right >> subsampling_x,
+                          pad_bottom >> subsampling_y);
     }
 
     if (input_pic->v_buffer) {
         pad_input_picture(input_pic->v_buffer,
                           input_pic->v_stride,
-                          (input_pic->width + subsampling_x - scs->pad_right) >> subsampling_x,
-                          (input_pic->height + subsampling_y - scs->pad_bottom) >> subsampling_y,
-                          scs->pad_right >> subsampling_x,
-                          scs->pad_bottom >> subsampling_y);
+                          (input_pic->width + subsampling_x - pad_right) >> subsampling_x,
+                          (input_pic->height + subsampling_y - pad_bottom) >> subsampling_y,
+                          pad_right >> subsampling_x,
+                          pad_bottom >> subsampling_y);
     }
 
     if (is16_bit_input) {
@@ -780,32 +780,37 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlS
         if (input_pic->y_buffer_bit_inc) {
             pad_2b_compressed_input_picture(input_pic->y_buffer_bit_inc,
                                             comp_stride_y,
-                                            (input_pic->width - scs->pad_right),
-                                            (input_pic->height - scs->pad_bottom),
-                                            scs->pad_right,
-                                            scs->pad_bottom);
+                                            (input_pic->width - pad_right),
+                                            (input_pic->height - pad_bottom),
+                                            pad_right,
+                                            pad_bottom);
         }
 
         if (input_pic->u_buffer_bit_inc) {
             pad_2b_compressed_input_picture(input_pic->u_buffer_bit_inc,
                                             comp_stride_uv,
-                                            (input_pic->width + subsampling_x - scs->pad_right) >> subsampling_x,
-                                            (input_pic->height + subsampling_y - scs->pad_bottom) >> subsampling_y,
-                                            scs->pad_right >> subsampling_x,
-                                            scs->pad_bottom >> subsampling_y);
+                                            (input_pic->width + subsampling_x - pad_right) >> subsampling_x,
+                                            (input_pic->height + subsampling_y - pad_bottom) >> subsampling_y,
+                                            pad_right >> subsampling_x,
+                                            pad_bottom >> subsampling_y);
         }
 
         if (input_pic->v_buffer_bit_inc) {
             pad_2b_compressed_input_picture(input_pic->v_buffer_bit_inc,
                                             comp_stride_uv,
-                                            (input_pic->width + subsampling_x - scs->pad_right) >> subsampling_x,
-                                            (input_pic->height + subsampling_y - scs->pad_bottom) >> subsampling_y,
-                                            scs->pad_right >> subsampling_x,
-                                            scs->pad_bottom >> subsampling_y);
+                                            (input_pic->width + subsampling_x - pad_right) >> subsampling_x,
+                                            (input_pic->height + subsampling_y - pad_bottom) >> subsampling_y,
+                                            pad_right >> subsampling_x,
+                                            pad_bottom >> subsampling_y);
         }
     }
 
     return;
+}
+
+void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet* scs, PictureBufferDesc* input_pic) {
+    svt_aom_pad_picture_right_bottom(
+        input_pic, scs->pad_right, scs->pad_bottom, scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 }
 
 /************************************************
@@ -1320,7 +1325,11 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* inpu
     // Pad pictures to multiple min cu size
     // For non-8 aligned case, like 426x240, padding to 432x240 first
     svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(scs, input_pic);
+    svt_aom_pad_input_picture_borders(scs, input_pic);
+}
 
+// Pads the borders of an input picture with its edge samples
+void svt_aom_pad_input_picture_borders(SequenceControlSet* scs, PictureBufferDesc* input_pic) {
     svt_aom_generate_padding(input_pic->y_buffer,
                              input_pic->y_stride,
                              input_pic->width,

@@ -31,5 +31,8 @@ void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, Pi
                                                 PictureBufferDesc* sixteenth_picture_ptr);
 
 void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* input_pic);
+void svt_aom_pad_input_picture_borders(SequenceControlSet* scs, PictureBufferDesc* input_pic);
+void svt_aom_pad_picture_right_bottom(PictureBufferDesc* input_pic, uint32_t pad_right, uint32_t pad_bottom,
+                                      bool is16_bit_input);
 
 #endif // pic_analysis_process_h

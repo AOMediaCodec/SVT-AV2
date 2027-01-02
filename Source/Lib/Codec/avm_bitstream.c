@@ -1809,6 +1809,38 @@ static AVM_INLINE void write_frame_size(const AV2_COMMON* cm, int frame_size_ove
 #endif // CONFIG_AV2_LCR_PROFILES
 }
 
+// Port of write_frame_size_with_refs() (av2/encoder/bitstream.c). A frame below the sequence max size always has an
+// explicit ref map (svt_av2_implicit_ref_frame_map_allowed), so the resolution-independent ref list of the implicit
+// map is not needed
+static AVM_INLINE void write_frame_size_with_refs(const AV2_COMMON* const cm, const int explicit_ref_frame_map,
+                                                  struct avm_write_bit_buffer* wb) {
+    assert(explicit_ref_frame_map);
+    (void)explicit_ref_frame_map;
+    int       found    = 0;
+    const int num_refs = cm->ref_frames_info.num_total_refs;
+    for (MV_REFERENCE_FRAME ref_frame = 0; ref_frame < num_refs; ++ref_frame) {
+        const RefCntBuffer* const ref_buf = get_ref_frame_buf(cm, ref_frame);
+        if (ref_buf != NULL) {
+            found = cm->width == ref_buf->buf.y_crop_width && cm->height == ref_buf->buf.y_crop_height;
+            found &= cm->render_width == ref_buf->buf.render_width && cm->render_height == ref_buf->buf.render_height;
+        }
+        if (ref_buf == NULL || ref_buf->is_restricted) {
+            found = 0;
+        }
+        avm_wb_write_bit(wb, found);
+        if (found) {
+            break;
+        }
+    }
+
+    if (!found) {
+        write_frame_size(cm, 1 /* frame_size_override: always 1 here */, wb);
+    }
+#if CONFIG_AV2_LCR_PROFILES
+    check_lcr_frame_size_conformance_enc(cm, cm->width, cm->height);
+#endif // CONFIG_AV2_LCR_PROFILES
+}
+
 static AVM_INLINE void write_screen_content_params(AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
     const SequenceHeader* const seq_params = &cm->seq_params;
     FeatureFlags* const         features   = &cm->features;
@@ -2378,8 +2410,7 @@ static AVM_INLINE void write_uncompressed_header(
             }
 
             if (!frame_is_sframe(cm) && frame_size_override_flag && !cm->bridge_frame_info.is_bridge_frame) {
-                // TODO: Port this
-                //write_frame_size_with_refs(cm, explicit_ref_frame_map, wb);
+                write_frame_size_with_refs(cm, explicit_ref_frame_map, wb);
             } else {
                 write_frame_size(cm, frame_size_override_flag, wb);
             }

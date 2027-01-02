@@ -28,21 +28,6 @@
 #include "resize.h"
 #include "resize_util.h"
 
-static void set_unscaled_input_16bit(PictureControlSet* pcs) {
-    PictureBufferDesc* input_pic  = pcs->ppcs->enhanced_unscaled_pic;
-    PictureBufferDesc* output_pic = pcs->input_frame16bit;
-    uint16_t           ss_x       = pcs->ppcs->scs->subsampling_x;
-    uint16_t           ss_y       = pcs->ppcs->scs->subsampling_y;
-    svt_aom_copy_buffer_info(input_pic, pcs->input_frame16bit);
-    if (input_pic->bit_depth == SVT_EIGHT_BIT) {
-        svt_aom_convert_pic_8bit_to_16bit(input_pic, output_pic, ss_x, ss_y);
-    } else {
-        uint16_t* planes[3] = {
-            (uint16_t*)output_pic->y_buffer, (uint16_t*)output_pic->u_buffer, (uint16_t*)output_pic->v_buffer};
-        svt_aom_pack_2d_pic(input_pic, planes);
-    }
-}
-
 /**************************************
  * Cdef Context
  **************************************/
@@ -198,9 +183,6 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
             bool needs_boundary_save = (ppcs->enable_restoration || ppcs->gdf_ctrls.enabled);
             if (needs_boundary_save) {
                 svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 1);
-            }
-            if (is_lr && is_16bit) {
-                set_unscaled_input_16bit(pcs);
             }
 
             if (scs->static_config.resize_mode != RESIZE_NONE) {
