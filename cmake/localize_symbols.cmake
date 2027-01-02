@@ -19,8 +19,16 @@
 # start with KEEP_PREFIX are made local, and the archive is rebuilt from that
 # object.
 #
+# MODE=prefix is for COFF (MinGW), where lld has no ld -r and objcopy cannot
+# localize symbols: every defined global symbol that does not start with
+# KEEP_PREFIX is renamed to PREFIX<name> in all members of the archive,
+# definitions and references alike. This includes the .refptr.<name> COMDAT
+# stubs, which the linker would otherwise merge with the ones of another
+# library.
+#
 # Required variables: LIB, C_COMPILER, NM, OBJCOPY, AR, KEEP_PREFIX
-# Optional variables: LTO (GNU only), C_FLAGS (used for LTO code generation)
+# Optional variables: LTO (GNU only), C_FLAGS (used for LTO code generation),
+#                     MODE (localize, the default, or prefix), PREFIX (prefix mode)
 #
 # KEEP_PREFIX is a plain string, not a regex: nested cmd.exe /C calls on
 # Windows drop a ^ from the command line.
@@ -31,6 +39,63 @@ foreach(var LIB C_COMPILER NM OBJCOPY AR KEEP_PREFIX)
     endif()
 endforeach()
 set(keep_regex "^${KEEP_PREFIX}")
+
+if(MODE STREQUAL "prefix")
+    if(NOT DEFINED PREFIX OR PREFIX STREQUAL "" OR PREFIX MATCHES "${keep_regex}")
+        message(FATAL_ERROR "localize_symbols: PREFIX must be set and must not start with ${KEEP_PREFIX}")
+    endif()
+    execute_process(
+        COMMAND "${NM}" -g --defined-only --format=posix "${LIB}"
+        OUTPUT_VARIABLE symbols
+        RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "localize_symbols: ${NM} failed on ${LIB}")
+    endif()
+    string(REPLACE "\n" ";" symbols "${symbols}")
+    set(renamed "")
+    set(kept 0)
+    foreach(line IN LISTS symbols)
+        # "<name> <type> ...", skip the "<archive>[<member>]:" headers
+        if(NOT line MATCHES "^([^ ]+) [A-Za-z] ")
+            continue()
+        endif()
+        set(name "${CMAKE_MATCH_1}")
+        if(name MATCHES "${keep_regex}")
+            math(EXPR kept "${kept} + 1")
+        else()
+            list(APPEND renamed "${name}")
+        endif()
+    endforeach()
+    if(kept EQUAL 0)
+        message(FATAL_ERROR "localize_symbols: no symbol of ${LIB} starts with ${KEEP_PREFIX}")
+    endif()
+    list(REMOVE_DUPLICATES renamed)
+    set(map "")
+    foreach(name IN LISTS renamed)
+        string(APPEND map "${name} ${PREFIX}${name}\n")
+    endforeach()
+    set(map_file "${LIB}.redefine.txt")
+    file(WRITE "${map_file}" "${map}")
+    execute_process(
+        COMMAND "${OBJCOPY}" --redefine-syms=${map_file} "${LIB}" "${LIB}.renamed"
+        RESULT_VARIABLE result
+        ERROR_VARIABLE error)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "localize_symbols: ${OBJCOPY} failed:\n${error}")
+    endif()
+    file(RENAME "${LIB}.renamed" "${LIB}")
+    file(REMOVE "${map_file}")
+    execute_process(
+        COMMAND "${AR}" s "${LIB}"
+        RESULT_VARIABLE result
+        ERROR_VARIABLE error)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "localize_symbols: ${AR} s failed:\n${error}")
+    endif()
+    return()
+elseif(DEFINED MODE AND NOT MODE STREQUAL "" AND NOT MODE STREQUAL "localize")
+    message(FATAL_ERROR "localize_symbols: unknown MODE ${MODE}")
+endif()
 
 set(work_dir "${LIB}.localize")
 file(REMOVE_RECURSE "${work_dir}")
