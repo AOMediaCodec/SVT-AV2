@@ -147,7 +147,7 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
         POST_BUILD
         COMMAND
             ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:svtav2> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
-            -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_REGEX=^svt_av2_ -DLTO=${svt_av2_lto}
+            -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_PREFIX=svt_av2_ -DLTO=${svt_av2_lto}
             "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}" -P
             ${PROJECT_SOURCE_DIR}/cmake/localize_symbols.cmake
         COMMENT "Hiding internal symbols of the static svtav2 library"

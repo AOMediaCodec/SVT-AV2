@@ -10,22 +10,27 @@
 #
 
 # Script mode helper (cmake -P) that hides every global symbol of a static
-# library except the ones matching KEEP_REGEX.
+# library except the ones starting with KEEP_PREFIX.
 #
 # Static archives ignore -fvisibility=hidden, so the internal symbols SVT-AV2
 # inherited from SVT-AV1 clash when both libraries are linked into the same
 # binary. The archive is prelinked into a single relocatable object (running
 # LTO code generation at that point if requested), all symbols that do not
-# match KEEP_REGEX are made local, and the archive is rebuilt from that object.
+# start with KEEP_PREFIX are made local, and the archive is rebuilt from that
+# object.
 #
-# Required variables: LIB, C_COMPILER, NM, OBJCOPY, AR, KEEP_REGEX
+# Required variables: LIB, C_COMPILER, NM, OBJCOPY, AR, KEEP_PREFIX
 # Optional variables: LTO (GNU only), C_FLAGS (used for LTO code generation)
+#
+# KEEP_PREFIX is a plain string, not a regex: nested cmd.exe /C calls on
+# Windows drop a ^ from the command line.
 
-foreach(var LIB C_COMPILER NM OBJCOPY AR KEEP_REGEX)
+foreach(var LIB C_COMPILER NM OBJCOPY AR KEEP_PREFIX)
     if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
         message(FATAL_ERROR "localize_symbols: ${var} is not set")
     endif()
 endforeach()
+set(keep_regex "^${KEEP_PREFIX}")
 
 set(work_dir "${LIB}.localize")
 file(REMOVE_RECURSE "${work_dir}")
@@ -58,12 +63,12 @@ string(REPLACE "\n" ";" symbols "${symbols}")
 set(keep "")
 foreach(line IN LISTS symbols)
     string(REGEX MATCH "^[^ ]+" name "${line}")
-    if(name MATCHES "${KEEP_REGEX}")
+    if(name MATCHES "${keep_regex}")
         string(APPEND keep "${name}\n")
     endif()
 endforeach()
 if(keep STREQUAL "")
-    message(FATAL_ERROR "localize_symbols: no symbol of ${LIB} matches ${KEEP_REGEX}")
+    message(FATAL_ERROR "localize_symbols: no symbol of ${LIB} starts with ${KEEP_PREFIX}")
 endif()
 file(WRITE "${work_dir}/keep.txt" "${keep}")
 
