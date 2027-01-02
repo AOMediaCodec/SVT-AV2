@@ -14,7 +14,7 @@
 #define AVM_AV2_ENCODER_HASH_MOTION_H_
 
 #include "definitions.h"
-#include "vector.h"
+#include "avm_compat/third_party/vector/vector.h"
 #include "hash.h"
 #ifdef __cplusplus
 extern "C" {
