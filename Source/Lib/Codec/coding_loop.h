@@ -42,6 +42,8 @@ int  svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition);
 // Multi-Pass PD: copy the neighbour-array state for pc_tree's
 void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
                                    PC_TREE* pc_tree);
+void svt_aom_md_load_sb_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx);
+void svt_aom_md_publish_sb_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx);
 
 // Multi-Pass PD: record PD_PASS_0's decision info in ctx->pd0_info for each
 // 4x4 in the SB. Each entry stores the chosen block and how far PD_PASS_1 may

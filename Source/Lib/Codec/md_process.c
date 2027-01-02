@@ -10,6 +10,7 @@
 */
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "utility.h"
 #include "md_process.h"
@@ -29,6 +30,20 @@ static void drain_pc_tree_pool(ModeDecisionContext* ctx);
 
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
+
+    for (uint8_t depth = 0; depth < NA_TOT_CNT; depth++) {
+        SVT_DELETE(obj->md_luma_recon_na[depth]);
+        SVT_DELETE(obj->md_cb_recon_na[depth]);
+        SVT_DELETE(obj->md_cr_recon_na[depth]);
+        SVT_DELETE(obj->md_luma_recon_na_16bit[depth]);
+        SVT_DELETE(obj->md_cb_recon_na_16bit[depth]);
+        SVT_DELETE(obj->md_cr_recon_na_16bit[depth]);
+        SVT_DELETE(obj->mdleaf_partition_na[depth]);
+        SVT_DELETE(obj->mdleaf_partition_na_chroma[depth]);
+        SVT_DELETE(obj->md_y_dcs_na[depth]);
+        SVT_DELETE(obj->md_cb_dc_sign_level_coeff_na[depth]);
+        SVT_DELETE(obj->md_cr_dc_sign_level_coeff_na[depth]);
+    }
 
     SVT_FREE_ARRAY(obj->part_boundaries);
     SVT_FREE_ARRAY(obj->avm_eob.u);
@@ -628,6 +643,17 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     ctx->dctor   = mode_decision_context_dctor;
     ctx->sb_size = sb_size;
+    memset(ctx->md_luma_recon_na, 0, sizeof(ctx->md_luma_recon_na));
+    memset(ctx->md_cb_recon_na, 0, sizeof(ctx->md_cb_recon_na));
+    memset(ctx->md_cr_recon_na, 0, sizeof(ctx->md_cr_recon_na));
+    memset(ctx->md_luma_recon_na_16bit, 0, sizeof(ctx->md_luma_recon_na_16bit));
+    memset(ctx->md_cb_recon_na_16bit, 0, sizeof(ctx->md_cb_recon_na_16bit));
+    memset(ctx->md_cr_recon_na_16bit, 0, sizeof(ctx->md_cr_recon_na_16bit));
+    memset(ctx->mdleaf_partition_na, 0, sizeof(ctx->mdleaf_partition_na));
+    memset(ctx->mdleaf_partition_na_chroma, 0, sizeof(ctx->mdleaf_partition_na_chroma));
+    memset(ctx->md_y_dcs_na, 0, sizeof(ctx->md_y_dcs_na));
+    memset(ctx->md_cb_dc_sign_level_coeff_na, 0, sizeof(ctx->md_cb_dc_sign_level_coeff_na));
+    memset(ctx->md_cr_dc_sign_level_coeff_na, 0, sizeof(ctx->md_cr_dc_sign_level_coeff_na));
     // The SB-sized scratch is sized for the sequence SB, the largest one a frame can use
     const uint32_t sb_square = (uint32_t)sb_size * sb_size;
     // 8-bit encodes: no 16-bit-only scratch (their MD runs on the 8-bit buffers), and the scratch they share with
@@ -653,6 +679,96 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     ctx->hbd_md = enable_hbd_mode_decision;
+
+    {
+        const uint32_t ss_x         = get_chroma_ssx(color_format);
+        const uint32_t ss_y         = get_chroma_ssy(color_format);
+        const uint32_t na_max_pic_w = (uint32_t)scs->max_input_luma_width + 2 * sb_size;
+        const uint32_t na_max_pic_h = (uint32_t)scs->max_input_luma_height + 2 * sb_size;
+        for (uint8_t depth = 0; depth < NA_TOT_CNT; depth++) {
+            SVT_NEW(ctx->mdleaf_partition_na[depth],
+                    svt_aom_neighbor_array_unit_ctor,
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(PARTITION_CONTEXT),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            SVT_NEW(ctx->mdleaf_partition_na_chroma[depth],
+                    svt_aom_neighbor_array_unit_ctor,
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(PARTITION_CONTEXT),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            SVT_NEW(ctx->md_y_dcs_na[depth],
+                    svt_aom_neighbor_array_unit_ctor,
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(uint8_t),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            SVT_NEW(ctx->md_cb_dc_sign_level_coeff_na[depth],
+                    svt_aom_neighbor_array_unit_ctor,
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(uint8_t),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            SVT_NEW(ctx->md_cr_dc_sign_level_coeff_na[depth],
+                    svt_aom_neighbor_array_unit_ctor,
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(uint8_t),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            if (enable_hbd_mode_decision != SVT_10_BIT_MD) {
+                SVT_NEW(ctx->md_luma_recon_na[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w,
+                        na_max_pic_h,
+                        sizeof(uint8_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+                SVT_NEW(ctx->md_cb_recon_na[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w >> ss_x,
+                        na_max_pic_h >> ss_y,
+                        sizeof(uint8_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+                SVT_NEW(ctx->md_cr_recon_na[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w >> ss_x,
+                        na_max_pic_h >> ss_y,
+                        sizeof(uint8_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+            }
+            if (enable_hbd_mode_decision > SVT_8_BIT_MD) {
+                SVT_NEW(ctx->md_luma_recon_na_16bit[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w,
+                        na_max_pic_h,
+                        sizeof(uint16_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+                SVT_NEW(ctx->md_cb_recon_na_16bit[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w >> ss_x,
+                        na_max_pic_h >> ss_y,
+                        sizeof(uint16_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+                SVT_NEW(ctx->md_cr_recon_na_16bit[depth],
+                        svt_aom_neighbor_array_unit_ctor,
+                        na_max_pic_w >> ss_x,
+                        na_max_pic_h >> ss_y,
+                        sizeof(uint16_t),
+                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
+                        NEIGHBOR_ARRAY_UNIT_FULL_MASK);
+            }
+        }
+    }
 
     // Input/Output System Resource Manager FIFOs
     ctx->mode_decision_configuration_input_fifo_ptr = mode_decision_configuration_input_fifo_ptr;
