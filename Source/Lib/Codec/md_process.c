@@ -767,6 +767,23 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                         SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
                         NEIGHBOR_ARRAY_UNIT_FULL_MASK);
             }
+            // Picture arrays are zeroed at frame start. Zero these per-thread arrays too:
+            // get_txb_ctx asserts that DC-sign context is 0..2.
+            svt_aom_neighbor_array_unit_reset_zero(ctx->mdleaf_partition_na[depth]);
+            svt_aom_neighbor_array_unit_reset_zero(ctx->mdleaf_partition_na_chroma[depth]);
+            svt_aom_neighbor_array_unit_reset_zero(ctx->md_y_dcs_na[depth]);
+            svt_aom_neighbor_array_unit_reset_zero(ctx->md_cb_dc_sign_level_coeff_na[depth]);
+            svt_aom_neighbor_array_unit_reset_zero(ctx->md_cr_dc_sign_level_coeff_na[depth]);
+            if (ctx->md_luma_recon_na[depth]) {
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_luma_recon_na[depth]);
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_cb_recon_na[depth]);
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_cr_recon_na[depth]);
+            }
+            if (ctx->md_luma_recon_na_16bit[depth]) {
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_luma_recon_na_16bit[depth]);
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_cb_recon_na_16bit[depth]);
+                svt_aom_neighbor_array_unit_reset_zero(ctx->md_cr_recon_na_16bit[depth]);
+            }
         }
     }
 
