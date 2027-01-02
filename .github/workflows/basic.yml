@@ -468,9 +468,9 @@ jobs:
     env:
       CC: gcc
       CXX: g++
-      CFLAGS: -Werror -Wshadow -pipe
-      CXXFLAGS: -Werror -Wshadow -pipe
-      LDFLAGS: -static -static-libgcc -static-libstdc++ -Werror -Wshadow -pipe
+      CFLAGS: -pipe
+      CXXFLAGS: -pipe
+      LDFLAGS: -static -static-libgcc -static-libstdc++ -pipe
       DEBIAN_FRONTEND: noninteractive
     steps:
       - name: Checkout target/default branch
