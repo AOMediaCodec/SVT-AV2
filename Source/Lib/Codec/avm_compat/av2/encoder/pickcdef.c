@@ -397,10 +397,8 @@ void av2_cdef_search(const YV12_BUFFER_CONFIG* frame, const YV12_BUFFER_CONFIG* 
                      CDEF_PICK_METHOD pick_method, int rdmult, CdefSearchContext* ctx, int fbc_start, int fbc_end,
                      int fbr_start, int fbr_end) {
     (void)rdmult;
-    cm->cdef_info.cdef_on_skip_txfm_frame_enable = (cm->seq_params.enable_cdef_on_skip_txfm ==
-                                                    CDEF_ON_SKIP_TXFM_DISABLED)
-        ? 0
-        : 1;
+    // Frame setup writes cdef_on_skip_txfm_frame_enable once. Segment threads
+    // share cm and read that flag in the skip test below.
     if (pick_method == CDEF_PICK_FROM_Q) {
         return; // Q-derived strengths: set in finish
     }
