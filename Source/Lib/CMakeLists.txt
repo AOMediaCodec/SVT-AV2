@@ -134,9 +134,19 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
     if(NOT CMAKE_OBJCOPY OR NOT CMAKE_NM)
         message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS requires objcopy and nm")
     endif()
+    if(WIN32)
+        # COFF: no ld -r with lld and no --localize-symbol in llvm-objcopy, so
+        # rename the internal symbols instead of making them local.
+        set(svt_av2_localize_mode prefix)
+    else()
+        set(svt_av2_localize_mode localize)
+    endif()
     get_target_property(svt_av2_lto svtav2 INTERPROCEDURAL_OPTIMIZATION)
     if(NOT svt_av2_lto)
         set(svt_av2_lto OFF)
+    elseif(WIN32)
+        # objcopy cannot rename symbols inside LTO objects.
+        message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS with LTO is not supported on Windows, disable one of them")
     elseif(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
         # LTO code generation during the partial link is only wired up for GCC.
         message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS with LTO requires GCC, disable one of them")
@@ -148,6 +158,7 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
         COMMAND
             ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:svtav2> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
             -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_PREFIX=svt_av2_ -DLTO=${svt_av2_lto}
+            -DMODE=${svt_av2_localize_mode} -DPREFIX=svtav2_
             "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}" -P
             ${PROJECT_SOURCE_DIR}/cmake/localize_symbols.cmake
         COMMENT "Hiding internal symbols of the static svtav2 library"

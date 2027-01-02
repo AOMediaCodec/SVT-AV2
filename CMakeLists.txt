@@ -416,12 +416,14 @@ endmacro()
 # both encoders into one binary (e.g. FFmpeg) fails with duplicate symbols.
 # Only keep the public svt_av2_ API global in static builds. Not in sanitizer
 # builds, whose per-object metadata (e.g. ASan globals) breaks with ld -r.
-if(NOT BUILD_SHARED_LIBS AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT WIN32 AND NOT SANITIZER)
+# MinGW has no ld -r (lld) and COFF objcopy cannot localize symbols, so there
+# the internal symbols are renamed with a prefix instead.
+if(NOT BUILD_SHARED_LIBS AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT MSVC AND NOT SANITIZER)
     set(svt_av2_localize_default ON)
 else()
     set(svt_av2_localize_default OFF)
 endif()
-option(SVT_AV2_LOCALIZE_SYMBOLS "Only export the public svt_av2_ API from the static library (ELF only)"
+option(SVT_AV2_LOCALIZE_SYMBOLS "Only export the public svt_av2_ API from the static library (ELF and MinGW)"
        ${svt_av2_localize_default})
 
 if((CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL "9.0") OR
@@ -433,10 +435,11 @@ endif()
 if(SVT_AV2_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT svt_av2_ipo_supported)
-    if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS AND NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS AND (WIN32 OR NOT CMAKE_C_COMPILER_ID STREQUAL "GNU"))
         # The static library is prelinked with ld -r, which cannot read LLVM
-        # bitcode, so only GCC keeps LTO when localizing symbols.
-        message(STATUS "SVT_AV2_LOCALIZE_SYMBOLS: LTO disabled for static non-GCC builds")
+        # bitcode, so only GCC keeps LTO when localizing symbols. On Windows the
+        # symbols are renamed with objcopy, which needs native objects.
+        message(STATUS "SVT_AV2_LOCALIZE_SYMBOLS: LTO disabled for static non-GCC and Windows builds")
     elseif(svt_av2_ipo_supported AND NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
     endif()
