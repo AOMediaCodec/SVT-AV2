@@ -142,13 +142,19 @@ if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
         message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS with LTO requires GCC, disable one of them")
     endif()
     string(TOUPPER "${CMAKE_BUILD_TYPE}" svt_av2_build_type)
+    # Cross compiling with Clang: the partial link must target the same machine
+    set(svt_av2_target_flag "")
+    if(CMAKE_C_COMPILER_TARGET AND CMAKE_C_COMPILE_OPTIONS_TARGET)
+        set(svt_av2_target_flag "${CMAKE_C_COMPILE_OPTIONS_TARGET}${CMAKE_C_COMPILER_TARGET}")
+    endif()
     add_custom_command(
         TARGET svtav2
         POST_BUILD
         COMMAND
             ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:svtav2> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
             -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_REGEX=^svt_av2_ -DLTO=${svt_av2_lto}
-            "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}" -P
+            "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}"
+            -DC_TARGET_FLAG=${svt_av2_target_flag} -P
             ${PROJECT_SOURCE_DIR}/cmake/localize_symbols.cmake
         COMMENT "Hiding internal symbols of the static svtav2 library"
         VERBATIM)
