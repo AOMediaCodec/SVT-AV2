@@ -772,13 +772,18 @@ static struct ParseOpt split_colon_keyequalval_pairs(const char** p) {
     const char*     str        = *p;
     struct ParseOpt opt        = {NULL, NULL};
     const size_t    string_len = strcspn(str, ":");
+    const char*     next       = str + string_len;
+    if (*next) {
+        next++;
+    }
+    *p = next;
 
-    const char* val = strchr(str, '=');
-    if (!val || !*++val) {
+    const char* eq = (const char*)memchr(str, '=', string_len);
+    if (!eq) {
         return opt;
     }
 
-    const size_t key_len = val - str - 1;
+    const size_t key_len = (size_t)(eq - str);
     const size_t val_len = string_len - key_len - 1;
     if (!key_len || !val_len) {
         return opt;
@@ -795,29 +800,32 @@ static struct ParseOpt split_colon_keyequalval_pairs(const char** p) {
     }
 
     memcpy(opt.key, str, key_len);
-    memcpy(opt.val, val, val_len);
+    memcpy(opt.val, eq + 1, val_len);
     opt.key[key_len] = '\0';
     opt.val[val_len] = '\0';
-    str += string_len;
-    if (*str) {
-        str++;
-    }
-    *p = str;
     return opt;
 }
 
 static SvtErrorType parse_svtav2_params(Config* cfg, const char* token, const char* value) {
     (void)token;
+    if (!value) {
+        return SVT_ErrorBadParameter;
+    }
     const char*  p   = value;
     SvtErrorType err = SVT_ErrorNone;
     while (*p) {
-        struct ParseOpt opt = split_colon_keyequalval_pairs(&p);
+        const char*     seg     = p;
+        const size_t    seg_len = strcspn(seg, ":");
+        struct ParseOpt opt     = split_colon_keyequalval_pairs(&p);
         if (!opt.key || !opt.val) {
+            fprintf(stderr, "Error: Invalid svtav2-params token '%.*s'\n", (int)seg_len, seg);
+            err = (SvtErrorType)(err | SVT_ErrorBadParameter);
             continue;
         }
-        err = (SvtErrorType)(err | svt_av2_enc_parse_parameter(&cfg->config, opt.key, opt.val));
-        if (err != SVT_ErrorNone) {
-            fprintf(stderr, "Warning: failed to set parameter '%s' with key '%s'\n", opt.key, opt.val);
+        SvtErrorType param_err = svt_av2_enc_parse_parameter(&cfg->config, opt.key, opt.val);
+        if (param_err != SVT_ErrorNone) {
+            fprintf(stderr, "Warning: failed to set parameter '%s' with value '%s'\n", opt.key, opt.val);
+            err = (SvtErrorType)(err | param_err);
         }
         free(opt.key);
         free(opt.val);
