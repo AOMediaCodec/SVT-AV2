@@ -369,6 +369,11 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Patch up kitware gpg key
+        run: |
+          python3 -c 'import sys, urllib.request; sys.stdout.buffer.write(urllib.request.urlopen("https://apt.kitware.com/keys/kitware-archive-latest.asc").read())' > kitware-archive-latest.asc
+          gpg --batch --yes --dearmour -o /etc/apt/keyrings/kitware-archive-latest.key kitware-archive-latest.asc
+          rm kitware-archive-latest.asc
       - name: Cross-compile for ${{ matrix.target }}
         uses: $/.github/actions/compile
         with:
