@@ -1498,7 +1498,10 @@ INSTANTIATE_TEST_SUITE_P(
                       MakeRaMultiMiniGopEosCase(),
                       MakeStressCase("LowDelayHl3FastDelayedDrain", LOW_DELAY,
                                      17, 3, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
-                                     false, 0, 0, false, 0, false)),
+                                     false, 0, 0, false, 0, false),
+                      MakeStressCase("LowDelayFlatCbr", LOW_DELAY, 17, 0, 11,
+                                     SVT_AV2_RC_MODE_CBR, 0, false, 0, 0, false,
+                                     0, true)),
     CaseName);
 
 }  // namespace
