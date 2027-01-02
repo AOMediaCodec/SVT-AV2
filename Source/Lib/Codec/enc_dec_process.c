@@ -1854,6 +1854,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             ? 0
                             : pcs->ppcs->av2_cm->seq_params.enable_extended_sdp;
 
+                        svt_aom_md_load_sb_neighbor_arrays(pcs, md_ctx);
+
                         if (ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
                             // PD_PASS_0 produces only decision info, so PD_PASS_1 must restart
                             // from the SB entry state.
@@ -2000,6 +2002,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                               md_ctx->sb_origin_x >> 2);
                             md_ctx->av2x->e_mbd.tree_type = SHARED_PART;
                         }
+                        svt_aom_md_publish_sb_neighbor_arrays(pcs, md_ctx);
                         pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
                         // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their

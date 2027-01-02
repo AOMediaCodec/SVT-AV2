@@ -929,6 +929,18 @@ typedef struct ModeDecisionContext {
     NeighborArrayUnit*    cb_dc_sign_level_coeff_na;
     NeighborArrayUnit*    leaf_partition_na;
     NeighborArrayUnit*    leaf_partition_na_chroma; // SDP chroma-tree partition context
+    // Private mode-decision neighbour arrays. The picture arrays stay the published tile state.
+    NeighborArrayUnit* md_luma_recon_na[NA_TOT_CNT];
+    NeighborArrayUnit* md_cb_recon_na[NA_TOT_CNT];
+    NeighborArrayUnit* md_cr_recon_na[NA_TOT_CNT];
+    NeighborArrayUnit* md_luma_recon_na_16bit[NA_TOT_CNT];
+    NeighborArrayUnit* md_cb_recon_na_16bit[NA_TOT_CNT];
+    NeighborArrayUnit* md_cr_recon_na_16bit[NA_TOT_CNT];
+    NeighborArrayUnit* mdleaf_partition_na[NA_TOT_CNT];
+    NeighborArrayUnit* mdleaf_partition_na_chroma[NA_TOT_CNT];
+    NeighborArrayUnit* md_y_dcs_na[NA_TOT_CNT];
+    NeighborArrayUnit* md_cb_dc_sign_level_coeff_na[NA_TOT_CNT];
+    NeighborArrayUnit* md_cr_dc_sign_level_coeff_na[NA_TOT_CNT];
     struct EncDecContext* ed_ctx;
 
     uint64_t* fast_cost_array;
