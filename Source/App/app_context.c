@@ -301,10 +301,10 @@ static SvtErrorType parse_rio_map_file(Config* app_cfg) {
                             break;
                         }
                     }
-                    if (seg_id > evt->max_seg_id && evt->max_seg_id < MAX_SEGMENTS) {
+                    if (seg_id > evt->max_seg_id && seg_id < MAX_SEGMENTS) {
                         evt->seg_qp[seg_id] = qp_map[i];
                         evt->max_seg_id     = seg_id;
-                    } else if (seg_id > evt->max_seg_id && evt->max_seg_id >= MAX_SEGMENTS) {
+                    } else if (seg_id > evt->max_seg_id) {
                         ret = SVT_ErrorBadParameter;
                         fprintf(stderr,
                                 "Error: Invalid ROI map file - Maximum number of segment supported "
